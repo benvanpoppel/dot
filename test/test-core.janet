@@ -439,12 +439,12 @@
   (send ed (typed "13456"))
   (check "and gets the answer" (= ":yes" (get-in ed [:message :text]))))
 
-(let [ed (editor-with "one\ntwo")]
+(let [ed (editor-with "one\n\ntwo")]
   (send ed {:kind :key :name :thumb-right :space false :dots 0})
   (check "inner thumb keys move by line" (= 1 ((e/current ed) :line)))
   (e/bind [:key :thumb-left (d "14")] :end-of-buffer)
   (send ed {:kind :key :name :thumb-left :space false :dots (d "14")})
-  (check "a thumb key with dots is a key of its own" (deep= [1 3] (b/point (e/current ed))))
+  (check "a thumb key with dots is a key of its own" (deep= [2 3] (b/point (e/current ed))))
   (put e/global-keymap [:key :thumb-left (d "14")] nil))
 
 (print "-- translation")
@@ -716,14 +716,66 @@
 (let [ed (editor-with "abc")]
   (f/define-format :shout
     {:canonical :print :default-view :braille
-     :views @{:braille {:line (fn [buf i col]
-                                (f/translate "en-ueb-g1.ctb"
-                                             (string/ascii-upper (n/utf8-encode (b/line-at buf i)))))
+     :views @{:braille {:render (fn [buf text cursor]
+                                  (f/translate "en-ueb-g1.ctb" (string/ascii-upper text)))
                         :input :code :search :print}}})
   (e/set-local (e/current ed) :source-format :shout)
   (e/redraw ed)
   (check "new source formats can be defined" (string/has-prefix? "⠠⠠⠁⠃⠉" (line-shown ed)))
   (put f/formats :shout nil))
+
+(print "-- layout and wrapping")
+
+# Words that don't contract, so a line of print is a line of cells.
+(def word "qzx")
+(defn words [n] (string/join (seq [_ :range [0 n]] word) " "))
+(def prose (string/join [(words 13) (words 13) (words 13) (words 13)] "\n"))
+
+(defn display-widths [buf width]
+  (def out @[])
+  (var l 0)
+  (while (< l (b/line-count buf))
+    (def [a z] (r/block-of buf l))
+    (each dl (r/layout-block buf [a z] width) (array/push out (length (dl :cells))))
+    (set l (inc z)))
+  out)
+
+(let [buf (b/new-buffer :text prose)]
+  (e/set-local buf :wrap :lines)
+  (def lw (display-widths buf 40))
+  (check "keeping lines gives long, short, long, short" (deep= @[40 11 40 11 40 11 40 11] lw))
+  (e/set-local buf :wrap :reflow)
+  (def rw (display-widths buf 40))
+  (check "reflowing fills every display line but the last"
+         (and (all |(>= $ 36) (slice rw 0 -2)) (< (length rw) (length lw)))))
+
+(let [ed (editor-with "one two\nthree four" :width 40)]
+  (check "a paragraph shows as one display line" (string/has-prefix? "⠐⠕⠀⠞⠺⠕⠀⠹⠗⠑⠑⠀⠋⠳⠗" (line-shown ed)))
+  (send ed (route 8))
+  (check "routing into the second line of text lands there" (deep= [1 2] (b/point (e/current ed))))
+  (send ed (chord "1356") (route 0 true) (route 12))
+  (e/redraw ed)
+  (check "the region runs across the joined lines"
+         (and (= cells/dots-7-8 (band 0xC0 (in ((ed :frame) :dots) 0)))
+              (= cells/dots-7-8 (band 0xC0 (in ((ed :frame) :dots) 10))))))
+
+(let [ed (editor-with (string prose "\n\nend") :width 40)]
+  (send ed (chord "4"))
+  (check "spc+4 moves by display line when reflowing"
+         (let [[l c] (b/point (e/current ed))] (and (= 0 l) (> c 30))))
+  (send ed (chord "12") (typed "2456"))
+  (put ed :message nil)
+  (send ed (chord "123") (chord "4"))
+  (check "spc+b w keeps lines instead; spc+4 then moves by line of text"
+         (deep= [1 0] (b/point (e/current ed))))
+  (send ed {:kind :key :name :thumb-next :space false :dots 0})
+  (check "the thumb keys still move by display line" (deep= [1 40] (b/point (e/current ed)))))
+
+(let [ed (editor-with "(defn f []\n  1)" :mode :janet)]
+  (check "Janet buffers keep their lines" (= :lines (r/wrap-mode (e/current ed)))))
+
+(let [ed (editor-with "⠁⠃\n⠉⠙" :kind :braille)]
+  (check "braille keeps its lines by default" (= :lines (r/wrap-mode (e/current ed)))))
 
 (print "-- files")
 

@@ -7,12 +7,19 @@
 # maps both ways, so the cursor (always kept in canonical columns) and
 # routing keys work in any view.
 #
+# A format names the canonical side (:print or :braille) and the
+# :separator that joins canonical lines when a paragraph is laid out as
+# one (a space for print, a blank cell for braille).
+#
 # A view is a table:
 #
-#   :line    (fn [buf i cursor-col]) -> {:cells @[...]
-#                                         :input-pos @[cell -> col]
-#                                         :output-pos @[col -> cell]}
-#            the cells for canonical line i, with its maps
+#   :render  (fn [buf text cursor]) -> {:cells @[...]
+#                                        :input-pos @[cell -> char]}
+#            the cells for a stretch of canonical text (one line, or a
+#            paragraph's lines joined by the separator), with the index
+#            in `text` each cell comes from. `cursor` is the cursor's
+#            index in `text`, or nil; a view may use it (to expand the
+#            word under the cursor, say).
 #   :input   how typed cells become canonical text:
 #              :compose  contracted input, back-translated per word
 #              :code     computer braille, a character per cell
@@ -24,10 +31,9 @@
 #            when isearch matches derived text rather than the canonical
 #            text itself
 #
-# Today a view maps canonical lines to display lines one to one. Markup
-# formats (HTML, Pandoc JSON) will need a layout step where a source
-# block becomes several display lines; that is to be designed with the
-# first of them.
+# Layout (render.janet) decides which text goes into one render - a line,
+# or a whole paragraph, by the wrap setting - and wraps the cells to the
+# display. Markup formats will supply their own blocks to it.
 
 (import ./native :as n)
 (import ./cells)
@@ -71,9 +77,9 @@
              :input-pos (r :input-pos)
              :output-pos (r :output-pos)})))
 
-(defn- identity-line [line]
-  (def idx (range (length line)))
-  {:cells (map |(or (cells/cp->cell $) 0) line) :input-pos idx :output-pos idx})
+(defn- identity-render [text]
+  (def cps (n/utf8-decode text))
+  {:cells (map |(or (cells/cp->cell $) 0) cps) :input-pos (range (length cps))})
 
 (defn- clamp-index [arr i] (if (empty? arr) 0 (in arr (max 0 (min i (dec (length arr)))))))
 
@@ -90,40 +96,38 @@
 (define-format :text
   {:doc "Print text, shown through liblouis."
    :canonical :print
+   :separator " "
    :default-view :braille
    :views
    @{:braille {:doc "contracted or uncontracted braille, by the output table"
-               :line (fn [buf i col]
-                       (def text (n/utf8-encode (b/line-at buf i)))
-                       (def expand (and col (= (s/setting buf :route-style) :expand)))
-                       (translate (b/table-for buf :out) text
-                                  (when expand col) (when expand [:compbrl-at-cursor])))
+               :render (fn [buf text cursor]
+                         (def expand (and cursor (= (s/setting buf :route-style) :expand)))
+                         (translate (b/table-for buf :out) text
+                                    (when expand cursor) (when expand [:compbrl-at-cursor])))
                :input :compose
                :search :print}
      :print {:doc "the print text itself, in computer braille"
-             :line (fn [buf i col]
-                     (translate (s/setting buf :code-table) (n/utf8-encode (b/line-at buf i))))
+             :render (fn [buf text cursor] (translate (s/setting buf :code-table) text))
              :input :code
              :search :print}}})
 
 (define-format :braille
   {:doc "Unicode braille, shown as it is."
    :canonical :braille
+   :separator "\u2800"
    :default-view :braille
    :views
    @{:braille {:doc "the braille itself"
-               :line (fn [buf i col] (identity-line (b/line-at buf i)))
+               :render (fn [buf text cursor] (identity-render text))
                :input :cells
                :search :braille}
      :print {:doc "print back-translated from the braille, in computer braille"
-             :line (fn [buf i col]
-                     (def braille (n/utf8-encode (b/line-at buf i)))
-                     (def bt (back-translate (b/table-for buf :in) braille))
-                     (def ft (translate (s/setting buf :code-table) (n/utf8-encode (bt :cps))))
-                     # Compose the maps: display cell -> print char -> braille cell.
-                     {:cells (ft :cells)
-                      :input-pos (map |(clamp-index (bt :input-pos) $) (ft :input-pos))
-                      :output-pos (map |(clamp-index (ft :output-pos) $) (bt :output-pos))})
+             :render (fn [buf text cursor]
+                       (def bt (back-translate (b/table-for buf :in) text))
+                       (def ft (translate (s/setting buf :code-table) (n/utf8-encode (bt :cps))))
+                       # Compose the maps: display cell -> print char -> braille cell.
+                       {:cells (ft :cells)
+                        :input-pos (map |(clamp-index (bt :input-pos) $) (ft :input-pos))})
              :input nil
              :search :print
              :derive (fn [buf i]
@@ -152,10 +156,12 @@
 
 (defn braille-canonical? [buf] (= :braille ((format-of buf) :canonical)))
 
-(defn line-cells
-  "The cells for canonical line i in the buffer's view, with maps."
-  [buf i &opt cursor-col]
-  ((get (view-of buf) :line) buf i cursor-col))
+(defn render-text
+  "Cells for canonical `text` in the buffer's view: {:cells :input-pos}."
+  [buf text &opt cursor]
+  ((get (view-of buf) :render) buf text cursor))
+
+(defn separator [buf] (get (format-of buf) :separator " "))
 
 (defn dots78-keys?
   "True if dots 7 and 8 alone are backspace and return in `buf`."

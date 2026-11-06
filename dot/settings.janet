@@ -250,6 +250,13 @@
   braille, or another format defined in formats.janet."
   :check keyword? :safe true)
 
+(defsetting wrap :auto
+  "How text fills the display: :reflow joins each paragraph (lines up to
+  a blank line) and wraps it to fill every display line; :lines keeps
+  each line of text on display lines of its own, for code and
+  preformatted text. :auto reflows print and keeps braille's lines."
+  :check (one-of :auto :reflow :lines) :safe true)
+
 (defsetting route-style :park
   "Routing into contracted braille: :park puts the cursor on the first
   print letter of the contraction; :expand shows the word under the

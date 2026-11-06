@@ -125,8 +125,8 @@ space with dots 1-4.
 | spc+25 | Toggle routing: park on a contraction or expand the word |
 | spc+m | Application menu |
 | spc+45 | Complete (at prompts; in Janet buffers, the name before the cursor) |
-| Outer thumb keys | Pan |
-| Inner thumb keys | Previous / next line |
+| Outer thumb keys | Previous / next display line |
+| Inner thumb keys | Previous / next line (see Wrapping) |
 
 Straight after a paste, spc+12347 and spc+12348 replace what was just
 pasted; otherwise they insert.
@@ -140,6 +140,7 @@ or without space.
 | spc+b m | Region display: the whole region in dots 7-8, or only the mark |
 | spc+b s | Status cells on or off |
 | spc+b v | View: the braille, or the print in computer braille |
+| spc+b w | Wrap: reflow paragraphs, or keep lines of text |
 | spc+b t b | Translate the buffer: print to a braille copy, or braille to print |
 | spc+b t m / i / o / s | Set the message table / this buffer's input, output, search table |
 | spc+b t a | Add a translation rule (asks: output or input table) |
@@ -198,6 +199,25 @@ New formats are defined in Janet with `define-format`: a canonical side,
 and views that each render a line to cells with maps back to canonical
 columns (see `dot/formats.janet`). Markup formats (HTML, Pandoc JSON)
 will add a layout step, so one source block can become several lines.
+
+## Wrapping
+
+How text fills the display is the `wrap` setting (spc+b w switches):
+
+- `:reflow` joins each paragraph (lines up to a blank line), translates
+  it as one, and wraps it so every display line is as full as the words
+  allow. Print line breaks inside a paragraph don't show. No more long,
+  short, long, short.
+- `:lines` keeps each line of text on display lines of its own, wrapped
+  at word boundaries when it's longer than the display. For code and
+  preformatted text, where line breaks matter.
+- `:auto` (the default) reflows print and keeps braille's lines. Janet
+  and list buffers keep lines.
+
+The outer thumb keys always move by display line. spc+1 and spc+4 move by
+display line when reflowing and by line of text when lines are kept.
+Very long paragraphs are laid out 24 lines of text at a time, so a book
+with no blank lines stays quick.
 
 ## Settings
 

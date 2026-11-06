@@ -11,29 +11,6 @@
 (import ./settings :as s)
 (import ./formats :as f)
 
-(defn line-braille
-  "The cells for line `i` of `buf` in its current view (see
-  formats.janet): {:cells @[patterns] :input-pos @[cell -> col]
-  :output-pos @[col -> cell]}. `cursor-col` matters only when the view
-  expands the word under the cursor."
-  [buf i &opt cursor-col]
-  (f/line-cells buf i cursor-col))
-
-(defn col->cell
-  "Cell index for a column (the end of the line maps past the last cell)."
-  [br col]
-  (def op (br :output-pos))
-  (if (< col (length op)) (in op col) (length (br :cells))))
-
-(defn cell->col
-  "Column for a cell: the first print character of the contraction."
-  [br cell line-len]
-  (def ip (br :input-pos))
-  (if (< cell (length ip)) (in ip cell) line-len))
-
-# ------------------------------------------------------------------
-# Line breaking
-
 (defn segments
   "Break `n` cells into display segments of at most `width`, breaking
   after a blank cell when possible. Returns an array of [start end]."
@@ -65,70 +42,169 @@
         (if (and (= c e) (>= (- e s) width)) [e e] [s e]))))
 
 # ------------------------------------------------------------------
+# Layout
+#
+# The buffer's text is laid out in blocks: with the wrap setting at
+# :lines, every line is a block of its own; at :reflow, a paragraph
+# (lines up to a blank line) is one block, its lines joined by the
+# format's separator. A block is rendered by the buffer's view, then
+# wrapped into display lines at word boundaries. Every cell keeps the
+# canonical position [line col] it came from, so cursor, mark, region
+# and routing all work through any layout.
+
+(defn wrap-mode
+  "The buffer's wrapping: :lines or :reflow."
+  [buf]
+  (def v (s/setting buf :wrap))
+  (if (= v :auto) (if (f/braille-canonical? buf) :lines :reflow) v))
+
+(defn- blank-line? [buf l] (all cells/blank? (b/line-at buf l)))
+
+(def max-block-lines
+  "The most lines of text reflowed as one block. A longer paragraph is
+  laid out in chunks of this many lines, counted from its start, so a
+  book without blank lines stays quick to edit."
+  24)
+
+(defn block-of
+  "The block holding line `l`: [first last] line numbers."
+  [buf l]
+  (if (or (= (wrap-mode buf) :lines) (blank-line? buf l))
+    [l l]
+    (do
+      (var a l)
+      (var z l)
+      (while (and (> a 0) (not (blank-line? buf (dec a)))) (-- a))
+      (while (and (< z (dec (b/line-count buf))) (not (blank-line? buf (inc z)))) (++ z))
+      # Chunks of a long paragraph, fixed from its start.
+      (def start (+ a (* max-block-lines (div (- l a) max-block-lines))))
+      [start (min z (+ start max-block-lines -1))])))
+
+(defn- pos<= [p q] (not (b/pos< q p)))
+
+(defn layout-block
+  "Display lines for block [a z], wrapped to `width`: an array of
+  {:cells @[...] :positions @[[line col] per cell] :start pos}.
+  `cursor`, a position in the block, is passed on to the view."
+  [buf [a z] width &opt cursor]
+  (def charpos @[])
+  (def parts @[])
+  (for l a (inc z)
+    (def line (b/line-at buf l))
+    (for c 0 (length line) (array/push charpos [l c]))
+    (array/push parts (n/utf8-encode line))
+    (when (< l z) (array/push charpos [l (length line)])))
+  (def text (string/join parts (f/separator buf)))
+  (def cursor-index (when cursor (index-of cursor charpos (length charpos))))
+  (def r (f/render-text buf text cursor-index))
+  (def block-end [z (b/line-length buf z)])
+  (def positions (map |(get charpos $ block-end) (r :input-pos)))
+  (def cs (r :cells))
+  (if (empty? cs)
+    @[{:cells @[] :positions @[] :start [a 0]}]
+    (map (fn [[s e]] {:cells (array/slice cs s e)
+                      :positions (array/slice positions s e)
+                      :start (in positions s)})
+         (segments cs width))))
+
+(defn- cell-of
+  "Cell of display line `dl` showing position `pos`: the cell for it, or
+  for the contraction it is inside; past the end of the block, after
+  the last cell."
+  [dl pos block-end]
+  (def ps (dl :positions))
+  (def i (find-index |(pos<= pos $) ps))
+  (cond
+    (and i (deep= (in ps i) pos)) i
+    i (max 0 (dec i))
+    (deep= pos block-end) (length ps)
+    (max 0 (dec (length ps)))))
+
+(defn locate
+  "Where position `pos` is shown: {:block [a z] :lines display-lines
+  :k index :cell cell}. Pass `cursor` to render the block for the cursor."
+  [buf pos width &opt cursor]
+  (def block (block-of buf (first pos)))
+  (def dls (layout-block buf block width cursor))
+  (var k 0)
+  (for i 0 (length dls)
+    (when (pos<= ((in dls i) :start) pos) (set k i)))
+  (def [_ z] block)
+  {:block block :lines dls :k k
+   :cell (cell-of (in dls k) pos [z (b/line-length buf z)])})
+
+(defn next-display-line
+  "Start of the display line after the one showing `pos`, or nil."
+  [buf pos width]
+  (def loc (locate buf pos width))
+  (def [_ z] (loc :block))
+  (cond
+    (< (inc (loc :k)) (length (loc :lines))) ((in (loc :lines) (inc (loc :k))) :start)
+    (< (inc z) (b/line-count buf)) [(inc z) 0]
+    nil))
+
+(defn previous-display-line
+  "Start of the display line before the one showing `pos`, or nil."
+  [buf pos width]
+  (def loc (locate buf pos width))
+  (def [a _] (loc :block))
+  (cond
+    (> (loc :k) 0) ((in (loc :lines) (dec (loc :k))) :start)
+    (> a 0) ((last (layout-block buf (block-of buf (dec a)) width)) :start)
+    nil))
+
+# ------------------------------------------------------------------
 # Frames
 
-(defn- region-cells
-  "Cell range [from to) of the region on line `i`, or nil."
-  [buf i br]
-  (when-let [m (buf :mark)]
-    (def [[l1 c1] [l2 c2]] (b/ordered m (b/point buf)))
-    (when (<= l1 i l2)
-      (def n (length (br :cells)))
-      [(if (= i l1) (col->cell br c1) 0)
-       (if (= i l2) (col->cell br c2) n)])))
-
 (defn render-buffer
-  "Render the cursor's line of `buf` into `width` cells.
+  "Render the display line holding the cursor into `width` cells.
   `blink-on` shows the cursor; `mark-on` shows the mark in :mark style
   (it may blink at its own rate, or be steady). Returns {:dots buffer
-  :segment [s e] :braille br :comp n} where the extra fields let routing
-  keys find the column under a cell."
+  :positions @[pos per cell] :width width}; :positions is how routing
+  keys find the text under a cell (nil over pending input)."
   [buf width blink-on &opt mark-on]
   (default mark-on true)
-  (def i (buf :line))
-  (def col (buf :col))
-  (def br (line-braille buf i col))
+  (def point (b/point buf))
+  (def loc (locate buf point width point))
+  (def dl (in (loc :lines) (loc :k)))
+  (def ccell (loc :cell))
   (def comp (buf :composition))
-  (def ccell (col->cell br col))
   # Show any pending contracted input in place, at the cursor.
-  (def shown (array/concat (array/slice (br :cells) 0 ccell)
-                           comp
-                           (array/slice (br :cells) ccell)))
+  (def shown (array/concat (array/slice (dl :cells) 0 ccell) comp
+                           (array/slice (dl :cells) ccell)))
+  (def shown-pos (array/concat (array/slice (dl :positions) 0 ccell)
+                               (map (fn [_] nil) comp)
+                               (array/slice (dl :positions) ccell)))
   (def cursor (+ ccell (length comp)))
-  (def segs (segments shown width))
-  (def [s e] (segment-for segs cursor width))
+  (def [s e] (segment-for (segments shown width) cursor width))
   (def dots (buffer/new-filled width 0))
   (for k s e (put dots (- k s) (in shown k)))
-  (def shift |(if (>= $ ccell) (+ $ (length comp)) $))
   (defn mark-cell [k]
     (when (and (<= s k) (< k (+ s width)))
       (put dots (- k s) (bor (in dots (- k s)) cells/dots-7-8))))
-  (case (s/setting buf :region-style)
-    # Region: the whole of it in steady dots 7-8.
-    :block (when-let [[rf rt] (region-cells buf i br)]
-             (for k (max s (shift rf)) (min e (shift rt)) (mark-cell k)))
-    # Mark: only its own cell.
-    :mark (when-let [[ml mc] (buf :mark)]
-            (when (and mark-on (= ml i)) (mark-cell (shift (col->cell br mc))))))
+  (when-let [m (buf :mark)]
+    (case (s/setting buf :region-style)
+      # Region: the whole of it in steady dots 7-8.
+      :block (let [[rf rt] (b/ordered m point)]
+               (for k s e
+                 (when-let [p (in shown-pos k)]
+                   (when (and (pos<= rf p) (b/pos< p rt)) (mark-cell k)))))
+      # Mark: only its own cell.
+      :mark (when mark-on
+              (def mloc (locate buf m width))
+              (when (and (deep= (mloc :block) (loc :block)) (= (mloc :k) (loc :k)))
+                (mark-cell (let [c (mloc :cell)] (if (>= c ccell) (+ c (length comp)) c)))))))
   # Cursor: blinking dots 7-8.
   (when (and blink-on (< (- cursor s) width))
     (def k (- cursor s))
     (put dots k (bor (in dots k) cells/dots-7-8)))
-  {:dots dots :segment [s e] :braille br :ccell ccell :comp (length comp)
-   :segments segs})
+  {:dots dots :positions (array/slice shown-pos s e) :width width})
 
-(defn route->col
-  "Column under display cell `cell` for a frame made by render-buffer,
-  or nil if the cell is inside pending composition."
-  [buf frame cell]
-  (def [s e] (frame :segment))
-  (def k (+ s cell))
-  (def ccell (frame :ccell))
-  (def comp (frame :comp))
-  (cond
-    (and (>= k ccell) (< k (+ ccell comp))) nil
-    (cell->col (frame :braille) (if (>= k ccell) (- k comp) k)
-               (b/line-length buf (buf :line)))))
+(defn route->pos
+  "The position under display cell `cell` of a frame from render-buffer,
+  or nil (pending input, or past the text)."
+  [frame cell]
+  (get (frame :positions) cell))
 
 (defn render-text
   "Translate a print string for display (messages, prompts)."

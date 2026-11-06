@@ -19,8 +19,6 @@
      (commit-composition ed)
      (,f (current ed))))
 
-(defmotion previous-line "Move to the previous line." b/line-backward)
-(defmotion next-line "Move to the next line." b/line-forward)
 (defmotion previous-word "Move to the previous word." b/word-backward)
 (defmotion next-word "Move to the next word." b/word-forward)
 (defmotion previous-character "Move back one character." b/char-backward)
@@ -38,44 +36,50 @@
   (def l (dec (b/line-count buf)))
   (b/goto buf [l (b/line-length buf l)]))
 
-(defn- route-col [ed]
+(defn- text-width
+  "Cells the buffer's text gets on the line (the display less status cells)."
+  [ed]
+  (get-in ed [:frame :width] ((ed :display) :width)))
+
+(defn- route-pos [ed]
   (def frame (ed :frame))
-  (when (and frame (frame :segment))
+  (when (and frame (frame :positions))
     # Routing keys over status cells (on the left) do nothing.
     (def cell (- (get-in ed [:event :cell]) (get ed :text-offset 0)))
-    (when (and (>= cell 0) (< cell (length (frame :dots))))
-      (r/route->col (current ed) frame cell))))
+    (when (>= cell 0) (r/route->pos frame cell))))
 
 (defcommand route-cursor "Move the cursor to the routed cell." [ed]
   (commit-composition ed)
-  (when-let [c (route-col ed)]
-    (b/goto (current ed) [((current ed) :line) c])))
+  (when-let [p (route-pos ed)]
+    (b/goto (current ed) p)))
 
-(defn- pan [ed dir]
+(defn- display-line-move
+  "Move to the start of the next or previous display line. Returns false
+  at either end of the buffer."
+  [ed dir]
   (commit-composition ed)
   (def buf (current ed))
-  (def frame (ed :frame))
-  (def segs (get frame :segments @[[0 0]]))
-  (def [s e] (frame :segment))
-  (def idx (or (find-index |(= (first $) s) segs) 0))
-  (def br (frame :braille))
-  (def len (b/line-length buf (buf :line)))
-  (if (= dir :forward)
-    (if (< (inc idx) (length segs))
-      (b/goto buf [(buf :line) (r/cell->col br (first (in segs (inc idx))) len)])
-      (b/line-forward buf))
-    (if (> idx 0)
-      (b/goto buf [(buf :line) (r/cell->col br (first (in segs (dec idx))) len)])
-      (when (> (buf :line) 0)
-        (b/line-backward buf)
-        # Land on the last segment of the previous line.
-        (def br2 (r/line-braille buf (buf :line)))
-        (def segs2 (r/segments (br2 :cells) ((ed :display) :width)))
-        (b/goto buf [(buf :line)
-                     (r/cell->col br2 (first (last segs2)) (b/line-length buf (buf :line)))])))))
+  (def f (if (= dir :forward) r/next-display-line r/previous-display-line))
+  (if-let [p (f buf (b/point buf) (text-width ed))]
+    (do (b/goto buf p) true)
+    false))
 
-(defcommand pan-forward "Show the next part of the line, or the next line." [ed] (pan ed :forward))
-(defcommand pan-backward "Show the previous part of the line, or the previous line." [ed] (pan ed :backward))
+(defcommand pan-forward "Show the next display line." :repeat [ed] (display-line-move ed :forward))
+(defcommand pan-backward "Show the previous display line." :repeat [ed] (display-line-move ed :backward))
+
+(defcommand next-line
+  "Move to the next line: the next display line when paragraphs are
+  reflowed, the next line of text when lines matter (the wrap setting)." :repeat [ed]
+  (if (= :reflow (r/wrap-mode (current ed)))
+    (display-line-move ed :forward)
+    (do (commit-composition ed) (b/line-forward (current ed)))))
+
+(defcommand previous-line
+  "Move to the previous line: the previous display line when paragraphs
+  are reflowed, the previous line of text when lines matter." :repeat [ed]
+  (if (= :reflow (r/wrap-mode (current ed)))
+    (display-line-move ed :backward)
+    (do (commit-composition ed) (b/line-backward (current ed)))))
 
 # ------------------------------------------------------------------
 # Jumps
@@ -162,8 +166,8 @@
 
 (defcommand set-mark-at-route "Set the mark at the routed cell." [ed]
   (commit-composition ed)
-  (when-let [c (route-col ed)]
-    (put (current ed) :mark [((current ed) :line) c])
+  (when-let [p (route-pos ed)]
+    (put (current ed) :mark p)
     (message ed "mark set")))
 
 (defcommand set-mark "Set the mark at the cursor." [ed]
@@ -858,6 +862,12 @@
                          (if (= (ed-setting ed :route-style) :park) :expand :park)))
   (message ed (string "routing " v)))
 
+(defcommand toggle-wrap
+  "Reflow paragraphs to fill the display, or keep every line of text on
+  lines of its own (spc+u first: for every buffer)." [ed]
+  (def v (change-setting ed :wrap (if (= (r/wrap-mode (current ed)) :reflow) :lines :reflow)))
+  (message ed (string "wrap " v)))
+
 (defcommand toggle-region-style
   "Show the region as a block of dots 7-8, or only the mark's cell
   (spc+u first: for every buffer)." [ed]
@@ -1027,6 +1037,7 @@
         "145" :toggle-dots78                   #   d
         "134" :toggle-region-style             #   m (mark)
         "1236" :toggle-view                    #   v
+        "2456" :toggle-wrap                    #   w
         "234" :toggle-status-cells             #   s
         "2345" (prefix-keymap "translation"    #   t
                  "12" :translate-buffer        #     b
@@ -1073,6 +1084,10 @@
       [:key :thumb-right] :next-line}))
 
 (install-global-keymap)
+
+# Code and lists keep their lines.
+(set-for-mode :janet :wrap :lines)
+(set-for-mode :list :wrap :lines)
 
 # Janet buffers: spc+45 completes the name before the cursor; dot 8 is a
 # new line and spc+e evaluates the form before the cursor and inserts
