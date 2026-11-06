@@ -245,6 +245,11 @@
 
 (defn- keyword-list? [v] (and (indexed? v) (all keyword? v)))
 
+(defsetting source-format :text
+  "What a buffer's text is: :text for print, :braille for Unicode
+  braille, or another format defined in formats.janet."
+  :check keyword? :safe true)
+
 (defsetting route-style :park
   "Routing into contracted braille: :park puts the cursor on the first
   print letter of the contraction; :expand shows the word under the

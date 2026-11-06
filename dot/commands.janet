@@ -8,6 +8,7 @@
 (import ./buffer :as b)
 (import ./render :as r)
 (import ./tables)
+(import ./formats :as f)
 (import ./editor :prefix "" :export true)
 
 # ------------------------------------------------------------------
@@ -354,9 +355,27 @@
 
 (defn- isearch-query [buf qcells]
   (def braille (n/utf8-encode (map cells/cell->cp qcells)))
-  (if (= (buf :kind) :braille)
+  (if (= :braille ((f/view-of buf) :search))
     (n/utf8-decode braille)
     (n/utf8-decode (get (n/louis-back-translate (b/table-for buf :isearch) braille) :text))))
+
+(defn- search-space
+  "What isearch searches in `buf`'s view: the canonical text, or text
+  derived from it (print back-translated from braille, say), with maps
+  between its positions and canonical ones."
+  [buf]
+  (def derive ((f/view-of buf) :derive))
+  (if (nil? derive)
+    {:buf buf :to-canon identity :from-canon identity}
+    (let [ds (seq [i :range [0 (b/line-count buf)]] (derive buf i))
+          at (fn [arr c] (if (empty? arr) 0 (in arr (max 0 (min c (dec (length arr)))))))]
+      {:buf @{:lines (map |($ :cps) ds)}
+       :to-canon (fn [[l c]] [l (if (>= c (length (get-in ds [l :cps])))
+                                  (b/line-length buf l)
+                                  (at (get-in ds [l :to-col]) c))])
+       :from-canon (fn [[l c]] [l (if (>= c (b/line-length buf l))
+                                    (length (get-in ds [l :cps]))
+                                    (at (get-in ds [l :from-col]) c))])})))
 
 (defn isearch-start
   "Start an incremental search, :forward or :backward."
@@ -364,6 +383,10 @@
   (commit-composition ed)
   (def buf (current ed))
   (def start (b/point buf))
+  # Positions below are in the search space's coordinates.
+  (def space (search-space buf))
+  (def sbuf (space :buf))
+  (def sstart ((space :from-canon) start))
   (def q @[])
   (var match-at nil)
   (var failing false)
@@ -372,20 +395,20 @@
     # kind :extend  - query changed; the current match may still do
     #      :next    - find the next match in `direction`
     (def query (isearch-query buf q))
-    (def from (or match-at start))
+    (def from (or match-at sstart))
     (def hit
       (cond
         (empty? q) nil
         (= direction :forward)
-        (b/search-forward buf query (if (and (= kind :next) match-at)
-                                      [(first from) (inc (last from))]
-                                      from))
-        (b/search-backward buf query (if (and (= kind :extend) match-at)
-                                       [(first from) (+ (last from) (length query))]
-                                       from))))
+        (b/search-forward sbuf query (if (and (= kind :next) match-at)
+                                       [(first from) (inc (last from))]
+                                       from))
+        (b/search-backward sbuf query (if (and (= kind :extend) match-at)
+                                        [(first from) (+ (last from) (length query))]
+                                        from))))
     (cond
       (empty? q) (do (set failing false) (set match-at nil) (b/goto buf start))
-      hit (do (set match-at hit) (set failing false) (b/goto buf hit))
+      hit (do (set match-at hit) (set failing false) (b/goto buf ((space :to-canon) hit)))
       (set failing true)))
   (defn finish []
     (put ed :modal nil)
@@ -576,7 +599,7 @@
   (def other (b/load-file path))
   (def buf (current ed))
   (def text (b/text other))
-  (if (= (other :kind) (buf :kind))
+  (if (= (b/source-format other) (b/source-format buf))
     (b/insert-string buf text)
     (error "can't mix braille and print files yet; translate first")))
 
@@ -739,7 +762,8 @@
       [(string (buf :mode) " mode")
        (string "minor modes: " (if (empty? (buf :minor-modes)) "none"
                                  (string/join (map string (buf :minor-modes)) ", ")))
-       (string "kind: " (buf :kind))
+       (string "source format: " (b/source-format buf))
+       (string "view: " (f/view-name buf))
        (string "input table: " (b/table-for buf :in))
        (string "output table: " (b/table-for buf :out))
        (string "search table: " (b/table-for buf :isearch))
@@ -813,7 +837,9 @@
                (when (buf :modified) "modified")
                (when (buf :read-only) "read-only")
                (when (buf :mark) "mark set")
-               (string (buf :mode) " mode")])
+               (string (buf :mode) " mode")
+               (when (not= (f/view-name buf) ((f/format-of buf) :default-view))
+                 (string (f/view-name buf) " view"))])
       ", ")))
 
 # ------------------------------------------------------------------
@@ -822,7 +848,7 @@
 (defcommand toggle-dots78
   "Toggle dots 7 and 8 between editing keys and dots (spc+u first: for
   every buffer)." [ed]
-  (def on (change-setting ed :dots78-keys (not (b/dots78-keys? (current ed)))))
+  (def on (change-setting ed :dots78-keys (not (f/dots78-keys? (current ed)))))
   (message ed (if on "dots 7 8 edit" "dots 7 8 type")))
 
 (defcommand toggle-route-style
@@ -846,15 +872,27 @@
   (set-global :status-cells (if on (ed-setting ed :status-fields) []))
   (message ed (if on "status cells on" "status cells off")))
 
+(defcommand toggle-view
+  "Show this buffer the other way: its braille, or its print in computer
+  braille. Print derived from braille can be read and searched but not
+  typed into." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def views (sort (keys ((f/format-of buf) :views))))
+  (def now (f/view-name buf))
+  (def next (in views (% (inc (index-of now views)) (length views))))
+  (put buf :view next)
+  (message ed (string next " view")))
+
 (defcommand translate-buffer
   "Make a braille copy of a print buffer, or a print copy of a braille
   buffer, using this buffer's tables." [ed]
   (commit-composition ed)
   (def buf (current ed))
-  (if (= (buf :kind) :print)
+  (if (not (f/braille-canonical? buf))
     (let [tl (b/table-for buf :out)
           lines (map |(get (n/louis-translate tl (n/utf8-encode $)) :braille) (buf :lines))]
-      (add-buffer ed (b/new-buffer :name (string (buf :name) " braille") :kind :braille
+      (add-buffer ed (b/new-buffer :name (string (buf :name) " braille") :format :braille
                                    :text (string/join lines "\n"))))
     (let [tl (tables/table-list :text :in)
           lines (map |(get (n/louis-back-translate tl (n/utf8-encode $)) :text) (buf :lines))]
@@ -988,6 +1026,7 @@
         "1235" :toggle-route-style             #   r
         "145" :toggle-dots78                   #   d
         "134" :toggle-region-style             #   m (mark)
+        "1236" :toggle-view                    #   v
         "234" :toggle-status-cells             #   s
         "2345" (prefix-keymap "translation"    #   t
                  "12" :translate-buffer        #     b

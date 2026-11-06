@@ -1,9 +1,10 @@
 # Buffers.
 #
-# A buffer holds lines; each line is an array of Unicode code points.
-#   :kind :print    print text, shown through liblouis tables
-#   :kind :braille  Unicode braille (U+2800-U+28FF), shown as-is
-# Positions are [line col], col counted in code points.
+# A buffer holds its canonical text as lines; each line is an array of
+# Unicode code points. What the text is - print, or Unicode braille
+# (U+2800-U+28FF) - is the source-format setting; how it is shown is the
+# buffer's view (see formats.janet). Positions are [line col], col
+# counted in code points of the canonical text.
 
 (import ./native :as n)
 (import ./cells)
@@ -11,16 +12,17 @@
 (import ./settings :as s)
 
 (defn new-buffer
-  "Make a buffer. :kind is :print or :braille; :mode is :text, :janet
-  or :list."
-  [&named name kind mode text file read-only]
-  (default kind :print)
+  "Make a buffer. :format, if given, sets its source format (:text,
+  :braille); :mode is :text, :janet or :list."
+  [&named name format mode text file read-only]
   (default mode :text)
   (default text "")
   (def lines (map |(n/utf8-decode $) (string/split "\n" text)))
   @{:name (or name "untitled")
-    :kind kind
     :mode mode
+    # How it is shown: a view of its source format, or nil for the
+    # format's default.
+    :view nil
     :file file
     :lines (array ;lines)
     :line 0
@@ -29,7 +31,7 @@
     :modified false
     :read-only (truthy? read-only)
     # This buffer's own setting values (see settings.janet).
-    :locals @{}
+    :locals (if format @{:source-format format} @{})
     # Minor modes, in lookup order. Each is a keyword in minor-mode-keymaps.
     :minor-modes @[]
     # Undo: a list of change groups, newest last. See record-change.
@@ -71,11 +73,7 @@
   (or (s/setting buf ({:in :input-table :out :output-table :isearch :isearch-table} dir))
       (tables/table-list (buf :mode) dir)))
 
-(defn dots78-keys?
-  "True if dots 7 and 8 alone are backspace and return in `buf`."
-  [buf]
-  (def v (s/setting buf :dots78-keys))
-  (if (= v :auto) (not= (buf :kind) :braille) v))
+(defn source-format [buf] (s/setting buf :source-format))
 
 # ------------------------------------------------------------------
 # Positions
@@ -375,16 +373,15 @@
   (def name (last (string/split "/" path)))
   (cond
     (braille-text? raw)
-    (new-buffer :name name :kind :braille :file path
-                :text (string/replace-all "\r" "" raw))
+    [:braille (new-buffer :name name :file path :text (string/replace-all "\r" "" raw))]
     (brf-file? path)
     (let [s (string/replace-all "\r" "" raw)
           lines (map (fn [ln] (n/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
                      (string/split "\n" s))]
-      (new-buffer :name name :kind :braille :file path :text (string/join lines "\n")))
+      [:braille (new-buffer :name name :file path :text (string/join lines "\n"))])
     (string/has-suffix? ".janet" path)
-    (new-buffer :name name :mode :janet :file path :text raw)
-    (new-buffer :name name :file path :text raw)))
+    [:text (new-buffer :name name :mode :janet :file path :text raw)]
+    [:text (new-buffer :name name :file path :text raw)]))
 
 (defn load-file
   "Read a file into a new buffer. .brf files and files of Unicode
@@ -392,9 +389,13 @@
   anything else is print text. Folder and file settings are read too;
   any problems with them are in the buffer's :settings-problems."
   [path]
-  (def buf (load-file-contents path))
+  (def [detected buf] (load-file-contents path))
   (put buf :settings-problems
        (s/load-file-settings buf path (if (os/stat path) (slurp path) "")))
+  # What the file looks like decides the format, unless its file or
+  # folder settings say otherwise.
+  (unless (index-of (s/setting-source buf :source-format) ["file" "folder"])
+    (s/set-local buf :source-format detected))
   buf)
 
 (defn save-file
@@ -404,7 +405,7 @@
   (def p (or path (buf :file)))
   (assert p "buffer has no file")
   (def out
-    (if (and (= (buf :kind) :braille) (brf-file? p))
+    (if (and (= (source-format buf) :braille) (brf-file? p))
       (string/join
         (map (fn [line] (string/from-bytes ;(map |(cells/cell->brf (or (cells/cp->cell $) 0)) line)))
              (buf :lines))

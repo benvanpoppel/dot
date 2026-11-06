@@ -11,10 +11,10 @@ inside itself.
   the display, write dots, read raw keys) and liblouis (translate and
   back-translate with both position maps, add rules, reload tables,
   collect liblouis's messages).
-- Print buffers (UEB grade 2 by default) and braille buffers (files of
-  Unicode braille are recognised and saved as such; `.brf` files load and
-  save as braille ASCII), plus read-only list buffers for menus and
-  managers.
+- Buffers with a canonical side in a source format (print text, or
+  Unicode braille; `.brf` files load and save as braille ASCII) and views
+  derived from it: the braille, or the print in computer braille.
+  Read-only list buffers serve menus and managers.
 - Word-boundary line breaking, a blinking dots 7-8 cursor and a steady
   dots 7-8 region, and routing into contractions (park or expand).
 - Contracted input through a composition stage.
@@ -139,6 +139,7 @@ or without space.
 | spc+b r / d | Toggle routing style / dots 7-8 behaviour |
 | spc+b m | Region display: the whole region in dots 7-8, or only the mark |
 | spc+b s | Status cells on or off |
+| spc+b v | View: the braille, or the print in computer braille |
 | spc+b t b | Translate the buffer: print to a braille copy, or braille to print |
 | spc+b t m / i / o / s | Set the message table / this buffer's input, output, search table |
 | spc+b t a | Add a translation rule (asks: output or input table) |
@@ -169,6 +170,34 @@ find the next match forward or backward, return accepts (mark left at the
 start), spc+z goes back to the start, and spc+q shows the search string.
 The left cell shows s or r while searching, and all six dots when the
 search fails.
+
+## Source formats and views
+
+Every buffer keeps one canonical text, the one you visit, edit and save,
+in a source format (the `source-format` setting):
+
+- `:text`: print text. Shown in braille through the output table.
+- `:braille`: Unicode braille. Shown as it is.
+
+The format is chosen from what the file looks like (braille characters,
+or `.brf`), unless folder or file settings choose it.
+
+A buffer can be shown in more than one view; spc+b v switches.
+
+| Format | braille view | print view |
+| --- | --- | --- |
+| `:text` | the text translated (UEB grade 2 by default); typing is contracted | the exact text in computer braille; typing is a character per cell |
+| `:braille` | the braille itself; typing inserts cells | print back-translated from the braille, in computer braille; read and search only |
+
+The cursor is always kept in the canonical text, so it stays put when you
+switch views, and routing keys work in either. Incremental search
+searches what the view shows: in a braille buffer's print view, you
+search the print and land on the braille it came from.
+
+New formats are defined in Janet with `define-format`: a canonical side,
+and views that each render a line to cells with maps back to canonical
+columns (see `dot/formats.janet`). Markup formats (HTML, Pandoc JSON)
+will add a layout step, so one source block can become several lines.
 
 ## Settings
 
@@ -357,6 +386,7 @@ Other conventions:
 | `dot/render.janet` | Translation cache, line breaking, cursor, routing |
 | `dot/tables.janet` | Per-mode tables and user translation rules |
 | `dot/settings.janet` | Settings and their global, mode, folder, file and buffer values |
+| `dot/formats.janet` | Source formats and their views |
 | `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
 | `dot/commands.janet` | Commands and default bindings |
 | `dot.janet` | Command-line entry point |

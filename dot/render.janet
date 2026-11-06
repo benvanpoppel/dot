@@ -1,6 +1,6 @@
 # Rendering a buffer line onto the display.
 #
-# The braille for the cursor's line is computed (and cached), broken
+# The cells for the cursor's line (from the buffer's view) are broken
 # into display-width segments at word boundaries, and the segment that
 # holds the cursor is shown. Dots 7-8 mark the cursor (blinking) and the
 # region (steady).
@@ -8,44 +8,16 @@
 (import ./native :as n)
 (import ./cells)
 (import ./buffer :as b)
-(import ./tables)
 (import ./settings :as s)
-
-# ------------------------------------------------------------------
-# Translation with a small cache
-
-(def- cache @{})
-(def cache-limit 2000)
-
-(defn- translate-print [tlist text cursor modes]
-  # The generation changes whenever liblouis reloads tables.
-  (def key [(tables/state :generation) tlist text cursor modes])
-  (or (get cache key)
-      (do
-        (when (> (length cache) cache-limit) (table/clear cache))
-        (def r (n/louis-translate tlist text cursor modes))
-        (def v {:cells (seq [d :in (r :dots)] d)
-                :input-pos (r :input-pos)
-                :output-pos (r :output-pos)})
-        (put cache key v)
-        v)))
+(import ./formats :as f)
 
 (defn line-braille
-  "Braille for line `i` of `buf`. Returns
-  {:cells @[patterns] :input-pos @[cell -> col] :output-pos @[col -> cell]}.
-  `cursor-col` matters only when the buffer expands the word under the
-  cursor to computer braille."
+  "The cells for line `i` of `buf` in its current view (see
+  formats.janet): {:cells @[patterns] :input-pos @[cell -> col]
+  :output-pos @[col -> cell]}. `cursor-col` matters only when the view
+  expands the word under the cursor."
   [buf i &opt cursor-col]
-  (def line (b/line-at buf i))
-  (if (= (buf :kind) :braille)
-    (let [idx (range (length line))]
-      {:cells (map |(or (cells/cp->cell $) 0) line)
-       :input-pos idx
-       :output-pos idx})
-    (let [expand (and cursor-col (= (s/setting buf :route-style) :expand))]
-      (translate-print (b/table-for buf :out) (n/utf8-encode line)
-                       (when expand cursor-col)
-                       (when expand [:compbrl-at-cursor])))))
+  (f/line-cells buf i cursor-col))
 
 (defn col->cell
   "Cell index for a column (the end of the line maps past the last cell)."

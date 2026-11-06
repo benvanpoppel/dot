@@ -7,6 +7,7 @@
 (import ../dot/render :as r)
 (import ../dot/commands :as e)
 (import ../dot/tables)
+(import ../dot/formats :as f)
 (import ../dot/native :as n)
 
 (var failures 0)
@@ -19,7 +20,7 @@
 
 (defn editor-with [text &named kind mode width]
   (def ed (e/new-editor (display/test-display :width (or width 40))))
-  (e/add-buffer ed (b/new-buffer :text text :kind (or kind :print) :mode (or mode :text)))
+  (e/add-buffer ed (b/new-buffer :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
   (e/redraw ed)
   ed)
 
@@ -450,7 +451,7 @@
 
 (let [ed (editor-with "the knowledge")]
   (send ed (chord "12") (typed "2345") (typed "12"))
-  (check "spc+b t b makes a braille copy" (and (= :braille ((e/current ed) :kind))
+  (check "spc+b t b makes a braille copy" (and (= :braille (b/source-format (e/current ed)))
                                                (= "⠮⠀⠅" (text-of ed))))
   (send ed (chord "12") (typed "2345") (typed "12"))
   (check "and back again" (= "the knowledge" (text-of ed))))
@@ -554,7 +555,7 @@
 (let [path (string (os/getenv "TMPDIR" "/tmp") "/dot-braille.txt")]
   (spit path "⠓⠑⠇⠇⠕\n⣿⠁")
   (def buf (b/load-file path))
-  (check "Unicode braille files open as braille buffers" (= :braille (buf :kind)))
+  (check "Unicode braille files open as braille buffers" (= :braille (b/source-format buf)))
   (b/insert-string buf "⠁")
   (b/save-file buf)
   (check "and save as Unicode braille" (= "⠁⠓⠑⠇⠇⠕\n⣿⠁" (string (slurp path))))
@@ -631,7 +632,7 @@
 
 (let [buf (b/load-file (string setdir "/sub/song.brl"))]
   (check "a braille file takes settings from a sidecar"
-         (and (= :braille (buf :kind)) (= :left (e/setting buf :status-side))))
+         (and (= :braille (b/source-format buf)) (= :left (e/setting buf :status-side))))
   (check "code in settings files is never run, only refused as a bad value"
          (and (= :expand (e/setting buf :route-style))
               (string/find "route-style" (string/join (buf :settings-problems) " ")))))
@@ -670,12 +671,66 @@
   (check "list-settings lists them with where each comes from"
          (string/find "route-style :expand, buffer" (text-of ed))))
 
+(print "-- source formats and views")
+
+(let [ed (editor-with "⠮⠀⠅⠀⠷⠀⠺⠕⠗⠇⠙" :kind :braille)]
+  (check "a braille buffer shows its braille" (string/has-prefix? "⠮⠀⠅⠀⠷" (line-shown ed)))
+  (send ed (chord "12") (typed "1236"))
+  (put ed :message nil) (e/redraw ed)
+  (check "spc+b v shows its print, back-translated, in computer braille"
+         (string/has-prefix? "⠞⠓⠑⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑⠀⠕⠋⠀⠺⠕⠗⠇⠙" (line-shown ed)))
+  (send ed (route 8))
+  (check "routing in the print view lands on the braille cell it came from"
+         (= 2 ((e/current ed) :col)))
+  (check "and the cursor shows on the print word"
+         (= cells/dots-7-8 (band 0xC0 (in ((ed :frame) :dots) 4))))
+  (send ed (typed "1"))
+  (check "derived print can't be typed into"
+         (and (= "⠮⠀⠅⠀⠷⠀⠺⠕⠗⠇⠙" (text-of ed)) (string/find "spc+b v" (get-in ed [:message :text]))))
+  (send ed (chord "123") (chord "234") ;(type-braille "⠺⠕⠗"))
+  (check "isearch in the print view searches the print"
+         (deep= [0 6] (b/point (e/current ed))))
+  (send ed (typed "8") (chord "12") (typed "1236"))
+  (put ed :message nil) (e/redraw ed)
+  (check "and spc+b v goes back to braille" (string/has-prefix? "⠮⠀⠅⠀⠷" (line-shown ed))))
+
+(let [ed (editor-with "Hi")]
+  (send ed (chord "12") (typed "1236"))
+  (put ed :message nil) (e/redraw ed)
+  (send ed (chord "456"))
+  (check "a print buffer's print view shows the exact text in computer braille"
+         (string/has-prefix? "⡓⠊" (braille-of (frame-dots ed))))
+  (send ed ;(type-braille "⠠⠀⠲⠆⠮"))
+  (check "and takes typing in computer braille, a character per cell" (= "Hi, 42!" (text-of ed)))
+  (send ed (typed "7"))
+  (check "with dot 7 still backspace" (= "Hi, 42" (text-of ed))))
+
+(let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-formats")]
+  (os/mkdir dir)
+  (spit (string dir "/.dot") "{:source-format :braille}")
+  (spit (string dir "/plain.txt") "hello")
+  (def buf (b/load-file (string dir "/plain.txt")))
+  (check "folder settings can choose the source format" (= :braille (b/source-format buf)))
+  (os/rm (string dir "/plain.txt")) (os/rm (string dir "/.dot")) (os/rmdir dir))
+
+(let [ed (editor-with "abc")]
+  (f/define-format :shout
+    {:canonical :print :default-view :braille
+     :views @{:braille {:line (fn [buf i col]
+                                (f/translate "en-ueb-g1.ctb"
+                                             (string/ascii-upper (n/utf8-encode (b/line-at buf i)))))
+                        :input :code :search :print}}})
+  (e/set-local (e/current ed) :source-format :shout)
+  (e/redraw ed)
+  (check "new source formats can be defined" (string/has-prefix? "⠠⠠⠁⠃⠉" (line-shown ed)))
+  (put f/formats :shout nil))
+
 (print "-- files")
 
 (def tmp (string (os/getenv "TMPDIR" "/tmp") "/dot-test.brf"))
 (spit tmp "HELLO ,WORLD\nABC")
 (let [buf (b/load-file tmp)]
-  (check "BRF loads as a braille buffer" (= :braille (buf :kind)))
+  (check "BRF loads as a braille buffer" (= :braille (b/source-format buf)))
   (check "BRF text becomes Unicode braille" (= "⠓⠑⠇⠇⠕⠀⠠⠺⠕⠗⠇⠙\n⠁⠃⠉" (b/text buf)))
   (b/save-file buf)
   (check "and saves back as BRF" (= "HELLO ,WORLD\nABC" (string (slurp tmp)))))

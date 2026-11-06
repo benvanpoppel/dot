@@ -12,6 +12,7 @@
 (import ./cells)
 (import ./buffer :as b)
 (import ./render :as r)
+(import ./formats :as f)
 (import ./settings :prefix "" :export true)
 
 (var editor "The running editor, for hacking." nil)
@@ -190,7 +191,7 @@
     # Typed cells reach the keymaps only as dots 7 and 8 alone, and only
     # when the buffer uses them as editing keys.
     (and (= (ev :kind) :dots)
-         (not (and (b/dots78-keys? buf)
+         (not (and (f/dots78-keys? buf)
                    (index-of (ev :dots) [(cells/dots "7") (cells/dots "8")]))))
     nil
     (or (some |(when-let [km (get minor-mode-keymaps $)] (lookup-in km ev))
@@ -397,11 +398,18 @@
 (defn self-insert [ed m]
   (def buf (current ed))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
-  (if (= (buf :kind) :braille)
-    (b/insert buf [(cells/cell->cp m)])
-    (if (= m 0)
-      (do (commit-composition ed) (b/insert-string buf " "))
-      (array/push (buf :composition) m))))
+  # The view decides what typing means (see formats.janet).
+  (case ((f/view-of buf) :input)
+    :compose (if (= m 0)
+               (do (commit-composition ed) (b/insert-string buf " "))
+               (array/push (buf :composition) m))
+    :code (b/insert-string buf
+                           (if (= m 0) " "
+                             (get (n/louis-back-translate (setting buf :code-table)
+                                                          (n/utf8-encode [(cells/cell->cp m)]))
+                                  :text)))
+    :cells (b/insert buf [(cells/cell->cp m)])
+    (error (string "this view can't be typed into; spc+b v changes view"))))
 
 # ------------------------------------------------------------------
 # Running commands with arguments
