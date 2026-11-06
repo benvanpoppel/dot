@@ -1,0 +1,586 @@
+# The Dot editor core: state, commands, keymaps, prompts and the event
+# loop. The commands themselves are in commands.janet.
+#
+# Commands run in fibers. A prompt (read-key, read-string, y-or-n? ...)
+# suspends the command until the reader answers, so commands can ask
+# questions in the middle of their work:
+#
+#   (defcommand tidy "..." [ed]
+#     (when (y-or-n? ed "remove blank lines?") ...))
+
+(import ./native :as n)
+(import ./cells)
+(import ./buffer :as b)
+(import ./render :as r)
+
+(var editor "The running editor, for hacking." nil)
+
+# ------------------------------------------------------------------
+# State
+
+(defn new-editor [display]
+  (def ed @{:display display
+            :buffers @[]
+            :buffer nil
+            :copy-ring @[]
+            :ring-index 0
+            :blink-on true
+            :message nil
+            :message-log @[]
+            # Seconds a message stays up, or nil to keep it until a key.
+            :message-timeout 3
+            :modal nil
+            :waiting nil
+            :prefix nil
+            :arg nil
+            :last-command nil
+            :frame nil
+            # Status cells: fields shown at one end of the line, e.g.
+            # @[:modified :region :time]; empty for none.
+            :status-cells @[]
+            :status-side :right
+            # In :mark region style: nil keeps the mark steady; a number
+            # blinks it every that many half-second ticks.
+            :mark-blink nil
+            :ticks 0
+            :message-table "en-ueb-g2.ctb"
+            # For names and numbers typed at prompts.
+            :prompt-table "en-ueb-g1.ctb"
+            # For file names, table names, rules and code.
+            :code-table "en-us-comp8-ext.utb"})
+  (set editor ed)
+  ed)
+
+(defn current [ed] (ed :buffer))
+
+(defn add-buffer [ed buf]
+  (array/push (ed :buffers) buf)
+  (put ed :buffer buf)
+  buf)
+
+(defn remove-buffer
+  "Close a buffer. If it was showing, show the one before it."
+  [ed buf]
+  (def i (index-of buf (ed :buffers)))
+  (when i (array/remove (ed :buffers) i))
+  (when (empty? (ed :buffers)) (add-buffer ed (b/new-buffer :name "notes")))
+  (when (= buf (current ed))
+    (put ed :buffer (in (ed :buffers) (max 0 (min (dec (or i 1)) (dec (length (ed :buffers)))))))))
+
+(def message-log-limit 500)
+
+(defn message
+  "Flash `text` on the line, and keep it in the message log."
+  [ed text &opt tables]
+  (def text (string text))
+  (array/push (ed :message-log) text)
+  (when (> (length (ed :message-log)) message-log-limit)
+    (array/remove (ed :message-log) 0))
+  (put ed :message {:text text
+                    :tables (or tables (ed :message-table))
+                    :time (os/clock)}))
+
+# ------------------------------------------------------------------
+# Commands
+
+(def commands "Command name -> {:doc :fn :repeat}" @{})
+
+(defn squash-spaces
+  "Collapse runs of spaces and newlines (as in wrapped docstrings)."
+  [s]
+  (string/join (filter |(not (empty? $)) (string/split " " (string/replace-all "\n" " " s))) " "))
+
+(defn register-command
+  "Add or replace a command."
+  [name entry]
+  (put commands name entry))
+
+(defmacro defcommand
+  "Define a command:
+
+    (defcommand name \"doc\" [ed] body...)
+    (defcommand name \"doc\" [ed (line :number \"line\") (path :file \"file\")] body...)
+
+  Arguments after `ed` are (name kind prompt). Run from a key or by
+  name, each is read with its kind's reader in arg-readers (prompting
+  where needed); called from code with call-command, given values are
+  used instead. A plain symbol is an argument that is nil unless given.
+  Put :repeat before the argument list to have a numeric argument run
+  the command that many times."
+  [name docstring & more]
+  (def rep (= (first more) :repeat))
+  (def [params & body] (if rep (slice more 1) more))
+  (def [ed-sym & specs] params)
+  (def names (map |(if (tuple? $) (first $) $) specs))
+  (def arg-specs (map |(if (tuple? $) [(get $ 1) (get $ 2)] [nil nil]) specs))
+  (def args (gensym))
+  # register-command and squash-spaces are embedded as values, so the
+  # macro works from any module or evaluated buffer.
+  ~(do (,register-command ,(keyword name)
+            {:doc (,squash-spaces ,docstring)
+             :repeat ,rep
+             :args ,(tuple/brackets ;(map |(tuple/brackets ;$) arg-specs))
+             :arg-names ,(tuple/brackets ;(map string names))
+             :fn (fn [,ed-sym & ,args]
+                   ,;(if (empty? names) [] [~(def ,(tuple/brackets ;names) ,args)])
+                   ,;body)})
+       ,(keyword name)))
+
+# ------------------------------------------------------------------
+# Keymaps
+#
+# Keys are tuples: [:chord m] (space + dots), [:dots m] (typed cell),
+# [:key name] or [:key name m] (a display key, alone or with dots),
+# [:key-space name], [:route], [:route-space].
+# Values are command names, functions of `ed`, or prefix keymaps
+# (tables with a :name). Inside a prefix, a typed letter and the same
+# letter chorded with space mean the same.
+#
+# Lookup order: prefix keymap, then the buffer's minor modes in order,
+# then its major mode keymap, which inherits from global-keymap.
+
+(defn chord "Key for space + dots: (chord \"14\")." [s] [:chord (cells/dots s)])
+(defn letter "Key for a typed cell: (letter \"14\")." [s] [:dots (cells/dots s)])
+
+(defn prefix-keymap
+  "A prefix keymap called `name`. Pairs are dot strings (typed letters)
+  and bindings, which may be further prefix keymaps:
+  (prefix-keymap \"file\" \"135\" :open-file \"134\" (prefix-keymap ...))"
+  [name & pairs]
+  (def km @{:name name})
+  (each [k v] (partition 2 pairs) (put km (letter k) v))
+  km)
+
+(def global-keymap "Bindings for every buffer; filled in by commands.janet." @{})
+
+(def mode-keymaps
+  "Major mode keymaps by mode. Each inherits from global-keymap."
+  @{:text (table/setproto @{} global-keymap)
+    :janet (table/setproto @{} global-keymap)
+    :list (table/setproto @{} global-keymap)})
+
+(def minor-mode-keymaps
+  "Minor mode keymaps by name. A buffer lists its minor modes in
+  :minor-modes; their keymaps are searched before the major mode's."
+  @{})
+
+(defn bind
+  "Bind `key` to `binding` in `keymap` (default: the global keymap)."
+  [key binding &opt keymap]
+  (put (or keymap global-keymap) key binding)
+  binding)
+
+(defn major-keymap [buf]
+  (or (get mode-keymaps (buf :mode)) global-keymap))
+
+(defn event-key [ev]
+  (case (ev :kind)
+    :chord [:chord (ev :dots)]
+    :dots [:dots (ev :dots)]
+    :route (if (ev :space) [:route-space] [:route])
+    :key (cond (ev :space) [:key-space (ev :name)]
+               (not= 0 (get ev :dots 0)) [:key (ev :name) (ev :dots)]
+               [:key (ev :name)])
+    nil))
+
+(defn lookup-in [km ev]
+  (def key (event-key ev))
+  (or (get km key)
+      # In a prefix, a chorded letter means the same as a typed one.
+      (when (and (km :name) (= (ev :kind) :chord)) (get km [:dots (ev :dots)]))))
+
+(defn key-binding
+  "What `ev` is bound to in the current state, or nil."
+  [ed ev]
+  (def buf (current ed))
+  (cond
+    (ed :prefix) (lookup-in (ed :prefix) ev)
+    # Typed cells reach the keymaps only as dots 7 and 8 alone, and only
+    # when the buffer uses them as editing keys.
+    (and (= (ev :kind) :dots)
+         (not (and (buf :dots78-keys)
+                   (index-of (ev :dots) [(cells/dots "7") (cells/dots "8")]))))
+    nil
+    (or (some |(when-let [km (get minor-mode-keymaps $)] (lookup-in km ev))
+              (buf :minor-modes))
+        (lookup-in (major-keymap buf) ev))))
+
+# ------------------------------------------------------------------
+# Prompts
+#
+# These can only be called from a command (they suspend its fiber).
+
+(defn read-key
+  "Wait for the next key event, showing `render` (a function of
+  [ed width blink] returning dots) meanwhile."
+  [ed render]
+  (yield {:render render}))
+
+(def cancel-key (cells/dots "1356"))
+
+(defn cancelled
+  "Abandon the current command quietly."
+  []
+  (error :cancelled))
+
+(defn- show-input [lbl cells width blink]
+  (def head (n/louis-translate "en-ueb-g2.ctb" lbl))
+  (def shown (array/concat (seq [d :in (head :dots)] d) @[0] cells))
+  (def start (max 0 (- (inc (length shown)) width)))
+  (def dots (buffer/new-filled width 0))
+  (for k start (length shown) (put dots (- k start) (in shown k)))
+  (def cur (- (length shown) start))
+  (when (and blink (< cur width)) (put dots cur (bor (in dots cur) cells/dots-7-8)))
+  dots)
+
+# ------------------------------------------------------------------
+# Completion
+#
+# A completer is a function from the text typed so far to candidate
+# strings (it may return more than match; non-matches are dropped).
+# spc+45 completes: first to the longest common prefix, then, pressed
+# again, it cycles through the candidates.
+
+(def complete-key (cells/dots "45"))
+
+(defn common-prefix [strs]
+  (if (empty? strs) ""
+    (do
+      (var p (first strs))
+      (each s strs
+        (var i 0)
+        (while (and (< i (length p)) (< i (length s)) (= (in p i) (in s i))) (++ i))
+        (set p (string/slice p 0 i)))
+      p)))
+
+(defn completions
+  "Sorted candidates from `completer` that extend `text`."
+  [completer text]
+  (sort (distinct (filter |(string/has-prefix? text $) (completer text)))))
+
+(defn make-completion
+  "Completion state for a prompt or a buffer: call the result with the
+  current text; it returns the new text, or nil if nothing completes.
+  Call (reset) on it via :reset when the reader types anything else."
+  [completer]
+  (var cycle nil)
+  (var index 0)
+  @{:reset (fn [] (set cycle nil))
+    :next (fn [text]
+            (if cycle
+              (do (set index (% (inc index) (length cycle))) (in cycle index))
+              (let [cands (completions completer text)
+                    p (common-prefix cands)]
+                (cond
+                  (empty? cands) nil
+                  (> (length p) (length text)) p
+                  (= 1 (length cands)) (first cands)
+                  (do (set cycle cands)
+                      # Start on the first candidate that differs from the text.
+                      (set index (if (= (first cands) text) 1 0))
+                      (in cycle index))))))})
+
+(var- nested-runner
+  "Runs a key pressed at a prompt that the prompt doesn't use (set once
+  run-command exists)."
+  nil)
+
+(defn read-cells
+  "Read cells typed after a print label until return. Dot 7 deletes,
+  spc+z cancels, and with a `completer`, spc+45 completes (`tables`
+  translates between the cells and the completer's text). Returns the
+  cells."
+  [ed lbl &opt tables completer]
+  (def cells @[])
+  (def comp (when completer (make-completion completer)))
+  (defn complete []
+    (def text (get (n/louis-back-translate tables (n/utf8-encode (map cells/cell->cp cells))) :text))
+    (if-let [new ((comp :next) text)]
+      (do (array/clear cells)
+          (each d (get (n/louis-translate tables new) :dots) (array/push cells d)))
+      (message ed "no completions")))
+  (var done false)
+  (while (not done)
+    (def ev (read-key ed (fn [ed width blink] (show-input lbl cells width blink))))
+    (def m (ev :dots))
+    (def completing (and comp (= (ev :kind) :chord) (= m complete-key)))
+    (when (and comp (not completing)) ((comp :reset)))
+    (case (ev :kind)
+      :dots (cond
+              (= m (cells/dots "7")) (array/pop cells)
+              (= m (cells/dots "8")) (set done true)
+              (array/push cells m))
+      :chord (cond
+               (= m cancel-key) (cancelled)
+               (= m (cells/dots "7")) (array/pop cells)
+               (= m (cells/dots "8")) (set done true)
+               completing (complete)
+               # Any other command runs on top of the prompt, which
+               # then carries on (a recursive prompt, if it asks too).
+               (nested-runner ed ev))
+      (nested-runner ed ev)))
+  cells)
+
+(defn read-string
+  "Read braille at a prompt and back-translate it with `tables`
+  (default: the prompt table). With a `completer`, spc+45 completes."
+  [ed lbl &opt tables completer]
+  (def t (or tables (ed :prompt-table)))
+  (def cells (read-cells ed lbl t completer))
+  (get (n/louis-back-translate t (n/utf8-encode (map cells/cell->cp cells))) :text))
+
+(defn y-or-n?
+  "Ask a question answered with a single y or n (typed or with space)."
+  [ed question]
+  (def y (cells/dots "13456"))
+  (def no (cells/dots "1345"))
+  (var answer nil)
+  (while (nil? answer)
+    (def ev (read-key ed (fn [ed width blink]
+                           (show-input (string question " (y or n)") @[] width blink))))
+    (def m (ev :dots))
+    (cond
+      (= m y) (set answer :yes)
+      (= m no) (set answer :no)
+      (and (= (ev :kind) :chord) (= m cancel-key)) (cancelled)))
+  (= answer :yes))
+
+(defn yes-or-no?
+  "Ask a question answered with the whole word yes or no, then return."
+  [ed question]
+  (var answer nil)
+  (while (nil? answer)
+    (def text (string/ascii-lower (string/trim (read-string ed (string question " (yes or no)")))))
+    (case text
+      "yes" (set answer :yes)
+      "no" (set answer :no)
+      (message ed "please type yes or no")))
+  (= answer :yes))
+
+(defn read-number
+  "A number: the numeric argument if one was given, else typed at a
+  prompt (UEB with the number sign, or computer braille)."
+  [ed lbl]
+  (or (when-let [a (ed :arg)] (put ed :arg nil) a)
+      (let [cells (read-cells ed lbl)
+            braille (n/utf8-encode (map cells/cell->cp cells))
+            try-table |(scan-number (string/trim (get (n/louis-back-translate $ braille) :text)))]
+        (or (try-table (ed :prompt-table))
+            (try-table (ed :code-table))
+            (error "not a number")))))
+
+# ------------------------------------------------------------------
+# Running commands in fibers
+
+(defn- drive
+  "Resume a command fiber with `input` and deal with what comes back."
+  [ed f input]
+  (def v (resume f input))
+  (case (fiber/status f)
+    :pending (put ed :waiting {:fiber f :render (v :render)})
+    :error (do (put ed :waiting nil)
+               (unless (= v :cancelled) (message ed (string v))))
+    (put ed :waiting nil)))
+
+(defn start-command
+  "Run `thunk` as a command that may prompt."
+  [ed thunk]
+  (drive ed (fiber/new thunk :ye) nil))
+
+# ------------------------------------------------------------------
+# Composition (contracted input)
+
+(defn commit-composition
+  "Back-translate pending cells with the buffer's input table and insert
+  the result at the cursor."
+  [ed]
+  (def buf (current ed))
+  (def comp (buf :composition))
+  (unless (empty? comp)
+    (def braille (n/utf8-encode (map cells/cell->cp comp)))
+    (def res (n/louis-back-translate (b/table-for buf :in) braille))
+    (array/clear comp)
+    (b/insert-string buf (res :text))))
+
+(defn self-insert [ed m]
+  (def buf (current ed))
+  (when (buf :read-only) (error (string (buf :name) " is read-only")))
+  (if (= (buf :kind) :braille)
+    (b/insert buf [(cells/cell->cp m)])
+    (if (= m 0)
+      (do (commit-composition ed) (b/insert-string buf " "))
+      (array/push (buf :composition) m))))
+
+# ------------------------------------------------------------------
+# Running commands with arguments
+
+(def arg-readers
+  "How to read each kind of command argument: kind -> (fn [ed prompt]).
+  Add your own kinds here."
+  @{:string (fn [ed p] (read-string ed p))
+    :code (fn [ed p] (read-string ed p (ed :code-table)))
+    :number (fn [ed p] (read-number ed p))
+    :y-or-n (fn [ed p] (y-or-n? ed p))
+    :yes-or-no (fn [ed p] (yes-or-no? ed p))
+    :arg (fn [ed _] (ed :arg))
+    :point (fn [ed _] (b/point (current ed)))
+    :region (fn [ed _]
+              (def buf (current ed))
+              (unless (buf :mark) (error "no mark set"))
+              (b/ordered (buf :mark) (b/point buf)))})
+
+(defn read-arg [ed kind lbl]
+  (when kind
+    (def reader (get arg-readers kind))
+    (unless reader (error (string "no reader for " kind " arguments")))
+    (reader ed (or lbl (string kind)))))
+
+(defn call-command
+  "Run command `name` with the given arguments; any not given are read
+  as when the command is run from a key."
+  [ed name & given]
+  (def c (get commands name))
+  (unless c (error (string "no command " name)))
+  (put ed :this-command name)
+  (def specs (c :args))
+  (when (> (length specs) (length given)) (commit-composition ed))
+  (def args (seq [i :range [0 (length specs)]]
+              (if (< i (length given))
+                (in given i)
+                (read-arg ed ;(in specs i)))))
+  (def times (if (c :repeat) (or (ed :arg) 1) 1))
+  (repeat times ((c :fn) ed ;args))
+  # universal-argument sets :keep-arg so its count reaches the next command.
+  (if (ed :keep-arg) (put ed :keep-arg nil) (put ed :arg nil))
+  # A command run by name (execute-command) counts as itself.
+  (put ed :last-command (ed :this-command)))
+
+(defn run-command
+  "Run a command by name, reading its arguments. Inside a command, this
+  runs another one."
+  [ed name]
+  (call-command ed name))
+
+(set nested-runner
+  (fn [ed ev]
+    (var v (key-binding ed ev))
+    (while (table? v)
+      (def km v)
+      (set v (lookup-in km (read-key ed (fn [ed width blink]
+                                          (r/render-text (string (km :name) " -") width))))))
+    (try
+      (cond (keyword? v) (run-command ed v)
+            (function? v) (v ed))
+      ([err] (unless (= err :cancelled) (message ed (string err)))))))
+
+# ------------------------------------------------------------------
+# Events
+
+(defn- undo-boundary [ed ev binding]
+  # One undo group per command; typing groups by word.
+  (def typing (and (nil? binding) (= (ev :kind) :dots)))
+  (unless (and typing
+               (= (ed :last-command) :self-insert)
+               (not= (ev :dots) 0))
+    (b/undo-boundary (current ed))))
+
+(defn handle-event [ed ev]
+  (case (ev :kind)
+    :tick (do
+            (put ed :ticks (inc (ed :ticks)))
+            (put ed :blink-on (not (ed :blink-on)))
+            (when-let [m (ed :message)
+                       t (ed :message-timeout)]
+              (when (> (- (os/clock) (m :time)) t)
+                (put ed :message nil))))
+    (do
+      (put ed :message nil)
+      (put ed :blink-on true)
+      (put ed :event ev)
+      (try
+        (cond
+          (ed :modal) ((get-in ed [:modal :handle]) ed ev)
+          (ed :waiting) (drive ed (get-in ed [:waiting :fiber]) ev)
+          (let [binding (key-binding ed ev)]
+            (put ed :prefix nil)
+            (undo-boundary ed ev binding)
+            (cond
+              (table? binding) (put ed :prefix binding)
+              (function? binding) (start-command ed |(binding ed))
+              (keyword? binding) (start-command ed |(run-command ed binding))
+              (= (ev :kind) :dots) (do (self-insert ed (ev :dots))
+                                       (put ed :arg nil)
+                                       (put ed :last-command :self-insert))
+              nil)))
+        ([err] (message ed (string err))))
+      # A key that ended a modal state or a numeric argument runs again
+      # on its own.
+      (when-let [again (ed :replay)]
+        (put ed :replay nil)
+        (handle-event ed again)))))
+
+# ------------------------------------------------------------------
+# Status cells
+
+(def status-fields
+  "Status cell fields: name -> function of ed returning dot patterns.
+  Each field keeps its width, blank when it has nothing to say."
+  @{:modified (fn [ed] @[(if ((current ed) :modified) (cells/dots "134") 0)])       # m
+    :region (fn [ed] @[(if ((current ed) :mark) (cells/dots "1235") 0)])           # r
+    :time (fn [ed]
+            (def t (os/date nil true))
+            (def hhmm (string/format "%02d%02d" (t :hours) (t :minutes)))
+            (seq [d :in (get (n/louis-translate "en-ueb-g2.ctb" hhmm) :dots)] d))})
+
+(defn status-cells
+  "The status cells for the current state, or an empty array."
+  [ed]
+  (def out @[])
+  (each f (ed :status-cells)
+    (when-let [field (get status-fields f)]
+      (unless (empty? out) (array/push out 0))
+      (array/concat out (field ed))))
+  out)
+
+(defn redraw [ed]
+  (def d (ed :display))
+  (def width (d :width))
+  (def blink (or (not (d :blink)) (ed :blink-on)))
+  (put ed :text-offset 0)
+  (def dots
+    (cond
+      (ed :message) (let [m (ed :message)] (r/render-text (m :text) width (m :tables)))
+      (ed :modal) ((get-in ed [:modal :render]) ed width blink)
+      (ed :waiting) ((get-in ed [:waiting :render]) ed width blink)
+      (ed :prefix) (r/render-text (string ((ed :prefix) :name) " -") width)
+      # The buffer, with status cells (and a blank cell) at one end.
+      (let [status (status-cells ed)
+            sw (if (empty? status) 0 (inc (length status)))
+            left (= (ed :status-side) :left)
+            mark-on (if-let [n (ed :mark-blink)] (even? (div (ed :ticks) n)) true)
+            f (r/render-buffer (current ed) (- width sw) blink mark-on)
+            out (buffer/new-filled width 0)]
+        (put ed :frame f)
+        (put ed :text-offset (if left sw 0))
+        (for k 0 (- width sw) (put out (+ k (ed :text-offset)) (in (f :dots) k)))
+        (def start (if left 0 (inc (- width sw))))
+        (for k 0 (length status) (put out (+ start k) (in status k)))
+        out)))
+  (:write d dots))
+
+(defn run
+  "Run the event loop until the quit command or end of input."
+  [ed]
+  (def d (ed :display))
+  (def ch (ev/chan 64))
+  (ev/spawn (forever (ev/give ch (:read d))))
+  (when (d :blink)
+    (ev/spawn (forever (ev/sleep 0.5) (ev/give ch {:kind :tick}))))
+  (redraw ed)
+  (while (not (ed :quit))
+    (def e (ev/take ch))
+    (case (e :kind)
+      :eof (put ed :quit true)
+      :reconnected (do (message ed "display reconnected") (redraw ed))
+      (do (handle-event ed e) (redraw ed))))
+  (:close d))

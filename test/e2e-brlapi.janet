@@ -1,0 +1,13 @@
+# End-to-end check against a running BRLTTY (any driver).
+(import ../dot/display)
+(import ../dot/buffer :as b)
+(import ../dot/commands :as e)
+(def d (display/brlapi-display :host (os/getenv "BRLAPI_HOST") :raw true))
+(printf "connected: %q" (d :info))
+(def ed (e/new-editor d))
+(e/add-buffer ed (b/new-buffer :text "the knowledge of the world"))
+(e/redraw ed)
+(print "wrote line")
+(ev/sleep 1)
+(:close d)
+(print "closed")

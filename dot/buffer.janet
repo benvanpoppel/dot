@@ -1,0 +1,407 @@
+# Buffers.
+#
+# A buffer holds lines; each line is an array of Unicode code points.
+#   :kind :print    print text, shown through liblouis tables
+#   :kind :braille  Unicode braille (U+2800-U+28FF), shown as-is
+# Positions are [line col], col counted in code points.
+
+(import ./native :as n)
+(import ./cells)
+(import ./tables)
+
+(defn new-buffer
+  "Make a buffer. :kind is :print or :braille; :mode is :text, :janet
+  or :list."
+  [&named name kind mode text file read-only]
+  (default kind :print)
+  (default mode :text)
+  (default text "")
+  (def lines (map |(n/utf8-decode $) (string/split "\n" text)))
+  @{:name (or name "untitled")
+    :kind kind
+    :mode mode
+    :file file
+    :lines (array ;lines)
+    :line 0
+    :col 0
+    :mark nil
+    :modified false
+    :read-only (truthy? read-only)
+    # nil means "use the mode's tables" (see tables.janet); a string
+    # sets this buffer's own table list.
+    :in-table nil
+    :out-table nil
+    :isearch-table nil
+    # Dots 7 and 8 alone are backspace and return, unless this is off.
+    :dots78-keys (not= kind :braille)
+    # Routing into contracted braille: :park on the first print letter,
+    # or :expand the word under the cursor to computer braille.
+    :route-style :park
+    # Minor modes, in lookup order. Each is a keyword in minor-mode-keymaps.
+    :minor-modes @[]
+    # Undo: a list of change groups, newest last. See record-change.
+    :undo @[]
+    :redo @[]
+    :undo-open false
+    :recording nil
+    # Cells typed but not yet back-translated (contracted input).
+    :composition @[]})
+
+# ------------------------------------------------------------------
+# Undo
+#
+# insert and delete-range record what they changed:
+#   [:insert start end cps]   cps were inserted from start to end
+#   [:delete start cps]       cps were deleted at start
+# The editor calls undo-boundary between commands, so one command's
+# changes form one group.
+
+(def undo-limit 1000)
+
+(defn undo-boundary [buf] (put buf :undo-open false))
+
+(defn- record-change [buf entry]
+  (if-let [rec (buf :recording)]
+    (array/push rec entry)
+    (do
+      (unless (buf :undo-open)
+        (array/push (buf :undo) @[])
+        (when (> (length (buf :undo)) undo-limit) (array/remove (buf :undo) 0))
+        (put buf :undo-open true)
+        (array/clear (buf :redo)))
+      (array/push (last (buf :undo)) entry))))
+
+(defn table-for
+  "The table list a buffer uses for :in, :out or :isearch."
+  [buf dir]
+  (or (buf (keyword dir "-table")) (tables/table-list (buf :mode) dir)))
+
+# ------------------------------------------------------------------
+# Positions
+
+(defn point [buf] [(buf :line) (buf :col)])
+
+(defn pos< [[l1 c1] [l2 c2]] (or (< l1 l2) (and (= l1 l2) (< c1 c2))))
+
+(defn ordered [a b] (if (pos< b a) [b a] [a b]))
+
+(defn line-count [buf] (length (buf :lines)))
+(defn line-at [buf i] (get-in buf [:lines i]))
+(defn line-length [buf i] (length (line-at buf i)))
+
+(defn clamp-point
+  "Keep the cursor inside the buffer."
+  [buf]
+  (def nl (line-count buf))
+  (put buf :line (max 0 (min (buf :line) (dec nl))))
+  (put buf :col (max 0 (min (buf :col) (line-length buf (buf :line)))))
+  buf)
+
+(defn goto [buf [l c]]
+  (put buf :line l)
+  (put buf :col c)
+  (clamp-point buf))
+
+(defn line-string [buf i] (n/utf8-encode (line-at buf i)))
+
+(defn text
+  "The whole buffer as a string (Unicode braille for braille buffers)."
+  [buf]
+  (string/join (map n/utf8-encode (buf :lines)) "\n"))
+
+# ------------------------------------------------------------------
+# Editing
+
+(defn insert
+  "Insert code points at the cursor; 10 (newline) splits the line."
+  [buf cps]
+  (when (buf :read-only) (error (string (buf :name) " is read-only")))
+  (def start [(buf :line) (buf :col)])
+  (each cp cps
+    (def l (buf :line))
+    (def c (buf :col))
+    (def line (line-at buf l))
+    # Keep the mark pointing at the same text.
+    (when-let [[ml mc] (buf :mark)]
+      (cond
+        (and (= ml l) (> mc c))
+        (put buf :mark (if (= cp 10) [(inc l) (- mc c)] [l (inc mc)]))
+        (and (> ml l) (= cp 10))
+        (put buf :mark [(inc ml) mc])))
+    (if (= cp 10)
+      (do
+        (def rest (array/slice line c))
+        (array/remove line c (- (length line) c))
+        (array/insert (buf :lines) (inc l) rest)
+        (put buf :line (inc l))
+        (put buf :col 0))
+      (do
+        (array/insert line c cp)
+        (put buf :col (inc c)))))
+  (unless (empty? cps)
+    (record-change buf [:insert start [(buf :line) (buf :col)] (array/slice cps)]))
+  (put buf :modified true)
+  buf)
+
+(defn insert-string [buf s] (insert buf (n/utf8-decode s)))
+
+(defn slice-range
+  "Code points between two positions, newlines as 10."
+  [buf a b]
+  (def [[l1 c1] [l2 c2]] (ordered a b))
+  (if (= l1 l2)
+    (array/slice (line-at buf l1) c1 c2)
+    (do
+      (def out (array/slice (line-at buf l1) c1))
+      (for l (inc l1) l2
+        (array/push out 10)
+        (array/concat out (line-at buf l)))
+      (array/push out 10)
+      (array/concat out (array/slice (line-at buf l2) 0 c2))
+      out)))
+
+(defn delete-range
+  "Delete between two positions; returns the deleted code points and
+  leaves the cursor at the start of the range."
+  [buf a b]
+  (when (buf :read-only) (error (string (buf :name) " is read-only")))
+  (def [[l1 c1] [l2 c2]] (ordered a b))
+  (def removed (slice-range buf a b))
+  (def head (array/slice (line-at buf l1) 0 c1))
+  (def tail (array/slice (line-at buf l2) c2))
+  (array/remove (buf :lines) l1 (inc (- l2 l1)))
+  (array/insert (buf :lines) l1 (array/concat head tail))
+  (goto buf [l1 c1])
+  # Keep the mark pointing at the same text.
+  (when-let [m (buf :mark)]
+    (def [ml mc] m)
+    (put buf :mark
+         (cond
+           (not (pos< [l1 c1] m)) m
+           (not (pos< [l2 c2] m)) [l1 c1]
+           (= ml l2) [l1 (+ c1 (- mc c2))]
+           [(- ml (- l2 l1)) mc])))
+  (unless (empty? removed) (record-change buf [:delete [l1 c1] removed]))
+  (put buf :modified true)
+  removed)
+
+(defn delete-forward
+  "Delete one code point after the cursor (joining lines at the end)."
+  [buf]
+  (def l (buf :line))
+  (def c (buf :col))
+  (cond
+    (< c (line-length buf l)) (delete-range buf [l c] [l (inc c)])
+    (< l (dec (line-count buf))) (delete-range buf [l c] [(inc l) 0])
+    @[]))
+
+(defn- apply-inverse [buf entry]
+  (match entry
+    [:insert start end _] (delete-range buf start end)
+    [:delete start cps] (do (goto buf start) (insert buf cps))))
+
+(defn- replay [buf from to]
+  (def group (array/pop (buf from)))
+  (when group
+    (put buf :recording @[])
+    (each e (reverse group) (apply-inverse buf e))
+    (array/push (buf to) (buf :recording))
+    (put buf :recording nil)
+    (put buf :undo-open false)
+    true))
+
+(defn undo "Undo the last change group; false if there is none." [buf]
+  (put buf :undo-open false)
+  (replay buf :undo :redo))
+
+(defn redo "Redo the last undone group; false if there is none." [buf]
+  (replay buf :redo :undo))
+
+(defn delete-backward
+  "Delete one code point before the cursor (joining lines at column 0)."
+  [buf]
+  (def l (buf :line))
+  (def c (buf :col))
+  (cond
+    (> c 0) (delete-range buf [l (dec c)] [l c])
+    (> l 0) (delete-range buf [(dec l) (line-length buf (dec l))] [l 0])
+    @[]))
+
+# ------------------------------------------------------------------
+# Motion
+
+(defn- blank-at? [line i] (cells/blank? (in line i)))
+
+(defn word-forward [buf]
+  (var [l c] (point buf))
+  (def line (line-at buf l))
+  (if (>= c (length line))
+    (when (< l (dec (line-count buf))) (goto buf [(inc l) 0]))
+    (do
+      (while (and (< c (length line)) (not (blank-at? line c))) (++ c))
+      (while (and (< c (length line)) (blank-at? line c)) (++ c))
+      (goto buf [l c]))))
+
+(defn word-backward [buf]
+  (var [l c] (point buf))
+  (if (= c 0)
+    (when (> l 0) (goto buf [(dec l) (line-length buf (dec l))]))
+    (do
+      (def line (line-at buf l))
+      (while (and (> c 0) (blank-at? line (dec c))) (-- c))
+      (while (and (> c 0) (not (blank-at? line (dec c)))) (-- c))
+      (goto buf [l c]))))
+
+(defn char-forward [buf]
+  (def [l c] (point buf))
+  (if (< c (line-length buf l))
+    (goto buf [l (inc c)])
+    (when (< l (dec (line-count buf))) (goto buf [(inc l) 0]))))
+
+(defn char-backward [buf]
+  (def [l c] (point buf))
+  (if (> c 0)
+    (goto buf [l (dec c)])
+    (when (> l 0) (goto buf [(dec l) (line-length buf (dec l))]))))
+
+(defn line-forward [buf]
+  (when (< (buf :line) (dec (line-count buf)))
+    (goto buf [(inc (buf :line)) 0])))
+
+(defn line-backward [buf]
+  (when (> (buf :line) 0)
+    (goto buf [(dec (buf :line)) 0])))
+
+(defn- blank-line? [buf l] (all cells/blank? (line-at buf l)))
+
+(defn paragraph-forward
+  "Move to the start of the next paragraph (lines separated by blank
+  lines), or the end of the buffer."
+  [buf]
+  (var l (buf :line))
+  (def n (line-count buf))
+  (while (and (< l n) (not (blank-line? buf l))) (++ l))
+  (while (and (< l n) (blank-line? buf l)) (++ l))
+  (if (< l n)
+    (goto buf [l 0])
+    (goto buf [(dec n) (line-length buf (dec n))])))
+
+(defn paragraph-backward
+  "Move to the start of this paragraph, or of the previous one if
+  already there."
+  [buf]
+  (var l (buf :line))
+  (when (= 0 (buf :col)) (-- l))
+  (while (and (> l 0) (blank-line? buf l)) (-- l))
+  (while (and (> l 0) (not (blank-line? buf (dec l)))) (-- l))
+  (goto buf [(max l 0) 0]))
+
+# ------------------------------------------------------------------
+# Search
+
+(defn- fold [cp] (if (<= 65 cp 90) (+ cp 32) cp))
+
+(defn- match-at? [line c nd]
+  (var ok (<= (+ c (length nd)) (length line)))
+  (var k 0)
+  (while (and ok (< k (length nd)))
+    (unless (= (fold (in line (+ c k))) (in nd k)) (set ok false))
+    (++ k))
+  ok)
+
+(defn search-backward
+  "Find code points `needle` starting before `from`; returns [line col]
+  or nil. Matching as in search-forward."
+  [buf needle from]
+  (def nd (map fold needle))
+  (when (> (length nd) 0)
+    (var found nil)
+    (var l (first from))
+    (var c (dec (last from)))
+    (while (and (nil? found) (>= l 0))
+      (def line (line-at buf l))
+      (while (and (nil? found) (>= c 0))
+        (if (match-at? line c nd) (set found [l c]) (-- c)))
+      (-- l)
+      (when (>= l 0) (set c (line-length buf l))))
+    found))
+
+(defn search-forward
+  "Find code points `needle` at or after `from`; returns [line col] or nil.
+  Print text is matched case-insensitively for ASCII."
+  [buf needle from]
+  (def nd (map fold needle))
+  (def nlen (length nd))
+  (when (> nlen 0)
+    (var found nil)
+    (var l (first from))
+    (var start (last from))
+    (while (and (nil? found) (< l (line-count buf)))
+      (def line (line-at buf l))
+      (var c start)
+      (while (and (nil? found) (<= (+ c nlen) (length line)))
+        (var ok true)
+        (var k 0)
+        (while (and ok (< k nlen))
+          (unless (= (fold (in line (+ c k))) (in nd k)) (set ok false))
+          (++ k))
+        (if ok (set found [l c]) (++ c)))
+      (++ l)
+      (set start 0))
+    found))
+
+# ------------------------------------------------------------------
+# Files
+
+(defn- brf-file? [path] (string/has-suffix? ".brf" (string/ascii-lower path)))
+
+(defn braille-text?
+  "True if every character other than spaces and newlines is a braille
+  pattern (and there is at least one)."
+  [s]
+  (var any false)
+  (var ok true)
+  (each cp (n/utf8-decode s)
+    (cond
+      (cells/braille-cp? cp) (set any true)
+      (index-of cp [10 13 32 9]) nil
+      (set ok false)))
+  (and any ok))
+
+(defn load-file
+  "Read a file into a new buffer. .brf files and files of Unicode
+  braille become braille buffers; .janet files open in Janet mode;
+  anything else is print text."
+  [path]
+  (def raw (if (os/stat path) (slurp path) ""))
+  (def name (last (string/split "/" path)))
+  (cond
+    (braille-text? raw)
+    (new-buffer :name name :kind :braille :file path
+                :text (string/replace-all "\r" "" raw))
+    (brf-file? path)
+    (let [s (string/replace-all "\r" "" raw)
+          lines (map (fn [ln] (n/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
+                     (string/split "\n" s))]
+      (new-buffer :name name :kind :braille :file path :text (string/join lines "\n")))
+    (string/has-suffix? ".janet" path)
+    (new-buffer :name name :mode :janet :file path :text raw)
+    (new-buffer :name name :file path :text raw)))
+
+(defn save-file
+  "Write the buffer to its file (or `path`). Braille buffers saved as
+  .brf become braille ASCII; others are written as UTF-8."
+  [buf &opt path]
+  (def p (or path (buf :file)))
+  (assert p "buffer has no file")
+  (def out
+    (if (and (= (buf :kind) :braille) (brf-file? p))
+      (string/join
+        (map (fn [line] (string/from-bytes ;(map |(cells/cell->brf (or (cells/cp->cell $) 0)) line)))
+             (buf :lines))
+        "\n")
+      (text buf)))
+  (spit p out)
+  (put buf :file p)
+  (put buf :modified false)
+  p)

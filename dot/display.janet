@@ -1,0 +1,156 @@
+# Display drivers.
+#
+# A display is a table with:
+#   :width            number of cells
+#   (:write d dots)   show a buffer of dot patterns
+#   (:read d)         wait for the next Dot event (yields to the event loop)
+#   (:close d)
+#   :blink            false if the cursor should not blink (e.g. terminal)
+
+(import ./native :as n)
+(import ./keys)
+(import ./cells)
+
+(def poll-interval 0.02)
+
+# ------------------------------------------------------------------
+# BRLAPI
+
+(def reconnect-interval 2)
+
+(defn brlapi-display
+  "Connect to BRLTTY and take the display.
+  :raw true (default) asks for driver key codes so Dot sees every key;
+  :raw false uses BRLTTY's key table and command codes.
+  :tty nil takes the display at the root (headless BRLTTY).
+  If the connection fails later, :read keeps trying to reconnect and
+  returns {:kind :reconnected} when it does."
+  [&named host auth raw tty]
+  (default raw true)
+  (var h nil)
+  (var use-raw false)
+  (var assemble nil)
+  (var info nil)
+  (defn connect []
+    (set h (n/brlapi-open host auth))
+    (set info (n/brlapi-info h))
+    (def keymap (get keys/driver-keymaps (info :driver)))
+    (set use-raw (and raw (not (nil? keymap))))
+    (when (and raw (nil? keymap))
+      (eprintf "dot: no raw key table for driver %s; using BRLTTY commands" (info :driver)))
+    (n/brlapi-enter-tty h tty use-raw)
+    (set assemble (when use-raw (keys/chord-assembler keymap))))
+  (defn drop-connection []
+    (when h (protect (n/brlapi-close h)))
+    (set h nil))
+  (connect)
+  (def self
+    @{:info info
+      :blink true
+      :write (fn [self dots]
+               # A failed write just drops the connection; :read reconnects.
+               (when h
+                 (unless (first (protect (n/brlapi-write-dots h dots)))
+                   (drop-connection))))
+      :read (fn [self]
+              (var ev nil)
+              (while (nil? ev)
+                (if (nil? h)
+                  (do
+                    (ev/sleep reconnect-interval)
+                    (when (first (protect (connect)))
+                      (put self :width (info :width))
+                      (set ev {:kind :reconnected})))
+                  (let [[ok k] (protect (n/brlapi-read-key h 0))]
+                    (cond
+                      (not ok) (do (eprintf "dot: display connection lost: %s" k)
+                                   (drop-connection))
+                      k (set ev (if use-raw (assemble k) (keys/from-command k)))
+                      (ev/sleep poll-interval)))))
+              ev)
+      :close (fn [self]
+               (when h
+                 (protect (n/brlapi-leave-tty h))
+                 (drop-connection)))})
+  (put self :width (info :width))
+  self)
+
+# ------------------------------------------------------------------
+# Terminal, for development without a display.
+#
+# The line is printed as Unicode braille whenever it changes. Input is
+# typed as lines of space-separated tokens:
+#   d145   cell with dots 1-4-5      _      a plain space
+#   c14    space + dots 1-4 (chord)  r5     routing key over cell 5
+#   sr5    space + routing key 5     k:thumb-left   a named key
+#   ⠓⠊     Unicode braille, typed cell by cell
+#   t:hello   print text typed through computer braille
+
+(defn parse-terminal-tokens
+  "Turn one input line into a list of Dot events."
+  [line]
+  (def out @[])
+  (each tok (string/split " " (string/trim line))
+    (cond
+      (= tok "") nil
+      (= tok "_") (array/push out {:kind :dots :dots 0})
+      (string/has-prefix? "t:" tok)
+      (each d (get (n/louis-translate "en-us-comp8-ext.utb" (string/slice tok 2)) :dots)
+        (array/push out {:kind :dots :dots d}))
+      (string/has-prefix? "k:" tok)
+      (array/push out {:kind :key :name (keyword (string/slice tok 2)) :space false :dots 0})
+      (string/has-prefix? "sr" tok)
+      (array/push out {:kind :route :cell (scan-number (string/slice tok 2)) :space true})
+      (string/has-prefix? "r" tok)
+      (array/push out {:kind :route :cell (scan-number (string/slice tok 1)) :space false})
+      (string/has-prefix? "d" tok)
+      (array/push out {:kind :dots :dots (cells/dots (string/slice tok 1))})
+      (string/has-prefix? "c" tok)
+      (array/push out {:kind :chord :dots (cells/dots (string/slice tok 1))})
+      (each cp (n/utf8-decode tok)
+        (when (cells/braille-cp? cp)
+          (array/push out {:kind :dots :dots (cells/cp->cell cp)})))))
+  out)
+
+(defn terminal-display [&named width]
+  (default width 40)
+  (def input (os/open "/dev/stdin" :r))
+  (def queue @[])
+  (var last nil)
+  (var partial @"")
+  @{:width width
+    :blink false
+    :write (fn [self dots]
+             (def s (n/utf8-encode (map cells/cell->cp dots)))
+             (unless (= s last)
+               (set last s)
+               # Always to this process's stdout, even when called from a
+               # network REPL session (whose output goes to the client).
+               (file/write stdout (string "|" s (string/repeat "⠀" (max 0 (- width (length dots)))) "|\n"))
+               (file/flush stdout)))
+    :read (fn [self]
+            (while (empty? queue)
+              (def chunk (ev/read input 1024))
+              (if (nil? chunk)
+                (array/push queue {:kind :eof})
+                (do
+                  (buffer/push partial chunk)
+                  (while (def i (string/find "\n" partial))
+                    (array/concat queue (parse-terminal-tokens (string/slice partial 0 i)))
+                    (set partial (buffer/slice partial (inc i)))))))
+            (def e (first queue))
+            (array/remove queue 0)
+            e)
+    :close (fn [self] (:close input))})
+
+# ------------------------------------------------------------------
+# Recording display, for tests.
+
+(defn test-display [&named width]
+  (default width 40)
+  @{:width width
+    :blink true
+    :frames @[]
+    :write (fn [self dots] (array/push (self :frames) (buffer/slice dots)))
+    :read (fn [self] (ev/sleep 3600))
+    :close (fn [self] nil)})

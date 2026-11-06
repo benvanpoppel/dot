@@ -1,0 +1,346 @@
+# Dot
+
+A braille notetaking environment for a computer with a refreshable braille
+display. Written in Janet, with BRLAPI (BRLTTY) for the display and liblouis
+for translation. Early days: enough to use on a BI40 and to grow from
+inside itself.
+
+## What works
+
+- A C shim (`native/dotnative.c`) for Janet, wrapping BRLAPI (connect, take
+  the display, write dots, read raw keys) and liblouis (translate and
+  back-translate with both position maps, add rules, reload tables,
+  collect liblouis's messages).
+- Print buffers (UEB grade 2 by default) and braille buffers (files of
+  Unicode braille are recognised and saved as such; `.brf` files load and
+  save as braille ASCII), plus read-only list buffers for menus and
+  managers.
+- Word-boundary line breaking, a blinking dots 7-8 cursor and a steady
+  dots 7-8 region, and routing into contractions (park or expand).
+- Contracted input through a composition stage.
+- Your keymap, with nested prefix keys.
+- Undo and redo, a copy ring with a pointer, incremental search both ways,
+  a numeric argument, and commands by name.
+- Prompts that commands call like ordinary functions: `read-string`,
+  `read-number`, `y-or-n?`, `yes-or-no?`.
+- Help: describe key, command, function and mode, apropos, and a list of
+  the keys that work in the current buffer.
+- An application menu, a file manager and a buffer manager.
+- Translation: copy a buffer into braille or back to print, set tables per
+  buffer, and add liblouis rules to a mode's tables from Dot.
+- A Janet interaction mode and an optional network REPL (`--repl PORT`,
+  needs spork).
+- Reconnection when BRLTTY loses the display and comes back.
+
+## Building
+
+You need Janet, liblouis and BRLTTY's BRLAPI library and headers.
+
+```
+make            # builds build/dotnative.so
+make test       # runs the tests
+```
+
+The Makefile assumes `/usr/local`. On macOS with Homebrew, try
+`make PREFIX=/opt/homebrew`. On Debian or Ubuntu, the packages are `janet`,
+`libjanet-dev`, `liblouis-dev` and `libbrlapi-dev`, if your release has them.
+
+## Running on the BI40
+
+Start BRLTTY headless: HumanWare driver, no screen driver, so Dot is the only
+client. Over USB:
+
+```
+sudo brltty -n -b hw -d usb: -x no
+```
+
+Then, as a user who can read BRLTTY's key file (usually `/etc/brlapi.key`),
+check the connection first. This shows one line for a second, then exits:
+
+```
+janet test/e2e-brlapi.janet
+```
+
+To see what each key on the display sends:
+
+```
+janet keylog.janet
+```
+
+Then run Dot:
+
+```
+janet dot.janet notes.txt
+```
+
+Use `-d bluetooth:` for Bluetooth. For a quick test you can add
+`-A auth=none` to BRLTTY, but that lets any local program use the display.
+
+Dot asks BRLTTY for raw driver keys, so it sees every press and release and
+assembles chords itself. `--display commands` uses BRLTTY's own key table
+instead; that mapping is only partial.
+
+## Running without a display
+
+```
+janet dot.janet --display terminal
+```
+
+The line is printed as Unicode braille whenever it changes. Type lines of
+space-separated tokens: `d145` (dots 1-4-5), `_` (space), `c14` (space +
+dots 1-4), `r5` (routing key 5), `sr5` (space + routing key 5),
+`k:thumb-left`, Unicode braille like `⠓⠊`, or `t:hello` (print text typed
+through computer braille).
+
+## Default keys
+
+"spc+" means chorded with space. Letters stand for their dots: spc+c is
+space with dots 1-4.
+
+| Keys | Action |
+| --- | --- |
+| spc+1 / spc+4 | Previous / next line |
+| spc+2 / spc+5 | Previous / next word |
+| spc+3 / spc+6 | Previous / next character |
+| spc+k / spc+46 | Previous / next paragraph |
+| spc+l / spc+456 | Beginning / end of buffer |
+| Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line |
+| spc+e | New line (in lists: act on the item; in Janet buffers: evaluate and insert) |
+| spc+d | Delete at the cursor |
+| spc+and / spc+the | Undo / redo |
+| Routing key / spc+routing key | Move the cursor / set the mark there |
+| spc+36 | Set the mark at the cursor |
+| spc+c, spc+x | Copy, cut the region |
+| spc+p | Paste the copy ring entry at the pointer |
+| spc+12347 / spc+12348 | Move the pointer to an older / newer entry and paste it |
+| spc+s / spc+r | Incremental search forward / backward |
+| spc+z | Cancel one level; at top level, clear the mark |
+| spc+123456 | Run a command by name |
+| spc+u | Numeric argument: 4, 16 with a second spc+u, or typed digits |
+| spc+q | Quit (asks yes or no if files are unsaved) |
+| spc+2356 | Evaluate the Janet form before the cursor, show the result |
+| spc+23568 | Evaluate it and insert the result |
+| spc+i | Buffer info: name, line, column, state |
+| spc+23 / spc+56 | Previous / next buffer |
+| spc+25 | Toggle routing: park on a contraction or expand the word |
+| spc+m | Application menu |
+| spc+45 | Complete (at prompts; in Janet buffers, the name before the cursor) |
+| Outer thumb keys | Pan |
+| Inner thumb keys | Previous / next line |
+
+Straight after a paste, spc+12347 and spc+12348 replace what was just
+pasted; otherwise they insert.
+
+Prefix keys show their name on the line. The next key can be typed with
+or without space.
+
+| Keys | Command |
+| --- | --- |
+| spc+b r / d | Toggle routing style / dots 7-8 behaviour |
+| spc+b m | Region display: the whole region in dots 7-8, or only the mark |
+| spc+b s | Status cells on or off |
+| spc+b t b | Translate the buffer: print to a braille copy, or braille to print |
+| spc+b t m / i / o / s | Set the message table / this buffer's input, output, search table |
+| spc+b t a | Add a translation rule (asks: output or input table) |
+| spc+b t r / d / j | Save, discard, or merge (join) this mode's added rules |
+| spc+f o / i | Open a file / insert a file here |
+| spc+f c | Create a buffer |
+| spc+f s / a | Save / save as |
+| spc+f b / k | Switch to a buffer by name / close this buffer |
+| spc+f m f / b | File manager / buffer manager |
+| spc+j l / p / m | Jump to a line / character position / the mark |
+| spc+h a | Apropos: commands matching a word |
+| spc+h b | Keys that work in this buffer |
+| spc+h c / f / k / m | Describe a command, Janet function, key, or this mode |
+| spc+h w | Where is: which keys run a command |
+
+spc+j l and spc+j p use the numeric argument if there is one, so spc+u 12
+spc+j l goes to line 12; otherwise they ask.
+
+In list buffers (menus, managers, help lists) return acts on the line:
+open the file, show the buffer, run the command.
+
+The display keys 1 to 6, and thumb keys pressed with dots, are free for
+your own commands.
+
+In incremental search: typed cells extend the search, spc+s and spc+r
+find the next match forward or backward, return accepts (mark left at the
+start), spc+z goes back to the start, and spc+q shows the search string.
+The left cell shows s or r while searching, and all six dots when the
+search fails.
+
+## Region display and status cells
+
+The region shows in one of two ways (spc+b m switches, per buffer):
+
+- **block**: every cell of the region carries steady dots 7-8.
+- **mark**: only the mark's cell carries dots 7-8, steady by default.
+  `(put editor :mark-blink 2)` makes it blink every 2 half-second ticks,
+  slower than the cursor.
+
+Status cells (spc+b s) sit at one end of the line, with a blank cell
+between them and the text: m when the buffer is modified, r when a mark
+is set, and the time. Choose fields, order and side from Janet:
+
+```janet
+(put editor :status-fields [:modified :region :time])  # spc+b s uses these
+(put editor :status-side :left)
+(put status-fields :lines (fn [ed] ...))  # your own field: returns cells
+```
+
+## Completion
+
+spc+45 completes wherever Dot asks for a name: commands, buffers, files
+and folders, table names, and Janet functions. The first press completes
+as far as all the matches agree; pressing again cycles through them. In
+a Janet buffer, spc+45 completes the name before the cursor. File paths
+can start with ~ for your home folder.
+
+## Translation rules
+
+spc+b t a adds a liblouis rule, typed in computer braille, to the current
+mode's output or input table, e.g. `word knowledge 1-2-3`. It takes
+effect at once. If liblouis rejects it, you get liblouis's reason and the
+table carries on as before.
+
+Rules live in `~/.config/dot/tables` (or `$DOT_HOME/tables`):
+
+- `text-out.new.cti`: rules added since the last save (spc+b t r saves,
+  spc+b t d discards).
+- `text-out.cti`: saved rules.
+- `text-out.ctb`: a merged table (spc+b t j): the saved rules followed by
+  a full copy of the mode's base table, with every table it includes
+  copied in, so it stands alone. Once it exists it becomes the mode's
+  base, and new rules fork it again.
+
+Both rule files come before the base table in the table list, so they
+override it: in liblouis the first rule for a string wins. Newer rules
+go before older ones.
+
+## Hacking
+
+Open the Janet buffer (spc+m, then janet), type a form, and evaluate it
+with spc+2356:
+
+```janet
+(defcommand hello "Say hi." [ed] (message ed "hi"))
+(bind [:key :display1] :hello)
+(bind (chord "12356") :hello)        # spc+of
+(put (global-keymap (chord "245")) (letter "125") :hello)  # spc+j h
+```
+
+Commands declare the arguments they need. Run from a key or by name,
+Dot asks for each (with completion where it applies); called from code,
+you pass them:
+
+```janet
+(defcommand jump-to-line "Go to a line." [ed (l :number "line")]
+  (b/goto (current ed) [(dec l) 0]))
+
+(call-command editor :jump-to-line 12)   # no prompt
+```
+
+Argument kinds: `:string`, `:code` (computer braille), `:number` (uses
+spc+u if given), `:y-or-n`, `:yes-or-no`, `:file`, `:buffer`,
+`:command`, `:table`, `:symbol`, `:region`, `:point` and `:arg` (the raw
+numeric argument). Add your own to `arg-readers`:
+
+```janet
+(put arg-readers :colour
+     (fn [ed p] (read-string ed p nil (fn [_] ["red" "green"]))))
+```
+
+Commands can also ask questions part way through; the command waits for
+the answer:
+
+```janet
+(defcommand greet "Greet someone." [ed]
+  (def name (read-string ed "name"))
+  (when (y-or-n? ed (string "greet " name "?"))
+    (message ed (string "hello " name))))
+```
+
+While a prompt waits, other command keys still work: the command runs,
+and the prompt carries on afterwards. A command that prompts too gives a
+prompt within a prompt; spc+z backs out one level.
+
+`read-string` takes an optional table (`(ed :code-table)` for computer
+braille) and an optional completer, a function from the text so far to
+candidates: `(read-string ed "colour" nil (fn [_] ["red" "green"]))`.
+`command-completer`, `buffer-completer`, `file-completer`,
+`table-completer` and `symbol-completer` are ready made. `read-number` uses the numeric argument if given.
+`yes-or-no?` wants the whole word. spc+z cancels any prompt.
+
+Running a command by name that also has a key ends with a reminder of
+the key, as Emacs does.
+
+Other conventions:
+
+- `(defcommand name "doc" :repeat [ed] ...)` repeats with spc+u.
+- `(prefix-keymap "name" "dots" binding ...)` makes a prefix; bindings can
+  be further prefixes.
+- `(list-buffer ed name items line-of activate)` shows a menu.
+- `(register-application "name" :command)` adds to spc+m.
+- Minor modes are keymaps in `minor-mode-keymaps`, named in a buffer's
+  `:minor-modes`, searched before the major mode.
+- Messages stay up for `(editor :message-timeout)` seconds, or until a key
+  if that is nil. spc+m messages shows the log.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `native/dotnative.c` | BRLAPI, liblouis and UTF-8 shim |
+| `dot/keys.janet` | Raw key tables and chord assembly |
+| `dot/display.janet` | BRLAPI, terminal and test displays |
+| `dot/buffer.janet` | Buffers, editing, motion, search, files |
+| `dot/render.janet` | Translation cache, line breaking, cursor, routing |
+| `dot/tables.janet` | Per-mode tables and user translation rules |
+| `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
+| `dot/commands.janet` | Commands and default bindings |
+| `dot.janet` | Command-line entry point |
+| `keylog.janet` | Show raw key events from the display |
+
+## If the display stops responding
+
+If BRLTTY loses the display, Dot keeps running and reconnects when BRLTTY
+is back, showing "display reconnected".
+
+The BI40 seems to stop responding after a few idle minutes. One likely
+cause: the display's own power saving. BRLTTY's HumanWare driver handles
+the display's "powering off" message, but never sends the "keep awake"
+message the protocol has. To check, run BRLTTY with driver logging:
+
+```
+sudo brltty -n -b hw -d usb: -x no -l debug,brldrv -L /tmp/brltty.log
+```
+
+and look for "powering off" in the log after the display goes quiet. If
+it's there, turning off the BI40's sleep or power-off timer (in its own
+settings) should help, and it's worth reporting to BRLTTY.
+
+## Tested and not yet tested
+
+Tested here:
+
+- liblouis translation, positions and routing.
+- The editing model, driven through key events.
+- An end-to-end write through a real headless BRLTTY, using its TTY driver
+  on a pseudo-terminal, and reconnection after BRLTTY is restarted.
+- The network REPL against a running Dot.
+
+Not yet tested on hardware:
+
+- Bluetooth.
+- Thumb keys pressed together with dots on the BI40 (keylog.janet shows
+  whether they arrive together).
+
+## Known gaps
+
+- Key input is polled every 20 ms; it could use the BRLAPI file descriptor.
+- No narrowing, no status cells outside isearch.
+- Command-name completion is prefix-only, with no cycling.
+- No tutorial or user guide yet (spc+h t and spc+h u in your notes).
+- Inserting a braille file into a print buffer (or the reverse) needs a
+  translate step first.
+- Contracted composition commits on space and return, not on punctuation.

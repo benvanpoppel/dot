@@ -1,0 +1,1006 @@
+# Dot's commands and default key bindings.
+#
+# Code evaluated from a buffer (spc+2356) runs in this module's
+# environment, so everything here and in editor.janet is in scope.
+
+(import ./native :as n)
+(import ./cells)
+(import ./buffer :as b)
+(import ./render :as r)
+(import ./tables)
+(import ./editor :prefix "" :export true)
+
+# ------------------------------------------------------------------
+# Motion
+
+(defmacro- defmotion [name docstring f]
+  ~(defcommand ,name ,docstring :repeat [ed]
+     (commit-composition ed)
+     (,f (current ed))))
+
+(defmotion previous-line "Move to the previous line." b/line-backward)
+(defmotion next-line "Move to the next line." b/line-forward)
+(defmotion previous-word "Move to the previous word." b/word-backward)
+(defmotion next-word "Move to the next word." b/word-forward)
+(defmotion previous-character "Move back one character." b/char-backward)
+(defmotion next-character "Move forward one character." b/char-forward)
+(defmotion previous-paragraph "Move to the start of this or the previous paragraph." b/paragraph-backward)
+(defmotion next-paragraph "Move to the start of the next paragraph." b/paragraph-forward)
+
+(defcommand beginning-of-buffer "Move to the start of the buffer." [ed]
+  (commit-composition ed)
+  (b/goto (current ed) [0 0]))
+
+(defcommand end-of-buffer "Move to the end of the buffer." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def l (dec (b/line-count buf)))
+  (b/goto buf [l (b/line-length buf l)]))
+
+(defn- route-col [ed]
+  (def frame (ed :frame))
+  (when (and frame (frame :segment))
+    # Routing keys over status cells (on the left) do nothing.
+    (def cell (- (get-in ed [:event :cell]) (get ed :text-offset 0)))
+    (when (and (>= cell 0) (< cell (length (frame :dots))))
+      (r/route->col (current ed) frame cell))))
+
+(defcommand route-cursor "Move the cursor to the routed cell." [ed]
+  (commit-composition ed)
+  (when-let [c (route-col ed)]
+    (b/goto (current ed) [((current ed) :line) c])))
+
+(defn- pan [ed dir]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def frame (ed :frame))
+  (def segs (get frame :segments @[[0 0]]))
+  (def [s e] (frame :segment))
+  (def idx (or (find-index |(= (first $) s) segs) 0))
+  (def br (frame :braille))
+  (def len (b/line-length buf (buf :line)))
+  (if (= dir :forward)
+    (if (< (inc idx) (length segs))
+      (b/goto buf [(buf :line) (r/cell->col br (first (in segs (inc idx))) len)])
+      (b/line-forward buf))
+    (if (> idx 0)
+      (b/goto buf [(buf :line) (r/cell->col br (first (in segs (dec idx))) len)])
+      (when (> (buf :line) 0)
+        (b/line-backward buf)
+        # Land on the last segment of the previous line.
+        (def br2 (r/line-braille buf (buf :line)))
+        (def segs2 (r/segments (br2 :cells) ((ed :display) :width)))
+        (b/goto buf [(buf :line)
+                     (r/cell->col br2 (first (last segs2)) (b/line-length buf (buf :line)))])))))
+
+(defcommand pan-forward "Show the next part of the line, or the next line." [ed] (pan ed :forward))
+(defcommand pan-backward "Show the previous part of the line, or the previous line." [ed] (pan ed :backward))
+
+# ------------------------------------------------------------------
+# Jumps
+
+(defcommand jump-to-line "Go to a line: the numeric argument, or ask."
+  [ed (l :number "line")]
+  (b/goto (current ed) [(dec l) 0]))
+
+(defcommand jump-to-position
+  "Go to a character position in the buffer, counting from 1: the
+  numeric argument, or ask." [ed (pos :number "position")]
+  (def buf (current ed))
+  (var left (dec pos))
+  (var l 0)
+  (while (and (< l (dec (b/line-count buf))) (> left (b/line-length buf l)))
+    (-= left (inc (b/line-length buf l)))
+    (++ l))
+  (b/goto buf [l (max 0 left)]))
+
+(defcommand jump-to-mark "Swap the cursor and the mark." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def m (buf :mark))
+  (unless m (error "no mark set"))
+  (put buf :mark (b/point buf))
+  (b/goto buf m))
+
+# ------------------------------------------------------------------
+# Editing
+
+(defcommand backspace "Delete the cell being composed, or the character before the cursor." :repeat [ed]
+  (def buf (current ed))
+  (if (empty? (buf :composition))
+    (b/delete-backward buf)
+    (array/pop (buf :composition))))
+
+(defcommand delete "Delete the character at the cursor." :repeat [ed]
+  (commit-composition ed)
+  (b/delete-forward (current ed)))
+
+(defcommand newline "Start a new line." :repeat [ed]
+  (commit-composition ed)
+  (b/insert (current ed) [10]))
+
+(defcommand undo "Undo the last change." :repeat [ed]
+  (def buf (current ed))
+  (if (empty? (buf :composition))
+    (unless (b/undo buf) (error "nothing to undo"))
+    (array/clear (buf :composition))))
+
+(defcommand redo "Redo the last change undone." :repeat [ed]
+  (commit-composition ed)
+  (unless (b/redo (current ed)) (error "nothing to redo")))
+
+(defcommand universal-argument
+  "Give the next command a number: 4, or 16 if pressed twice, or type
+  digits (with or without the number sign)." [ed]
+  (var n nil)
+  (var mult 4)
+  (def digit-of {"1" 1 "12" 2 "14" 3 "145" 4 "15" 5 "124" 6 "1245" 7 "125" 8 "24" 9 "245" 0})
+  (var done false)
+  (while (not done)
+    (def ev (read-key ed (fn [ed width blink] (r/render-text (string "times " (or n mult)) width))))
+    (def m (ev :dots))
+    (def d (get digit-of (cells/dots->string m)))
+    (cond
+      (and (= (ev :kind) :chord) (= m (cells/dots "136")) (nil? n)) (*= mult 4)
+      (and (= (ev :kind) :chord) (= m cancel-key)) (cancelled)
+      (and (= (ev :kind) :dots) (= m (cells/dots "3456"))) nil   # number sign
+      (and (= (ev :kind) :dots) (= m (cells/dots "7")) n)
+      (set n (if (< n 10) nil (div n 10)))
+      (and (= (ev :kind) :dots) d) (set n (+ (* 10 (or n 0)) d))
+      (do (put ed :replay ev) (set done true))))
+  (put ed :arg (or n mult))
+  (put ed :keep-arg true))
+
+# ------------------------------------------------------------------
+# Mark, region and copy ring
+#
+# The ring has a pointer. spc+p pastes the entry at the pointer;
+# spc+12347 and spc+12348 move it to older or newer entries and paste
+# that instead, replacing what was just pasted if the previous command
+# was a paste.
+
+(defcommand set-mark-at-route "Set the mark at the routed cell." [ed]
+  (commit-composition ed)
+  (when-let [c (route-col ed)]
+    (put (current ed) :mark [((current ed) :line) c])
+    (message ed "mark set")))
+
+(defcommand set-mark "Set the mark at the cursor." [ed]
+  (commit-composition ed)
+  (put (current ed) :mark (b/point (current ed)))
+  (message ed "mark set"))
+
+(defn- region [ed]
+  (def buf (current ed))
+  (unless (buf :mark) (error "no mark set"))
+  [(buf :mark) (b/point buf)])
+
+(defn- ring-push [ed cps]
+  (array/insert (ed :copy-ring) 0 cps)
+  (put ed :ring-index 0))
+
+(defcommand copy "Copy the region to the copy ring." [ed]
+  (commit-composition ed)
+  (def [a z] (region ed))
+  (ring-push ed (b/slice-range (current ed) a z))
+  (put (current ed) :mark nil)
+  (message ed "copied"))
+
+(defcommand cut "Cut the region to the copy ring." [ed]
+  (commit-composition ed)
+  (def [a z] (region ed))
+  (def buf (current ed))
+  (ring-push ed (b/delete-range buf a z))
+  (put buf :mark nil))
+
+(def- paste-commands [:paste :paste-older :paste-newer])
+
+(defn- paste-at-pointer [ed]
+  (commit-composition ed)
+  (def ring (ed :copy-ring))
+  (when (empty? ring) (error "copy ring is empty"))
+  (def buf (current ed))
+  # Straight after a paste, replace what was pasted.
+  (when (and (index-of (ed :last-command) paste-commands) (ed :last-paste))
+    (def [a z] (ed :last-paste))
+    (b/delete-range buf a z))
+  (def start (b/point buf))
+  (b/insert buf (in ring (ed :ring-index)))
+  (put ed :last-paste [start (b/point buf)]))
+
+(defn- rotate [ed step]
+  (def n (length (ed :copy-ring)))
+  (when (= n 0) (error "copy ring is empty"))
+  (put ed :ring-index (% (+ (ed :ring-index) step n) n)))
+
+(defcommand paste "Paste the copy ring entry at the pointer." [ed]
+  # A plain paste never replaces: it adds another copy.
+  (put ed :last-command nil)
+  (paste-at-pointer ed))
+
+(defcommand paste-older "Move the ring pointer to an older entry and paste it." [ed]
+  (rotate ed 1)
+  (paste-at-pointer ed))
+
+(defcommand paste-newer "Move the ring pointer to a newer entry and paste it." [ed]
+  (rotate ed -1)
+  (paste-at-pointer ed))
+
+# ------------------------------------------------------------------
+# Key names (used by help and execute-command)
+
+(def- dot-names
+  "Letters and contractions for chords, used when describing keys."
+  {"1" "a" "12" "b" "14" "c" "145" "d" "15" "e" "124" "f" "1245" "g" "125" "h"
+   "24" "i" "245" "j" "13" "k" "123" "l" "134" "m" "1345" "n" "135" "o" "1234" "p"
+   "12345" "q" "1235" "r" "234" "s" "2345" "t" "136" "u" "1236" "v" "2456" "w"
+   "1346" "x" "13456" "y" "1356" "z" "12346" "and" "2346" "the"})
+
+(defn describe-key-name
+  "Readable name for a key: [:chord 13] -> \"spc+k\"."
+  [key]
+  (def [kind v m] [(first key) (get key 1) (get key 2)])
+  (defn dn [m] (def s (cells/dots->string m)) (get dot-names s s))
+  (case kind
+    :chord (string "spc+" (dn v))
+    :dots (dn v)
+    :route "routing"
+    :route-space "spc+routing"
+    :key (if m (string v "+" (dn m)) (string v))
+    :key-space (string "spc+" v)
+    (string/format "%q" key)))
+
+(defn- binding-name [v]
+  (cond
+    (keyword? v) (string v)
+    (table? v) (string (v :name) " prefix")
+    (function? v) "function"
+    (string v)))
+
+(defn- all-bindings
+  "Pairs of [key-names binding] for a keymap and its prototypes."
+  [km &opt prefix]
+  (def out @[])
+  (def seen @{})
+  (var t km)
+  (while t
+    (eachp [k v] t
+      (unless (or (= k :name) (seen k))
+        (put seen k true)
+        (def kname (string (if prefix (string prefix " ") "") (describe-key-name k)))
+        (array/push out [kname v])
+        (when (table? v) (array/concat out (all-bindings v kname)))))
+    (set t (table/getproto t)))
+  (sort-by first out))
+
+(defn keys-for
+  "Readable names of the keys that run `command` in the current buffer."
+  [ed command]
+  (def buf (current ed))
+  (def pairs (array/concat
+               (mapcat |(all-bindings (get minor-mode-keymaps $ @{})) (buf :minor-modes))
+               (all-bindings (major-keymap buf))))
+  (distinct (map first (filter |(= (last $) command) pairs))))
+
+# ------------------------------------------------------------------
+# Completers (spc+45 at a prompt)
+
+(defn command-completer [_] (map string (keys commands)))
+
+(defn buffer-completer [_] (map |($ :name) (editor :buffers)))
+
+(defn expand-home
+  "Turn a leading ~ into the home folder."
+  [path]
+  (if (string/has-prefix? "~" path)
+    (string (os/getenv "HOME" "") (string/slice path 1))
+    path))
+
+(defn file-completer
+  "Paths that extend `text`; folders end in /. A leading ~ is kept."
+  [text]
+  (def slash (last (string/find-all "/" text)))
+  (def dir-part (if slash (string/slice text 0 (inc slash)) ""))
+  (def dir (let [d (expand-home dir-part)] (if (empty? d) "." d)))
+  (def entries (or (try (os/dir dir) ([_] nil)) @[]))
+  (def full |(string (if (= dir ".") "" (expand-home dir-part)) $))
+  (map |(string dir-part $ (if (= :directory (os/stat (full $) :mode)) "/" ""))
+       (filter |(or (string/has-prefix? "." (string/slice text (length dir-part)))
+                    (not (string/has-prefix? "." $)))
+               entries)))
+
+(defn table-completer
+  "liblouis table names, your merged tables, or paths."
+  [text]
+  (if (string/find "/" text)
+    (file-completer text)
+    (let [base |(last (string/split "/" $))
+          user (try (filter |(string/has-suffix? ".ctb" $) (os/dir (tables/table-dir))) ([_] @[]))]
+      (array/concat (map base (n/louis-list-tables))
+                    (map |(string (tables/table-dir) "/" $) user)))))
+
+# ------------------------------------------------------------------
+# Running commands by name
+
+(defn complete-command [name]
+  (if (get commands (keyword name))
+    @[(keyword name)]
+    (map keyword (sort (filter |(string/has-prefix? name $) (map string (keys commands)))))))
+
+(defcommand execute-command "Run a command by name." [ed]
+  (commit-composition ed)
+  # The named command sees the command before this one, so that e.g.
+  # paste-older works after a paste, and keeps any numeric argument.
+  (def previous (ed :last-command))
+  (def arg (ed :arg))
+  (def name (string/trim (string/ascii-lower (read-string ed "command" nil command-completer))))
+  (def matches (complete-command name))
+  (put ed :last-command previous)
+  (put ed :arg arg)
+  (case (length matches)
+    0 (message ed (string "no command " name))
+    1 (let [cmd (first matches)
+            before (ed :message)]
+        (run-command ed cmd)
+        # As Emacs does: if the command has a key, mention it, unless the
+        # command said something itself.
+        (def ks (keys-for ed cmd))
+        (when (and (= before (ed :message)) (not (empty? ks)))
+          (message ed (string cmd " is on " (string/join (take 3 ks) ", ")))))
+    (message ed (string/join (map string (take 5 matches)) " "))))
+
+# ------------------------------------------------------------------
+# Incremental search
+
+(defn- isearch-query [buf qcells]
+  (def braille (n/utf8-encode (map cells/cell->cp qcells)))
+  (if (= (buf :kind) :braille)
+    (n/utf8-decode braille)
+    (n/utf8-decode (get (n/louis-back-translate (b/table-for buf :isearch) braille) :text))))
+
+(defn isearch-start
+  "Start an incremental search, :forward or :backward."
+  [ed dir]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def start (b/point buf))
+  (def q @[])
+  (var match-at nil)
+  (var failing false)
+  (var direction dir)
+  (defn search [kind]
+    # kind :extend  - query changed; the current match may still do
+    #      :next    - find the next match in `direction`
+    (def query (isearch-query buf q))
+    (def from (or match-at start))
+    (def hit
+      (cond
+        (empty? q) nil
+        (= direction :forward)
+        (b/search-forward buf query (if (and (= kind :next) match-at)
+                                      [(first from) (inc (last from))]
+                                      from))
+        (b/search-backward buf query (if (and (= kind :extend) match-at)
+                                       [(first from) (+ (last from) (length query))]
+                                       from))))
+    (cond
+      (empty? q) (do (set failing false) (set match-at nil) (b/goto buf start))
+      hit (do (set match-at hit) (set failing false) (b/goto buf hit))
+      (set failing true)))
+  (defn finish []
+    (put ed :modal nil)
+    (unless (= start (b/point buf)) (put buf :mark start)))
+  (put ed :modal
+       @{:render (fn [ed width blink]
+                   # A status cell at the left: s or r while searching,
+                   # all six dots when the search is failing.
+                   (def f (r/render-buffer buf (dec width) blink))
+                   (put ed :frame nil)
+                   (def dots (buffer/new-filled width 0))
+                   (put dots 0 (cond failing (cells/dots "123456")
+                                     (= direction :forward) (cells/dots "234")
+                                     (cells/dots "1235")))
+                   (for k 0 (dec width) (put dots (inc k) (in (f :dots) k)))
+                   dots)
+         :handle (fn [ed ev]
+                   (def m (ev :dots))
+                   (def k (ev :kind))
+                   (cond
+                     (and (= k :dots) (= m (cells/dots "7")))
+                     (do (array/pop q) (set match-at nil) (search :extend))
+                     (and (= k :dots) (= m (cells/dots "8"))) (finish)
+                     (= k :dots) (do (array/push q m) (search :extend))
+                     (and (= k :chord) (= m cancel-key))
+                     (do (put ed :modal nil) (b/goto buf start))
+                     (and (= k :chord) (= m (cells/dots "234")))
+                     (do (set direction :forward) (search :next))
+                     (and (= k :chord) (= m (cells/dots "1235")))
+                     (do (set direction :backward) (search :next))
+                     (and (= k :chord) (= m (cells/dots "12345")))
+                     (message ed (string "search: " (n/utf8-encode (isearch-query buf q))))
+                     # Anything else ends the search and then does its own job.
+                     (do (finish) (put ed :replay ev))))}))
+
+(defcommand isearch "Search forward incrementally." [ed] (isearch-start ed :forward))
+(defcommand reverse-isearch "Search backward incrementally." [ed] (isearch-start ed :backward))
+
+# ------------------------------------------------------------------
+# Janet evaluation
+
+(def eval-env "Environment for code evaluated from buffers." (make-env (curenv)))
+
+(defn symbol-completer
+  "Names defined in the evaluation environment, Janet's core included."
+  [_]
+  (def out @[])
+  (var t eval-env)
+  (while t
+    (eachk k t (when (symbol? k) (array/push out (string k))))
+    (set t (table/getproto t)))
+  out)
+
+(defn last-form-start
+  "Byte index where the last complete top-level form in `src` starts, or nil."
+  [src]
+  (def p (parser/new))
+  (var cand nil)
+  (var last-start nil)
+  (defn ws? [c] (or (= c 32) (= c 9) (= c 10) (= c 13)))
+  (defn top? [] (= "" ((parser/state p) :delimiters)))
+  (for i 0 (length src)
+    (def c (in src i))
+    (when (and (nil? cand) (top?) (not (ws? c))) (set cand i))
+    (parser/byte p c)
+    (when (= (parser/status p) :error) (break))
+    (while (parser/has-more p)
+      (parser/produce p)
+      (set last-start cand)
+      (set cand (if (or (ws? c) (find |(= $ c) ")]}")) nil i))))
+  (unless (= (parser/status p) :error)
+    (parser/eof p)
+    (when (parser/has-more p) (set last-start cand)))
+  last-start)
+
+(defn- eval-before-cursor [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def text (n/utf8-encode (b/slice-range buf [0 0] (b/point buf))))
+  (def start (last-form-start text))
+  (unless start (error "no complete form before the cursor"))
+  # Evaluated code can prompt too: it runs in the command's fiber.
+  (eval (parse (string/slice text start)) eval-env))
+
+(defn- symbol-char? [c]
+  (not (or (<= c 32) (index-of c (map |(in $ 0) ["(" ")" "[" "]" "{" "}" "\"" "'" "`" "," ";" "@" "|"])))))
+
+(defcommand complete-symbol
+  "Complete the Janet name before the cursor; again to cycle." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def line (b/line-at buf (buf :line)))
+  (var start (buf :col))
+  (while (and (> start 0) (symbol-char? (in line (dec start)))) (-- start))
+  (def text (n/utf8-encode (array/slice line start (buf :col))))
+  (unless (and (= (ed :last-command) :complete-symbol) (buf :completion))
+    (put buf :completion (make-completion symbol-completer)))
+  (def new (((buf :completion) :next) text))
+  (unless new (error "no completions"))
+  (b/delete-range buf [(buf :line) start] (b/point buf))
+  (b/insert-string buf new))
+
+(defcommand eval-last-form "Evaluate the Janet form before the cursor and show the result." [ed]
+  (message ed (string/format "%q" (eval-before-cursor ed)) (ed :code-table)))
+
+(defcommand eval-print-last-form "Evaluate the form before the cursor and insert the result." [ed]
+  (def v (eval-before-cursor ed))
+  (b/insert-string (current ed) (string "\n" (string/format "%q" v) "\n")))
+
+# ------------------------------------------------------------------
+# List buffers
+#
+# A list buffer is read-only, one item per line. Return (dot 8, spc+8 or
+# spc+e) acts on the item under the cursor.
+
+(defn list-buffer
+  "Show `items` in a read-only buffer called `name`, replacing any old
+  one. `line-of` makes an item's line; `activate` is called with ed and
+  the item when the reader presses return on it."
+  [ed name items line-of activate]
+  (def old (find |(= ($ :name) name) (ed :buffers)))
+  (when old (remove-buffer ed old))
+  (def buf (b/new-buffer :name name :mode :list :read-only true
+                         :text (string/join (map line-of items) "\n")))
+  (put buf :items items)
+  (put buf :activate activate)
+  (add-buffer ed buf))
+
+(defcommand activate-item "Act on the list item under the cursor." [ed]
+  (def buf (current ed))
+  (def item (get-in buf [:items (buf :line)]))
+  (when (and item (buf :activate)) ((buf :activate) ed item)))
+
+(defn- text-buffer
+  "Show read-only text in a buffer called `name`, replacing any old one."
+  [ed name text &opt mode]
+  (def old (find |(= ($ :name) name) (ed :buffers)))
+  (when old (remove-buffer ed old))
+  (add-buffer ed (b/new-buffer :name name :mode (or mode :text) :read-only true :text text)))
+
+# ------------------------------------------------------------------
+# Buffers and files
+
+(defn- switch-by [ed step]
+  (commit-composition ed)
+  (def bufs (ed :buffers))
+  (def i (or (find-index |(= $ (current ed)) bufs) 0))
+  (put ed :buffer (in bufs (% (+ i step (length bufs)) (length bufs))))
+  (message ed ((current ed) :name)))
+
+(defcommand next-buffer "Show the next buffer." [ed] (switch-by ed 1))
+(defcommand previous-buffer "Show the previous buffer." [ed] (switch-by ed -1))
+
+(defcommand switch-to-buffer "Show a buffer by name." [ed (buf :buffer "buffer")]
+  (put ed :buffer buf))
+
+(defcommand create-buffer "Make a new empty buffer." [ed (name :string "name")]
+  (def name (string/trim name))
+  (add-buffer ed (b/new-buffer :name (if (empty? name) "untitled" name))))
+
+(defcommand kill-buffer "Close this buffer." [ed]
+  (def buf (current ed))
+  (when (and (buf :modified) (buf :file)
+             (not (y-or-n? ed (string (buf :name) " is modified; close anyway?"))))
+    (cancelled))
+  (remove-buffer ed buf)
+  (message ed (string "closed " (buf :name))))
+
+(defn- read-path
+  "Read a file path, completing with spc+45; ~ means the home folder."
+  [ed lbl &opt completer]
+  (expand-home (string/trim (read-string ed lbl (ed :code-table) (or completer file-completer)))))
+
+(defcommand open-file "Open a file." [ed (path :file "file")]
+  (add-buffer ed (b/load-file path)))
+
+(defcommand insert-file "Insert a file's contents at the cursor." [ed (path :file "insert file")]
+  (unless (os/stat path) (error (string "no file " path)))
+  (def other (b/load-file path))
+  (def buf (current ed))
+  (def text (b/text other))
+  (if (= (other :kind) (buf :kind))
+    (b/insert-string buf text)
+    (error "can't mix braille and print files yet; translate first")))
+
+(defcommand save-as "Save the buffer to a new file." [ed (path :file "save as")]
+  (message ed (string "saved " (b/save-file (current ed) path))))
+
+(defcommand save "Save the buffer to its file." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (if (buf :file)
+    (message ed (string "saved " (b/save-file buf)))
+    (run-command ed :save-as)))
+
+(defcommand buffer-manager "List buffers; return shows one." [ed]
+  (commit-composition ed)
+  (def bufs (filter |(not= ($ :name) "buffers") (ed :buffers)))
+  (list-buffer ed "buffers" bufs
+               (fn [buf] (string/join (filter truthy? [(buf :name)
+                                                       (when (buf :modified) "modified")
+                                                       (buf :file)])
+                                      ", "))
+               (fn [ed buf] (put ed :buffer buf))))
+
+(defn- file-entries [dir]
+  (def names (sort (filter |(not (string/has-prefix? "." $)) (os/dir dir))))
+  (def full |(if (= dir "/") (string "/" $) (string dir "/" $)))
+  (def dirs (filter |(= :directory (os/stat (full $) :mode)) names))
+  (def files (filter |(not= :directory (os/stat (full $) :mode)) names))
+  (array/concat
+    @[{:name "../" :path (let [parts (string/split "/" dir)]
+                           (def up (string/join (slice parts 0 (dec (length parts))) "/"))
+                           (if (empty? up) "/" up))
+       :dir true}]
+    (map |{:name (string $ "/") :path (full $) :dir true} dirs)
+    (map |{:name $ :path (full $) :size (os/stat (full $) :size)} files)))
+
+(defn- size-text [n]
+  (cond (< n 1024) (string n " bytes")
+        (< n 1048576) (string (math/round (/ n 1024)) " k")
+        (string (math/round (/ n 1048576)) " m")))
+
+(defn file-manager-at
+  "List directory `dir`; return opens a file or enters a directory."
+  [ed dir]
+  (list-buffer ed "files" (file-entries dir)
+               (fn [e] (if (e :dir) (e :name) (string (e :name) ", " (size-text (e :size)))))
+               (fn [ed e]
+                 (if (e :dir)
+                   (file-manager-at ed (e :path))
+                   (add-buffer ed (b/load-file (e :path))))))
+  (put (current ed) :directory dir))
+
+(defcommand file-manager "List files in the current buffer's folder." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def dir (or (buf :directory)
+               (when-let [f (buf :file)]
+                 (def parts (string/split "/" f))
+                 (when (> (length parts) 1) (string/join (slice parts 0 (dec (length parts))) "/")))
+               (os/cwd)))
+  (file-manager-at ed dir))
+
+(defcommand janet "Show the Janet interaction buffer." [ed]
+  (commit-composition ed)
+  (if-let [buf (find |(= ($ :name) "janet") (ed :buffers))]
+    (put ed :buffer buf)
+    (add-buffer ed (b/new-buffer :name "janet" :mode :janet))))
+
+# ------------------------------------------------------------------
+# Applications
+
+(def applications
+  "Registered applications for the menu (spc+m): {:name :doc :command}."
+  @[])
+
+(defn register-application
+  "Add an application to the menu, run by command `command`."
+  [name command &opt docstring]
+  (def old (find-index |(= ($ :name) name) applications))
+  (def entry {:name name :command command
+              :doc (or docstring (get-in commands [command :doc]) "")})
+  (if old (put applications old entry) (array/push applications entry)))
+
+(defcommand application-menu "Choose an application to run." [ed]
+  (commit-composition ed)
+  (list-buffer ed "applications" applications
+               |($ :name)
+               (fn [ed app]
+                 (remove-buffer ed (current ed))
+                 (run-command ed (app :command)))))
+
+(register-application "file manager" :file-manager)
+(register-application "buffer manager" :buffer-manager)
+(register-application "janet" :janet)
+(register-application "messages" :view-messages)
+
+# ------------------------------------------------------------------
+# Help
+
+(defn- describe-binding [v]
+  (cond
+    (keyword? v)
+    (let [names (get-in commands [v :arg-names] [])]
+      (string v (if (empty? names) "" (string " (" (string/join names ", ") ")"))
+              ": " (get-in commands [v :doc] "")))
+    (binding-name v)))
+
+(defn- run-binding [ed v]
+  (cond (keyword? v) (run-command ed v)
+        (function? v) (v ed)))
+
+(defcommand describe-key "Say what the next key does." [ed]
+  (put ed :prefix nil)
+  (var km nil)
+  (var v nil)
+  (while (or (nil? v) (table? v))
+    (def ev (read-key ed (fn [ed width blink]
+                           (r/render-text (if km (string (km :name) " -") "describe key -") width))))
+    (set v (or (if km (lookup-in km ev) (key-binding ed ev)) :unbound))
+    (when (table? v) (set km v)))
+  (message ed (if (= v :unbound) "not bound" (describe-binding v))))
+
+(defcommand describe-command "Say what a command does." [ed (cmd :command "command")]
+  (message ed (describe-binding cmd)))
+
+(defcommand describe-function "Show the documentation of a Janet function or variable."
+  [ed (name :symbol "function")]
+  (def entry (get eval-env (symbol name)))
+  (unless entry (error (string "no function " name)))
+  (text-buffer ed "help" (string name "\n" (or (entry :doc) "no documentation"))))
+
+(defcommand apropos "List commands whose name or description contains a word."
+  [ed (word :string "apropos")]
+  (def word (string/ascii-lower (string/trim word)))
+  (def names (sort (filter (fn [k] (or (string/find word (string k))
+                                       (string/find word (string/ascii-lower (get-in commands [k :doc] "")))))
+                           (keys commands))))
+  (when (empty? names) (error (string "nothing about " word)))
+  (list-buffer ed "apropos" names describe-binding run-binding))
+
+(defcommand where-is "Say which keys run a command." [ed (cmd :command "where is")]
+  (def ks (keys-for ed cmd))
+  (message ed (if (empty? ks)
+                (string cmd " is not on any key; run it with spc+123456")
+                (string cmd " is on " (string/join ks ", ")))))
+
+(defcommand list-local-key-bindings "List the keys that work in this buffer." [ed]
+  (def buf (current ed))
+  (def pairs (array/concat
+               (mapcat |(all-bindings (get minor-mode-keymaps $ @{})) (buf :minor-modes))
+               (all-bindings (major-keymap buf))))
+  (list-buffer ed "keys" pairs
+               (fn [[k v]] (string k " " (binding-name v)))
+               (fn [ed [k v]] (unless (table? v) (run-binding ed v)))))
+
+(defcommand describe-mode "Describe this buffer's modes and tables." [ed]
+  (def buf (current ed))
+  (text-buffer ed "help"
+    (string/join
+      [(string (buf :mode) " mode")
+       (string "minor modes: " (if (empty? (buf :minor-modes)) "none"
+                                 (string/join (map string (buf :minor-modes)) ", ")))
+       (string "kind: " (buf :kind))
+       (string "input table: " (b/table-for buf :in))
+       (string "output table: " (b/table-for buf :out))
+       (string "search table: " (b/table-for buf :isearch))
+       (string "routing: " (buf :route-style))
+       "spc+h b lists this buffer's keys"]
+      "\n")
+    :list))
+
+(defcommand view-messages "Show recent messages in a buffer." [ed]
+  (def log (array/slice (ed :message-log)))
+  (def buf (text-buffer ed "messages" (string/join log "\n")))
+  (b/goto buf [(dec (b/line-count buf)) 0]))
+
+(defcommand buffer-info "Say where you are in the buffer." [ed]
+  (def buf (current ed))
+  (message ed
+    (string/join
+      (filter truthy?
+              [(buf :name)
+               (string "line " (inc (buf :line)) " of " (b/line-count buf))
+               (string "column " (inc (buf :col)))
+               (when (buf :modified) "modified")
+               (when (buf :read-only) "read-only")
+               (when (buf :mark) "mark set")
+               (string (buf :mode) " mode")])
+      ", ")))
+
+# ------------------------------------------------------------------
+# Braille and translation
+
+(defcommand toggle-dots78 "Toggle dots 7 and 8 between editing keys and dots." [ed]
+  (def buf (current ed))
+  (put buf :dots78-keys (not (buf :dots78-keys)))
+  (message ed (if (buf :dots78-keys) "dots 7 8 edit" "dots 7 8 type")))
+
+(defcommand toggle-route-style
+  "Switch between parking on a contraction and expanding the word under the cursor." [ed]
+  (def buf (current ed))
+  (put buf :route-style (if (= (buf :route-style) :park) :expand :park))
+  (message ed (string "routing " (buf :route-style))))
+
+(defcommand toggle-region-style
+  "Show the region as a block of dots 7-8, or only the mark's cell." [ed]
+  (def buf (current ed))
+  (def now (get buf :region-style (r/defaults :region-style)))
+  (put buf :region-style (if (= now :block) :mark :block))
+  (message ed (string "region " (buf :region-style))))
+
+(defcommand toggle-status-cells
+  "Show or hide the status cells (modified, region, time by default;
+  set (editor :status-fields) to choose)." [ed]
+  (put ed :status-cells (if (empty? (ed :status-cells))
+                          (array/slice (get ed :status-fields [:modified :region :time]))
+                          @[]))
+  (message ed (if (empty? (ed :status-cells)) "status cells off" "status cells on")))
+
+(defcommand translate-buffer
+  "Make a braille copy of a print buffer, or a print copy of a braille
+  buffer, using this buffer's tables." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (if (= (buf :kind) :print)
+    (let [tl (b/table-for buf :out)
+          lines (map |(get (n/louis-translate tl (n/utf8-encode $)) :braille) (buf :lines))]
+      (add-buffer ed (b/new-buffer :name (string (buf :name) " braille") :kind :braille
+                                   :text (string/join lines "\n"))))
+    (let [tl (tables/table-list :text :in)
+          lines (map |(get (n/louis-back-translate tl (n/utf8-encode $)) :text) (buf :lines))]
+      (add-buffer ed (b/new-buffer :name (string (buf :name) " print")
+                                   :text (string/join lines "\n"))))))
+
+(defn- read-table [ed lbl]
+  (def name (read-path ed lbl table-completer))
+  (when (empty? name) (break nil))
+  (unless (n/louis-check-table name)
+    (error (string "bad table: " (first (string/split "\n" (n/louis-messages))))))
+  name)
+
+(defmacro- deftable-setter [name dir lbl]
+  ~(defcommand ,name ,(string "Set this buffer's " lbl " table; empty for the mode's own.")
+     [ed (table-name :table ,lbl)]
+     (put (current ed) ,(keyword dir "-table") table-name)
+     (message ed (string ,lbl " table " (b/table-for (current ed) ,dir)))))
+
+(deftable-setter set-input-table :in "input")
+(deftable-setter set-output-table :out "output")
+(deftable-setter set-isearch-table :isearch "search")
+
+(defcommand set-message-table "Set the table used for messages." [ed (table-name :table "message")]
+  (put ed :message-table (or table-name "en-ueb-g2.ctb"))
+  (message ed (string "message table " (ed :message-table))))
+
+(defn- rule-direction [ed]
+  (if (y-or-n? ed "output table? (n for input)") :out :in))
+
+(defcommand add-translation-rule
+  "Add a liblouis rule to this mode's output or input table. It takes
+  effect at once and is kept until saved or discarded."
+  [ed (output :y-or-n "output table? (n for input)") (rule :code "rule")]
+  (def buf (current ed))
+  (def dir (if output :out :in))
+  (def [ok msg] (tables/add-rule (buf :mode) dir rule))
+  (if ok
+    (message ed "rule added")
+    (error msg)))
+
+(defn- each-direction [ed f verb]
+  (def mode ((current ed) :mode))
+  (def counts (map |(f mode $) [:out :in]))
+  (message ed (string verb " " (+ ;counts) " rules for " mode " mode")))
+
+(defcommand save-translation-rules "Keep this mode's added rules for later sessions." [ed]
+  (each-direction ed tables/save-rules "saved"))
+
+(defcommand discard-translation-rules "Drop this mode's rules added since the last save." [ed]
+  (each-direction ed tables/discard-rules "discarded"))
+
+(defcommand merge-translation-rules
+  "Fold this mode's saved rules into a table of its own that includes
+  the base table." [ed]
+  (def mode ((current ed) :mode))
+  (def dir (rule-direction ed))
+  (when (yes-or-no? ed (string "merge " mode " " dir " rules into one table?"))
+    (message ed (string "merged into " (tables/merge-rules mode dir)))))
+
+# ------------------------------------------------------------------
+# Control
+
+(defcommand cancel
+  "Back out one level: pending input, then the mark." [ed]
+  (def buf (current ed))
+  (cond
+    (not (empty? (buf :composition))) (array/clear (buf :composition))
+    (buf :mark) (do (put buf :mark nil) (message ed "mark cleared"))
+    nil))
+
+(defcommand quit "Leave Dot, asking first if files are unsaved." [ed]
+  (def unsaved (filter |(and ($ :modified) ($ :file)) (ed :buffers)))
+  (when (or (empty? unsaved)
+            (yes-or-no? ed (string "unsaved: " (string/join (map |($ :name) unsaved) ", ")
+                                   "; quit anyway?")))
+    (put ed :quit true)))
+
+# ------------------------------------------------------------------
+# Key bindings
+
+(defn- install-global-keymap []
+  (table/clear global-keymap)
+  (merge-into global-keymap
+    @{# Motion
+      (chord "1") :previous-line
+      (chord "4") :next-line
+      (chord "2") :previous-word
+      (chord "5") :next-word
+      (chord "3") :previous-character
+      (chord "6") :next-character
+      (chord "13") :previous-paragraph         # k
+      (chord "46") :next-paragraph
+      (chord "123") :beginning-of-buffer       # l
+      (chord "456") :end-of-buffer
+      # Editing
+      [:dots (cells/dots "7")] :backspace
+      [:dots (cells/dots "8")] :newline
+      (chord "7") :backspace
+      (chord "8") :newline
+      (chord "15") :newline                    # e
+      (chord "145") :delete                    # d
+      (chord "12346") :undo                    # and
+      (chord "2346") :redo                     # the
+      # Mark, region and copy ring
+      [:route-space] :set-mark-at-route
+      (chord "36") :set-mark
+      (chord "14") :copy                       # c
+      (chord "1346") :cut                      # x
+      (chord "1234") :paste                    # p
+      (chord "12347") :paste-older
+      (chord "12348") :paste-newer
+      # Search
+      (chord "234") :isearch                   # s
+      (chord "1235") :reverse-isearch          # r
+      # Control
+      (chord "1356") :cancel                   # z
+      (chord "123456") :execute-command
+      (chord "136") :universal-argument        # u
+      (chord "12345") :quit                    # q
+      (chord "2356") :eval-last-form
+      (chord "23568") :eval-print-last-form
+      (chord "24") :buffer-info                # i
+      (chord "23") :previous-buffer
+      (chord "56") :next-buffer
+      (chord "25") :toggle-route-style
+      (chord "134") :application-menu          # m
+      # Prefixes
+      (chord "12")                             # b
+      (prefix-keymap "braille"
+        "1235" :toggle-route-style             #   r
+        "145" :toggle-dots78                   #   d
+        "134" :toggle-region-style             #   m (mark)
+        "234" :toggle-status-cells             #   s
+        "2345" (prefix-keymap "translation"    #   t
+                 "12" :translate-buffer        #     b
+                 "134" :set-message-table      #     m
+                 "24" :set-input-table         #     i
+                 "135" :set-output-table       #     o
+                 "234" :set-isearch-table      #     s
+                 "1" :add-translation-rule     #     a
+                 "1235" :save-translation-rules     # r (record)
+                 "145" :discard-translation-rules   # d
+                 "245" :merge-translation-rules))   # j (join)
+      (chord "124")                            # f
+      (prefix-keymap "file"
+        "135" :open-file                       #   o
+        "24" :insert-file                      #   i
+        "14" :create-buffer                    #   c
+        "234" :save                            #   s
+        "1" :save-as                           #   a
+        "12" :switch-to-buffer                 #   b
+        "13" :kill-buffer                      #   k
+        "134" (prefix-keymap "manager"         #   m
+                "124" :file-manager            #     f
+                "12" :buffer-manager))         #     b
+      (chord "245")                            # j
+      (prefix-keymap "jump"
+        "1234" :jump-to-position               #   p
+        "123" :jump-to-line                    #   l
+        "134" :jump-to-mark)                   #   m
+      (chord "125")                            # h
+      (prefix-keymap "help"
+        "1" :apropos                           #   a
+        "12" :list-local-key-bindings          #   b
+        "14" :describe-command                 #   c
+        "124" :describe-function               #   f
+        "13" :describe-key                     #   k
+        "134" :describe-mode                   #   m
+        "2456" :where-is)                      #   w
+      # Display controls: outer thumb keys pan, inner ones move by line.
+      [:route] :route-cursor
+      [:key :thumb-previous] :pan-backward
+      [:key :thumb-next] :pan-forward
+      [:key :thumb-left] :previous-line
+      [:key :thumb-right] :next-line}))
+
+(install-global-keymap)
+
+# Janet buffers: spc+45 completes the name before the cursor; dot 8 is a
+# new line and spc+e evaluates the form before the cursor and inserts
+# the result.
+(merge-into (mode-keymaps :janet)
+  @{(chord "45") :complete-symbol
+    (chord "15") :eval-print-last-form})
+
+# Readers for the argument kinds that complete.
+(merge-into arg-readers
+  @{:file (fn [ed p] (read-path ed p))
+    :symbol (fn [ed p] (string/trim (read-string ed p (ed :code-table) symbol-completer)))
+    :table (fn [ed p] (read-table ed p))
+    :command (fn [ed p]
+               (def name (string/trim (string/ascii-lower (read-string ed p nil command-completer))))
+               (def matches (complete-command name))
+               (case (length matches)
+                 0 (error (string "no command " name))
+                 1 (first matches)
+                 (error (string/join (map string (take 5 matches)) " "))))
+    :buffer (fn [ed p]
+              (def name (string/ascii-lower (string/trim (read-string ed p nil buffer-completer))))
+              (or (find |(string/has-prefix? name (string/ascii-lower ($ :name))) (ed :buffers))
+                  (error (string "no buffer " name))))})
+
+# List buffers: return acts on the item.
+(merge-into (mode-keymaps :list)
+  @{[:dots (cells/dots "8")] :activate-item
+    (chord "8") :activate-item
+    (chord "15") :activate-item})
