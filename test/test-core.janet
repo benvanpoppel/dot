@@ -100,7 +100,7 @@
   (check "routing to the 'the' sign parks on 't'" (= 0 ((e/current ed) :col))))
 
 (let [ed (editor-with "the knowledge")]
-  (put (e/current ed) :route-style :expand)
+  (e/set-local (e/current ed) :route-style :expand)
   (send ed (route 2))
   (e/redraw ed)
   (check "expand mode shows the word under the cursor in computer braille"
@@ -491,7 +491,7 @@
   (put ed :message nil) (e/redraw ed)
   (check "spc+b m: mark style marks only the mark's cell"
          (and (has78? ed 1) (not (has78? ed 2)) (not (has78? ed 3))))
-  (put ed :mark-blink 2)
+  (e/set-local (e/current ed) :mark-blink 2)
   (put ed :ticks 2) (e/redraw ed)
   (check "the mark can blink at its own rate (off)" (not (has78? ed 1)))
   (put ed :ticks 4) (e/redraw ed)
@@ -506,7 +506,9 @@
   (send ed ;(type-braille "⠭⠀"))
   (def f2 (frame-dots ed))
   (check "the modified cell shows m" (= (d "134") (in f2 31)))
-  (put ed :status-cells @[:modified]) (put ed :status-side :left) (e/redraw ed)
+  (e/set-local (e/current ed) :status-cells [:modified])
+  (e/set-local (e/current ed) :status-side :left)
+  (e/redraw ed)
   (def f3 (frame-dots ed))
   (check "status cells can go on the left"
          (and (= (d "134") (in f3 0)) (= 0 (in f3 1)) (= (d "1346") (band 0x3F (in f3 2)))))
@@ -514,7 +516,7 @@
   (check "routing keys allow for left status cells" (= 0 ((e/current ed) :col)))
   (send ed (route 0))
   (check "and do nothing over them" (= 0 ((e/current ed) :col)))
-  (put ed :status-cells @[]))
+  (put e/global :status-cells nil))
 
 (print "-- argument specs and nested prompts")
 
@@ -573,6 +575,100 @@
   (tables/reload)
   (each f (os/dir (string home "/tables")) (os/rm (string home "/tables/" f)))
   (os/rmdir (string home "/tables")) (os/rmdir home))
+
+(print "-- settings")
+
+(let [buf (b/new-buffer :text "x")]
+  (check "a setting starts at its default"
+         (and (= :park (e/setting buf :route-style)) (= "default" (e/setting-source buf :route-style))))
+  (e/set-global :route-style :expand)
+  (check "global overrides the default" (= "global" (e/setting-source buf :route-style)))
+  (e/set-for-mode :text :route-style :park)
+  (check "the major mode overrides global" (= "text mode" (e/setting-source buf :route-style)))
+  (put e/minor-mode-settings :wide @{:route-style :expand})
+  (array/push (buf :minor-modes) :wide)
+  (check "a minor mode overrides the major mode"
+         (and (= :expand (e/setting buf :route-style)) (= "wide mode" (e/setting-source buf :route-style))))
+  (e/set-local buf :route-style :park)
+  (check "the buffer's own value wins" (= "buffer" (e/setting-source buf :route-style)))
+  (e/kill-local buf :route-style)
+  (check "and can be dropped again" (= "wide mode" (e/setting-source buf :route-style)))
+  (check "bad values are refused" (not (first (protect (e/set-local buf :route-style :sideways)))))
+  (put e/global :route-style nil)
+  (put e/mode-settings :text nil)
+  (put e/minor-mode-settings :wide nil))
+
+(def setdir (string (os/getenv "TMPDIR" "/tmp") "/dot-settings"))
+(defn clean-setdir []
+  (when (os/stat setdir)
+    (each f (os/dir (string setdir "/sub")) (os/rm (string setdir "/sub/" f)))
+    (os/rmdir (string setdir "/sub"))
+    (each f (os/dir setdir) (os/rm (string setdir "/" f)))
+    (os/rmdir setdir)))
+(clean-setdir)
+(os/mkdir setdir) (os/mkdir (string setdir "/sub"))
+(e/declare-setting :secret-thing 1 "A test setting files may not set." :check number?)
+
+(spit (string setdir "/.dot") "{:route-style :expand :region-style :mark :secret-thing 5}")
+(spit (string setdir "/sub/.dot") "{:region-style :block :modes {:janet {:route-style :park}}}")
+(spit (string setdir "/sub/notes.txt") "# dot: {:status-side :left}\nhello")
+(spit (string setdir "/sub/code.janet") "(print 1)")
+(spit (string setdir "/sub/song.brl") "⠓⠊")
+(spit (string setdir "/sub/song.brl.dot") "{:status-side :left :route-style (os/exit 1)}")
+
+(let [buf (b/load-file (string setdir "/sub/notes.txt"))]
+  (check "folder settings apply" (= :expand (e/setting buf :route-style)))
+  (check "the nearest folder wins" (and (= :block (e/setting buf :region-style))
+                                       (= "folder" (e/setting-source buf :region-style))))
+  (check "a dot: line in the file sets file settings"
+         (and (= :left (e/setting buf :status-side)) (= "file" (e/setting-source buf :status-side))))
+  (check "unsafe settings in files are ignored and reported"
+         (and (= 1 (e/setting buf :secret-thing))
+              (string/find "secret-thing" (string/join (buf :settings-problems) " ")))))
+
+(let [buf (b/load-file (string setdir "/sub/code.janet"))]
+  (check "folder settings can be per mode" (= :park (e/setting buf :route-style))))
+
+(let [buf (b/load-file (string setdir "/sub/song.brl"))]
+  (check "a braille file takes settings from a sidecar"
+         (and (= :braille (buf :kind)) (= :left (e/setting buf :status-side))))
+  (check "code in settings files is never run, only refused as a bad value"
+         (and (= :expand (e/setting buf :route-style))
+              (string/find "route-style" (string/join (buf :settings-problems) " ")))))
+
+(spit (string setdir "/sub/page.txt") "<!-- dot: {:mode :janet} -->\n(+ 1 2)")
+(let [buf (b/load-file (string setdir "/sub/page.txt"))]
+  (check "a file can choose its major mode" (= :janet (buf :mode))))
+(clean-setdir)
+(put e/registry :secret-thing nil)
+
+(let [ed (editor-with "abc")]
+  (send ed (chord "125") (typed "1236") ;(type-braille "⠗⠕⠥⠞") (chord "45") (typed "8"))
+  (check "spc+h v describes a setting, completing its name"
+         (and (string/has-prefix? "route-style: :park\nfrom: default" (text-of ed))
+              (string/find "contraction" (text-of ed)))))
+
+(let [ed (editor-with "abc")]
+  (def code |(get (n/louis-translate "en-us-comp8-ext.utb" $) :braille))
+  (send ed (chord "123456") ;(type-braille "⠎⠑⠞⠤⠎⠑⠞⠞⠊⠝⠛") (typed "8")
+        ;(type-braille (code "status-cells")) (typed "8") ;(type-braille (code "[:modified]")) (typed "8"))
+  (check "set-setting sets a value for this buffer"
+         (and (deep= [:modified] (e/setting (e/current ed) :status-cells))
+              (= "buffer" (e/setting-source (e/current ed) :status-cells))))
+  (send ed (chord "123456") ;(type-braille "⠅⠊⠇⠇⠤⠇") (chord "45") (typed "8")
+        ;(type-braille (code "status-cells")) (typed "8"))
+  (check "kill-local-setting drops it" (= "default" (e/setting-source (e/current ed) :status-cells)))
+  (send ed (chord "136") (chord "12") (typed "1235"))
+  (check "spc+u before a toggle sets it for every buffer"
+         (and (= :expand (e/setting (b/new-buffer) :route-style))
+              (= "global" (e/setting-source (e/current ed) :route-style))))
+  (put e/global :route-style nil)
+  (send ed (chord "12") (typed "1235"))
+  (check "without it, just this buffer" (and (= "buffer" (e/setting-source (e/current ed) :route-style))
+                                            (= :park (e/setting (b/new-buffer) :route-style))))
+  (send ed (chord "123456") ;(type-braille "⠇⠊⠎⠞⠤⠎⠑⠞⠞⠊⠝⠛⠎") (typed "8"))
+  (check "list-settings lists them with where each comes from"
+         (string/find "route-style :expand, buffer" (text-of ed))))
 
 (print "-- files")
 

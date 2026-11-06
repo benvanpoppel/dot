@@ -152,6 +152,7 @@ or without space.
 | spc+h a | Apropos: commands matching a word |
 | spc+h b | Keys that work in this buffer |
 | spc+h c / f / k / m | Describe a command, Janet function, key, or this mode |
+| spc+h v | Describe a setting |
 | spc+h w | Where is: which keys run a command |
 
 spc+j l and spc+j p use the numeric argument if there is one, so spc+u 12
@@ -169,23 +170,82 @@ start), spc+z goes back to the start, and spc+q shows the search string.
 The left cell shows s or r while searching, and all six dots when the
 search fails.
 
+## Settings
+
+Dot's variables are settings, declared with a default and a description.
+A setting's value for a buffer comes from the first of these that sets
+it:
+
+1. the buffer itself
+2. its minor modes, in order
+3. the file's own settings
+4. folder settings, nearest folder first
+5. its major mode
+6. global
+7. the default
+
+| Keys or command | Does |
+| --- | --- |
+| spc+h v | Describe a setting: value here, where it comes from, default, what it does |
+| set-setting | Set one for this buffer (spc+u first: for every buffer) |
+| kill-local-setting | Drop this buffer's own value |
+| list-settings | All settings with their values here; return describes one |
+| reload-file-settings | Read the folder and file settings again |
+
+The toggles (spc+25, spc+b r, d, m) change this buffer only, or every
+buffer with spc+u first. Values are typed as Janet data in computer
+braille: `:expand`, `5`, `[:modified :time]`, `nil`.
+
+**Folder settings** go in a file called `.dot`, in the folder or any
+folder above it:
+
+```janet
+{:route-style :expand
+ :status-cells [:modified :time]
+ :modes {:janet {:output-table "en-us-comp8.ctb"}}}
+```
+
+**File settings** go on one of a file's first three lines after `dot:`,
+inside whatever comment the format uses, or, for braille and other files
+that shouldn't carry them, in a sidecar file named after the file plus
+`.dot` (`song.brl.dot`):
+
+```
+# dot: {:route-style :park}
+<!-- dot: {:mode :janet} -->
+```
+
+`:mode` chooses the buffer's major mode. Settings files are read as data
+and never run, and only settings declared safe may be set in them;
+anything else is ignored and reported when the file opens.
+
+From Janet:
+
+```janet
+(setting (current editor) :route-style)
+(set-global :status-side :left)
+(set-for-mode :janet :route-style :expand)
+(defsetting tab-width 4 "Spaces per tab." :check number? :safe true)
+```
+
 ## Region display and status cells
 
-The region shows in one of two ways (spc+b m switches, per buffer):
+The region shows in one of two ways, the `region-style` setting (spc+b m
+switches it):
 
-- **block**: every cell of the region carries steady dots 7-8.
-- **mark**: only the mark's cell carries dots 7-8, steady by default.
-  `(put editor :mark-blink 2)` makes it blink every 2 half-second ticks,
-  slower than the cursor.
+- `:block`: every cell of the region carries steady dots 7-8.
+- `:mark`: only the mark's cell carries dots 7-8. It's steady unless
+  `mark-blink` is set to a number of half-second ticks, such as 2.
 
 Status cells (spc+b s) sit at one end of the line, with a blank cell
 between them and the text: m when the buffer is modified, r when a mark
-is set, and the time. Choose fields, order and side from Janet:
+is set, and the time. The settings are `status-fields` (what spc+b s
+turns on), `status-cells` (what shows now) and `status-side`. To add a
+field of your own, give it a function returning cells, then name it in
+`status-fields`:
 
 ```janet
-(put editor :status-fields [:modified :region :time])  # spc+b s uses these
-(put editor :status-side :left)
-(put status-fields :lines (fn [ed] ...))  # your own field: returns cells
+(put status-field-functions :lines (fn [ed] ...))
 ```
 
 ## Completion
@@ -283,8 +343,8 @@ Other conventions:
 - `(register-application "name" :command)` adds to spc+m.
 - Minor modes are keymaps in `minor-mode-keymaps`, named in a buffer's
   `:minor-modes`, searched before the major mode.
-- Messages stay up for `(editor :message-timeout)` seconds, or until a key
-  if that is nil. spc+m messages shows the log.
+- Messages stay up for `message-timeout` seconds (a setting), or until a
+  key if that is nil. spc+m messages shows the log.
 
 ## Layout
 
@@ -296,6 +356,7 @@ Other conventions:
 | `dot/buffer.janet` | Buffers, editing, motion, search, files |
 | `dot/render.janet` | Translation cache, line breaking, cursor, routing |
 | `dot/tables.janet` | Per-mode tables and user translation rules |
+| `dot/settings.janet` | Settings and their global, mode, folder, file and buffer values |
 | `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
 | `dot/commands.janet` | Commands and default bindings |
 | `dot.janet` | Command-line entry point |

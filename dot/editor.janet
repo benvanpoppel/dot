@@ -12,6 +12,7 @@
 (import ./cells)
 (import ./buffer :as b)
 (import ./render :as r)
+(import ./settings :prefix "" :export true)
 
 (var editor "The running editor, for hacking." nil)
 
@@ -27,31 +28,22 @@
             :blink-on true
             :message nil
             :message-log @[]
-            # Seconds a message stays up, or nil to keep it until a key.
-            :message-timeout 3
             :modal nil
             :waiting nil
             :prefix nil
             :arg nil
             :last-command nil
             :frame nil
-            # Status cells: fields shown at one end of the line, e.g.
-            # @[:modified :region :time]; empty for none.
-            :status-cells @[]
-            :status-side :right
-            # In :mark region style: nil keeps the mark steady; a number
-            # blinks it every that many half-second ticks.
-            :mark-blink nil
-            :ticks 0
-            :message-table "en-ueb-g2.ctb"
-            # For names and numbers typed at prompts.
-            :prompt-table "en-ueb-g1.ctb"
-            # For file names, table names, rules and code.
-            :code-table "en-us-comp8-ext.utb"})
+            :ticks 0})
   (set editor ed)
   ed)
 
 (defn current [ed] (ed :buffer))
+
+(defn ed-setting
+  "A setting's value for the current buffer."
+  [ed name]
+  (setting (current ed) name))
 
 (defn add-buffer [ed buf]
   (array/push (ed :buffers) buf)
@@ -77,7 +69,7 @@
   (when (> (length (ed :message-log)) message-log-limit)
     (array/remove (ed :message-log) 0))
   (put ed :message {:text text
-                    :tables (or tables (ed :message-table))
+                    :tables (or tables (ed-setting ed :message-table))
                     :time (os/clock)}))
 
 # ------------------------------------------------------------------
@@ -198,7 +190,7 @@
     # Typed cells reach the keymaps only as dots 7 and 8 alone, and only
     # when the buffer uses them as editing keys.
     (and (= (ev :kind) :dots)
-         (not (and (buf :dots78-keys)
+         (not (and (b/dots78-keys? buf)
                    (index-of (ev :dots) [(cells/dots "7") (cells/dots "8")]))))
     nil
     (or (some |(when-let [km (get minor-mode-keymaps $)] (lookup-in km ev))
@@ -325,7 +317,7 @@
   "Read braille at a prompt and back-translate it with `tables`
   (default: the prompt table). With a `completer`, spc+45 completes."
   [ed lbl &opt tables completer]
-  (def t (or tables (ed :prompt-table)))
+  (def t (or tables (ed-setting ed :prompt-table)))
   (def cells (read-cells ed lbl t completer))
   (get (n/louis-back-translate t (n/utf8-encode (map cells/cell->cp cells))) :text))
 
@@ -365,8 +357,8 @@
       (let [cells (read-cells ed lbl)
             braille (n/utf8-encode (map cells/cell->cp cells))
             try-table |(scan-number (string/trim (get (n/louis-back-translate $ braille) :text)))]
-        (or (try-table (ed :prompt-table))
-            (try-table (ed :code-table))
+        (or (try-table (ed-setting ed :prompt-table))
+            (try-table (ed-setting ed :code-table))
             (error "not a number")))))
 
 # ------------------------------------------------------------------
@@ -418,7 +410,7 @@
   "How to read each kind of command argument: kind -> (fn [ed prompt]).
   Add your own kinds here."
   @{:string (fn [ed p] (read-string ed p))
-    :code (fn [ed p] (read-string ed p (ed :code-table)))
+    :code (fn [ed p] (read-string ed p (ed-setting ed :code-table)))
     :number (fn [ed p] (read-number ed p))
     :y-or-n (fn [ed p] (y-or-n? ed p))
     :yes-or-no (fn [ed p] (yes-or-no? ed p))
@@ -490,7 +482,7 @@
             (put ed :ticks (inc (ed :ticks)))
             (put ed :blink-on (not (ed :blink-on)))
             (when-let [m (ed :message)
-                       t (ed :message-timeout)]
+                       t (ed-setting ed :message-timeout)]
               (when (> (- (os/clock) (m :time)) t)
                 (put ed :message nil))))
     (do
@@ -522,7 +514,7 @@
 # ------------------------------------------------------------------
 # Status cells
 
-(def status-fields
+(def status-field-functions
   "Status cell fields: name -> function of ed returning dot patterns.
   Each field keeps its width, blank when it has nothing to say."
   @{:modified (fn [ed] @[(if ((current ed) :modified) (cells/dots "134") 0)])       # m
@@ -536,8 +528,8 @@
   "The status cells for the current state, or an empty array."
   [ed]
   (def out @[])
-  (each f (ed :status-cells)
-    (when-let [field (get status-fields f)]
+  (each f (ed-setting ed :status-cells)
+    (when-let [field (get status-field-functions f)]
       (unless (empty? out) (array/push out 0))
       (array/concat out (field ed))))
   out)
@@ -556,8 +548,8 @@
       # The buffer, with status cells (and a blank cell) at one end.
       (let [status (status-cells ed)
             sw (if (empty? status) 0 (inc (length status)))
-            left (= (ed :status-side) :left)
-            mark-on (if-let [n (ed :mark-blink)] (even? (div (ed :ticks) n)) true)
+            left (= (ed-setting ed :status-side) :left)
+            mark-on (if-let [n (ed-setting ed :mark-blink)] (even? (div (ed :ticks) n)) true)
             f (r/render-buffer (current ed) (- width sw) blink mark-on)
             out (buffer/new-filled width 0)]
         (put ed :frame f)

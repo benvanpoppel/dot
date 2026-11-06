@@ -489,7 +489,7 @@
   (b/insert-string buf new))
 
 (defcommand eval-last-form "Evaluate the Janet form before the cursor and show the result." [ed]
-  (message ed (string/format "%q" (eval-before-cursor ed)) (ed :code-table)))
+  (message ed (string/format "%q" (eval-before-cursor ed)) (ed-setting ed :code-table)))
 
 (defcommand eval-print-last-form "Evaluate the form before the cursor and insert the result." [ed]
   (def v (eval-before-cursor ed))
@@ -557,10 +557,19 @@
 (defn- read-path
   "Read a file path, completing with spc+45; ~ means the home folder."
   [ed lbl &opt completer]
-  (expand-home (string/trim (read-string ed lbl (ed :code-table) (or completer file-completer)))))
+  (expand-home (string/trim (read-string ed lbl (ed-setting ed :code-table) (or completer file-completer)))))
+
+(defn- visit
+  "Show a file in a new buffer, reporting any folder or file settings
+  that were ignored."
+  [ed path]
+  (def buf (add-buffer ed (b/load-file path)))
+  (def problems (get buf :settings-problems []))
+  (unless (empty? problems) (message ed (string/join problems "; ")))
+  buf)
 
 (defcommand open-file "Open a file." [ed (path :file "file")]
-  (add-buffer ed (b/load-file path)))
+  (visit ed path))
 
 (defcommand insert-file "Insert a file's contents at the cursor." [ed (path :file "insert file")]
   (unless (os/stat path) (error (string "no file " path)))
@@ -617,7 +626,7 @@
                (fn [ed e]
                  (if (e :dir)
                    (file-manager-at ed (e :path))
-                   (add-buffer ed (b/load-file (e :path))))))
+                   (visit ed (e :path)))))
   (put (current ed) :directory dir))
 
 (defcommand file-manager "List files in the current buffer's folder." [ed]
@@ -734,10 +743,59 @@
        (string "input table: " (b/table-for buf :in))
        (string "output table: " (b/table-for buf :out))
        (string "search table: " (b/table-for buf :isearch))
-       (string "routing: " (buf :route-style))
+       (string "routing: " (setting buf :route-style))
        "spc+h b lists this buffer's keys"]
       "\n")
     :list))
+
+(defn change-setting
+  "Set a setting from a command: for this buffer, or for every buffer if
+  a numeric argument (spc+u) was given. Returns the value."
+  [ed name value]
+  (if (ed :arg)
+    (set-global name value)
+    (set-local (current ed) name value)))
+
+(defn- show-value [v] (string/format "%j" v))
+
+(defcommand describe-setting "Show a setting: its value here, where that comes from, and what it does."
+  [ed (name :setting "setting")]
+  (def buf (current ed))
+  (def s (registry name))
+  (text-buffer ed "help"
+    (string/join
+      [(string name ": " (show-value (setting buf name)))
+       (string "from: " (setting-source buf name))
+       (string "default: " (show-value (s :default)))
+       (s :doc)
+       (if (s :safe) "folder and file settings may set it" "only set from Dot itself")]
+      "\n")))
+
+(defcommand set-setting
+  "Set a setting for this buffer (spc+u first: for every buffer). The
+  value is typed as Janet data, e.g. :expand, 5, [:modified :time]."
+  [ed (name :setting "set") (value :data "value")]
+  (change-setting ed name value)
+  (message ed (string name " " (show-value value) (if (ed :arg) " everywhere" ""))))
+
+(defcommand kill-local-setting "Drop this buffer's own value of a setting, so it inherits again."
+  [ed (name :setting "unset")]
+  (kill-local (current ed) name)
+  (message ed (string name " " (show-value (ed-setting ed name)) " from " (setting-source (current ed) name))))
+
+(defcommand list-settings "List every setting with its value here; return describes one." [ed]
+  (def buf (current ed))
+  (list-buffer ed "settings" (sort (keys registry))
+               (fn [k] (string k " " (show-value (setting buf k)) ", " (setting-source buf k)))
+               (fn [ed k]
+                 (put ed :buffer buf)
+                 (call-command ed :describe-setting k))))
+
+(defcommand reload-file-settings "Read this buffer's folder and file settings again." [ed]
+  (def buf (current ed))
+  (unless (buf :file) (error "this buffer has no file"))
+  (def problems (load-file-settings buf (buf :file) (string/join (map n/utf8-encode (take 3 (buf :lines))) "\n")))
+  (message ed (if (empty? problems) "settings reloaded" (string/join problems "; "))))
 
 (defcommand view-messages "Show recent messages in a buffer." [ed]
   (def log (array/slice (ed :message-log)))
@@ -761,31 +819,32 @@
 # ------------------------------------------------------------------
 # Braille and translation
 
-(defcommand toggle-dots78 "Toggle dots 7 and 8 between editing keys and dots." [ed]
-  (def buf (current ed))
-  (put buf :dots78-keys (not (buf :dots78-keys)))
-  (message ed (if (buf :dots78-keys) "dots 7 8 edit" "dots 7 8 type")))
+(defcommand toggle-dots78
+  "Toggle dots 7 and 8 between editing keys and dots (spc+u first: for
+  every buffer)." [ed]
+  (def on (change-setting ed :dots78-keys (not (b/dots78-keys? (current ed)))))
+  (message ed (if on "dots 7 8 edit" "dots 7 8 type")))
 
 (defcommand toggle-route-style
-  "Switch between parking on a contraction and expanding the word under the cursor." [ed]
-  (def buf (current ed))
-  (put buf :route-style (if (= (buf :route-style) :park) :expand :park))
-  (message ed (string "routing " (buf :route-style))))
+  "Switch between parking on a contraction and expanding the word under
+  the cursor (spc+u first: for every buffer)." [ed]
+  (def v (change-setting ed :route-style
+                         (if (= (ed-setting ed :route-style) :park) :expand :park)))
+  (message ed (string "routing " v)))
 
 (defcommand toggle-region-style
-  "Show the region as a block of dots 7-8, or only the mark's cell." [ed]
-  (def buf (current ed))
-  (def now (get buf :region-style (r/defaults :region-style)))
-  (put buf :region-style (if (= now :block) :mark :block))
-  (message ed (string "region " (buf :region-style))))
+  "Show the region as a block of dots 7-8, or only the mark's cell
+  (spc+u first: for every buffer)." [ed]
+  (def v (change-setting ed :region-style
+                         (if (= (ed-setting ed :region-style) :block) :mark :block)))
+  (message ed (string "region " v)))
 
 (defcommand toggle-status-cells
-  "Show or hide the status cells (modified, region, time by default;
-  set (editor :status-fields) to choose)." [ed]
-  (put ed :status-cells (if (empty? (ed :status-cells))
-                          (array/slice (get ed :status-fields [:modified :region :time]))
-                          @[]))
-  (message ed (if (empty? (ed :status-cells)) "status cells off" "status cells on")))
+  "Show or hide the status cells, everywhere. Which ones is the
+  status-fields setting." [ed]
+  (def on (empty? (ed-setting ed :status-cells)))
+  (set-global :status-cells (if on (ed-setting ed :status-fields) []))
+  (message ed (if on "status cells on" "status cells off")))
 
 (defcommand translate-buffer
   "Make a braille copy of a print buffer, or a print copy of a braille
@@ -810,9 +869,9 @@
   name)
 
 (defmacro- deftable-setter [name dir lbl]
-  ~(defcommand ,name ,(string "Set this buffer's " lbl " table; empty for the mode's own.")
+  ~(defcommand ,name ,(string "Set this buffer's " lbl " table (spc+u first: every buffer's); empty for the mode's own.")
      [ed (table-name :table ,lbl)]
-     (put (current ed) ,(keyword dir "-table") table-name)
+     (change-setting ed ,({:in :input-table :out :output-table :isearch :isearch-table} dir) table-name)
      (message ed (string ,lbl " table " (b/table-for (current ed) ,dir)))))
 
 (deftable-setter set-input-table :in "input")
@@ -820,8 +879,8 @@
 (deftable-setter set-isearch-table :isearch "search")
 
 (defcommand set-message-table "Set the table used for messages." [ed (table-name :table "message")]
-  (put ed :message-table (or table-name "en-ueb-g2.ctb"))
-  (message ed (string "message table " (ed :message-table))))
+  (if table-name (set-global :message-table table-name) (put global :message-table nil))
+  (message ed (string "message table " (ed-setting ed :message-table))))
 
 (defn- rule-direction [ed]
   (if (y-or-n? ed "output table? (n for input)") :out :in))
@@ -965,6 +1024,7 @@
         "124" :describe-function               #   f
         "13" :describe-key                     #   k
         "134" :describe-mode                   #   m
+        "1236" :describe-setting               #   v
         "2456" :where-is)                      #   w
       # Display controls: outer thumb keys pan, inner ones move by line.
       [:route] :route-cursor
@@ -984,8 +1044,18 @@
 
 # Readers for the argument kinds that complete.
 (merge-into arg-readers
-  @{:file (fn [ed p] (read-path ed p))
-    :symbol (fn [ed p] (string/trim (read-string ed p (ed :code-table) symbol-completer)))
+  @{:setting (fn [ed p]
+               (def name (string/trim (read-string ed p nil (fn [_] (map string (keys registry))))))
+               (def k (keyword name))
+               (unless (registry k) (error (string "no setting " name)))
+               k)
+    :data (fn [ed p]
+            (def text (read-string ed p (ed-setting ed :code-table)))
+            (def parsed (protect (parse text)))
+            (unless (first parsed) (error (string "can't read " text)))
+            (get parsed 1))
+    :file (fn [ed p] (read-path ed p))
+    :symbol (fn [ed p] (string/trim (read-string ed p (ed-setting ed :code-table) symbol-completer)))
     :table (fn [ed p] (read-table ed p))
     :command (fn [ed p]
                (def name (string/trim (string/ascii-lower (read-string ed p nil command-completer))))

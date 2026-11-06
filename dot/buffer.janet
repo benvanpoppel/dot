@@ -8,6 +8,7 @@
 (import ./native :as n)
 (import ./cells)
 (import ./tables)
+(import ./settings :as s)
 
 (defn new-buffer
   "Make a buffer. :kind is :print or :braille; :mode is :text, :janet
@@ -27,16 +28,8 @@
     :mark nil
     :modified false
     :read-only (truthy? read-only)
-    # nil means "use the mode's tables" (see tables.janet); a string
-    # sets this buffer's own table list.
-    :in-table nil
-    :out-table nil
-    :isearch-table nil
-    # Dots 7 and 8 alone are backspace and return, unless this is off.
-    :dots78-keys (not= kind :braille)
-    # Routing into contracted braille: :park on the first print letter,
-    # or :expand the word under the cursor to computer braille.
-    :route-style :park
+    # This buffer's own setting values (see settings.janet).
+    :locals @{}
     # Minor modes, in lookup order. Each is a keyword in minor-mode-keymaps.
     :minor-modes @[]
     # Undo: a list of change groups, newest last. See record-change.
@@ -72,9 +65,17 @@
       (array/push (last (buf :undo)) entry))))
 
 (defn table-for
-  "The table list a buffer uses for :in, :out or :isearch."
+  "The table list a buffer uses for :in, :out or :isearch: its setting,
+  else the mode's own (with user rules)."
   [buf dir]
-  (or (buf (keyword dir "-table")) (tables/table-list (buf :mode) dir)))
+  (or (s/setting buf ({:in :input-table :out :output-table :isearch :isearch-table} dir))
+      (tables/table-list (buf :mode) dir)))
+
+(defn dots78-keys?
+  "True if dots 7 and 8 alone are backspace and return in `buf`."
+  [buf]
+  (def v (s/setting buf :dots78-keys))
+  (if (= v :auto) (not= (buf :kind) :braille) v))
 
 # ------------------------------------------------------------------
 # Positions
@@ -368,10 +369,7 @@
       (set ok false)))
   (and any ok))
 
-(defn load-file
-  "Read a file into a new buffer. .brf files and files of Unicode
-  braille become braille buffers; .janet files open in Janet mode;
-  anything else is print text."
+(defn- load-file-contents
   [path]
   (def raw (if (os/stat path) (slurp path) ""))
   (def name (last (string/split "/" path)))
@@ -387,6 +385,17 @@
     (string/has-suffix? ".janet" path)
     (new-buffer :name name :mode :janet :file path :text raw)
     (new-buffer :name name :file path :text raw)))
+
+(defn load-file
+  "Read a file into a new buffer. .brf files and files of Unicode
+  braille become braille buffers; .janet files open in Janet mode;
+  anything else is print text. Folder and file settings are read too;
+  any problems with them are in the buffer's :settings-problems."
+  [path]
+  (def buf (load-file-contents path))
+  (put buf :settings-problems
+       (s/load-file-settings buf path (if (os/stat path) (slurp path) "")))
+  buf)
 
 (defn save-file
   "Write the buffer to its file (or `path`). Braille buffers saved as

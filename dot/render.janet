@@ -9,6 +9,7 @@
 (import ./cells)
 (import ./buffer :as b)
 (import ./tables)
+(import ./settings :as s)
 
 # ------------------------------------------------------------------
 # Translation with a small cache
@@ -41,7 +42,7 @@
       {:cells (map |(or (cells/cp->cell $) 0) line)
        :input-pos idx
        :output-pos idx})
-    (let [expand (and cursor-col (= (buf :route-style) :expand))]
+    (let [expand (and cursor-col (= (s/setting buf :route-style) :expand))]
       (translate-print (b/table-for buf :out) (n/utf8-encode line)
                        (when expand cursor-col)
                        (when expand [:compbrl-at-cursor])))))
@@ -104,11 +105,6 @@
       [(if (= i l1) (col->cell br c1) 0)
        (if (= i l2) (col->cell br c2) n)])))
 
-(def defaults
-  "Display preferences. :region-style is :block (the whole region in
-  dots 7-8) or :mark (only the mark's cell)."
-  @{:region-style :block})
-
 (defn render-buffer
   "Render the cursor's line of `buf` into `width` cells.
   `blink-on` shows the cursor; `mark-on` shows the mark in :mark style
@@ -135,7 +131,7 @@
   (defn mark-cell [k]
     (when (and (<= s k) (< k (+ s width)))
       (put dots (- k s) (bor (in dots (- k s)) cells/dots-7-8))))
-  (case (get buf :region-style (defaults :region-style))
+  (case (s/setting buf :region-style)
     # Region: the whole of it in steady dots 7-8.
     :block (when-let [[rf rt] (region-cells buf i br)]
              (for k (max s (shift rf)) (min e (shift rt)) (mark-cell k)))
