@@ -587,7 +587,7 @@
   [ed lbl &opt completer]
   (expand-home (string/trim (read-string ed lbl (ed-setting ed :code-table) (or completer file-completer)))))
 
-(defn- visit
+(defn visit
   "Show a file in a new buffer, reporting any folder or file settings
   that were ignored."
   [ed path]
@@ -636,45 +636,6 @@
                                                        (buf :file)])
                                       ", "))
                (fn [ed buf] (put ed :buffer buf))))
-
-(defn- file-entries [dir]
-  (def names (sort (filter |(not (string/has-prefix? "." $)) (os/dir dir))))
-  (def full |(if (= dir "/") (string "/" $) (string dir "/" $)))
-  (def dirs (filter |(= :directory (os/stat (full $) :mode)) names))
-  (def files (filter |(not= :directory (os/stat (full $) :mode)) names))
-  (array/concat
-    @[{:name "../" :path (let [parts (string/split "/" dir)]
-                           (def up (string/join (slice parts 0 (dec (length parts))) "/"))
-                           (if (empty? up) "/" up))
-       :dir true}]
-    (map |{:name (string $ "/") :path (full $) :dir true} dirs)
-    (map |{:name $ :path (full $) :size (os/stat (full $) :size)} files)))
-
-(defn- size-text [n]
-  (cond (< n 1024) (string n " bytes")
-        (< n 1048576) (string (math/round (/ n 1024)) " k")
-        (string (math/round (/ n 1048576)) " m")))
-
-(defn file-manager-at
-  "List directory `dir`; return opens a file or enters a directory."
-  [ed dir]
-  (list-buffer ed "files" (file-entries dir)
-               (fn [e] (if (e :dir) (e :name) (string (e :name) ", " (size-text (e :size)))))
-               (fn [ed e]
-                 (if (e :dir)
-                   (file-manager-at ed (e :path))
-                   (visit ed (e :path)))))
-  (put (current ed) :directory dir))
-
-(defcommand file-manager "List files in the current buffer's folder." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
-  (def dir (or (buf :directory)
-               (when-let [f (buf :file)]
-                 (def parts (string/split "/" f))
-                 (when (> (length parts) 1) (string/join (slice parts 0 (dec (length parts))) "/")))
-               (os/cwd)))
-  (file-manager-at ed dir))
 
 (defcommand janet "Show the Janet interaction buffer." [ed]
   (commit-composition ed)

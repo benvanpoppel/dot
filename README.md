@@ -426,6 +426,72 @@ on or off), `:after-visit`, `:before-save` and `:after-save`.
 | program | text | source code: lines kept, computer braille |
 | Janet | program | `.janet` and `.jdn` files |
 | list | text | menus, file and buffer lists, help |
+| files | list | the file manager |
+
+### Which mode a file opens in
+
+When Dot opens a file it picks the mode by, in order:
+
+1. The file's own setting: a `dot: {:mode :janet}` line in its first
+   three lines, or a `<file>.dot` beside it.
+2. The nearest folder's `.dot` mapping names to modes:
+   `{:file-modes {"*.log" :list "notes-*" :text}}`.
+3. A `#!` line naming an interpreter a mode claims
+   (`#!/usr/bin/env janet` opens in Janet mode), even if the name says
+   otherwise.
+4. What the file starts with, for modes with `:content`.
+5. Its name, against each mode's `:files`. These are globs: `".janet"`
+   is short for `"*.janet"`, and `*`, `?` work as usual. A whole name
+   ("Makefile") beats a pattern, and a longer pattern beats a shorter one.
+6. Otherwise text mode.
+
+`:interpreters ["janet"]` and `:content ["<!doctype html" (fn [text] ...)]`
+go in `defmode` beside `:files`. A mode defined later (in init.janet,
+say) takes over a pattern an earlier one claimed.
+
+## File manager
+
+spc+f m f, or file manager on the spc+m menu, lists the current
+buffer's folder (or its file's folder), one entry a line:
+
+```
+../
+notes/, 12 entries
+budget.txt, 3 k, today 14:02
+letter.brf, 812 bytes, 3 nov
+old.txt, 2 k, 14 may 2025
+```
+
+Folders come first. Marked entries start with `* `. Typed letters act;
+there's nothing to type into, so they need no space.
+
+| Key | Action |
+| --- | --- |
+| return | Open the file (in the mode its name chooses), or go into the folder |
+| c | Copy to a folder or a new name (completes on spc+45) |
+| m | Move |
+| r | Rename |
+| d | Delete: moves to the trash, after asking |
+| n | New folder |
+| x | Mark or unmark, and move to the next entry |
+| u | Unmark all |
+| s | Sort by name, size (largest first) or date (newest first), in turn |
+| h | Show or hide hidden files |
+| g | List again |
+| spc+s | Find a name |
+| spc+i | Where you are: folder, counts, marked, sort |
+
+c, m and d act on the marked entries, or else the one under the
+cursor. Copying or moving onto an existing name asks first. Going up
+with `../` puts the cursor on the folder you came from.
+
+The trash is `~/.dot.d/trash`. `restore-from-trash` (run by name, spc+123456) lists what's
+in it, with where it came from; return puts one back.
+`empty-trash` deletes it all, after you type yes.
+
+Settings, in the files group of Customise: `file-fields` (size, date),
+`file-sort` and `file-hidden`. Like any setting they can be set for a
+folder in its `.dot`.
 
 ## Janet mode
 
@@ -589,6 +655,7 @@ Other conventions:
 | `dot/commands.janet` | Commands, default bindings, text, program and list modes |
 | `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line |
 | `dot/janet-mode.janet` | Janet mode |
+| `dot/files.janet` | The file manager and the trash |
 | `dot/config.janet` | `~/.dot.d`: custom.janet, apps, init.janet |
 | `dot/customise.janet` | Customise |
 | `dot.janet` | Command-line entry point |

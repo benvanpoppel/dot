@@ -189,8 +189,10 @@
   (cond
     (ed :prefix) (lookup-in (ed :prefix) ev)
     # Typed cells reach the keymaps only as dots 7 and 8 alone, and only
-    # when the buffer uses them as editing keys.
+    # when the buffer uses them as editing keys - except in read-only
+    # buffers, where nothing is typed and letters can be keys.
     (and (= (ev :kind) :dots)
+         (not (buf :read-only))
          (not (and (f/dots78-keys? buf)
                    (index-of (ev :dots) [(cells/dots "7") (cells/dots "8")]))))
     nil

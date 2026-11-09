@@ -247,6 +247,7 @@
 (defmode janet "Janet source code."
   :parent :prog
   :files [".janet" ".jdn"]
+  :interpreters ["janet"]
   :title "Janet"
   :info where
   :bindings {(chord "45") :complete-symbol        # complete the name

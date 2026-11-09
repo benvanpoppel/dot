@@ -32,6 +32,29 @@
   inherits its parent's settings and keys."
   @{})
 
+(defn glob-match?
+  "True if file name `name` matches glob `pattern`, ignoring case: * any
+  run of characters, ? any one. A pattern starting with a dot and with
+  no wildcards is a suffix (\".janet\" is \"*.janet\")."
+  [pattern name]
+  (def p (string/ascii-lower (if (and (string/has-prefix? "." pattern)
+                                      (not (string/find "*" pattern)) (not (string/find "?" pattern)))
+                               (string "*" pattern) pattern)))
+  (def t (string/ascii-lower name))
+  (defn m [i j]
+    (cond
+      (= i (length p)) (= j (length t))
+      (= (in p i) 42) (or (m (inc i) j) (and (< j (length t)) (m i (inc j))))
+      (= j (length t)) false
+      (or (= (in p i) 63) (= (in p i) (in t j))) (m (inc i) (inc j))
+      false))
+  (m 0 0))
+
+(defn glob-weight
+  "How specific a glob is: its characters other than wildcards."
+  [pattern]
+  (length (filter |(not (index-of $ [42 63])) pattern)))
+
 (defn mode-chain
   "A major mode and its ancestors, the mode itself first."
   [mode]
@@ -263,7 +286,7 @@
   (def ignored @[])
   (defn take-from [src]
     (eachp [k v] src
-      (unless (index-of k [:modes :mode])
+      (unless (index-of k [:modes :mode :file-modes])
         (def s (get registry k))
         (cond
           (nil? s) (array/push ignored k)
@@ -317,11 +340,24 @@
         (when done (set found (parser/produce p))))))
   (when (dictionary? found) found))
 
+(defn- folder-mode
+  "The mode a folder's .dot data maps file `name` to, by its :file-modes
+  {glob mode}: the most specific matching glob, or nil."
+  [d name]
+  (var best nil)
+  (eachp [g m] (get d :file-modes {})
+    (when (and (string? g) (keyword? m) (glob-match? g name)
+               (or (nil? best) (> (glob-weight g) (glob-weight (first best)))))
+      (set best [g m])))
+  (when best (last best)))
+
 (defn load-file-settings
   "Read the settings that apply to a buffer visiting `path` from its
   sidecar or header and its folders. Sets :file-settings,
-  :folder-settings and maybe :mode on `buf`. `text` is the file's
-  contents (for the header). Returns a list of problems, if any."
+  :folder-settings and maybe :mode on `buf`: the file's own :mode, else
+  the nearest folder's :file-modes mapping for the file's name, else the
+  mode it already has. `text` is the file's contents (for the header).
+  Returns a list of problems, if any."
   [buf path text]
   (def problems @[])
   (defn report [where ignored]
@@ -334,18 +370,27 @@
       (cond (os/stat sidecar) (parse-data (slurp sidecar))
             text (header-settings text))
       ([err] (array/push problems (string sidecar ": " err)) nil)))
-  (when-let [m (and file-data (file-data :mode))]
-    (if (keyword? m) (put buf :mode m) (array/push problems "file: :mode must be a keyword")))
+  # Folders, nearest first.
+  (def folder-data
+    (seq [f :in (folder-files path)
+          :let [d (try (parse-data (slurp f))
+                       ([err] (array/push problems (string f ": " err)) nil))]
+          :when d]
+      [f d]))
+  # The mode: the file's own, else a folder's mapping.
+  (def name (last (string/split "/" path)))
+  (def own (and file-data (file-data :mode)))
+  (cond
+    (keyword? own) (put buf :mode own)
+    own (array/push problems "file: :mode must be a keyword")
+    (when-let [m (some (fn [[_ d]] (folder-mode d name)) folder-data)]
+      (put buf :mode m)))
   (when file-data
     (def [t ignored] (select file-data (buf :mode)))
     (put buf :file-settings t)
     (report "file settings" ignored))
-  # Folders.
   (put buf :folder-settings
-       (seq [f :in (folder-files path)
-             :let [d (try (parse-data (slurp f))
-                          ([err] (array/push problems (string f ": " err)) nil))]
-             :when d]
+       (seq [[f d] :in folder-data]
          (def [t ignored] (select d (buf :mode)))
          (report f ignored)
          t))

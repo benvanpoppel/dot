@@ -12,20 +12,57 @@
 (import ./settings :as s)
 
 (def file-modes
-  "Which major mode files open in: [suffix mode] pairs, filled in by
-  defmode's :files. The longest matching suffix wins."
+  "Which major mode files open in by name: [glob mode] pairs, filled in
+  by defmode's :files. The most specific matching glob wins."
   @[])
 
+(def interpreter-modes
+  "Modes for files whose first line is #! naming an interpreter:
+  [interpreter mode] pairs, filled in by defmode's :interpreters."
+  @[])
+
+(def content-modes
+  "Modes for files whose content says what they are: [test mode] pairs,
+  filled in by defmode's :content. A test is a string the file starts
+  with (after spaces, ignoring case) or a function of the text."
+  @[])
+
+(defn- interpreter-of
+  "The program a #! first line names: #!/usr/bin/env janet -> janet."
+  [text]
+  (when (string/has-prefix? "#!" text)
+    (def line (first (string/split "\n" text)))
+    (def words (filter |(not (empty? $)) (string/split " " (string/slice line 2))))
+    (def prog (last (string/split "/" (or (first words) ""))))
+    (if (and (= prog "env") (> (length words) 1))
+      (last (string/split "/" (in words 1)))
+      prog)))
+
 (defn mode-for-file
-  "The major mode a file opens in, by its name, or :text."
-  [path]
-  (def p (string/ascii-lower path))
-  (var best nil)
-  (each [suffix mode] file-modes
-    (when (and (string/has-suffix? (string/ascii-lower suffix) p)
-               (or (nil? best) (> (length suffix) (length (first best)))))
-      (set best [suffix mode])))
-  (if best (last best) :text))
+  "The major mode a file opens in, from what it says about itself: a #!
+  line naming an interpreter, then content a mode recognises, then its
+  name; :text otherwise. (Its own dot: line and folder settings, which
+  come first, are read with its settings.)"
+  [path &opt text]
+  (def text (or text ""))
+  (def name (last (string/split "/" path)))
+  (or
+    (when-let [prog (interpreter-of text)]
+      # janet1.43 is janet too.
+      (some (fn [[p m]] (when (string/has-prefix? p prog) m)) interpreter-modes))
+    (let [head (string/ascii-lower (string/triml (string/slice text 0 (min 512 (length text)))))]
+      (some (fn [[t m]] (when (if (function? t) (t text)
+                                 (string/has-prefix? (string/ascii-lower t) head))
+                          m))
+            content-modes))
+    (do
+      (var best nil)
+      (each [g m] file-modes
+        (when (and (s/glob-match? g name)
+                   (or (nil? best) (> (s/glob-weight g) (s/glob-weight (first best)))))
+          (set best [g m])))
+      (when best (last best)))
+    :text))
 
 (defn new-buffer
   "Make a buffer. :format, if given, sets its source format (:text,
@@ -396,7 +433,7 @@
           lines (map (fn [ln] (n/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
                      (string/split "\n" s))]
       [:braille (new-buffer :name name :file path :text (string/join lines "\n"))])
-    [:text (new-buffer :name name :mode (mode-for-file path) :file path :text raw)]))
+    [:text (new-buffer :name name :mode (mode-for-file path raw) :file path :text raw)]))
 
 (defn load-file
   "Read a file into a new buffer. .brf files and files of Unicode

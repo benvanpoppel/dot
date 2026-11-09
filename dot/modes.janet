@@ -7,7 +7,11 @@
 #
 #   (defmode janet "Janet source code."
 #     :parent :prog                      # inherits keys and settings
-#     :files [".janet" ".jdn"]           # files that open in it
+#     :files [".janet" ".jdn"]           # file names that open in it (globs:
+#                                        #   "Makefile", "README*", "*.txt")
+#     :interpreters ["janet"]            # #! lines that open in it
+#     :content ["<!doctype html"]        # what such files start with, or
+#                                        #   (fn [text] ...) deciding
 #     :title "Janet"                     # its name in spc+i
 #     :bindings {(chord "15") :eval-print-last-form}
 #     :settings {:route-style :expand}
@@ -88,7 +92,7 @@
 
 (defn define-mode
   "Define a major mode; see the top of modes.janet."
-  [name docstring &named parent files title bindings settings info]
+  [name docstring &named parent files interpreters content title bindings settings info]
   (put modes name @{:doc docstring :parent parent :files (or files [])
                     :title (or title (capitalise (string name))) :info info})
   (put mode-parents name parent)
@@ -99,10 +103,14 @@
   (put mode-keymaps name km)
   (eachp [k v] (or bindings {}) (put km k v))
   (eachp [k v] (or settings {}) (set-for-mode name k v))
-  # Files that open in it.
-  (each suffix (or files [])
-    (when-let [i (find-index |(= (first $) suffix) b/file-modes)] (array/remove b/file-modes i))
-    (array/push b/file-modes [suffix name]))
+  # Files that open in it: by name, by #! line, by content.
+  (defn register [registry entries]
+    (each e (or entries [])
+      (when-let [i (find-index |(= (first $) e) registry)] (array/remove registry i))
+      (array/push registry [e name])))
+  (register b/file-modes files)
+  (register b/interpreter-modes interpreters)
+  (register b/content-modes content)
   (register-command (keyword name "-mode")
     @{:doc (string "Switch this buffer to " (mode-title name) " mode: " docstring)
       :repeat false :args [] :arg-names []

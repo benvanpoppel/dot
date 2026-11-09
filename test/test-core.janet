@@ -10,6 +10,8 @@
 (import ../dot/formats :as f)
 (import ../dot/customise)
 (import ../dot/janet-mode :as jm)
+(import ../dot/files :as fm)
+(import ../dot/settings :as s)
 (import ../dot/config)
 (import ../dot/native :as n)
 
@@ -403,20 +405,137 @@
   (send ed (chord "124") (typed "13") (typed "13456"))
   (check "y closes it" (= "second" (text-of ed))))
 
-(let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-fm")]
-  (os/mkdir dir)
+(print "-- the file manager")
+
+(defn- rm-rf [p] (when (os/stat p) (fm/remove-path p)))
+
+(let [root (string (os/getenv "TMPDIR" "/tmp") "/dot-fm")
+      dir (string root "/here")
+      home (string root "/home")]
+  (rm-rf root)
+  (os/mkdir root) (os/mkdir dir) (os/mkdir home)
+  (os/setenv "DOT_HOME" home)
   (os/mkdir (string dir "/sub"))
   (spit (string dir "/a.txt") "hello file")
+  (spit (string dir "/b.txt") "bee")
+  (spit (string dir "/.hidden") "x")
   (def ed (editor-with ""))
   (put (e/current ed) :directory dir)
   (send ed (chord "124") (typed "134") (typed "124"))
-  (check "spc+f m f lists the folder, folders first"
-         (= "../\nsub/\na.txt, 10 bytes" (text-of ed)))
-  (send ed (chord "4") (typed "8"))
-  (check "return enters a folder" (= "../" (text-of ed)))
-  (send ed (typed "8") (chord "456") (typed "8"))
-  (check "and opens a file" (= "hello file" (text-of ed)))
-  (os/rm (string dir "/a.txt")) (os/rmdir (string dir "/sub")) (os/rmdir dir))
+  (def today (string ", " (fm/date-text (os/time))))
+  (check "spc+f m f lists the folder, folders first, hidden files hidden"
+         (= (string "../\nsub/, 0 entries\na.txt, 10 bytes" today "\nb.txt, 3 bytes" today)
+            (text-of ed)))
+  (check "the buffer is in files mode" (= :files ((e/current ed) :mode)))
+  (check "spc+i says where and how much"
+         (string/find (string dir ", 1 folder, 2 files, sorted by name")
+                      (e/mode-line ed (e/current ed))))
+  (check "dates are short" (and (= "1 jan 2020" (fm/date-text (os/mktime {:year 2020 :month 0 :month-day 0 :hours 12})))
+                                (string/has-prefix? "today " (fm/date-text (os/time)))))
+  # h shows hidden files; s sorts by size; again for date; once more for name.
+  (send ed (typed "125"))
+  (check "h shows hidden files" (string/find ".hidden" (text-of ed)))
+  (send ed (typed "125") (typed "234"))
+  (check "s sorts by size, largest first"
+         (string/has-prefix? "../\nsub/, 0 entries\na.txt" (text-of ed)))
+  (send ed (typed "234") (typed "234"))
+  # x marks and moves on; u unmarks.
+  (send ed (chord "123") (chord "4") (chord "4") (typed "1346"))
+  (check "x marks the entry" (string/find "* a.txt" (text-of ed)))
+  (check "and moves to the next" (= 3 ((e/current ed) :line)))
+  (send ed (typed "136"))
+  (check "u unmarks all" (not (string/find "*" (text-of ed))))
+  # c copies the entry under the cursor (b.txt) into sub/.
+  (send ed (typed "14") ;(type-braille "⠎⠥⠃") (typed "8"))
+  (check "c copies into a folder" (= "bee" (string (slurp (string dir "/sub/b.txt")))))
+  (check "the folder's count changes" (string/find "sub/, 1 entry" (text-of ed)))
+  # c onto an existing file asks first.
+  (send ed (typed "14") ;(type-braille "⠎⠥⠃") (typed "8"))
+  (check "copying over a file asks" (not (nil? (ed :waiting))))
+  (send ed (typed "1345"))
+  (check "n leaves it" (nil? (ed :waiting)))
+  # r renames b.txt to c.txt; the cursor follows it.
+  (send ed (typed "1235") (typed "7") (typed "7") (typed "7") (typed "7") (typed "7")
+        ;(type-braille "⠉⠨⠞⠭⠞") (typed "8"))
+  (check "r renames" (and (os/stat (string dir "/c.txt")) (not (os/stat (string dir "/b.txt")))))
+  (check "and the cursor stays on it"
+         (string/has-prefix? "c.txt" (n/utf8-encode (b/line-at (e/current ed) ((e/current ed) :line)))))
+  # m moves marked entries: a.txt and c.txt into sub.
+  (send ed (chord "123") (chord "4") (chord "4") (typed "1346") (typed "1346"))
+  (send ed (typed "134") ;(type-braille "⠎⠥⠃") (typed "8"))
+  (check "m moves the marked entries"
+         (and (os/stat (string dir "/sub/a.txt")) (os/stat (string dir "/sub/c.txt"))
+              (not (os/stat (string dir "/a.txt")))))
+  (check "and unmarks them" (= "../\nsub/, 3 entries" (text-of ed)))
+  # n makes a folder.
+  (send ed (typed "1345") ;(type-braille "⠝⠑⠺") (typed "8"))
+  (check "n makes a folder" (fm/dir? (string dir "/new")))
+  # return goes in; return on ../ comes back to the folder you left.
+  (send ed (chord "123") (chord "4") (chord "4") (typed "8"))
+  (check "return enters a folder" (string/has-prefix? "../\na.txt" (text-of ed)))
+  (send ed (chord "123") (typed "8"))
+  (check "../ goes up, back onto the folder you left"
+         (string/has-prefix? "sub/" (n/utf8-encode (b/line-at (e/current ed) ((e/current ed) :line)))))
+  (send ed (typed "8") (chord "4") (typed "8"))
+  (check "return opens a file" (= "hello file" (text-of ed)))
+  (check "in the mode its name chooses" (= :text ((e/current ed) :mode)))
+  # Back to the file manager: it opens on the file's folder.
+  (send ed (chord "124") (typed "134") (typed "124") (chord "4"))
+  (check "spc+f m f opens on the file's folder" (string/has-suffix? "/sub" ((e/current ed) :directory)))
+  # d sends a.txt to the trash, after asking.
+  (send ed (typed "145"))
+  (check "d asks first" (not (nil? (ed :waiting))))
+  (send ed (typed "13456"))
+  (check "d moves to the trash"
+         (and (not (os/stat (string dir "/sub/a.txt")))
+              (= 1 (length (fm/trash-index)))
+              (= "hello file" (string (slurp (string (fm/trash-dir) "/" (first (keys (fm/trash-index)))))))))
+  (e/start-command ed |(e/run-command ed :restore-from-trash))
+  (check "restore-from-trash lists it" (string/has-prefix? "a.txt, from " (text-of ed)))
+  (send ed (typed "8"))
+  (check "return puts it back" (and (= "hello file" (string (slurp (string dir "/sub/a.txt"))))
+                                    (empty? (fm/trash-index))))
+  (fm/trash (string dir "/sub/c.txt"))
+  (e/start-command ed |(e/run-command ed :empty-trash))
+  (send ed ;(type-braille "⠽⠑⠎") (typed "8"))
+  (check "empty-trash deletes for good"
+         (and (empty? (fm/trash-index)) (deep= @["index.jdn"] (os/dir (fm/trash-dir)))))
+  (os/setenv "DOT_HOME" nil)
+  (rm-rf root))
+
+(print "-- choosing a mode for a file")
+
+(let [root (string (os/getenv "TMPDIR" "/tmp") "/dot-modes")]
+  (when (os/stat root) (fm/remove-path root))
+  (os/mkdir root)
+  (os/mkdir (string root "/src"))
+  (check "by extension" (= :janet (b/mode-for-file "x/y.janet")))
+  (check "unknown names are text" (= :text (b/mode-for-file "notes")))
+  (check "by #! line" (= :janet (b/mode-for-file "tool" "#!/usr/bin/env janet\n(print 1)")))
+  (check "#! with a path" (= :janet (b/mode-for-file "tool" "#!/usr/local/bin/janet -s\n")))
+  (check "#! beats the name" (= :janet (b/mode-for-file "tool.txt" "#!/usr/bin/env janet\n")))
+  (check "globs" (and (s/glob-match? "README*" "README.md") (s/glob-match? "*.txt" "a.txt")
+                      (not (s/glob-match? "*.txt" "a.txt.bak")) (s/glob-match? "Makefile" "Makefile")))
+  (check "a whole name outweighs a pattern" (> (s/glob-weight "Makefile") (s/glob-weight "*.txt")))
+  (array/push b/file-modes ["notes-*" :list])
+  (check "user patterns" (= :list (b/mode-for-file "/a/notes-2026")))
+  (array/pop b/file-modes)
+  (array/push b/content-modes [(fn [text] (string/has-prefix? "LIST:" text)) :list])
+  (check "content can decide" (= :list (b/mode-for-file "x" "LIST:\na")))
+  (array/pop b/content-modes)
+  # Folder settings map names to modes; the file's own setting wins.
+  (spit (string root "/.dot") "{:file-modes {\"*.log\" :list \"*.txt\" :prog}}")
+  (spit (string root "/src/run.log") "a\nb")
+  (spit (string root "/src/own.txt") "dot: {:mode :text}\nhi")
+  (def ed (editor-with ""))
+  (e/visit ed (string root "/src/run.log"))
+  (check "a folder's :file-modes chooses" (= :list ((e/current ed) :mode)))
+  (e/visit ed (string root "/src/own.txt"))
+  (check "the file's own :mode wins" (= :text ((e/current ed) :mode)))
+  (spit (string root "/src/s.janet") "(def x 1)")
+  (e/visit ed (string root "/src/s.janet"))
+  (check "names the folder doesn't map keep their mode" (= :janet ((e/current ed) :mode)))
+  (fm/remove-path root))
 
 (let [ed (editor-with "beta\nalpha beta\ngamma")]
   (send ed (chord "456") (chord "1235") ;(type-braille "⠃⠑"))
