@@ -17,6 +17,7 @@
 (import ./dot/customise)
 (import ./dot/janet-mode)
 (import ./dot/files)
+(import ./dot/fiction)
 (import ./dot/config)
 
 (defn- parse-args [args]
@@ -50,11 +51,12 @@
   (def ed (e/new-editor d))
   # Your custom.janet, apps and init.janet, in ~/.dot.d.
   (def problems (unless (opts :no-init) (config/start)))
-  (if (empty? (opts :files))
-    (e/add-buffer ed (b/new-buffer :name "notes"))
-    (each f (opts :files) (e/add-buffer ed (b/load-file f))))
+  (def problems (array/concat @[] (or problems [])))
+  (each f (opts :files)
+    (try (e/visit ed f) ([err] (array/push problems (string f ": " err)))))
+  (when (empty? (ed :buffers)) (e/add-buffer ed (b/new-buffer :name "notes")))
   (put ed :buffer (first (ed :buffers)))
-  (unless (empty? (or problems [])) (e/message ed (string/join problems "; ")))
+  (unless (empty? problems) (e/message ed (string/join problems "; ")))
   (when (opts :repl) (start-repl (opts :repl)))
   (e/run ed)
   (os/exit 0))

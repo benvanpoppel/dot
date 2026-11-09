@@ -42,7 +42,9 @@
   [ed]
   (get-in ed [:frame :width] ((ed :display) :width)))
 
-(defn- route-pos [ed]
+(defn route-pos
+  "The position of the text under the routing key just pressed, or nil."
+  [ed]
   (def frame (ed :frame))
   (when (and frame (frame :positions))
     # Routing keys over status cells (on the left) do nothing.
@@ -547,7 +549,7 @@
   (def item (get-in buf [:items (buf :line)]))
   (when (and item (buf :activate)) ((buf :activate) ed item)))
 
-(defn- text-buffer
+(defn text-buffer
   "Show read-only text in a buffer called `name`, replacing any old one."
   [ed name text &opt mode]
   (def old (find |(= ($ :name) name) (ed :buffers)))
@@ -587,9 +589,9 @@
   [ed lbl &opt completer]
   (expand-home (string/trim (read-string ed lbl (ed-setting ed :code-table) (or completer file-completer)))))
 
-(defn visit
-  "Show a file in a new buffer, reporting any folder or file settings
-  that were ignored."
+(defn visit-text
+  "Show a file as text in a new buffer, reporting any folder or file
+  settings that were ignored."
   [ed path]
   (def buf (add-buffer ed (b/load-file path)))
   (run-mode-hooks ed buf)
@@ -597,6 +599,28 @@
   (def problems (get buf :settings-problems []))
   (unless (empty? problems) (message ed (string/join problems "; ")))
   buf)
+
+(def file-handlers
+  "Files that open some other way than as text: [glob (fn [ed path])]
+  pairs, matched against the file's name. The function returns the
+  buffer it shows, if any."
+  @[])
+
+(defn add-file-handler
+  "Open files whose names match `glob` (\".z5\" is short for \"*.z5\")
+  with (f ed path)."
+  [glob f]
+  (when-let [i (find-index |(= (first $) glob) file-handlers)] (array/remove file-handlers i))
+  (array/push file-handlers [glob f]))
+
+(defn visit
+  "Show a file: as text in a new buffer, or the way a file handler
+  says."
+  [ed path]
+  (def name (last (string/split "/" path)))
+  (if-let [h (find |(glob-match? (first $) name) file-handlers)]
+    ((last h) ed path)
+    (visit-text ed path)))
 
 (defcommand open-file "Open a file." [ed (path :file "file")]
   (visit ed path))

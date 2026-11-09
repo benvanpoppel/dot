@@ -52,8 +52,10 @@
   buf)
 
 (defn remove-buffer
-  "Close a buffer. If it was showing, show the one before it."
+  "Close a buffer. If it was showing, show the one before it. A buffer's
+  :on-close function, if it has one, runs first."
   [ed buf]
+  (when-let [f (buf :on-close)] (put buf :on-close nil) (f))
   (def i (index-of buf (ed :buffers)))
   (when i (array/remove (ed :buffers) i))
   (when (empty? (ed :buffers)) (add-buffer ed (b/new-buffer :name "notes")))
@@ -188,6 +190,8 @@
   (def buf (current ed))
   (cond
     (ed :prefix) (lookup-in (ed :prefix) ev)
+    # A buffer can take keys itself first (a game waiting for a key).
+    (and (buf :key-handler) ((buf :key-handler) ed ev)) ((buf :key-handler) ed ev)
     # Typed cells reach the keymaps only as dots 7 and 8 alone, and only
     # when the buffer uses them as editing keys - except in read-only
     # buffers, where nothing is typed and letters can be keys.
@@ -516,6 +520,10 @@
 (defn self-insert [ed m]
   (def buf (current ed))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
+  # In a buffer with an input area (a game), typing goes to the end.
+  (when-let [s (buf :input-start)]
+    (when (and (empty? (buf :composition)) (b/pos< (b/point buf) s))
+      (b/goto buf [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])))
   # The view decides what typing means (see formats.janet).
   (case ((f/view-of buf) :input)
     :compose (if (= m 0)
@@ -701,11 +709,31 @@
         out)))
   (:write d dots))
 
+(defn post
+  "Have `f` called with the editor from the event loop, as an event:
+  for work done in the background (a game's output arriving, say). The
+  display is redrawn after. Without an event loop (in tests), it waits
+  for run-posted."
+  [ed f]
+  (if-let [ch (ed :channel)]
+    (ev/give ch {:kind :call :fn f})
+    (do (unless (ed :posted) (put ed :posted @[]))
+        (array/push (ed :posted) f))))
+
+(defn run-posted
+  "Call what was posted without an event loop. Returns how many."
+  [ed]
+  (def fs (get ed :posted @[]))
+  (put ed :posted @[])
+  (each f fs (try (f ed) ([err] (message ed (string err)))))
+  (length fs))
+
 (defn run
   "Run the event loop until the quit command or end of input."
   [ed]
   (def d (ed :display))
   (def ch (ev/chan 64))
+  (put ed :channel ch)
   (ev/spawn (forever (ev/give ch (:read d))))
   (when (d :blink)
     (ev/spawn (forever (ev/sleep 0.5) (ev/give ch {:kind :tick}))))
@@ -715,5 +743,6 @@
     (case (e :kind)
       :eof (put ed :quit true)
       :reconnected (do (message ed "display reconnected") (redraw ed))
+      :call (do (try ((e :fn) ed) ([err] (message ed (string err)))) (redraw ed))
       (do (handle-event ed e) (redraw ed))))
   (:close d))

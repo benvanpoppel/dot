@@ -11,6 +11,8 @@
 (import ../dot/customise)
 (import ../dot/janet-mode :as jm)
 (import ../dot/files :as fm)
+(import ../dot/fiction :as fic)
+(import ../dot/json)
 (import ../dot/settings :as s)
 (import ../dot/config)
 (import ../dot/native :as n)
@@ -1188,6 +1190,148 @@
   (b/save-file buf)
   (check "and saves back as BRF" (= "HELLO ,WORLD\nABC" (string (slurp tmp)))))
 (os/rm tmp)
+
+(print "-- JSON")
+
+(check "JSON reads objects, arrays, escapes"
+       (deep= @{:a @[1 2.5 true "xé\n\xF0\x9F\x98\x80"] :b @{}}
+              (json/decode "{\"a\": [1, 2.5, true, \"x\\u00e9\\n\\ud83d\\ude00\"], \"b\": {}}")))
+(check "null can be kept" (= :null ((json/decode "{\"t\":null}" :null) :t)))
+(check "JSON writes" (deep= @{:type "line" :gen 3 :value "a \"b\""}
+                            (json/decode (json/encode {:type "line" :gen 3 :value "a \"b\""}))))
+(let [sp (json/splitter)]
+  (check "a stream splits into values"
+         (and (deep= @["{\"a\":\"}\"}"] (sp "{\"a\":\"}\"}\n\n{\"b\":"))
+              (deep= @["{\"b\":[1]}" "[2]"] (sp "[1]} [2]")))))
+
+(print "-- interactive fiction")
+
+(defn settle
+  "Let the story's interpreter answer, and show what it said."
+  [ed]
+  (var quiet 0)
+  (var t 0)
+  (while (and (< quiet 15) (< t 800))
+    (ev/sleep 0.01) (++ t)
+    (if (> (e/run-posted ed) 0) (set quiet 0) (++ quiet)))
+  (e/redraw ed))
+
+(defn line-at-cursor [ed]
+  (def buf (e/current ed))
+  (n/utf8-encode (b/line-at buf (buf :line))))
+
+(defn play-command [ed s] (send ed ;(type-braille s) (typed "8")) (settle ed))
+
+(def stories (string (os/cwd) "/test/stories"))
+
+(if (not (and (fic/find-program "glulxe") (fic/find-program "bocfel")))
+  (print "skipped: no glulxe or bocfel (see Interactive fiction in the README)")
+  (each [file kind] [["cloak.z5" :zcode] ["cloak.ulx" :glulx]]
+    (def home (string (os/getenv "TMPDIR" "/tmp") "/dot-if-" kind))
+    (when (os/stat home) (fm/remove-path home))
+    (os/mkdir home)
+    (os/setenv "DOT_HOME" home)
+    (def path (string stories "/" file))
+    (def what (string " (" kind ")"))
+    (check (string "story files are recognised" what) (= kind (fic/story-format path)))
+    (def ed (editor-with ""))
+    (e/visit ed path)
+    (settle ed)
+    (def buf (e/current ed))
+    (check (string "a story opens in fiction mode" what) (= :fiction (buf :mode)))
+    (check (string "the cursor starts on the story's first words" what)
+           (= "TEST PANTRY" (line-at-cursor ed)))
+    (check (string "spc+i gives the status line and what the story wants" what)
+           (string/find "Kitchen, Score: 0, Moves: 0, waiting for a command" (e/mode-line ed buf)))
+    # Contracted typing: north is n o r th.
+    (send ed ;(type-braille "⠝⠕⠗⠹") (typed "8"))
+    (send ed ;(type-braille "⠇⠕⠕⠅"))
+    (settle ed)
+    (check (string "after a command the cursor is on the reply" what) (= "Pantry" (line-at-cursor ed)))
+    (send ed (chord "4"))
+    (check (string "typing while the story is busy is kept" what) (string/has-suffix? "\n>look" (text-of ed)))
+    (check (string "the status line follows" what) (string/find "Pantry, Score: 0, Moves: 1" (e/mode-line ed buf)))
+    (send ed (chord "123") (chord "4") (chord "4") (chord "6") (typed "7"))
+    (check (string "the story so far can't be changed" what)
+           (and (= "only what you're typing can be changed here" (get-in ed [:message :text]))
+                (string/has-prefix? "\n\nTEST PANTRY" (text-of ed))))
+    # Typing elsewhere goes to the end.
+    (send ed (typed "7") (typed "7") (typed "7") (typed "7") (chord "456") (typed "7") (typed "7") (typed "7") (typed "7"))
+    (send ed (chord "1"))
+    (check (string "spc+1 on the command line brings back a command" what)
+           (string/has-suffix? "\n>north" (text-of ed)))
+    (send ed (chord "4"))
+    (check (string "spc+4 goes forward again" what) (string/has-suffix? "\n>" (text-of ed)))
+    (play-command ed "⠰⠭⠀⠚⠜")
+    (check (string "a quotation shows as a message" what)
+           (= "CROUTONS / Crunchy since 1923" (get-in ed [:message :text])))
+    (send ed (chord "2456"))
+    (check (string "spc+w shows the other windows" what) (string/find "CROUTONS" (text-of ed)))
+    (send ed (chord "23"))
+    (check (string "and spc+23 comes back" what) (= buf (e/current ed)))
+    # A key.
+    (play-command ed "⠺⠁⠊⠞⠅⠑⠽")
+    (check (string "the story can want a key" what) (string/find "waiting for a key" (e/mode-line ed buf)))
+    (send ed ;(type-braille "⠁"))
+    (settle ed)
+    (check (string "a typed letter sends it, and the cursor goes to the reply" what)
+           (= "You pressed 97." (line-at-cursor ed)))
+    # Replies.
+    (send ed (chord "26"))
+    (check (string "spc+26 goes back a reply" what) (= "Press a key." (line-at-cursor ed)))
+    (send ed (chord "26") (chord "26"))
+    (check (string "and again" what) (= "Pantry" (line-at-cursor ed)))
+    (send ed (chord "35"))
+    (check (string "spc+35 goes forward" what) (= ">waitkey" (line-at-cursor ed)))
+    (send ed (chord "2345"))
+    (check (string "spc+t goes to the last reply" what) (= "You pressed 97." (line-at-cursor ed)))
+    # Saving and restoring.
+    (play-command ed "⠎⠁⠧⠑")
+    (check (string "saving asks where, starting in the story's save folder" what)
+           (and (ed :waiting) (string/has-suffix? "⠉⠇⠕⠁⠅⠌⣀" (prompt-text ed))))
+    (send ed ;(type-braille "⠋⠊⠗⠎⠞") (typed "8"))
+    (settle ed)
+    (check (string "and saves there" what)
+           (find |(string/has-prefix? "first" $) (os/dir (fic/save-dir path))))
+    (play-command ed "⠎⠳⠹")
+    (check (string "moving on" what) (string/find "Kitchen" (e/mode-line ed buf)))
+    (play-command ed "⠗⠑⠌⠕⠗⠑")
+    (send ed ;(type-braille "⠋⠊⠗⠎⠞") (typed "8"))
+    (settle ed)
+    (check (string "restoring goes back" what) (string/find "Pantry" (e/mode-line ed buf)))
+    # Closing and opening again carries on.
+    (e/remove-buffer ed buf)
+    (e/visit ed path)
+    (settle ed)
+    (def again (e/current ed))
+    (check (string "a story opened again carries on" what)
+           (and (not= again buf) (string/find "Pantry" (e/mode-line ed again))
+                (string/find ">waitkey" (text-of ed))))
+    (play-command ed "⠎⠳⠹")
+    (check (string "and plays" what) (string/find "Kitchen" (e/mode-line ed again)))
+    # Quitting ends it.
+    (play-command ed "⠟⠥⠊⠞")
+    (play-command ed "⠰⠽")
+    (check (string "quitting ends the story" what)
+           (and (string/find "ended" (e/mode-line ed again)) (not (fic/has-autosave? path))))
+    (send ed ;(type-braille "⠁"))
+    (check (string "and typing says so" what)
+           (string/has-prefix? "the story has ended" (get-in ed [:message :text])))
+    (e/visit ed path)
+    (settle ed)
+    (check (string "opening it again starts afresh" what)
+           (and (= "TEST PANTRY" (line-at-cursor ed)) (string/find "Kitchen" (e/mode-line ed (e/current ed)))))
+    (e/remove-buffer ed (e/current ed))
+    (os/setenv "DOT_HOME" nil)
+    (fm/remove-path home)))
+
+(let [ed (editor-with "")]
+  (s/set-global :fiction-folder stories)
+  (e/run-command ed :games)
+  (check "the games menu lists stories"
+         (= "cloak, Z-machine\ncloak, Glulx" (text-of ed)))
+  (s/set-global :fiction-folder "~/.dot.d/games"))
+
 
 (if (> failures 0)
   (do (eprint failures " failure(s)") (os/exit 1))

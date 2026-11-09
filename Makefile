@@ -24,7 +24,11 @@ test: build/dotnative.so
 	janet test/test-native.janet
 	janet test/test-core.janet
 
+# The interactive fiction interpreters (glulxe and bocfel, with RemGlk).
+interpreters:
+	tools/build-interpreters.sh
+
 clean:
 	rm -rf build
 
-.PHONY: test clean
+.PHONY: test clean interpreters

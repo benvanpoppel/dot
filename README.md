@@ -26,6 +26,7 @@ inside itself.
 - Help: describe key, command, function and mode, apropos, and a list of
   the keys that work in the current buffer.
 - An application menu, a file manager and a buffer manager.
+- Interactive fiction: Z-machine and Glulx stories, through bocfel and glulxe.
 - Translation: copy a buffer into braille or back to print, set tables per
   buffer, and add liblouis rules to a mode's tables from Dot.
 - A Janet interaction mode and an optional network REPL (`--repl PORT`,
@@ -427,6 +428,7 @@ on or off), `:after-visit`, `:before-save` and `:after-save`.
 | Janet | program | `.janet` and `.jdn` files |
 | list | text | menus, file and buffer lists, help |
 | files | list | the file manager |
+| fiction | text | interactive fiction stories |
 
 ### Which mode a file opens in
 
@@ -492,6 +494,59 @@ in it, with where it came from; return puts one back.
 Settings, in the files group of Customise: `file-fields` (size, date),
 `file-sort` and `file-hidden`. Like any setting they can be set for a
 folder in its `.dot`.
+
+## Interactive fiction
+
+Dot plays Z-machine stories (`.z3`, `.z5`, `.z8`, `.zblorb`...) and Glulx
+stories (`.ulx`, `.gblorb`...) with real interpreters: bocfel and glulxe,
+built with RemGlk so they talk to Dot in JSON instead of drawing a
+screen. Build them once:
+
+```
+make interpreters
+```
+
+That fetches RemGlk, glulxe and bocfel from GitHub and builds them into
+`build/bin` (a C and a C++17 compiler are needed: Xcode's command line
+tools on a Mac, build-essential on a Pi). Dot also looks in `~/.dot.d/bin`
+and on your PATH, and the `fiction-interpreters` setting can name others.
+
+To play, open a story from the file manager or with spc+f o, or choose
+games on the spc+m menu: it lists the stories in `~/.dot.d/games` (the
+`fiction-folder` setting), the ones you're part way through first.
+
+The story is a buffer you read with every usual key. Each paragraph is a
+line, wrapped at words. After each command the cursor goes to the start
+of the reply. Type your command (contracted is fine) and press return;
+typing anywhere goes to the command line at the end, and anything you
+type while the story is still thinking is kept.
+
+| Keys | Action |
+| --- | --- |
+| return | Send the command |
+| spc+1 / spc+4 | On the command line: earlier / later commands. Elsewhere: lines |
+| spc+26 / spc+35 | Back / forward a reply |
+| spc+t | The start of the last reply |
+| spc+i | The status line (room, score, moves) and what the story is waiting for |
+| spc+w | The story's other windows: quotations, boxes, menus |
+| spc+n | Send a key you can't type: up, down, escape, function keys |
+| routing | On a link, follow it; elsewhere, move the cursor |
+
+When the story wants a single key ("press any key"), typing a letter,
+space, return (dot 8) or backspace (dot 7) sends it. A quotation or box
+the story shows appears as a message (the `fiction-show-windows` setting
+can turn that off); spc+w shows it again.
+
+Saving and restoring ask for a file name, starting in
+`~/.dot.d/games/saves/<story>/`. Stories are also saved every turn, so
+closing one (or Dot) and opening it again carries on where you were.
+`restart-story` starts from the beginning; `quit` in the story ends it.
+
+To see everything Dot and an interpreter say to each other, start Dot
+with `DOT_FICTION_LOG=/tmp/fiction.log`.
+
+Not yet: text styles (emphasis isn't shown), pictures and sound (ignored),
+timed input is supported but untested with a real game.
 
 ## Janet mode
 
@@ -656,6 +711,10 @@ Other conventions:
 | `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line |
 | `dot/janet-mode.janet` | Janet mode |
 | `dot/files.janet` | The file manager and the trash |
+| `dot/fiction.janet` | Interactive fiction |
+| `dot/json.janet` | JSON reading and writing |
+| `tools/build-interpreters.sh` | Builds glulxe and bocfel with RemGlk |
+| `test/stories/` | A small test story (Inform 6 source, Z-machine and Glulx) |
 | `dot/config.janet` | `~/.dot.d`: custom.janet, apps, init.janet |
 | `dot/customise.janet` | Customise |
 | `dot.janet` | Command-line entry point |

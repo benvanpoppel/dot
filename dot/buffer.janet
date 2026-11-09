@@ -169,6 +169,12 @@
   "Insert code points at the cursor; 10 (newline) splits the line."
   [buf cps]
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
+  # A buffer with an input area (a game, a shell) takes typing only
+  # there: typing elsewhere goes to the end.
+  (when-let [s (buf :input-start)]
+    (when (pos< [(buf :line) (buf :col)] s)
+      (put buf :line (dec (length (buf :lines))))
+      (put buf :col (length (last (buf :lines))))))
   (def start [(buf :line) (buf :col)])
   (each cp cps
     (def l (buf :line))
@@ -219,6 +225,8 @@
   [buf a b]
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   (def [[l1 c1] [l2 c2]] (ordered a b))
+  (when-let [s (buf :input-start)]
+    (when (pos< [l1 c1] s) (error "only what you're typing can be changed here")))
   (def removed (slice-range buf a b))
   (def head (array/slice (line-at buf l1) 0 c1))
   (def tail (array/slice (line-at buf l2) c2))

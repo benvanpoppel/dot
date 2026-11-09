@@ -1,0 +1,34 @@
+Constant Story "TEST PANTRY";
+Constant Headline "^A small test game for Dot.^";
+Include "parser";
+Include "verblib";
+
+Object Kitchen "Kitchen"
+  with description "A small kitchen. The pantry is north. There is a ~salad~ here, of a sort.",
+       n_to Pantry,
+  has light;
+
+Object -> salad "salad"
+  with name 'salad' 'lettuce',
+       description [; print "The lettuce is "; style underline; print "glutinous"; style roman; ". It was crisp, once."; rtrue; ],
+  has edible;
+
+Object Pantry "Pantry"
+  with description "Shelves, mostly empty. The kitchen is south.",
+       s_to Kitchen,
+  has light;
+
+Object -> jar "jar of croutons"
+  with name 'jar' 'croutons',
+       before [; Examine: box "CROUTONS" "Crunchy since 1923"; rtrue; ];
+
+[ Initialise; location = Kitchen; ];
+
+[ WaitKeySub k;
+  print "Press a key.^";
+  #Ifdef TARGET_ZCODE; @read_char 1 -> k; #Ifnot; k = KeyCharPrimitive(); #Endif;
+  print "You pressed ", k, ".^";
+];
+
+Include "grammar";
+Verb 'waitkey' * -> WaitKey;
