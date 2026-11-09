@@ -2,7 +2,8 @@
 #
 # view-file reads a document - Word, EPUB, HTML, Markdown, OpenDocument
 # and whatever else pandoc reads - and shows it in a read-only braille
-# buffer. Pandoc turns the file into a tree of elements (paragraphs,
+# buffer. (A PDF has no structure to read; its text comes from pdftotext
+# as plain paragraphs.) Pandoc turns the file into a tree of elements (paragraphs,
 # headings, lists...); Dot turns each element into braille lines, the
 # way that element's style says.
 #
@@ -91,6 +92,11 @@
   "Your changes to how elements look: {element {field value}}, e.g.
   {:heading-1 {:prefix \"⠿⠀\"} :quote {:indent 4}}. See document.janet."
   :type :data :group :documents :safe true)
+
+(defsetting document-pdftotext "pdftotext"
+  "The pdftotext program (part of poppler), for PDFs: a name on your
+  PATH, or a full path."
+  :type :string :group :documents)
 
 (defsetting document-pandoc "pandoc"
   "The pandoc program: a name on your PATH, or a full path."
@@ -627,19 +633,51 @@
 # ------------------------------------------------------------------
 # Reading files
 
-(defn read-document
-  "Run pandoc on a file and read the tree it prints."
-  [buf path]
-  (def prog (setting buf :document-pandoc))
-  (def [ok proc] (protect (os/spawn [prog "-t" "json" path] :p {:out :pipe :err :pipe})))
-  (unless ok (error (string "can't run " prog "; Dot needs pandoc to view documents")))
+(defn- run-program
+  "Run a program and return what it printed; an error if it failed."
+  [args needed-for]
+  (def [ok proc] (protect (os/spawn args :p {:out :pipe :err :pipe})))
+  (unless ok (error (string "can't run " (first args) "; Dot needs it " needed-for)))
   (def out (or (ev/read (proc :out) :all) ""))
   (def err (or (ev/read (proc :err) :all) ""))
-  (def code (os/proc-wait proc))
-  (unless (= code 0)
-    (error (string "pandoc: " (or (first (filter |(not (empty? $)) (string/split "\n" (string err))))
-                                  (string "failed on " path)))))
-  (json/decode out))
+  (unless (= 0 (os/proc-wait proc))
+    (error (string (first args) ": "
+                   (or (first (filter |(not (empty? $)) (string/split "\n" (string err))))
+                       (string "failed on " (last args))))))
+  out)
+
+(defn text-tree
+  "A document tree for plain text with no markup, such as pdftotext
+  gives: lines up to a blank line (or a new page) are a paragraph, and
+  a word hyphenated across lines is joined."
+  [text]
+  (def blocks @[])
+  (def para @"")
+  (defn end-para []
+    (unless (empty? para)
+      (array/push blocks @{:t "Para" :c @[@{:t "Str" :c (string para)}]})
+      (buffer/clear para)))
+  (each line (string/split "\n" (string/replace-all "\f" "\n\n" text))
+    (def l (string/trim line))
+    (cond
+      (empty? l) (end-para)
+      (empty? para) (buffer/push para l)
+      # exam- / ple -> example, when the next line starts in lower case.
+      (and (string/has-suffix? "-" para) (> (length para) 1)
+           (let [before (in para (- (length para) 2)) c (in l 0)]
+             (and (<= 97 c 122) (or (<= 97 before 122) (<= 65 before 90)))))
+      (do (buffer/popn para 1) (buffer/push para l))
+      (buffer/push para " " l)))
+  (end-para)
+  @{:blocks blocks})
+
+(defn read-document
+  "The tree of a document: pandoc's, or for a PDF (which pandoc can't
+  read) its text from pdftotext, as plain paragraphs."
+  [buf path]
+  (if (string/has-suffix? ".pdf" (string/ascii-lower path))
+    (text-tree (run-program [(setting buf :document-pdftotext) "-enc" "UTF-8" path "-"] "to view PDFs"))
+    (json/decode (run-program [(setting buf :document-pandoc) "-t" "json" path] "to view documents"))))
 
 (def- slice-seconds 0.03)
 
@@ -701,7 +739,7 @@
   "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [ed (path :file "view file")]
   (view ed path))
 
-(each t [".docx" ".odt" ".epub" ".rtf" ".fb2"] (add-file-handler t view))
+(each t [".docx" ".odt" ".epub" ".rtf" ".fb2" ".pdf"] (add-file-handler t view))
 
 # ------------------------------------------------------------------
 # Getting about

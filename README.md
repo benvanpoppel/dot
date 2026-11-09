@@ -502,8 +502,12 @@ folder in its `.dot`.
 `view-file` (run by name, spc+123456) shows a document as braille to
 read: Word, EPUB, HTML, Markdown, OpenDocument, RTF and whatever else
 [pandoc](https://pandoc.org) reads. Pandoc must be installed (`brew
-install pandoc`). `.docx`, `.odt`, `.epub`, `.rtf` and `.fb2` files open
+install pandoc`). `.docx`, `.odt`, `.epub`, `.rtf`, `.fb2` and `.pdf` files open
 this way from the file manager and spc+f o too.
+
+PDFs open too, but a PDF has no structure to read: Dot takes its text
+from `pdftotext` (part of poppler: `brew install poppler`) and shows it
+as plain paragraphs, with no headings, lists or emphasis.
 
 The result is a read-only braille buffer, translated once with text
 mode's table (liblouis tables only, for now). A long book appears at once
@@ -582,7 +586,7 @@ turns inline content into braille, `doc/render-blocks` renders nested
 blocks. The built-in renderers in `dot/document.janet` are the examples.
 
 Not yet: maths as braille, table cells that span, superscripts and
-subscripts (shown as plain text), PDF (pandoc doesn't read it).
+subscripts (shown as plain text), any structure in PDFs.
 
 ## Interactive fiction
 

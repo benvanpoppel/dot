@@ -1293,6 +1293,22 @@
   (check "Word files open as documents"
          (and (= :document ((e/current ed) :mode)) (string/find "⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (text-of ed)))))
 
+(let [tree (doc/text-tree "One line\nand the next, hyphen-\nated. Well-\nKnown.\n\nSecond.\fThird page.\n")]
+  (check "plain text becomes paragraphs: lines joined, hyphenated words mended"
+         (deep= @["One line and the next, hyphenated. Well- Known." "Second." "Third page."]
+                (map |(get-in $ [:c 0 :c]) (tree :blocks)))))
+
+(if (not (os/stat "/usr/bin/pdftotext"))
+  (print "skipped: no pdftotext")
+  (let [ed (editor-with "")]
+    (e/visit ed (string (os/cwd) "/test/documents/sample.pdf"))
+    (def ls (doc-lines ed))
+    (check "a PDF opens as plain paragraphs"
+           (and (= :document ((e/current ed) :mode))
+                (string/has-prefix? "⠠⠎⠁⠇⠁⠙⠀⠠⠐⠙⠎⠀⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (in ls 0))
+                (= "" (in ls 1))
+                (= "⠠⠁⠀⠝⠑⠺⠀⠏⠁⠛⠑⠲" (in ls 2))))))
+
 # Styles.
 (let [ed (editor-with "")]
   (s/set-global :document-paragraphs :indent)
