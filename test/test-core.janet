@@ -12,6 +12,7 @@
 (import ../dot/janet-mode :as jm)
 (import ../dot/files :as fm)
 (import ../dot/fiction :as fic)
+(import ../dot/document :as doc)
 (import ../dot/json)
 (import ../dot/settings :as s)
 (import ../dot/config)
@@ -1203,6 +1204,126 @@
   (check "a stream splits into values"
          (and (deep= @["{\"a\":\"}\"}"] (sp "{\"a\":\"}\"}\n\n{\"b\":"))
               (deep= @["{\"b\":[1]}" "[2]"] (sp "[1]} [2]")))))
+
+(print "-- documents")
+
+(defn doc-lines [ed] (string/split "\n" (text-of ed)))
+
+(defn route-at
+  "Press the routing key over buffer position `pos`."
+  [ed pos]
+  (b/goto (e/current ed) pos)
+  (e/redraw ed)
+  (def cell (find-index |(deep= $ pos) ((ed :frame) :positions)))
+  (send ed (route (+ cell (get ed :text-offset 0)))))
+
+(def sample (string (os/cwd) "/test/documents/sample.md"))
+
+(let [ed (editor-with "")]
+  (def buf (doc/view ed sample))
+  (def ls (doc-lines ed))
+  (check "a document is a read-only braille buffer in document mode"
+         (and (= :document (buf :mode)) (buf :read-only) (= :braille (b/source-format buf))))
+  (check "the title, then the first heading straight above its text"
+         (and (= "⠠⠎⠁⠇⠁⠙⠀⠠⠐⠙⠎" (in ls 0)) (= "⠠⠇⠂⠧⠑⠎" (in ls 1))
+              (string/has-prefix? "⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (in ls 2))))
+  (check "italics and bold get their indicators; code is uncontracted"
+         (and (string/find "⠨⠂⠉⠗⠊⠎⠏" (in ls 2)) (string/find "⠘⠂⠞⠊⠗⠫" (in ls 2))
+              (string/find "⠛⠇⠥⠞⠊⠝⠕⠥⠎" (in ls 2))))
+  (check "blocks are separated by a blank line" (= "" (in ls 3)))
+  (check "lists start in cell 1; lists inside them are indented"
+         (deep= @["⠠⠅⠔⠙⠎" "⠸⠲⠀⠠⠉⠕⠎" "⠸⠲⠀⠠⠊⠉⠑⠃⠻⠛" "⠀⠀⠸⠲⠀⠠⠩⠗⠫⠙⠫" "⠀⠀⠸⠲⠀⠠⠱⠕⠇⠑" "⠸⠲⠀⠠⠗⠕⠉⠅⠑⠞"]
+                (array/slice ls 4 10)))
+  (check "numbered lists" (deep= @["⠼⠁⠲⠀⠠⠺⠁⠩" "⠼⠃⠲⠀⠠⠙⠗⠽"] (array/slice ls 11 13)))
+  (check "a level 4 heading runs into its text after two cells"
+         (string/has-prefix? "⠠⠌⠕⠗⠁⠛⠑⠀⠀⠠⠅⠑⠑⠏⠀⠭⠀⠉⠕⠇⠙⠲" (in ls 14)))
+  (check "with nothing to run into, it stands alone" (= "⠠⠕⠗⠏⠓⠁⠝" (in ls 16)))
+  (check "quotations are indented" (= "⠀⠀⠠⠁⠀⠟⠥⠕⠞⠫⠀⠇⠔⠑⠲" (in ls 18)))
+  (check "code keeps its lines, in computer braille"
+         (deep= @["⠷⠙⠑⠋⠀⠎⠁⠇⠁⠙⠀⠱⠉⠗⠊⠎⠏⠾" "⠀⠀⠷⠞⠕⠎⠎⠀⠎⠁⠇⠁⠙⠾"] (array/slice ls 20 22)))
+  (check "a table is a row a line"
+         (deep= @["⠠⠇⠂⠋⠀⠸⠀⠠⠌⠁⠞⠑" "⠠⠉⠕⠎⠀⠸⠀⠉⠗⠊⠎⠏" "⠠⠗⠕⠉⠅⠑⠞⠀⠸⠀⠞⠊⠗⠫"] (array/slice ls 23 26)))
+  (check "a rule" (= "⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒" (in ls 27)))
+  (check "a picture is its description, as a transcriber's note, once"
+         (and (= "⠈⠨⠣⠠⠁⠀⠃⠪⠇⠀⠷⠀⠇⠂⠧⠑⠎⠈⠨⠜" (in ls 29)) (= "" (in ls 30))))
+  (check "notes come at the end, numbered"
+         (deep= @["⠠⠝⠕⠞⠑⠎" "⠼⠁⠀⠠⠋⠳⠗⠀⠙⠑⠛⠗⠑⠑⠎⠀⠊⠎⠀⠁⠃⠀⠐⠗⠲"] (array/slice ls -3)))
+  # Getting about.
+  (send ed (chord "35"))
+  (check "spc+35 goes to the next heading" (= 1 (buf :line)))
+  (send ed (chord "35") (chord "35"))
+  (check "run-in headings count" (= 14 (buf :line)))
+  (check "spc+i says where you are"
+         (string/find "under Storage, heading 4 of 7, level 4" (e/mode-line ed buf)))
+  (send ed (chord "26"))
+  (check "spc+26 goes back" (= 4 (buf :line)))
+  (send ed (typed "135"))
+  (check "o lists the headings in the document's braille, indented by level"
+         (and (= "outline" ((e/current ed) :name))
+              (string/has-prefix? "⠠⠎⠁⠇⠁⠙⠀⠠⠐⠙⠎\n⠠⠇⠂⠧⠑⠎\n⠀⠀⠠⠅⠔⠙⠎\n⠀⠀⠀⠀⠀⠀⠠⠌⠕⠗⠁⠛⠑\n" (text-of ed))))
+  (check "starting on the heading you were under" (= 2 ((e/current ed) :line)))
+  (send ed (chord "456") (typed "8"))
+  (check "return goes to one" (and (= buf (e/current ed)) (= "⠠⠝⠕⠞⠑⠎" (in ls (buf :line)))))
+  (send ed (typed "123"))
+  (check "l lists the links"
+         (= "dressing: #dressing\nthe board: https://example.org/salad" (text-of ed)))
+  (send ed (typed "8"))
+  (check "return goes to the link" (deep= [2 61] (b/point buf)))
+  (route-at ed [2 73])
+  (check "a routing key on a link says where it goes"
+         (= "https://example.org/salad" (get-in ed [:message :text])))
+  (route-at ed [2 62])
+  (check "or goes there, inside the document" (= "⠠⠙⠗⠑⠎⠎⠬" (in ls (buf :line))))
+  (route-at ed [14 23])
+  (check "a routing key on a note's number reads the note"
+         (= "note 1: Four degrees is about right." (get-in ed [:message :text])))
+  (send ed ;(type-braille "⠁"))
+  (check "a document can't be typed into" (= (text-of ed) (string/join ls "\n")))
+  # Saving makes it a braille file to edit.
+  (def out (string (os/getenv "TMPDIR" "/tmp") "/dot-doc-saved.txt"))
+  (b/save-file buf out)
+  (e/run-hooks :after-save ed buf)
+  (check "saving writes Unicode braille" (string/has-prefix? "⠠⠎⠁⠇⠁⠙⠀⠠⠐⠙⠎\n⠠⠇⠂⠧⠑⠎\n" (string (slurp out))))
+  (check "and makes the buffer an editable braille file"
+         (and (not (buf :read-only)) (= :text (buf :mode)) (= :braille (b/source-format buf))))
+  (os/rm out))
+
+(let [ed (editor-with "")]
+  (e/visit ed (string (os/cwd) "/test/documents/sample.docx"))
+  (check "Word files open as documents"
+         (and (= :document ((e/current ed) :mode)) (string/find "⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (text-of ed)))))
+
+# Styles.
+(let [ed (editor-with "")]
+  (s/set-global :document-paragraphs :indent)
+  (s/set-global :document-run-in-headings 7)
+  (s/set-global :document-emphasis false)
+  (s/set-global :document-tables :cells)
+  (s/set-global :document-styles {:heading-2 {:prefix "⠿⠀"} :quote {:indent 4}})
+  (doc/view ed sample)
+  (def ls (doc-lines ed))
+  (check "paragraphs can be marked by two cells instead of a blank line"
+         (string/has-prefix? "⠀⠀⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (in ls 2)))
+  (check "emphasis can be left out" (string/find "⠊⠎⠀⠉⠗⠊⠎⠏⠀⠁⠞" (in ls 2)))
+  (check "your styles change an element" (find |(= "⠿⠀⠠⠅⠔⠙⠎" $) ls))
+  (check "and its fields" (find |(= "⠀⠀⠀⠀⠀⠀⠠⠁⠀⠟⠥⠕⠞⠫⠀⠇⠔⠑⠲" $) ls))
+  (check "headings needn't run in" (find |(= "⠠⠌⠕⠗⠁⠛⠑" $) ls))
+  (check "a table can be a cell a line, after its column's heading"
+         (and (find |(= "⠠⠇⠂⠋⠒⠀⠠⠉⠕⠎" $) ls) (find |(= "⠠⠌⠁⠞⠑⠒⠀⠞⠊⠗⠫" $) ls)))
+  (each k [:document-paragraphs :document-run-in-headings :document-emphasis :document-tables :document-styles]
+    (s/set-global k ((s/registry k) :default)))
+  (def old-rule (doc/renderers "HorizontalRule"))
+  (doc/defstyle :bullet-item {:prefix "⠤⠀"})
+  (doc/defrenderer "HorizontalRule" (fn [ctx c] (doc/emit ctx (doc/braille ctx "* * *") {:kind :rule})))
+  (doc/view ed sample)
+  (def ls2 (doc-lines ed))
+  (check "defstyle changes a style from Janet" (find |(= "⠤⠀⠠⠉⠕⠎" $) ls2))
+  (check "defrenderer replaces how an element is shown" (find |(= "⠐⠔⠀⠐⠔⠀⠐⠔" $) ls2))
+  (doc/defstyle :bullet-item {:prefix "⠸⠲⠀"})
+  (doc/defrenderer "HorizontalRule" old-rule)
+  (check "init.janet can reach the viewer as doc/..."
+         (= doc/defstyle (eval-string "doc/defstyle" e/eval-env))))
+
 
 (print "-- interactive fiction")
 

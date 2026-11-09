@@ -20,9 +20,9 @@
                        (bor 0x80 (band (brshift cp 6) 0x3F))
                        (bor 0x80 (band cp 0x3F)))))
 
-(defn decode
-  "Read one JSON value from `text`. null reads as `null` (default nil,
-  which leaves the key out of an object)."
+(defn decode-in-janet
+  "Read one JSON value from `text`, in Janet. null reads as `null`
+  (default nil, which leaves the key out of an object)."
   [text &opt null]
   (def s (string text))
   (def n (length s))
@@ -121,6 +121,13 @@
   (ws)
   (when (< i n) (fail "extra text"))
   v)
+
+(def decode
+  "(decode text &opt null): read one JSON value from `text`. null reads
+  as `null` (default nil, which leaves the key out of an object). Uses
+  the native shim's reader when it has one, which is much faster."
+  (let [native (try (require "../build/dotnative") ([_] nil))]
+    (or (get-in native ['json-decode :value]) decode-in-janet)))
 
 (defn- encode-string [s out]
   (buffer/push out "\"")

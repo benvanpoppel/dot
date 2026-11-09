@@ -45,7 +45,7 @@
   "The interpreters for each kind of story, built with RemGlk: a program
   name (looked for in Dot's build/bin, ~/.dot.d/bin, then your PATH) or
   a full path."
-  :type :table :group :fiction)
+  :type :data :group :fiction)
 
 (defsetting fiction-folder "~/.dot.d/games"
   "Where the games menu looks for stories (and the folders inside it)."

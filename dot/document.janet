@@ -1,0 +1,826 @@
+# Viewing documents.
+#
+# view-file reads a document - Word, EPUB, HTML, Markdown, OpenDocument
+# and whatever else pandoc reads - and shows it in a read-only braille
+# buffer. Pandoc turns the file into a tree of elements (paragraphs,
+# headings, lists...); Dot turns each element into braille lines, the
+# way that element's style says.
+#
+#   spc+35 / spc+26  next / previous heading
+#   o                the outline: every heading; return goes to one
+#   l                the links; return goes to one
+#   routing          on a link, where it goes (or go there, inside the
+#                    document); on a note number, the note
+#   spc+i            the heading you're under, and what this line is
+#   spc+f a          save the braille as a file, which makes it editable
+#
+# Everything starts in cell 1. Blocks are separated by a blank line.
+# Headings of levels 1 to 3 stand on a line of their own, straight above
+# their text; deeper headings run into their text after two blank cells.
+#
+# How elements look
+# -----------------
+# Each element has a style: a struct of fields.
+#
+#   :gap             blank lines before it (and after, for blocks that
+#                    hold other blocks)
+#   :indent          blank cells before its first line
+#   :prefix          text or braille put before it
+#   :before :after   text or braille around an inline element
+#   :typeform        liblouis emphasis: 1 italic, 2 underline, 4 bold,
+#                    0x1000 uncontracted
+#   :join            for headings: true stands straight above what
+#                    follows; :run-in runs into it
+#   :separator       between a run-in heading and its text; between
+#                    table cells
+#   :layout          tables: :rows (a row a line) or :cells (a cell a
+#                    line, with its column's heading)
+#   :text            the braille of a rule
+#
+# Text in a style is translated like the document, unless it is already
+# braille (⠸⠲), which is used as it is.
+#
+#   (defstyle :heading-1 {:prefix "⠿⠀"})          # change some fields
+#   (defstyle :quote {:indent 0 :prefix "⠦⠀"})
+#
+# Customise has the common choices (the documents group), and
+# document-styles there holds the same thing as data:
+# {:heading-1 {:prefix "⠿⠀"}}.
+#
+# For anything a style can't say, replace the element's renderer: a
+# function of the rendering context and the element's pandoc content.
+#
+#   (defrenderer "HorizontalRule" (fn [ctx c] (emit ctx (braille "* * *") {:kind :rule})))
+
+(import ./native :as n)
+(import ./buffer :as b)
+(import ./cells)
+(import ./json)
+(import ./tables)
+(import ./commands :prefix "")
+
+# ------------------------------------------------------------------
+# Settings
+
+(defgroup documents "Viewing documents." :parent :dot)
+
+(defsetting document-paragraphs :blank-line
+  "How paragraphs are told apart: a blank line between them, two blank
+  cells at the start of each, or nothing."
+  :type :choice :choices [:blank-line :indent :plain] :group :documents :safe true)
+
+(defsetting document-run-in-headings 4
+  "Headings of this level and deeper run into their text instead of
+  standing on a line of their own. 7 means none do."
+  :type :number :group :documents :safe true :check |(<= 1 $ 7))
+
+(defsetting document-emphasis true
+  "Whether italics, bold and underlining are shown with braille indicators."
+  :type :boolean :group :documents :safe true)
+
+(defsetting document-tables :rows
+  "How tables read: rows puts a row on a line, its cells separated;
+  cells puts each cell on a line after its column's heading."
+  :type :choice :choices [:rows :cells] :group :documents :safe true)
+
+(defsetting document-table nil
+  "Table for translating documents; none uses text mode's (with your rules)."
+  :type :table :nullable true :group :documents :safe true)
+
+(defsetting document-styles {}
+  "Your changes to how elements look: {element {field value}}, e.g.
+  {:heading-1 {:prefix \"⠿⠀\"} :quote {:indent 4}}. See document.janet."
+  :type :data :group :documents :safe true)
+
+(defsetting document-pandoc "pandoc"
+  "The pandoc program: a name on your PATH, or a full path."
+  :type :string :group :documents)
+
+# ------------------------------------------------------------------
+# Styles
+
+(def styles
+  "How each element looks: element -> style. See the top of this file."
+  @{:paragraph {:gap 1}
+    :plain {}
+    :heading-1 {:gap 1 :join true}
+    :heading-2 {:gap 1 :join true}
+    :heading-3 {:gap 1 :join true}
+    :heading-4 {:gap 1 :join true :separator "⠀⠀"}
+    :heading-5 {:gap 1 :join true :separator "⠀⠀"}
+    :heading-6 {:gap 1 :join true :separator "⠀⠀"}
+    :title {:gap 0 :join true}
+    :list {:gap 1 :indent 2}
+    :bullet-item {:prefix "⠸⠲⠀"}
+    :numbered-item {}
+    :quote {:gap 1 :indent 2}
+    :code-block {:gap 1}
+    :line-block {:gap 1}
+    :rule {:gap 1 :text "⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒"}
+    :table {:gap 1 :separator "⠀⠸⠀"}
+    :caption {}
+    :definition-term {:gap 1}
+    :definition {:indent 2}
+    :figure {:gap 1}
+    :notes {:gap 1 :prefix "Notes"}
+    :note {}
+    # Inline elements.
+    :emphasis {:typeform 1}
+    :strong {:typeform 4}
+    :underline {:typeform 2}
+    :code {:typeform 0x1000}
+    :math {:typeform 0x1000}
+    :link {}
+    :image {:before "⠈⠨⠣" :after "⠈⠨⠜"}
+    :note-ref {:before "⠰⠔"}})
+
+(defn defstyle
+  "Change fields of an element's style: (defstyle :quote {:indent 4})."
+  [element fields]
+  (put styles element (merge (get styles element {}) fields)))
+
+(defn style
+  "The style of `element` for a buffer: Dot's, then the documents
+  settings, then your document-styles."
+  [buf element]
+  (def base (get styles element {}))
+  (def from-settings
+    (case element
+      :paragraph (case (setting buf :document-paragraphs)
+                   :blank-line {:gap 1 :indent 0}
+                   :indent {:gap 0 :indent 2}
+                   {:gap 0 :indent 0})
+      :table {:layout (setting buf :document-tables)}
+      (if (and (index-of element [:emphasis :strong :underline])
+               (not (setting buf :document-emphasis)))
+        {:typeform 0}
+        {})))
+  (merge base from-settings (get (setting buf :document-styles) element {})))
+
+# ------------------------------------------------------------------
+# Braille
+
+(defn- braille-text? [s] (some cells/braille-cp? (n/utf8-decode s)))
+
+(defn braille
+  "Braille code points for `text` in a rendering context: translated
+  with the document's table, or as it is if it's braille already."
+  [ctx text]
+  (cond
+    (or (nil? text) (empty? text)) @[]
+    (braille-text? text) (n/utf8-decode text)
+    (n/utf8-decode ((n/louis-translate (ctx :table) text) :braille))))
+
+(defn- blanks [k] (array/new-filled k 0x2800))
+
+# ------------------------------------------------------------------
+# Inline elements
+#
+# Inline elements are flattened to runs - text with its emphasis, or
+# braille to use as it is - then each stretch of text is translated in
+# one go, so contractions come out as they would in running text.
+
+(defn plain-text
+  "The words of pandoc inlines or blocks, without formatting."
+  [x]
+  (def out @"")
+  (defn walk [v]
+    (cond
+      (indexed? v) (each e v (walk e))
+      (dictionary? v)
+      (case (v :t)
+        "Str" (buffer/push out (v :c))
+        "Space" (buffer/push out " ")
+        "SoftBreak" (buffer/push out " ")
+        "LineBreak" (buffer/push out " ")
+        "Code" (buffer/push out (get-in v [:c 1]))
+        "Math" (buffer/push out (get-in v [:c 1]))
+        "Note" nil
+        (when (v :c)
+          (def before (length out))
+          (walk (v :c))
+          # Blocks are separated by a space.
+          (when (and (index-of (v :t) ["Para" "Plain" "Header"]) (> (length out) before))
+            (buffer/push out " "))))
+      nil))
+  (walk x)
+  (string/trim out))
+
+(defn- flatten-inlines
+  "Runs for pandoc inlines: {:text :tf :link} or {:cells :note :link}."
+  [ctx inlines out tf link]
+  (def buf (ctx :buf))
+  (defn text [s &opt t] (array/push out {:text s :tf (or t tf) :link link}))
+  (defn literal [s] (unless (or (nil? s) (empty? s)) (array/push out {:cells (braille ctx s) :link link})))
+  (defn inside [el kids &opt t l]
+    (def st (style buf el))
+    (literal (st :before))
+    (flatten-inlines ctx kids out (bor tf (or t (get st :typeform 0))) (or l link))
+    (literal (st :after)))
+  (each el inlines
+    (def c (el :c))
+    (case (el :t)
+      "Str" (text c)
+      "Space" (text " ")
+      "SoftBreak" (text " ")
+      "LineBreak" (text " ")
+      "Emph" (inside :emphasis c)
+      "Strong" (inside :strong c)
+      "Underline" (inside :underline c)
+      "Strikeout" (flatten-inlines ctx c out tf link)
+      "Superscript" (flatten-inlines ctx c out tf link)
+      "Subscript" (flatten-inlines ctx c out tf link)
+      "SmallCaps" (flatten-inlines ctx c out tf link)
+      "Span" (flatten-inlines ctx (in c 1) out tf link)
+      "Cite" (flatten-inlines ctx (in c 1) out tf link)
+      "Quoted" (let [double (= "DoubleQuote" (get-in c [0 :t]))]
+                 (text (if double "“" "‘"))
+                 (flatten-inlines ctx (in c 1) out tf link)
+                 (text (if double "”" "’")))
+      "Code" (let [st (style buf :code)]
+               (literal (st :before))
+               (text (in c 1) (bor tf (get st :typeform 0)))
+               (literal (st :after)))
+      "Math" (let [st (style buf :math)]
+               (literal (st :before))
+               (text (in c 1) (bor tf (get st :typeform 0)))
+               (literal (st :after)))
+      "Link" (inside :link (in c 1) nil {:url (get-in c [2 0]) :text (plain-text (in c 1))})
+      "Image" (let [st (style buf :image) alt (in c 1)]
+                (literal (st :before))
+                (if (empty? alt) (text "picture") (flatten-inlines ctx alt out tf link))
+                (literal (st :after)))
+      "Note" (let [notes (ctx :notes) st (style buf :note-ref)]
+               (array/push notes c)
+               (array/push out {:cells (array/concat (braille ctx (st :before))
+                                                     (braille ctx (string (length notes)))
+                                                     (braille ctx (st :after)))
+                                :note (length notes)}))
+      nil))
+  out)
+
+(defn inline-cells
+  "Braille for pandoc inlines: {:cells code-points :spans [{:from :to
+  :link or :note}]}."
+  [ctx inlines]
+  (def runs (flatten-inlines ctx inlines @[] 0 nil))
+  (def cells @[])
+  (def spans @[])
+  (defn span [from to run]
+    (when (< from to)
+      (cond
+        (run :note) (array/push spans {:from from :to to :note (run :note)})
+        (run :link)
+        # One link is one span, however many runs it's made of.
+        (if (and (not (empty? spans)) (= (get (last spans) :link) (run :link))
+                 (= ((last spans) :to) from))
+          (put spans (dec (length spans)) (merge (last spans) {:to to}))
+          (array/push spans {:from from :to to :link (run :link)})))))
+  (var i 0)
+  (while (< i (length runs))
+    (def run (in runs i))
+    (if (run :cells)
+      (do (span (length cells) (+ (length cells) (length (run :cells))) run)
+          (array/concat cells (run :cells))
+          (++ i))
+      # A stretch of text runs: translate together.
+      (do
+        (def group @[])
+        (while (and (< i (length runs)) (get (in runs i) :text))
+          (array/push group (in runs i))
+          (++ i))
+        (def text (string/join (map |($ :text) group)))
+        (def forms @[])
+        (def starts @[])
+        (each r group
+          (array/push starts (length forms))
+          (def k (length (n/utf8-decode (r :text))))
+          (for _ 0 k (array/push forms (r :tf))))
+        (def res (n/louis-translate (ctx :table) text nil nil
+                                    (when (some |(not= 0 $) forms) forms)))
+        (def out (n/utf8-decode (res :braille)))
+        (def op (res :output-pos))
+        (def base (length cells))
+        (eachp [k r] group
+          (when (or (r :link) (r :note))
+            (def a (in starts k))
+            (def z (if (< (inc k) (length group)) (in starts (inc k)) (length forms)))
+            (when (< a z)
+              (span (+ base (get op a (length out)))
+                    (+ base (if (< z (length op)) (in op z) (length out)))
+                    r))))
+        (array/concat cells out))))
+  # Trim blank cells at either end.
+  (var lead 0)
+  (while (and (< lead (length cells)) (= 0x2800 (in cells lead))) (++ lead))
+  (var tail (length cells))
+  (while (and (> tail lead) (= 0x2800 (in cells (dec tail)))) (-- tail))
+  {:cells (array/slice cells lead tail)
+   :spans (map |(merge $ {:from (max 0 (- ($ :from) lead)) :to (min (- tail lead) (- ($ :to) lead))}) spans)})
+
+# ------------------------------------------------------------------
+# Blocks
+
+(defn gap
+  "Ask for at least `k` blank lines before the next line."
+  [ctx k]
+  (put ctx :gap (max (ctx :gap) (or k 0))))
+
+(defn emit
+  "Add a line: braille code points, with what the line is ({:kind ...})
+  and the links and notes in it."
+  [ctx cells meta &opt spans]
+  (def lines (ctx :lines))
+  # Blank lines asked for, but none at the top, and none after a heading
+  # that stands straight above its text.
+  (unless (or (empty? lines) (ctx :joined))
+    (for _ 0 (ctx :gap) (array/push lines @[]) (array/push (ctx :meta) {:kind :blank})))
+  (put ctx :gap 0)
+  (put ctx :joined false)
+  (def head (array/concat (blanks (+ (ctx :indent) (get ctx :first-indent 0)))
+                          (or (ctx :prefix) @[])))
+  (put ctx :prefix nil)
+  (put ctx :first-indent 0)
+  (def l (length lines))
+  (each s (or spans [])
+    (array/push (ctx :spans) (merge s {:line l :from (+ (s :from) (length head)) :to (+ (s :to) (length head))})))
+  (array/push lines (array/concat head cells))
+  (array/push (ctx :meta) meta))
+
+(var render-blocks nil)
+
+(defn- flush-heading
+  "Put out a run-in heading that found no text to run into."
+  [ctx]
+  (when-let [h (ctx :run-in)]
+    (put ctx :run-in nil)
+    (gap ctx (h :gap))
+    (emit ctx (h :cells) (h :meta) (h :spans))))
+
+(defn- paragraph [ctx inlines el]
+  (def st (style (ctx :buf) el))
+  (def {:cells cells :spans spans} (inline-cells ctx inlines))
+  (if-let [h (ctx :run-in)]
+    # A heading runs into this paragraph.
+    (let [sep (braille ctx (h :separator))
+          shift (+ (length (h :cells)) (length sep))]
+      (put ctx :run-in nil)
+      (gap ctx (h :gap))
+      (emit ctx (array/concat @[] (h :cells) sep cells) (h :meta)
+            (array/concat @[] (h :spans) (map |(merge $ {:from (+ ($ :from) shift) :to (+ ($ :to) shift)}) spans))))
+    (unless (empty? cells)
+      (gap ctx (st :gap))
+      (put ctx :first-indent (get st :indent 0))
+      (when (st :prefix) (put ctx :prefix (array/concat (or (ctx :prefix) @[]) (braille ctx (st :prefix)))))
+      (emit ctx cells {:kind el} spans))))
+
+(defn- heading [ctx level id inlines &opt el]
+  (def el (or el (keyword "heading-" (min level 6))))
+  (def st (style (ctx :buf) el))
+  (def {:cells cells :spans spans} (inline-cells ctx inlines))
+  (def cells (array/concat (braille ctx (st :prefix)) cells))
+  (def shift (length (braille ctx (st :prefix))))
+  (def spans (map |(merge $ {:from (+ ($ :from) shift) :to (+ ($ :to) shift)}) spans))
+  (def meta {:kind :heading :level level :id id :title (plain-text inlines) :cells cells})
+  (unless (empty? cells)
+    (if (and (>= level (setting (ctx :buf) :document-run-in-headings)) (not= el :title))
+      (put ctx :run-in {:cells cells :meta meta :spans spans :gap (st :gap)
+                        :separator (get st :separator "⠀⠀")})
+      (do (gap ctx (st :gap))
+          (emit ctx cells meta spans)
+          (when (st :join) (put ctx :joined true))))))
+
+(defn- with-indent [ctx k f]
+  (def old (ctx :indent))
+  (put ctx :indent (+ old k))
+  (f)
+  (put ctx :indent old))
+
+(defn- list-items [ctx items prefix-of]
+  (def st (style (ctx :buf) :list))
+  # Lists inside lists are indented; the outermost starts in cell 1.
+  (def depth (get ctx :list-depth 0))
+  (gap ctx (if (= depth 0) (st :gap) 0))
+  (put ctx :list-depth (inc depth))
+  (with-indent ctx (if (= depth 0) 0 (get st :indent 2))
+    (fn []
+      (eachp [i item] items
+        (put ctx :prefix (prefix-of i))
+        (render-blocks ctx item)
+        # An empty item still shows its marker.
+        (when (ctx :prefix) (emit ctx @[] {:kind :list-item})))))
+  (put ctx :list-depth depth)
+  (gap ctx (if (= depth 0) (st :gap) 0)))
+
+(defn- roman [k]
+  (var n k)
+  (def out @"")
+  (each [v s] [[1000 "m"] [900 "cm"] [500 "d"] [400 "cd"] [100 "c"] [90 "xc"]
+               [50 "l"] [40 "xl"] [10 "x"] [9 "ix"] [5 "v"] [4 "iv"] [1 "i"]]
+    (while (>= n v) (buffer/push out s) (-= n v)))
+  (string out))
+
+(defn- alpha [k] (string/from-bytes (+ 97 (% (dec k) 26))))
+
+(defn- number-text [k kind delim]
+  (def body (case kind
+              "LowerAlpha" (alpha k)
+              "UpperAlpha" (string/ascii-upper (alpha k))
+              "LowerRoman" (roman k)
+              "UpperRoman" (string/ascii-upper (roman k))
+              (string k)))
+  (case delim
+    "OneParen" (string body ")")
+    "TwoParens" (string "(" body ")")
+    (string body ".")))
+
+(defn- cell-braille
+  "The blocks of a table cell (or anything else) as one run of braille."
+  [ctx blocks]
+  (def sub (merge-into @{} ctx))
+  (merge-into sub @{:lines @[] :meta @[] :spans @[] :gap 0 :indent 0 :prefix nil
+                    :joined false :run-in nil :first-indent 0 :list-depth 0})
+  (render-blocks sub blocks)
+  (def out @[])
+  (each l (sub :lines)
+    (unless (empty? l)
+      (unless (empty? out) (array/push out 0x2800))
+      (array/concat out l)))
+  out)
+
+(defn- table-rows [rows] (map |(map (fn [cell] (in cell 4)) (in $ 1)) rows))
+
+(def renderers
+  "How each pandoc block is shown: its type -> (fn [ctx content])."
+  @{})
+
+(defn defrenderer
+  "Show pandoc blocks of type `name` (\"Para\", \"Table\"...) with (f ctx content)."
+  [name f]
+  (put renderers name f))
+
+(defrenderer "Para" (fn [ctx c] (paragraph ctx c :paragraph)))
+(defrenderer "Plain" (fn [ctx c] (paragraph ctx c :plain)))
+(defrenderer "Header" (fn [ctx c] (heading ctx (in c 0) (get-in c [1 0]) (in c 2))))
+(defrenderer "Div" (fn [ctx c] (render-blocks ctx (in c 1))))
+(defrenderer "RawBlock" (fn [ctx c] nil))
+
+(defrenderer "BlockQuote"
+  (fn [ctx c]
+    (def st (style (ctx :buf) :quote))
+    (gap ctx (st :gap))
+    (with-indent ctx (get st :indent 0)
+      (fn []
+        (when (st :prefix) (put ctx :prefix (braille ctx (st :prefix))))
+        (render-blocks ctx c)))
+    (gap ctx (st :gap))))
+
+(defrenderer "BulletList"
+  (fn [ctx c]
+    (def mark (braille ctx (get (style (ctx :buf) :bullet-item) :prefix "")))
+    (list-items ctx c (fn [i] (array/slice mark)))))
+
+(defrenderer "OrderedList"
+  (fn [ctx c]
+    (def [start kind delim] (in c 0))
+    (def st (style (ctx :buf) :numbered-item))
+    (list-items ctx (in c 1)
+                (fn [i] (array/concat (braille ctx (st :prefix))
+                                      (braille ctx (number-text (+ start i) (kind :t) (delim :t)))
+                                      @[0x2800])))))
+
+(defrenderer "DefinitionList"
+  (fn [ctx c]
+    (each [term defs] c
+      (paragraph ctx term :definition-term)
+      (with-indent ctx (get (style (ctx :buf) :definition) :indent 0)
+        (fn [] (each d defs (render-blocks ctx d)))))
+    (gap ctx 1)))
+
+(defrenderer "CodeBlock"
+  (fn [ctx c]
+    (def st (style (ctx :buf) :code-block))
+    (gap ctx (st :gap))
+    (each line (string/split "\n" (in c 1))
+      (emit ctx (n/utf8-decode ((n/louis-translate (ctx :code-table) line) :braille)) {:kind :code}))
+    (gap ctx (st :gap))))
+
+(defrenderer "LineBlock"
+  (fn [ctx c]
+    (def st (style (ctx :buf) :line-block))
+    (gap ctx (st :gap))
+    (each line c
+      (def {:cells cells :spans spans} (inline-cells ctx line))
+      (emit ctx cells {:kind :line} spans))
+    (gap ctx (st :gap))))
+
+(defrenderer "HorizontalRule"
+  (fn [ctx c]
+    (def st (style (ctx :buf) :rule))
+    (gap ctx (st :gap))
+    (emit ctx (braille ctx (st :text)) {:kind :rule})
+    (gap ctx (st :gap))))
+
+(defrenderer "Figure"
+  (fn [ctx c]
+    (def st (style (ctx :buf) :figure))
+    (gap ctx (st :gap))
+    (render-blocks ctx (in c 2))
+    # A picture's caption is often just its description again.
+    (def caption (get-in c [1 1] []))
+    (unless (= (plain-text caption) (plain-text (in c 2))) (render-blocks ctx caption))
+    (gap ctx (st :gap))))
+
+(defrenderer "Table"
+  (fn [ctx c]
+    (def st (style (ctx :buf) :table))
+    (def [_ caption _ head bodies foot] c)
+    (def head-rows (table-rows (in head 1)))
+    (def body-rows (array/concat @[] ;(map |(array/concat (table-rows (in $ 2)) (table-rows (in $ 3))) bodies)
+                                 (table-rows (in foot 1))))
+    (def sep (braille ctx (get st :separator "⠀⠸⠀")))
+    (gap ctx (st :gap))
+    (def cap (cell-braille ctx (get caption 1 [])))
+    (unless (empty? cap) (emit ctx cap {:kind :caption}))
+    (var k 0)
+    (defn row-line [row header]
+      (def out @[])
+      (each cell row
+        (unless (empty? out) (array/concat out sep))
+        (array/concat out (cell-braille ctx cell)))
+      (++ k)
+      (emit ctx out {:kind :table-row :row k :header header}))
+    (if (= :cells (st :layout))
+      (let [heads (map |(cell-braille ctx $) (get head-rows 0 []))
+            colon (braille ctx ":")]
+        (each row body-rows
+          (++ k)
+          (gap ctx 1)
+          (eachp [i cell] row
+            (def h (get heads i @[]))
+            (emit ctx (array/concat @[] h (if (empty? h) @[] (array/concat @[] colon @[0x2800]))
+                                    (cell-braille ctx cell))
+                  {:kind :table-row :row k :column (inc i)}))))
+      (do (each row head-rows (row-line row true))
+          (each row body-rows (row-line row false))))
+    (gap ctx (st :gap))))
+
+(set render-blocks
+  (fn render-blocks [ctx blocks]
+    (each blk blocks
+      # A run-in heading runs only into text.
+      (unless (index-of (blk :t) ["Para" "Plain"]) (flush-heading ctx))
+      (when-let [r (get renderers (blk :t))]
+        (r ctx (blk :c))))
+    (flush-heading ctx)))
+
+(defn- start-render [buf tree]
+  (def ctx @{:buf buf
+             :table (or (setting buf :document-table) (tables/table-list :text :out))
+             :code-table (setting buf :code-table)
+             :lines @[] :meta @[] :spans @[] :notes @[]
+             :gap 0 :indent 0 :first-indent 0 :joined false})
+  (when-let [title (get-in tree [:meta :title])]
+    (when (= "MetaInlines" (title :t)) (heading ctx 1 nil (title :c) :title)))
+  ctx)
+
+(defn- render-top
+  "Render top-level blocks from index `from` until `enough?` says stop.
+  Returns the index reached."
+  [ctx blocks from enough?]
+  (var i from)
+  (while (and (< i (length blocks)) (not (enough? i)))
+    (def blk (in blocks i))
+    (unless (index-of (blk :t) ["Para" "Plain"]) (flush-heading ctx))
+    (when-let [r (get renderers (blk :t))] (r ctx (blk :c)))
+    (++ i))
+  i)
+
+(defn- finish-render
+  "The end of the document: notes, numbered. A routing key on a note's
+  number in the text reads it without going there."
+  [ctx]
+  (flush-heading ctx)
+  (def buf (ctx :buf))
+  (def notes (array/slice (ctx :notes)))
+  (unless (empty? notes)
+    (def st (style buf :notes))
+    (gap ctx (st :gap))
+    (emit ctx (braille ctx (st :prefix)) {:kind :heading :level 1 :title "Notes" :cells (braille ctx (st :prefix))})
+    (put ctx :joined true)
+    (eachp [i note] notes
+      (put ctx :prefix (array/concat (braille ctx (string (inc i))) @[0x2800]))
+      (render-blocks ctx note)))
+  (when (empty? (ctx :lines)) (emit ctx @[] {:kind :blank}))
+  (put ctx :note-texts (map plain-text notes)))
+
+(defn render
+  "Braille for a pandoc document (its JSON, read): {:lines :meta :spans
+  :notes}. Each line is an array of braille code points; :meta says what
+  each line is; :spans are the links and notes, by line and cell."
+  [buf tree]
+  (def ctx (start-render buf tree))
+  (render-top ctx (get tree :blocks []) 0 (fn [_] false))
+  (finish-render ctx)
+  {:lines (ctx :lines) :meta (ctx :meta) :spans (ctx :spans) :notes (ctx :note-texts)})
+
+# ------------------------------------------------------------------
+# Reading files
+
+(defn read-document
+  "Run pandoc on a file and read the tree it prints."
+  [buf path]
+  (def prog (setting buf :document-pandoc))
+  (def [ok proc] (protect (os/spawn [prog "-t" "json" path] :p {:out :pipe :err :pipe})))
+  (unless ok (error (string "can't run " prog "; Dot needs pandoc to view documents")))
+  (def out (or (ev/read (proc :out) :all) ""))
+  (def err (or (ev/read (proc :err) :all) ""))
+  (def code (os/proc-wait proc))
+  (unless (= code 0)
+    (error (string "pandoc: " (or (first (filter |(not (empty? $)) (string/split "\n" (string err))))
+                                  (string "failed on " path)))))
+  (json/decode out))
+
+(def- slice-seconds 0.03)
+
+(defn view
+  "Show the document in file `path` as braille, in a new read-only
+  buffer. A long document appears at once and fills in behind you."
+  [ed path]
+  (def path (expand-home path))
+  (unless (os/stat path) (error (string "no file " path)))
+  (def name (last (string/split "/" path)))
+  (def buf (b/new-buffer :name name :format :braille :mode :document :read-only true))
+  (set-major-mode ed buf :document)
+  # A book is a big tree; collecting garbage less often while it's
+  # read and rendered makes that several times quicker.
+  (def gc (gcinterval))
+  (gcsetinterval (max gc 0x8000000))
+  (defer (gcsetinterval gc)
+    (def tree (read-document buf path))
+    (def blocks (get tree :blocks []))
+    (def ctx (start-render buf tree))
+    (def shown @{:meta (ctx :meta) :spans (ctx :spans) :notes @[] :source path :loading true})
+    (defn finish []
+      (finish-render ctx)
+      (array/concat (shown :notes) (ctx :note-texts))
+      (put shown :loading nil))
+    # The first screenfuls now; the rest in slices between your keys,
+    # when there's an event loop to share.
+    (def background (truthy? (ed :channel)))
+    (def start (os/clock))
+    (var at (render-top ctx blocks 0
+                        (fn [i] (and background (> (- (os/clock) start) 0.25)))))
+    (if (>= at (length blocks))
+      (finish)
+      (ev/spawn
+        (def gc (gcinterval))
+        (gcsetinterval (max gc 0x8000000))
+        (try
+          (do
+            (while (and (< at (length blocks)) (shown :loading) (not (buf :closed)))
+              (def t (os/clock))
+              (set at (render-top ctx blocks at (fn [i] (> (- (os/clock) t) slice-seconds))))
+              (put shown :progress (/ at (length blocks)))
+              (ev/sleep 0.002))
+            (unless (buf :closed) (finish) (post ed (fn [ed] nil))))
+          ([err] (put shown :loading nil)
+                 (post ed (fn [ed] (message ed (string "stopped part way through " name ": " err))))))
+        (gcsetinterval gc)
+        (gccollect)))
+    (when (empty? (ctx :lines)) (array/push (ctx :lines) @[]) (array/push (ctx :meta) {:kind :blank}))
+    (put buf :lines (ctx :lines))
+    (put buf :document shown)
+    (put buf :on-close (fn [] (put buf :closed true))))
+  (when-let [old (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (ed :buffers))]
+    (remove-buffer ed old))
+  (add-buffer ed buf)
+  buf)
+
+(defcommand view-file
+  "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [ed (path :file "view file")]
+  (view ed path))
+
+(each t [".docx" ".odt" ".epub" ".rtf" ".fb2"] (add-file-handler t view))
+
+# ------------------------------------------------------------------
+# Getting about
+
+(defn- doc-buffer [ed]
+  (def buf (current ed))
+  (unless (buf :document) (error "this isn't a document"))
+  buf)
+
+(defn- headings [buf]
+  (seq [[l m] :pairs (get-in buf [:document :meta]) :when (= (m :kind) :heading)] [l m]))
+
+(defcommand next-heading "Move to the next heading." :repeat [ed]
+  (def buf (doc-buffer ed))
+  (if-let [[l _] (find |(> (first $) (buf :line)) (sort (headings buf)))]
+    (b/goto buf [l 0])
+    (error "no more headings")))
+
+(defcommand previous-heading "Move to this heading, or the one before." :repeat [ed]
+  (def buf (doc-buffer ed))
+  (def here (b/point buf))
+  (if-let [[l _] (last (filter |(b/pos< [(first $) 0] here) (sort (headings buf))))]
+    (b/goto buf [l 0])
+    (error "no heading before this")))
+
+(defcommand document-outline "List the document's headings; return goes to one." [ed]
+  (def buf (doc-buffer ed))
+  (def hs (sort (headings buf)))
+  (when (empty? hs) (error "no headings"))
+  (def at (last (filter |(<= (first $) (buf :line)) hs)))
+  (def list
+    (list-buffer ed "outline" hs
+                 (fn [_] "")
+                 (fn [ed [l _]]
+                   (put ed :buffer buf)
+                   (b/goto buf [l 0]))))
+  # The headings in the document's own braille, deeper ones indented.
+  (set-local list :source-format :braille)
+  (put list :lines (map (fn [[_ m]] (array/concat (blanks (* 2 (dec (m :level))))
+                                                  (or (m :cells) (braille @{:table (tables/table-list :text :out)} (m :title)))))
+                        hs))
+  # Start on the heading you were under.
+  (when at (b/goto list [(index-of at hs) 0])))
+
+(defcommand document-links "List the document's links; return goes to one." [ed]
+  (def buf (doc-buffer ed))
+  (def links (filter |($ :link) (get-in buf [:document :spans])))
+  (when (empty? links) (error "no links"))
+  (list-buffer ed "links" links
+               (fn [s] (string (get-in s [:link :text]) ": " (get-in s [:link :url])))
+               (fn [ed s]
+                 (put ed :buffer buf)
+                 (b/goto buf [(s :line) (s :from)]))))
+
+(defcommand document-route
+  "On a link, say where it goes (or go there, inside the document); on a
+  note's number, read the note; elsewhere, move the cursor." [ed]
+  (def buf (current ed))
+  (when-let [[l c] (route-pos ed)]
+    (def s (find |(and (= ($ :line) l) (<= ($ :from) c) (< c ($ :to)))
+                 (get-in buf [:document :spans] [])))
+    (cond
+      (and s (s :note)) (message ed (string "note " (s :note) ": " (get-in buf [:document :notes (dec (s :note))])))
+      (and s (s :link))
+      (let [url (get-in s [:link :url])
+            target (when (string/has-prefix? "#" url)
+                     (find |(= (get (last $) :id) (string/slice url 1)) (headings buf)))]
+        (if target
+          (b/goto buf [(first target) 0])
+          (message ed url)))
+      (b/goto buf [l c]))))
+
+(def- kind-names
+  {:paragraph "paragraph" :plain "text" :heading "heading" :list-item "list item"
+   :code "code" :line "line" :rule "rule" :table-row "table row" :caption "caption"
+   :definition-term "term" :blank "blank line"})
+
+(defn- where [ed buf]
+  (when-let [shown (buf :document)]
+    (def hs (sort (headings buf)))
+    (def at (last (filter |(<= (first $) (buf :line)) hs)))
+    (def m (get-in shown [:meta (buf :line)] {}))
+    (string/join
+      (filter truthy?
+              [(when at
+                 (string "under " (get (last at) :title) ", heading " (inc (index-of at hs)) " of " (length hs)
+                         ", level " (get (last at) :level)))
+               (case (m :kind)
+                 :heading nil
+                 :table-row (string "table row " (m :row) (if (m :header) ", headings" "")
+                                    (if (m :column) (string ", column " (m :column)) ""))
+                 (get kind-names (m :kind)))
+               (when (shown :loading)
+                 (string "still loading, " (math/floor (* 100 (get shown :progress 0))) " percent"))])
+      ", ")))
+
+(defn- letter [s] [:dots (cells/dots s)])
+
+(defmode document "A document shown as braille to read."
+  :parent :text :title "Document"
+  :info where
+  :settings {:wrap :lines}
+  :bindings {(chord "35") :next-heading
+             (chord "26") :previous-heading
+             (letter "135") :document-outline      # o
+             (letter "123") :document-links        # l
+             [:route] :document-route})
+
+# Saving the braille makes it an ordinary braille file to edit.
+(add-hook :after-save
+  (fn [ed buf]
+    (when (buf :document)
+      (put buf :document nil)
+      (put buf :read-only false)
+      (put buf :name (last (string/split "/" (buf :file))))
+      (set-major-mode ed buf :text)
+      (message ed (string "saved " (buf :file) "; it's now a braille file you can edit")))))
+
+# For init.janet and evaluated code: doc/defstyle, doc/defrenderer...
+(expose "doc" (curenv)
+        ['defstyle 'defrenderer 'styles 'renderers 'style 'emit 'gap 'braille
+         'inline-cells 'render-blocks 'plain-text 'render 'view])

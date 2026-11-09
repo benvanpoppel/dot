@@ -244,13 +244,16 @@ static Janet cfun_lou_free(int32_t argc, Janet *argv) {
     return janet_wrap_nil();
 }
 
-/* (louis/translate tables text &opt cursor modes)
+/* (louis/translate tables text &opt cursor modes typeforms)
+ * typeforms  - emphasis for each code point of text, as liblouis
+ *              typeform bits (1 italic, 2 underline, 4 bold,
+ *              0x1000 no contractions); nil for plain text
  * -> @{:braille "⠞⠓⠑" :dots @"..." :input-pos @[...] :output-pos @[...] :cursor n}
  * :input-pos  - for each output cell, the code point index it came from
  * :output-pos - for each input code point, the cell it went to
  * :cursor     - the output cell of the cursor (when a cursor was given) */
 static Janet cfun_lou_translate(int32_t argc, Janet *argv) {
-    janet_arity(argc, 2, 4);
+    janet_arity(argc, 2, 5);
     const char *tables = janet_getcstring(argv, 0);
     JanetByteView text = janet_getbytes(argv, 1);
     int32_t cursor_cp = -1;
@@ -279,8 +282,21 @@ static Janet cfun_lou_translate(int32_t argc, Janet *argv) {
         cursorArg = &cursorPos;
     }
 
-    int ok = lou_translate(tables, in.w, &inlen, out, &outlen, NULL, NULL,
+    formtype *forms = NULL;
+    if (argc > 4 && !janet_checktype(argv[4], JANET_NIL)) {
+        JanetView tf = janet_getindexed(argv, 4);
+        forms = calloc((size_t) in.wn + 1, sizeof(formtype));
+        if (!forms) janet_panic("out of memory");
+        for (int32_t c = 0; c < cpn && c < tf.len; c++) {
+            formtype v = (formtype) janet_unwrap_integer(tf.items[c]);
+            int end = (c + 1 < cpn) ? in.cp2w[c + 1] : in.wn;
+            for (int w = in.cp2w[c]; w < end; w++) forms[w] = v;
+        }
+    }
+
+    int ok = lou_translate(tables, in.w, &inlen, out, &outlen, forms, NULL,
                            outputPos, inputPos, cursorArg, mode);
+    free(forms);
     if (!ok) {
         wide_free(&in); free(out); free(inputPos); free(outputPos);
         janet_panicf("liblouis could not translate with tables %s", tables);
@@ -599,10 +615,179 @@ static Janet cfun_brl_close(int32_t argc, Janet *argv) {
 /* Module                                                              */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------
+ * JSON
+ *
+ * (json-decode text &opt null) - read one JSON value. Objects become
+ * tables with keyword keys, arrays arrays; null reads as `null`
+ * (default nil). Here because documents come from pandoc as megabytes
+ * of JSON, which is slow to read in Janet itself. */
+
+typedef struct {
+    const uint8_t *s;
+    int32_t n;
+    int32_t i;
+    Janet null;
+    int depth;
+} JsonIn;
+
+static void json_fail(JsonIn *in, const char *what) {
+    janet_panicf("JSON: %s at %d", what, in->i);
+}
+
+static void json_ws(JsonIn *in) {
+    while (in->i < in->n) {
+        uint8_t c = in->s[in->i];
+        if (c == ' ' || c == '\n' || c == '\t' || c == '\r') in->i++;
+        else break;
+    }
+}
+
+static uint32_t json_hex4(JsonIn *in) {
+    if (in->i + 4 > in->n) json_fail(in, "short \\u");
+    uint32_t v = 0;
+    for (int k = 0; k < 4; k++) {
+        uint8_t c = in->s[in->i++];
+        v <<= 4;
+        if (c >= '0' && c <= '9') v |= (uint32_t)(c - '0');
+        else if (c >= 'a' && c <= 'f') v |= (uint32_t)(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F') v |= (uint32_t)(c - 'A' + 10);
+        else json_fail(in, "bad \\u");
+    }
+    return v;
+}
+
+/* Reads a string (the opening quote is at in->i) into buf. */
+static void json_string(JsonIn *in, JanetBuffer *buf) {
+    buf->count = 0;
+    in->i++;
+    for (;;) {
+        if (in->i >= in->n) json_fail(in, "unterminated string");
+        uint8_t c = in->s[in->i++];
+        if (c == '"') return;
+        if (c != '\\') { janet_buffer_push_u8(buf, c); continue; }
+        if (in->i >= in->n) json_fail(in, "unterminated string");
+        uint8_t e = in->s[in->i++];
+        switch (e) {
+            case '"': janet_buffer_push_u8(buf, '"'); break;
+            case '\\': janet_buffer_push_u8(buf, '\\'); break;
+            case '/': janet_buffer_push_u8(buf, '/'); break;
+            case 'b': janet_buffer_push_u8(buf, '\b'); break;
+            case 'f': janet_buffer_push_u8(buf, '\f'); break;
+            case 'n': janet_buffer_push_u8(buf, '\n'); break;
+            case 'r': janet_buffer_push_u8(buf, '\r'); break;
+            case 't': janet_buffer_push_u8(buf, '\t'); break;
+            case 'u': {
+                uint32_t u = json_hex4(in);
+                if (u >= 0xD800 && u <= 0xDBFF && in->i + 1 < in->n &&
+                    in->s[in->i] == '\\' && in->s[in->i + 1] == 'u') {
+                    in->i += 2;
+                    uint32_t lo = json_hex4(in);
+                    u = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00);
+                }
+                utf8_push(buf, u);
+                break;
+            }
+            default: json_fail(in, "bad escape");
+        }
+    }
+}
+
+static Janet json_value(JsonIn *in, JanetBuffer *scratch) {
+    json_ws(in);
+    if (in->i >= in->n) json_fail(in, "unexpected end");
+    if (++in->depth > 2000) json_fail(in, "nested too deeply");
+    uint8_t c = in->s[in->i];
+    Janet out;
+    if (c == '{') {
+        in->i++;
+        JanetTable *t = janet_table(4);
+        json_ws(in);
+        if (in->i < in->n && in->s[in->i] == '}') {
+            in->i++;
+        } else {
+            for (;;) {
+                json_ws(in);
+                if (in->i >= in->n || in->s[in->i] != '"') json_fail(in, "expected a key");
+                json_string(in, scratch);
+                Janet key = janet_keywordv(scratch->data, scratch->count);
+                json_ws(in);
+                if (in->i >= in->n || in->s[in->i] != ':') json_fail(in, "expected :");
+                in->i++;
+                Janet v = json_value(in, scratch);
+                janet_table_put(t, key, v);
+                json_ws(in);
+                if (in->i >= in->n) json_fail(in, "unexpected end");
+                if (in->s[in->i] == ',') { in->i++; continue; }
+                if (in->s[in->i] == '}') { in->i++; break; }
+                json_fail(in, "expected , or }");
+            }
+        }
+        out = janet_wrap_table(t);
+    } else if (c == '[') {
+        in->i++;
+        JanetArray *a = janet_array(4);
+        json_ws(in);
+        if (in->i < in->n && in->s[in->i] == ']') {
+            in->i++;
+        } else {
+            for (;;) {
+                janet_array_push(a, json_value(in, scratch));
+                json_ws(in);
+                if (in->i >= in->n) json_fail(in, "unexpected end");
+                if (in->s[in->i] == ',') { in->i++; continue; }
+                if (in->s[in->i] == ']') { in->i++; break; }
+                json_fail(in, "expected , or ]");
+            }
+        }
+        out = janet_wrap_array(a);
+    } else if (c == '"') {
+        json_string(in, scratch);
+        out = janet_stringv(scratch->data, scratch->count);
+    } else if (in->n - in->i >= 4 && !memcmp(in->s + in->i, "true", 4)) {
+        in->i += 4; out = janet_wrap_true();
+    } else if (in->n - in->i >= 5 && !memcmp(in->s + in->i, "false", 5)) {
+        in->i += 5; out = janet_wrap_false();
+    } else if (in->n - in->i >= 4 && !memcmp(in->s + in->i, "null", 4)) {
+        in->i += 4; out = in->null;
+    } else {
+        char num[64];
+        int k = 0;
+        while (in->i < in->n && k < 63) {
+            uint8_t d = in->s[in->i];
+            if ((d >= '0' && d <= '9') || d == '-' || d == '+' || d == '.' || d == 'e' || d == 'E') {
+                num[k++] = (char) d; in->i++;
+            } else break;
+        }
+        if (k == 0) json_fail(in, "bad value");
+        num[k] = 0;
+        char *end;
+        double v = strtod(num, &end);
+        if (*end) json_fail(in, "bad number");
+        out = janet_wrap_number(v);
+    }
+    in->depth--;
+    return out;
+}
+
+static Janet cfun_json_decode(int32_t argc, Janet *argv) {
+    janet_arity(argc, 1, 2);
+    JanetByteView text = janet_getbytes(argv, 0);
+    JsonIn in = {text.bytes, text.len, 0, argc > 1 ? argv[1] : janet_wrap_nil(), 0};
+    /* Nothing here runs Janet code, so the collector can't run while
+     * the value is half built. */
+    JanetBuffer *scratch = janet_buffer(64);
+    Janet v = json_value(&in, scratch);
+    json_ws(&in);
+    if (in.i < in.n) json_fail(&in, "extra text");
+    return v;
+}
+
 static const JanetReg cfuns[] = {
     {"utf8-decode", cfun_utf8_decode, "(utf8-decode s)\n\nDecode UTF-8 bytes into an array of code points."},
     {"utf8-encode", cfun_utf8_encode, "(utf8-encode cps)\n\nEncode code points as a UTF-8 string."},
     {"utf8-length", cfun_utf8_length, "(utf8-length s)\n\nNumber of code points in a UTF-8 string."},
+    {"json-decode", cfun_json_decode, "(json-decode text &opt null)\n\nRead one JSON value: objects as tables with keyword keys, arrays as arrays, null as `null` (default nil)."},
     {"louis-version", cfun_lou_version, "(louis-version)\n\nliblouis version string."},
     {"louis-check-table", cfun_lou_check_table, "(louis-check-table tables)\n\nTrue if the table list compiles."},
     {"louis-compile-string", cfun_lou_compile_string,

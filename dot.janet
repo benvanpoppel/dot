@@ -18,6 +18,7 @@
 (import ./dot/janet-mode)
 (import ./dot/files)
 (import ./dot/fiction)
+(import ./dot/document)
 (import ./dot/config)
 
 (defn- parse-args [args]

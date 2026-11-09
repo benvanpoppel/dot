@@ -459,6 +459,14 @@
 
 (def eval-env "Environment for code evaluated from buffers." (make-env (curenv)))
 
+(defn expose
+  "Make names from a module's environment available to evaluated code
+  and init.janet, as prefix/name: (expose \"doc\" (curenv) ['defstyle])."
+  [prefix env names]
+  (each name names
+    (when-let [binding (get env name)]
+      (put eval-env (symbol prefix "/" name) binding))))
+
 (defn symbol-completer
   "Names defined in the evaluation environment, Janet's core included."
   [_]
@@ -638,8 +646,8 @@
   (def buf (current ed))
   (run-hooks :before-save ed buf)
   (def p (b/save-file buf path))
-  (run-hooks :after-save ed buf)
-  (message ed (string "saved " p)))
+  (message ed (string "saved " p))
+  (run-hooks :after-save ed buf))
 
 (defcommand save "Save the buffer to its file." [ed]
   (commit-composition ed)
@@ -647,8 +655,8 @@
   (if (buf :file)
     (do (run-hooks :before-save ed buf)
         (def p (b/save-file buf))
-        (run-hooks :after-save ed buf)
-        (message ed (string "saved " p)))
+        (message ed (string "saved " p))
+        (run-hooks :after-save ed buf))
     (run-command ed :save-as)))
 
 (defcommand buffer-manager "List buffers; return shows one." [ed]

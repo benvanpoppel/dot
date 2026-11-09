@@ -44,10 +44,14 @@
       (find os/stat (map |(string $ "/" name) (janet-table-dirs)))
       (error (string "can't find table " name))))
 
-(defn louis-translate [tables text &opt cursor modes]
+(defn louis-translate
+  "Translate text to braille. `typeforms`, for liblouis tables only,
+  gives each code point's emphasis: 1 italic, 2 underline, 4 bold,
+  0x1000 no contractions."
+  [tables text &opt cursor modes typeforms]
   (if (janet-table? tables)
     ((engine-fn "louis-translate") (resolve-janet-table tables) text cursor modes)
-    (raw/louis-translate tables text cursor modes)))
+    (raw/louis-translate tables text cursor modes typeforms)))
 
 (defn louis-back-translate [tables braille &opt cursor modes]
   (if (janet-table? tables)

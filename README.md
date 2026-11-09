@@ -27,6 +27,7 @@ inside itself.
   the keys that work in the current buffer.
 - An application menu, a file manager and a buffer manager.
 - Interactive fiction: Z-machine and Glulx stories, through bocfel and glulxe.
+- A document viewer: Word, EPUB, HTML and more as braille, through pandoc.
 - Translation: copy a buffer into braille or back to print, set tables per
   buffer, and add liblouis rules to a mode's tables from Dot.
 - A Janet interaction mode and an optional network REPL (`--repl PORT`,
@@ -429,6 +430,7 @@ on or off), `:after-visit`, `:before-save` and `:after-save`.
 | list | text | menus, file and buffer lists, help |
 | files | list | the file manager |
 | fiction | text | interactive fiction stories |
+| document | text | documents shown as braille |
 
 ### Which mode a file opens in
 
@@ -494,6 +496,93 @@ in it, with where it came from; return puts one back.
 Settings, in the files group of Customise: `file-fields` (size, date),
 `file-sort` and `file-hidden`. Like any setting they can be set for a
 folder in its `.dot`.
+
+## Viewing documents
+
+`view-file` (run by name, spc+123456) shows a document as braille to
+read: Word, EPUB, HTML, Markdown, OpenDocument, RTF and whatever else
+[pandoc](https://pandoc.org) reads. Pandoc must be installed (`brew
+install pandoc`). `.docx`, `.odt`, `.epub`, `.rtf` and `.fb2` files open
+this way from the file manager and spc+f o too.
+
+The result is a read-only braille buffer, translated once with text
+mode's table (liblouis tables only, for now). A long book appears at once
+and fills in behind you; spc+i says how far it has got.
+
+| Keys | Action |
+| --- | --- |
+| spc+35 / spc+26 | Next / previous heading |
+| o | The outline: every heading, in the document's braille; return goes to one |
+| l | The links; return goes to one |
+| routing | On a link: where it goes, or go there if it's inside the document. On a note's number: read the note |
+| spc+i | The heading you're under, which of how many, and what this line is |
+| spc+f a | Save as Unicode braille (`.brf` for braille ASCII); the buffer becomes that file, editable |
+
+How elements look by default. Everything starts in cell 1:
+
+| Element | Shown as |
+| --- | --- |
+| Paragraph | One line, wrapped at words; a blank line between blocks |
+| Heading, levels 1 to 3 | A line of its own, a blank line before, its text straight after |
+| Heading, level 4 and deeper | Runs into its text after two blank cells |
+| Bullet list | ⠸⠲ before each item; a list inside a list is indented 2 cells |
+| Numbered list | The number as written (1. a. iv.) |
+| Quotation | Indented 2 cells |
+| Code block | Lines kept, computer braille |
+| Italic, bold, underline | UEB indicators |
+| Inline code, maths | Uncontracted (maths as its TeX) |
+| Link | Its text; the routing key says where it goes |
+| Picture | Its description between transcriber's note indicators |
+| Note | ⠰⠔ and its number in the text; the notes themselves at the end |
+| Table | A row a line, cells separated by ⠸ |
+| Rule | ⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒ |
+
+### Changing how elements look
+
+The common choices are settings, in the documents group of Customise:
+
+| Setting | Choices |
+| --- | --- |
+| `document-paragraphs` | `blank-line`, `indent` (two cells, no blank line), `plain` |
+| `document-run-in-headings` | The level from which headings run in (4); 7 for none |
+| `document-emphasis` | Indicators on or off |
+| `document-tables` | `rows`, or `cells`: a cell a line, after its column's heading |
+| `document-table` | The translation table, if not text mode's |
+| `document-styles` | Your own changes, as data (below) |
+
+Every element has a style, a struct of fields: `:gap` (blank lines
+before), `:indent`, `:prefix`, `:before` and `:after` (around inline
+elements), `:typeform` (liblouis emphasis), `:separator`, `:layout`,
+`:text`. Text in a style is translated like the document unless it is
+already braille. The elements are `:paragraph`, `:heading-1` to
+`:heading-6`, `:title`, `:list`, `:bullet-item`, `:numbered-item`,
+`:quote`, `:code-block`, `:line-block`, `:rule`, `:table`,
+`:definition-term`, `:definition`, `:figure`, `:notes`, `:emphasis`,
+`:strong`, `:underline`, `:code`, `:math`, `:link`, `:image`, `:note-ref`.
+
+As data, in Customise, a folder's `.dot`, or anywhere a setting goes:
+
+```janet
+{:document-styles {:heading-1 {:prefix "⠿⠀"} :quote {:indent 0 :prefix "⠦⠀"}}}
+```
+
+From Janet, in init.janet (the viewer's functions are there as `doc/...`):
+
+```janet
+(doc/defstyle :link {:before "⠸⠣" :after "⠸⠜"})      # mark links
+
+# Anything a style can't say: replace how an element is rendered.
+(doc/defrenderer "HorizontalRule"
+  (fn [ctx c] (doc/emit ctx (doc/braille ctx "* * *") {:kind :rule})))
+```
+
+A renderer gets the rendering context and the element's pandoc content;
+`doc/emit` adds a line, `doc/gap` asks for blank lines, `doc/inline-cells`
+turns inline content into braille, `doc/render-blocks` renders nested
+blocks. The built-in renderers in `dot/document.janet` are the examples.
+
+Not yet: maths as braille, table cells that span, superscripts and
+subscripts (shown as plain text), PDF (pandoc doesn't read it).
 
 ## Interactive fiction
 
@@ -711,6 +800,7 @@ Other conventions:
 | `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line |
 | `dot/janet-mode.janet` | Janet mode |
 | `dot/files.janet` | The file manager and the trash |
+| `dot/document.janet` | Viewing documents through pandoc; element styles |
 | `dot/fiction.janet` | Interactive fiction |
 | `dot/json.janet` | JSON reading and writing |
 | `tools/build-interpreters.sh` | Builds glulxe and bocfel with RemGlk |
