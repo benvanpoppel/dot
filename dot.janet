@@ -15,6 +15,7 @@
 (import ./dot/buffer :as b)
 (import ./dot/commands :as e)
 (import ./dot/customise)
+(import ./dot/janet-mode)
 (import ./dot/config)
 
 (defn- parse-args [args]

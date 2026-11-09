@@ -609,6 +609,15 @@
                        t (ed-setting ed :message-timeout)]
               (when (> (- (os/clock) (m :time)) t)
                 (put ed :message nil))))
+    (if-let [m (ed :message)
+             step (and (= (ev :kind) :key)
+                       ({:thumb-next 1 :thumb-previous -1} (ev :name)))
+             n (length (r/text-segments (m :text) ((ed :display) :width) (m :tables)))
+             seg (+ (get m :segment 0) step)
+             _ (< -1 seg n)]
+      # The outer thumb keys pan through a message longer than the
+      # display, and keep it up a while longer.
+      (put ed :message (merge m {:segment seg :time (os/clock)}))
     (do
       (put ed :message nil)
       (put ed :blink-on true)
@@ -633,7 +642,7 @@
       # on its own.
       (when-let [again (ed :replay)]
         (put ed :replay nil)
-        (handle-event ed again)))))
+        (handle-event ed again))))))
 
 # ------------------------------------------------------------------
 # Status cells
@@ -671,7 +680,7 @@
   (put ed :text-offset 0)
   (def dots
     (cond
-      (ed :message) (let [m (ed :message)] (r/render-text (m :text) width (m :tables)))
+      (ed :message) (let [m (ed :message)] (r/render-text (m :text) width (m :tables) (m :segment)))
       (ed :modal) ((get-in ed [:modal :render]) ed width blink)
       (ed :waiting) ((get-in ed [:waiting :render]) ed width blink)
       (ed :prefix) (r/render-text (string ((ed :prefix) :name) " -") width)

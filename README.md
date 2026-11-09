@@ -120,12 +120,12 @@ space with dots 1-4.
 | spc+q | Quit (asks yes or no if files are unsaved) |
 | spc+2356 | Evaluate the Janet form before the cursor, show the result |
 | spc+23568 | Evaluate it and insert the result |
-| spc+i | Buffer info: name, line, column, state |
+| spc+i | Where you are: name, line, column, state, modes, and what the modes add |
 | spc+23 / spc+56 | Previous / next buffer |
 | spc+25 | Toggle routing: park on a contraction or expand the word |
 | spc+m | Application menu |
 | spc+45 | Complete (at prompts; in Janet buffers, the name before the cursor) |
-| Outer thumb keys | Previous / next display line |
+| Outer thumb keys | Previous / next display line; pan a message longer than the display |
 | Inner thumb keys | Previous / next line (see Wrapping) |
 
 Straight after a paste, spc+12347 and spc+12348 replace what was just
@@ -392,6 +392,60 @@ as far as all the matches agree; pressing again cycles through them. In
 a Janet buffer, spc+45 completes the name before the cursor. File paths
 can start with ~ for your home folder.
 
+## Modes
+
+A buffer has one major mode (text, program, Janet, list) and any number
+of minor modes. Modes are defined in Janet:
+
+```janet
+(defmode salad "Salad notes."
+  :parent :text                 # inherits its keys and settings
+  :files [".salad"]             # files that open in it
+  :title "Salad"                # its name in spc+i
+  :bindings {(chord "1256") :end-of-buffer}
+  :settings {:route-style :expand}
+  :info (fn [ed buf] "3 leaves"))   # added to spc+i
+
+(defminor croutons "Crunchy." :title "crunchy" :settings {:status-side :left})
+```
+
+Each defines a command: `salad-mode` switches the buffer to it,
+`croutons-mode` switches the minor mode on and off. Changing major mode
+clears the buffer's own setting values (except permanent ones, such as
+its source format) and its minor modes, then runs the hooks of the
+mode's ancestors and the mode, oldest first. spc+h m describes the
+modes and lists the keys the major mode adds.
+
+Hooks are lists of functions: `(add-hook :salad-mode (fn [ed buf] ...))`.
+Dot runs `:<mode>-mode`, `:after-major-mode`, `:<minor>-mode` (with
+on or off), `:after-visit`, `:before-save` and `:after-save`.
+
+| Mode | Parent | For |
+| --- | --- | --- |
+| text | | prose and notes; paragraphs reflow |
+| program | text | source code: lines kept, computer braille |
+| Janet | program | `.janet` and `.jdn` files |
+| list | text | menus, file and buffer lists, help |
+
+## Janet mode
+
+For reading and writing Janet, Dot's own source included:
+
+| Keys | Action |
+| --- | --- |
+| spc+k / spc+46 | Previous / next top-level form (a definition) |
+| spc+26 / spc+35 | Back / forward a form |
+| spc+236 | Up to the start of the form holding the cursor |
+| spc+e | Evaluate the form before the cursor, insert the result |
+| spc+2356 | Evaluate it, show the result |
+| spc+45 | Complete the name before the cursor |
+| spc+h f | Describe a function, starting from the name under the cursor |
+
+spc+i adds the definition holding the cursor and how deeply nested it
+is: "Janet, in defn render-buffer, depth 3". Strings, long strings and
+comments are skipped when moving by form, so a bracket inside them never
+misleads it.
+
 ## Translation engines
 
 Dot translates with liblouis, and with janet-braille when it's
@@ -532,7 +586,11 @@ Other conventions:
 | `dot/settings.janet` | Settings and their global, mode, folder, file and buffer values |
 | `dot/formats.janet` | Source formats and their views |
 | `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
-| `dot/commands.janet` | Commands and default bindings |
+| `dot/commands.janet` | Commands, default bindings, text, program and list modes |
+| `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line |
+| `dot/janet-mode.janet` | Janet mode |
+| `dot/config.janet` | `~/.dot.d`: custom.janet, apps, init.janet |
+| `dot/customise.janet` | Customise |
 | `dot.janet` | Command-line entry point |
 | `keylog.janet` | Show raw key events from the display |
 

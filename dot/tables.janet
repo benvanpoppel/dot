@@ -14,6 +14,7 @@
 # rejects it, the line is taken out again and its message returned.
 
 (import ./native :as n)
+(import ./settings :as s)
 
 (def mode-tables
   "Base tables by mode. Edit from Dot to change a mode's defaults."
@@ -53,7 +54,9 @@
   (def m (merged-file mode dir))
   (if (and (index-of dir [:in :out]) (os/stat m))
     m
-    (get-in mode-tables [mode dir] (get-in mode-tables [:text dir]))))
+    # The mode's own, else the nearest ancestor's, else text mode's.
+    (or (some |(get-in mode-tables [$ dir]) (s/mode-chain mode))
+        (get-in mode-tables [:text dir]))))
 
 (defn has-user-rules?
   "True if a mode has user rule files for a direction."

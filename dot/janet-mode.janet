@@ -1,0 +1,258 @@
+# Janet mode: reading and writing Janet source.
+#
+# Built on program mode (lines kept, computer braille). It adds:
+#
+#   spc+k / spc+46      previous / next top-level form (a definition)
+#   spc+26 / spc+35     back / forward a form
+#   spc+236             up to the start of the enclosing form
+#   spc+e               evaluate the form before the cursor, insert the result
+#   spc+45              complete the name before the cursor
+#
+# spc+i adds where you are: the definition holding the cursor and how
+# deeply nested it is, e.g. "in defn render-buffer, depth 3". spc+h f
+# offers the name under the cursor.
+
+(import ./native :as n)
+(import ./buffer :as b)
+(import ./commands :prefix "")
+
+# ------------------------------------------------------------------
+# Scanning
+#
+# The buffer is read as one run of code points (lines joined by
+# newlines) into forms: lists ((...) [...] {...}, with any @ ' ~ , ; |
+# before them), strings ("..." and `...`), and other atoms. Comments
+# (# to the end of the line) and brackets inside strings are skipped.
+# Positions are offsets into that run.
+
+(defn- buffer-run [buf]
+  (string/join (map n/utf8-encode (buf :lines)) "\n"))
+
+(defn- line-starts [buf]
+  (def out @[])
+  (var o 0)
+  (each line (buf :lines)
+    (array/push out o)
+    (+= o (inc (length line))))
+  out)
+
+(defn offset-of "Offset of position [line col] in the buffer's run." [buf [l c]]
+  (+ c (in (line-starts buf) l)))
+
+(defn pos-of "Position [line col] of an offset in the buffer's run." [buf off]
+  (def starts (line-starts buf))
+  (var l 0)
+  (while (and (< (inc l) (length starts)) (<= (in starts (inc l)) off)) (++ l))
+  [l (- off (in starts l))])
+
+(def- openers {40 41 91 93 123 125})        # ( ) [ ] { }
+(def- closers {41 true 93 true 125 true})
+(def- prefixes {64 true 39 true 126 true 44 true 59 true 124 true})   # @ ' ~ , ; |
+(defn- space? [c] (or (= c 32) (= c 9) (= c 10) (= c 13)))
+(defn- atom-end? [c] (or (space? c) (openers c) (closers c) (= c 34)))
+
+(defn scan
+  "The forms in a run of code points: an array of {:start :end :depth
+  :list bool}, in order of their starts. :depth is how many lists hold
+  the form; :end is just past it."
+  [cps]
+  (def n (length cps))
+  (def forms @[])
+  (def stack @[])
+  (var i 0)
+  (var pre nil)                     # where pending prefix characters began
+  (defn add [start end list]
+    (array/push forms @{:start start :end end :depth (length stack) :list list}))
+  (while (< i n)
+    (def c (in cps i))
+    (cond
+      (space? c) (do (set pre nil) (++ i))
+      # A comment runs to the end of the line.
+      (= c 35) (do (set pre nil) (while (and (< i n) (not= (in cps i) 10)) (++ i)))
+      (and (prefixes c) (< (inc i) n) (not (space? (in cps (inc i)))))
+      (do (unless pre (set pre i)) (++ i))
+      (openers c)
+      (do (def f @{:start (or pre i) :end n :depth (length stack) :list true})
+          (array/push forms f)
+          (array/push stack f)
+          (set pre nil)
+          (++ i))
+      (closers c)
+      (do (when-let [f (array/pop stack)] (put f :end (inc i)))
+          (set pre nil)
+          (++ i))
+      # "..." with backslash escapes.
+      (= c 34)
+      (let [start (or pre i)]
+        (++ i)
+        (while (and (< i n) (not= (in cps i) 34))
+          (when (= (in cps i) 92) (++ i))
+          (++ i))
+        (add start (min n (inc i)) false)
+        (set pre nil)
+        (++ i))
+      # `...`, closed by the same number of backticks.
+      (= c 96)
+      (let [start (or pre i)]
+        (var k 0)
+        (while (and (< i n) (= (in cps i) 96)) (++ k) (++ i))
+        (var done false)
+        (while (and (not done) (< i n))
+          (if (= (in cps i) 96)
+            (do (var m 0)
+                (while (and (< i n) (= (in cps i) 96)) (++ m) (++ i))
+                (when (= m k) (set done true)))
+            (++ i)))
+        (add start i false)
+        (set pre nil))
+      (let [start (or pre i)]
+        (while (and (< i n) (not (atom-end? (in cps i)))) (++ i))
+        (add start i false)
+        (set pre nil))))
+  (sort-by |($ :start) forms))
+
+(defn forms-of
+  "The buffer's forms, scanned once per change of its text."
+  [buf]
+  (def text (buffer-run buf))
+  (if (= text (get-in buf [:janet-scan :text]))
+    (get-in buf [:janet-scan :forms])
+    (let [forms (scan (n/utf8-decode text))]
+      (put buf :janet-scan @{:text text :forms forms})
+      forms)))
+
+(defn enclosing
+  "The innermost list holding offset `off` (inside its brackets), or nil."
+  [forms off]
+  (var best nil)
+  (each f forms
+    (when (and (f :list) (< (f :start) off) (< off (f :end))
+               (or (nil? best) (> (f :start) (best :start))))
+      (set best f)))
+  best)
+
+# ------------------------------------------------------------------
+# Moving
+
+(defn- goto-offset [buf off] (b/goto buf (pos-of buf off)))
+
+(defn form-forward
+  "Offset just past the next form at the cursor's level, or nil."
+  [buf off]
+  (def forms (forms-of buf))
+  (def parent (enclosing forms off))
+  (def d (if parent (inc (parent :depth)) 0))
+  (when-let [f (find |(and (= ($ :depth) d) (>= ($ :start) off)
+                            (or (nil? parent) (<= ($ :end) (parent :end))))
+                     forms)]
+    (f :end)))
+
+(defn form-backward
+  "Offset of the start of the form before the cursor at its level, or nil."
+  [buf off]
+  (def forms (forms-of buf))
+  (def parent (enclosing forms off))
+  (def d (if parent (inc (parent :depth)) 0))
+  (def before (filter |(and (= ($ :depth) d) (< ($ :start) off)
+                            (or (nil? parent) (> ($ :start) (parent :start))))
+                      forms))
+  (when-let [f (last before)] (f :start)))
+
+(defn- top-forms [buf] (filter |(= 0 ($ :depth)) (forms-of buf)))
+
+(defmacro- defmove [name docstring f none]
+  ~(defcommand ,name ,docstring :repeat [ed]
+     (commit-composition ed)
+     (def buf (current ed))
+     (if-let [o (,f buf (offset-of buf (b/point buf)))]
+       (goto-offset buf o)
+       (error ,none))))
+
+(defmove forward-form "Move past the next form." form-forward "no more forms here")
+(defmove backward-form "Move back to the start of the form before the cursor." form-backward
+         "no forms before this one here")
+
+(defcommand up-form "Move to the start of the form holding the cursor." :repeat [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (if-let [p (enclosing (forms-of buf) (offset-of buf (b/point buf)))]
+    (goto-offset buf (p :start))
+    (error "at the top level")))
+
+(defcommand next-definition "Move to the start of the next top-level form." :repeat [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def off (offset-of buf (b/point buf)))
+  (if-let [f (find |(> ($ :start) off) (top-forms buf))]
+    (goto-offset buf (f :start))
+    (error "no more top-level forms")))
+
+(defcommand previous-definition
+  "Move to the start of this top-level form, or the one before." :repeat [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def off (offset-of buf (b/point buf)))
+  (if-let [f (last (filter |(< ($ :start) off) (top-forms buf)))]
+    (goto-offset buf (f :start))
+    (error "no top-level forms before this")))
+
+# ------------------------------------------------------------------
+# Where am I
+
+(defn- words-of [cps f]
+  # The first two atoms inside a list: (defn render-buffer ...) -> "defn render-buffer".
+  (def inner (scan (array/slice cps (inc (f :start)) (max (inc (f :start)) (dec (f :end))))))
+  (def atoms (take 2 (filter |(and (= 0 ($ :depth)) (not ($ :list))) inner)))
+  (string/join (map |(n/utf8-encode (array/slice cps (+ (inc (f :start)) ($ :start))
+                                                 (+ (inc (f :start)) ($ :end))))
+                    atoms)
+               " "))
+
+(defn where
+  "Where the cursor is in Janet source, as text for spc+i."
+  [ed buf]
+  (def cps (n/utf8-decode (buffer-run buf)))
+  (def forms (forms-of buf))
+  (def off (offset-of buf (b/point buf)))
+  (def top (find |(and (= 0 ($ :depth)) ($ :list) (<= ($ :start) off) (< off ($ :end))) forms))
+  (def depth (if-let [p (enclosing forms off)] (inc (p :depth)) 0))
+  (if top
+    (string "in " (words-of cps top) ", depth " depth)
+    "between top-level forms"))
+
+(defn symbol-at
+  "The Janet name under or just before the cursor, or nil."
+  [buf]
+  (def line (b/line-at buf (buf :line)))
+  (def name-char? |(not (or (space? $) (openers $) (closers $) (= $ 34) (= $ 39) (= $ 64))))
+  (var a (buf :col))
+  (var z (buf :col))
+  (while (and (> a 0) (name-char? (in line (dec a)))) (-- a))
+  (while (and (< z (length line)) (name-char? (in line z))) (++ z))
+  (when (< a z) (n/utf8-encode (array/slice line a z))))
+
+# spc+h f (and any :symbol argument) starts from the name under the
+# cursor in Janet buffers.
+(put arg-readers :symbol
+     (fn [ed p]
+       (def buf (current ed))
+       (string/trim (read-field ed p :tables (ed-setting ed :code-table)
+                                :completer symbol-completer
+                                :initial (when (index-of :janet (mode-chain (buf :mode)))
+                                           (symbol-at buf))))))
+
+# ------------------------------------------------------------------
+# The mode
+
+(defmode janet "Janet source code."
+  :parent :prog
+  :files [".janet" ".jdn"]
+  :title "Janet"
+  :info where
+  :bindings {(chord "45") :complete-symbol        # complete the name
+             (chord "15") :eval-print-last-form    # spc+e: evaluate, insert
+             (chord "13") :previous-definition     # spc+k
+             (chord "46") :next-definition
+             (chord "26") :backward-form
+             (chord "35") :forward-form
+             (chord "236") :up-form})

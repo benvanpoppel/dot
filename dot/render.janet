@@ -256,12 +256,21 @@
   [frame cell]
   (get (frame :positions) cell))
 
-(defn render-text
-  "Translate a print string for display (messages, prompts)."
+(defn text-segments
+  "The display segments of a print string: [start end] cell ranges,
+  broken at words, `width` cells at most."
   [text width &opt tlist]
+  (segments (get (n/louis-translate (or tlist "en-ueb-g2.ctb") text) :dots) width))
+
+(defn render-text
+  "Translate a print string for display (messages, prompts): the
+  segment-th display segment of it, broken at words (the first if not
+  given)."
+  [text width &opt tlist segment]
   (default tlist "en-ueb-g2.ctb")
-  (def br (n/louis-translate tlist text))
+  (def cs (get (n/louis-translate tlist text) :dots))
+  (def segs (segments cs width))
+  (def [a z] (in segs (max 0 (min (or segment 0) (dec (length segs))))))
   (def dots (buffer/new-filled width 0))
-  (def cs (br :dots))
-  (for k 0 (min width (length cs)) (put dots k (in cs k)))
+  (for k a z (put dots (- k a) (in cs k)))
   dots)

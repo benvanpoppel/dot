@@ -11,9 +11,26 @@
 (import ./tables)
 (import ./settings :as s)
 
+(def file-modes
+  "Which major mode files open in: [suffix mode] pairs, filled in by
+  defmode's :files. The longest matching suffix wins."
+  @[])
+
+(defn mode-for-file
+  "The major mode a file opens in, by its name, or :text."
+  [path]
+  (def p (string/ascii-lower path))
+  (var best nil)
+  (each [suffix mode] file-modes
+    (when (and (string/has-suffix? (string/ascii-lower suffix) p)
+               (or (nil? best) (> (length suffix) (length (first best)))))
+      (set best [suffix mode])))
+  (if best (last best) :text))
+
 (defn new-buffer
   "Make a buffer. :format, if given, sets its source format (:text,
-  :braille); :mode is :text, :janet or :list."
+  :braille); :mode is its major mode (see modes.janet), :text if not
+  given."
   [&named name format mode text file read-only]
   (default mode :text)
   (default text "")
@@ -379,9 +396,7 @@
           lines (map (fn [ln] (n/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
                      (string/split "\n" s))]
       [:braille (new-buffer :name name :file path :text (string/join lines "\n"))])
-    (string/has-suffix? ".janet" path)
-    [:text (new-buffer :name name :mode :janet :file path :text raw)]
-    [:text (new-buffer :name name :file path :text raw)]))
+    [:text (new-buffer :name name :mode (mode-for-file path) :file path :text raw)]))
 
 (defn load-file
   "Read a file into a new buffer. .brf files and files of Unicode

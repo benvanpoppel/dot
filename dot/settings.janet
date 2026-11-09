@@ -27,6 +27,21 @@
 
 (def minor-mode-settings "Values by minor mode: mode -> table." @{})
 
+(def mode-parents
+  "Each major mode's parent, if it has one (see modes.janet): a mode
+  inherits its parent's settings and keys."
+  @{})
+
+(defn mode-chain
+  "A major mode and its ancestors, the mode itself first."
+  [mode]
+  (def out @[])
+  (var m mode)
+  (while (and m (not (index-of m out)))
+    (array/push out m)
+    (set m (mode-parents m)))
+  out)
+
 (defn- squash [s]
   (string/join (filter |(not (empty? $)) (string/split " " (string/replace-all "\n" " " s))) " "))
 
@@ -117,13 +132,15 @@
 
 (defn declare-setting
   "Declare a setting. Options: :type (see Types; :data if not given),
-  :choices, :nullable, :check, :group (:dot if not given), and :safe,
-  true if folder and file settings may set it."
-  [name dflt docstring &named type choices nullable check group safe]
+  :choices, :nullable, :check, :group (:dot if not given), :safe, true
+  if folder and file settings may set it, and :permanent, true if a
+  buffer's own value survives a change of major mode."
+  [name dflt docstring &named type choices nullable check group safe permanent]
   (put registry name @{:default dflt :doc (squash docstring)
                       :type (or type :data) :choices choices
                       :nullable (truthy? nullable) :check check
-                      :group (or group :dot) :safe (truthy? safe)})
+                      :group (or group :dot) :safe (truthy? safe)
+                      :permanent (truthy? permanent)})
   name)
 
 (defmacro defsetting
@@ -153,8 +170,9 @@
     (map |[(string $ " mode") (get minor-mode-settings $)] (get buf :minor-modes []))
     @[["file" (get buf :file-settings)]]
     (map |["folder" $] (get buf :folder-settings []))
-    @[[(string (get buf :mode) " mode") (get mode-settings (get buf :mode))]
-      ["global" global]]))
+    # The major mode, then the modes it inherits from.
+    (map |[(string $ " mode") (get mode-settings $)] (mode-chain (get buf :mode)))
+    @[["global" global]]))
 
 (defn setting
   "The value of setting `name` for `buf` (buf may be nil for global)."
@@ -185,6 +203,14 @@
   (unless (buf :locals) (put buf :locals @{}))
   (put (buf :locals) name value)
   value)
+
+(defn kill-all-locals
+  "Drop all of `buf`'s own values except permanent ones, as a change of
+  major mode does."
+  [buf]
+  (when-let [l (buf :locals)]
+    (each k (keys l)
+      (unless (get-in registry [k :permanent]) (put l k nil)))))
 
 (defn kill-local
   "Drop `buf`'s own value, so it inherits again."
@@ -245,7 +271,9 @@
           (try (do (check-value k v) true) ([_] false)) (put out k v)
           (array/push ignored k)))))
   (take-from d)
-  (when-let [m (get-in d [:modes mode])] (take-from m))
+  # Values for the mode's ancestors first, so the mode's own win.
+  (each m (reverse (mode-chain mode))
+    (when-let [t (get-in d [:modes m])] (take-from t)))
   [out ignored])
 
 (defn- dirname [path]
@@ -336,7 +364,7 @@
 (defsetting source-format :text
   "What a buffer's text is: :text for print, :braille for Unicode
   braille, or another format defined in formats.janet."
-  :type :choice :choices [:text :braille] :group :braille :safe true)
+  :type :choice :choices [:text :braille] :group :braille :safe true :permanent true)
 
 (defsetting wrap :auto
   "How text fills the display: reflow joins each paragraph (lines up to

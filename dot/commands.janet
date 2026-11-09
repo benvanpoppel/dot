@@ -10,6 +10,7 @@
 (import ./tables)
 (import ./formats :as f)
 (import ./editor :prefix "" :export true)
+(import ./modes :prefix "" :export true)
 
 # ------------------------------------------------------------------
 # Motion
@@ -591,6 +592,8 @@
   that were ignored."
   [ed path]
   (def buf (add-buffer ed (b/load-file path)))
+  (run-mode-hooks ed buf)
+  (run-hooks :after-visit ed buf)
   (def problems (get buf :settings-problems []))
   (unless (empty? problems) (message ed (string/join problems "; ")))
   buf)
@@ -608,13 +611,20 @@
     (error "can't mix braille and print files yet; translate first")))
 
 (defcommand save-as "Save the buffer to a new file." [ed (path :file "save as")]
-  (message ed (string "saved " (b/save-file (current ed) path))))
+  (def buf (current ed))
+  (run-hooks :before-save ed buf)
+  (def p (b/save-file buf path))
+  (run-hooks :after-save ed buf)
+  (message ed (string "saved " p)))
 
 (defcommand save "Save the buffer to its file." [ed]
   (commit-composition ed)
   (def buf (current ed))
   (if (buf :file)
-    (message ed (string "saved " (b/save-file buf)))
+    (do (run-hooks :before-save ed buf)
+        (def p (b/save-file buf))
+        (run-hooks :after-save ed buf)
+        (message ed (string "saved " p)))
     (run-command ed :save-as)))
 
 (defcommand buffer-manager "List buffers; return shows one." [ed]
@@ -670,7 +680,8 @@
   (commit-composition ed)
   (if-let [buf (find |(= ($ :name) "janet") (ed :buffers))]
     (put ed :buffer buf)
-    (add-buffer ed (b/new-buffer :name "janet" :mode :janet))))
+    (let [buf (add-buffer ed (b/new-buffer :name "janet"))]
+      (set-major-mode ed buf :janet))))
 
 # ------------------------------------------------------------------
 # Applications
@@ -759,20 +770,28 @@
                (fn [[k v]] (string k " " (binding-name v)))
                (fn [ed [k v]] (unless (table? v) (run-binding ed v)))))
 
-(defcommand describe-mode "Describe this buffer's modes and tables." [ed]
+(defcommand describe-mode "Describe this buffer's modes, its tables, and the keys its modes add." [ed]
   (def buf (current ed))
+  (def chain (mode-chain (buf :mode)))
   (text-buffer ed "help"
     (string/join
-      [(string (buf :mode) " mode")
-       (string "minor modes: " (if (empty? (buf :minor-modes)) "none"
-                                 (string/join (map string (buf :minor-modes)) ", ")))
-       (string "source format: " (b/source-format buf))
-       (string "view: " (f/view-name buf))
-       (string "input table: " (b/table-for buf :in))
-       (string "output table: " (b/table-for buf :out))
-       (string "search table: " (b/table-for buf :isearch))
-       (string "routing: " (setting buf :route-style))
-       "spc+h b lists this buffer's keys"]
+      (array/concat
+        @[(string (mode-title (buf :mode)) " mode: " (get-in modes [(buf :mode) :doc] ""))]
+        (if (> (length chain) 1)
+          @[(string "inherits from: " (string/join (map mode-title (slice chain 1)) ", "))] @[])
+        (map |(string (get-in minor-modes [$ :title] (string $)) ": " (get-in minor-modes [$ :doc] ""))
+             (buf :minor-modes))
+        @[(string "source format: " (b/source-format buf) ", view: " (f/view-name buf))
+          (string "input table: " (b/table-for buf :in))
+          (string "output table: " (b/table-for buf :out))
+          (string "search table: " (b/table-for buf :isearch))]
+        # The keys this mode itself adds, not those it inherits.
+        (let [km (mode-keymaps (buf :mode))
+              own (seq [[k v] :pairs (or km @{}) :unless (= k :name)] [(describe-key-name k) v])]
+          (if (empty? own) @[]
+            (array/concat @["keys this mode adds:"]
+                          (map (fn [[k v]] (string k " " (binding-name v))) (sort-by first own)))))
+        @["spc+h b lists every key in this buffer"])
       "\n")
     :list))
 
@@ -830,21 +849,10 @@
   (def buf (text-buffer ed "messages" (string/join log "\n")))
   (b/goto buf [(dec (b/line-count buf)) 0]))
 
-(defcommand buffer-info "Say where you are in the buffer." [ed]
-  (def buf (current ed))
-  (message ed
-    (string/join
-      (filter truthy?
-              [(buf :name)
-               (string "line " (inc (buf :line)) " of " (b/line-count buf))
-               (string "column " (inc (buf :col)))
-               (when (buf :modified) "modified")
-               (when (buf :read-only) "read-only")
-               (when (buf :mark) "mark set")
-               (string (buf :mode) " mode")
-               (when (not= (f/view-name buf) ((f/format-of buf) :default-view))
-                 (string (f/view-name buf) " view"))])
-      ", ")))
+(defcommand buffer-info
+  "Say where you are and what the buffer is: its name, position, state,
+  modes, and whatever the modes add (like Emacs's mode line)." [ed]
+  (message ed (mode-line ed (current ed))))
 
 # ------------------------------------------------------------------
 # Braille and translation
@@ -1088,16 +1096,30 @@
 
 (install-global-keymap)
 
-# Code and lists keep their lines.
-(set-for-mode :janet :wrap :lines)
-(set-for-mode :list :wrap :lines)
+# ------------------------------------------------------------------
+# Dot's basic modes. Janet mode is in janet-mode.janet.
 
-# Janet buffers: spc+45 completes the name before the cursor; dot 8 is a
-# new line and spc+e evaluates the form before the cursor and inserts
-# the result.
-(merge-into (mode-keymaps :janet)
-  @{(chord "45") :complete-symbol
-    (chord "15") :eval-print-last-form})
+(defmode text "Print text: prose and notes. Paragraphs reflow."
+  :title "Text")
+
+(defmode prog
+  "Program source. Lines are kept as they are, in computer braille, so
+  every character shows exactly. The parent of the modes for particular
+  languages."
+  :parent :text :title "Program"
+  :settings {:wrap :lines
+             :input-table "en-us-comp8-ext.utb"
+             :output-table "en-us-comp8-ext.utb"
+             :isearch-table "en-us-comp8-ext.utb"})
+
+(defmode list
+  "A read-only list, one item a line: menus, file and buffer lists, help.
+  Return acts on the item."
+  :parent :text :title "List"
+  :settings {:wrap :lines}
+  :bindings {[:dots (cells/dots "8")] :activate-item
+             (chord "8") :activate-item
+             (chord "15") :activate-item})
 
 # Readers for the argument kinds that complete.
 (merge-into arg-readers
@@ -1125,9 +1147,3 @@
               (def name (string/ascii-lower (string/trim (read-string ed p nil buffer-completer))))
               (or (find |(string/has-prefix? name (string/ascii-lower ($ :name))) (ed :buffers))
                   (error (string "no buffer " name))))})
-
-# List buffers: return acts on the item.
-(merge-into (mode-keymaps :list)
-  @{[:dots (cells/dots "8")] :activate-item
-    (chord "8") :activate-item
-    (chord "15") :activate-item})
