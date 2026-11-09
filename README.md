@@ -505,9 +505,13 @@ read: Word, EPUB, HTML, Markdown, OpenDocument, RTF and whatever else
 install pandoc`). `.docx`, `.odt`, `.epub`, `.rtf`, `.fb2` and `.pdf` files open
 this way from the file manager and spc+f o too.
 
-PDFs open too, but a PDF has no structure to read: Dot takes its text
-from `pdftotext` (part of poppler: `brew install poppler`) and shows it
-as plain paragraphs, with no headings, lists or emphasis.
+PDFs open too, through poppler (`brew install poppler`). A tagged PDF,
+one made with accessibility in mind, as Word and LibreOffice can
+export, carries its structure, and Dot reads it (`pdfinfo
+-struct-text`): headings, paragraphs, lists and tables work as in any
+other document, though emphasis and link targets don't come through. An
+untagged PDF, or one whose tags hold less than half its text, is shown
+as plain paragraphs from `pdftotext`.
 
 The result is a read-only braille buffer, translated once with text
 mode's table (liblouis tables only, for now). A long book appears at once
@@ -586,7 +590,7 @@ turns inline content into braille, `doc/render-blocks` renders nested
 blocks. The built-in renderers in `dot/document.janet` are the examples.
 
 Not yet: maths as braille, table cells that span, superscripts and
-subscripts (shown as plain text), any structure in PDFs.
+subscripts (shown as plain text), structure in untagged PDFs.
 
 ## Interactive fiction
 

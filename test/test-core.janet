@@ -1298,6 +1298,64 @@
          (deep= @["One line and the next, hyphenated. Well- Known." "Second." "Third page."]
                 (map |(get-in $ [:c 0 :c]) (tree :blocks)))))
 
+(let [tree (doc/structure-tree ``
+H1 (block):
+   /SpaceBefore 0.48
+  "Leaves"
+P (block):
+  "Lettuce is "
+  Span (inline)
+    "crisp"
+  " at first."
+L (block):
+  LI (block)
+    Lbl (block)
+      "•"
+    LBody (block)
+      P (block):
+        "Cos"
+L (block):
+  LI (block)
+    Lbl (block)
+      "1."
+    LBody (block)
+      P (block):
+        "Wash"
+Table (block):
+  TR:
+    TH:
+      P (block):
+        "Leaf"
+  TR:
+    TD:
+      P (block):
+        "Cos"
+``)
+      blocks (tree :blocks)]
+  (check "a tagged PDF's structure becomes headings, paragraphs, lists and tables"
+         (deep= @["Header" "Para" "LabelledList" "Table"] (map |($ :t) blocks)))
+  (check "with its heading levels and text"
+         (and (= 1 (get-in blocks [0 :c 0])) (= "Leaves" (doc/plain-text (blocks 0)))
+              (= "Lettuce is crisp at first." (doc/plain-text (blocks 1)))))
+  (check "lists that follow one another are one list, labels kept"
+         (deep= @["\xE2\x80\xA2" "1."] (map first (get-in blocks [2 :c]))))
+  (check "a table's first row of headings is its head"
+         (and (= 1 (length (get-in blocks [3 :c 3 1]))) (= 1 (length (get-in blocks [3 :c 4 0 3]))))))
+
+(if (not (and (os/stat "/usr/bin/pdftotext") (os/stat "/usr/bin/pdfinfo")))
+  (print "skipped: no pdfinfo")
+  (let [ed (editor-with "")]
+    (e/visit ed (string (os/cwd) "/test/documents/tagged.pdf"))
+    (def buf (e/current ed))
+    (def ls (doc-lines ed))
+    (check "a tagged PDF opens with its structure"
+           (and (find |(= "⠠⠇⠂⠧⠑⠎" $) ls) (find |(= "⠸⠲⠀⠠⠉⠕⠎" $) ls) (find |(= "⠼⠁⠲⠀⠠⠺⠁⠩" $) ls)
+                (find |(= "⠠⠇⠂⠋⠀⠸⠀⠠⠌⠁⠞⠑" $) ls)))
+    (send ed (chord "35") (chord "35"))
+    (check "so headings can be moved between"
+           (and (= "⠠⠅⠔⠙⠎" (in ls (buf :line)))
+                (string/find "under Kinds, heading 2 of 5, level 2" (e/mode-line ed buf))))))
+
 (if (not (os/stat "/usr/bin/pdftotext"))
   (print "skipped: no pdftotext")
   (let [ed (editor-with "")]

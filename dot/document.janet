@@ -495,6 +495,20 @@
                                       (braille ctx (number-text (+ start i) (kind :t) (delim :t)))
                                       @[0x2800])))))
 
+# A list whose items carry the labels they were printed with (tagged
+# PDFs): [[label blocks] ...]. Bullets become Dot's own bullet.
+(defrenderer "LabelledList"
+  (fn [ctx c]
+    (def mark (braille ctx (get (style (ctx :buf) :bullet-item) :prefix "")))
+    (list-items ctx (map last c)
+                (fn [i]
+                  (def lbl (first (in c i)))
+                  (cond
+                    (empty? lbl) @[]
+                    (peg/match ~(some (range "az" "AZ" "09")) lbl)
+                    (array/concat (braille ctx lbl) @[0x2800])
+                    (array/slice mark))))))
+
 (defrenderer "DefinitionList"
   (fn [ctx c]
     (each [term defs] c
@@ -671,12 +685,197 @@
   (end-para)
   @{:blocks blocks})
 
+# ------------------------------------------------------------------
+# Tagged PDFs
+#
+# A PDF made with accessibility in mind carries a structure tree:
+# headings, paragraphs, lists, tables. Poppler prints it
+# (pdfinfo -struct-text), indented two spaces a level:
+#
+#   H1 (block):
+#      /SpaceBefore 0.48        an attribute: ignored
+#     "Leaves"                  text
+#   L (block):
+#     LI (block)
+#       Lbl (block)
+#         "1."
+#       LBody (block)
+#         P (block):
+#           "Wash"
+
+(defn- parse-structure
+  "The structure poppler printed, as nested {:name :kids}; a kid is a
+  node or a string of text."
+  [text]
+  (def root @{:name "Document" :kids @[]})
+  (def stack @[[-1 root]])
+  (var open-text nil)                 # a quoted text running over lines
+  (each raw (string/split "\n" text)
+    (def line (string/trim raw))
+    (def indent (- (length raw) (length (string/triml raw))))
+    (cond
+      open-text
+      (if (string/has-suffix? "\"" line)
+        (do (buffer/push open-text " " (string/slice line 0 -2))
+            (array/push ((last (last stack)) :kids) (string open-text))
+            (set open-text nil))
+        (buffer/push open-text " " line))
+      (empty? line) nil
+      (string/has-prefix? "/" line) nil
+      (string/has-prefix? "Object " line) nil
+      (string/has-prefix? "\"" line)
+      (do
+        (while (and (> (length stack) 1) (>= (first (last stack)) indent)) (array/pop stack))
+        (if (and (> (length line) 1) (string/has-suffix? "\"" line))
+          (array/push ((last (last stack)) :kids) (string/slice line 1 -2))
+          (set open-text (buffer (string/slice line 1)))))
+      (do
+        (def name (first (peg/match ~(<- (some (range "az" "AZ" "09"))) line)))
+        (when name
+          (while (and (> (length stack) 1) (>= (first (last stack)) indent)) (array/pop stack))
+          (def node @{:name name :kids @[]})
+          (array/push ((last (last stack)) :kids) node)
+          (array/push stack [indent node])))))
+  root)
+
+(def- structure-inline
+  {"Span" true "Link" true "Quote" true "Em" true "Strong" true "Code" true "Reference" true
+   "Annot" true "Formula" true "Sub" true "Ruby" true "Warichu" true "BibEntry" true
+   "Figure" true "Form" true})
+
+(defn- structure-inlines
+  "Pandoc inlines for the text and inline elements among `kids`."
+  [kids]
+  (def out @[])
+  (each k kids
+    (cond
+      (string? k) (array/push out @{:t "Str" :c (string/replace-all "\n" " " k)})
+      (= (k :name) "Em") (array/push out @{:t "Emph" :c (structure-inlines (k :kids))})
+      (= (k :name) "Strong") (array/push out @{:t "Strong" :c (structure-inlines (k :kids))})
+      (= (k :name) "Figure") (array/push out @{:t "Image" :c @[nil (structure-inlines (filter |(not= "" $) (k :kids))) @["" ""]]})
+      (array/concat out (structure-inlines (k :kids)))))
+  out)
+
+(defn- structure-text [node]
+  (if (string? node) node (string/join (map structure-text (node :kids)))))
+
+(var- structure-blocks nil)
+
+(defn- structure-block [node]
+  (def name (node :name))
+  (def kids (node :kids))
+  (def level (when-let [m (peg/match ~(* "H" (<- (range "16")) -1) name)] (scan-number (first m))))
+  (cond
+    level @[@{:t "Header" :c @[level @["" @[] @[]] (structure-inlines kids)]}]
+    (= name "H") @[@{:t "Header" :c @[1 @["" @[] @[]] (structure-inlines kids)]}]
+    (= name "BlockQuote") @[@{:t "BlockQuote" :c (structure-blocks kids)}]
+    (= name "L")
+    # Items keep the labels they were printed with.
+    @[@{:t "LabelledList"
+        :c (seq [li :in kids :when (and (table? li) (= (li :name) "LI"))]
+             (let [lbl (find |(and (table? $) (= ($ :name) "Lbl")) (li :kids))
+                   body (filter |(not= $ lbl) (li :kids))]
+               (def blocks (structure-blocks (if (and (= 1 (length body)) (table? (first body))
+                                                      (= ((first body) :name) "LBody"))
+                                               ((first body) :kids)
+                                               body)))
+               # An item that is one paragraph sits tight under the last.
+               (when (and (= 1 (length blocks)) (= "Para" ((first blocks) :t)))
+                 (put (first blocks) :t "Plain"))
+               [(if lbl (string/trim (structure-text lbl)) "") blocks]))}]
+    # A note: its number, then its text.
+    (= name "Note")
+    (let [lbl (find |(and (table? $) (= ($ :name) "Lbl")) kids)
+          body (string/trim (string/join (map structure-text (filter |(not= $ lbl) kids))))]
+      @[@{:t "Para" :c @[@{:t "Str" :c (string (if lbl (string (string/trim (structure-text lbl)) " ") "") body)}]}])
+    (= name "Table")
+    (let [rows @[]
+          caption @[]]
+      (defn gather [ks]
+        (each k ks
+          (when (table? k)
+            (case (k :name)
+              "TR" (array/push rows k)
+              "Caption" (array/concat caption (structure-blocks (k :kids)))
+              (gather (k :kids))))))
+      (gather kids)
+      (defn cells [tr]
+        @[nil (seq [c :in (tr :kids) :when (and (table? c) (index-of (c :name) ["TH" "TD"]))]
+                @[nil nil 1 1 (structure-blocks (c :kids))])])
+      (defn heading-row? [tr]
+        (def cs (filter table? (tr :kids)))
+        (and (not (empty? cs)) (all |(= ($ :name) "TH") cs)))
+      (def n-head (if (and (> (length rows) 1) (heading-row? (first rows))) 1 0))
+      @[@{:t "Table"
+          :c @[nil @[nil caption] @[]
+               @[nil (map cells (array/slice rows 0 n-head))]
+               @[@[nil 0 @[] (map cells (array/slice rows n-head))]]
+               @[nil @[]]]}])
+    (structure-inline name) @[@{:t "Para" :c (structure-inlines @[node])}]
+    # A paragraph-like element holds text; anything else holds blocks.
+    (or (index-of name ["P" "Caption" "Lbl" "TOCI"])
+        (all |(or (string? $) (structure-inline ($ :name))) kids))
+    (if (some |(and (table? $) (not (structure-inline ($ :name)))) kids)
+      (structure-blocks kids)
+      @[@{:t "Para" :c (structure-inlines kids)}])
+    (structure-blocks kids)))
+
+(set structure-blocks
+  (fn structure-blocks [kids]
+    (def out @[])
+    (def loose @[])                   # text and inline elements between blocks
+    (defn flush []
+      (unless (empty? loose)
+        (array/push out @{:t "Para" :c (structure-inlines (array/slice loose))})
+        (array/clear loose)))
+    (each k kids
+      (if (or (string? k) (structure-inline (k :name)))
+        (array/push loose k)
+        (do (flush)
+            (each blk (structure-block k)
+              # Lists that follow one another are one list.
+              (if (and (= "LabelledList" (blk :t)) (not (empty? out))
+                       (= "LabelledList" ((last out) :t)))
+                (array/concat ((last out) :c) (blk :c))
+                (array/push out blk))))))
+    (flush)
+    out))
+
+(defn structure-tree
+  "A document tree from the structure of a tagged PDF, as poppler's
+  pdfinfo -struct-text prints it. Its :characters is how much text the
+  structure holds."
+  [text]
+  (def root (parse-structure text))
+  @{:blocks (structure-blocks (root :kids))
+    :characters (length (string/replace-all " " "" (structure-text root)))})
+
+(defn- program-beside
+  "The path of program `name` beside program `other`, or just its name."
+  [name other]
+  (def parts (string/split "/" other))
+  (if (> (length parts) 1) (string/join [;(slice parts 0 -2) name] "/") name))
+
+(defn read-pdf
+  "The tree of a PDF: from its structure if it's tagged and the tags
+  hold most of its text; otherwise its text as plain paragraphs."
+  [buf path]
+  (def pdftotext (setting buf :document-pdftotext))
+  (def plain (run-program [pdftotext "-enc" "UTF-8" path "-"] "to view PDFs"))
+  (def [ok structure] (protect (run-program [(program-beside "pdfinfo" pdftotext) "-struct-text" path] "")))
+  (def tagged (when ok (structure-tree structure)))
+  (if (and tagged
+           (> (tagged :characters)
+              (* 0.5 (length (string/replace-all "\n" "" (string/replace-all " " "" plain))))))
+    tagged
+    (text-tree plain)))
+
 (defn read-document
   "The tree of a document: pandoc's, or for a PDF (which pandoc can't
-  read) its text from pdftotext, as plain paragraphs."
+  read) what read-pdf makes of it."
   [buf path]
   (if (string/has-suffix? ".pdf" (string/ascii-lower path))
-    (text-tree (run-program [(setting buf :document-pdftotext) "-enc" "UTF-8" path "-"] "to view PDFs"))
+    (read-pdf buf path)
     (json/decode (run-program [(setting buf :document-pandoc) "-t" "json" path] "to view documents"))))
 
 (def- slice-seconds 0.03)
