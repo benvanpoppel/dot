@@ -61,9 +61,12 @@
   (truthy? (or (os/stat (rule-file mode dir :saved)) (os/stat (rule-file mode dir :pending)))))
 
 (defn table-list
-  "The liblouis table list for a mode and direction (:in :out :isearch)."
+  "The table list for a mode and direction (:in :out :isearch). A
+  janet-braille table (a .janet file) is used alone: its rules are Janet,
+  written in the table file itself."
   [mode dir]
-  (if (and (index-of dir [:in :out]) (has-user-rules? mode dir))
+  (if (and (index-of dir [:in :out]) (has-user-rules? mode dir)
+           (not (n/janet-table? (base mode dir))))
     (string (ensure-file (rule-file mode dir :pending)) ","
             (ensure-file (rule-file mode dir :saved)) ","
             (base mode dir))
@@ -90,6 +93,9 @@
   "Add a liblouis rule to a mode's pending rules. Returns [true nil] or
   [false message]; a rejected rule is not kept."
   [mode dir rule]
+  (when (n/janet-table? (base mode dir))
+    (break [false (string "this mode uses " (base mode dir)
+                          "; janet-braille rules go in the table file itself")]))
   (def rule (string/trim rule))
   (def pending (do (table-list mode dir)    # creates the files
                    (ensure-file (rule-file mode dir :pending))
@@ -182,6 +188,8 @@
   rules. The new table is tables/<mode>-<dir>.ctb and can be forked
   again."
   [mode dir]
+  (when (n/janet-table? (base mode dir))
+    (error "janet-braille tables are merged by editing the table file"))
   (save-rules mode dir)
   (def rules (saved-rules mode dir))
   (def merged (merged-file mode dir))

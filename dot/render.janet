@@ -82,6 +82,56 @@
 
 (defn- pos<= [p q] (not (b/pos< q p)))
 
+(defn sentence-units
+  "Code point ranges [start end] splitting print `text` after each
+  sentence: a lower-case letter, [.!?], perhaps closing quotes or
+  brackets, spaces, then a capital (or an opening quote or bracket and a
+  capital). Each range keeps the spaces after it."
+  [cps]
+  (def n (length cps))
+  (defn ch [i] (if (< -1 i n) (in cps i) 0))
+  (defn upper? [c] (or (<= 65 c 90) (and (>= c 0xC0) (<= c 0xDE))))
+  (def closers [41 93 125 34 39 0x201D 0x2019])
+  (def openers [40 91 123 34 39 0x201C 0x2018])
+  (def out @[])
+  (var start 0)
+  (var i 0)
+  (while (< i n)
+    (if (index-of (ch i) [46 33 63])
+      (do
+        (var j (inc i))
+        (while (index-of (ch j) closers) (++ j))
+        (var k j)
+        (while (= (ch k) 32) (++ k))
+        (def next-start (if (index-of (ch k) openers) (ch (inc k)) (ch k)))
+        (defn lower? [c] (or (<= 97 c 122) (and (>= c 0xDF) (<= c 0xFF))))
+        # Only after a word ending in lower case: a capitals passage
+        # ("ADVENTURE I. A SCANDAL") must stay in one piece.
+        (if (and (> k j) (< k n) (upper? next-start) (lower? (ch (dec i))))
+          (do (array/push out [start k]) (set start k) (set i k))
+          (set i (inc i))))
+      (++ i)))
+  (when (< start n) (array/push out [start n]))
+  out)
+
+(defn- render-units
+  "Render a block's text through the buffer's view a sentence at a time
+  (print only), so an edit retranslates just its sentence and the rest
+  comes from the translation cache. Returns {:cells :input-pos} for the
+  whole text."
+  [buf text cursor]
+  (if (f/braille-canonical? buf)
+    (f/render-text buf text cursor)
+    (let [cps (n/utf8-decode text)
+          cells @[]
+          ip @[]]
+      (each [a z] (sentence-units cps)
+        (def c (when (and cursor (<= a cursor) (or (< cursor z) (= z (length cps)))) (- cursor a)))
+        (def r (f/render-text buf (n/utf8-encode (array/slice cps a z)) c))
+        (array/concat cells (r :cells))
+        (array/concat ip (map |(+ a $) (r :input-pos))))
+      {:cells cells :input-pos ip})))
+
 (defn layout-block
   "Display lines for block [a z], wrapped to `width`: an array of
   {:cells @[...] :positions @[[line col] per cell] :start pos}.
@@ -96,7 +146,7 @@
     (when (< l z) (array/push charpos [l (length line)])))
   (def text (string/join parts (f/separator buf)))
   (def cursor-index (when cursor (index-of cursor charpos (length charpos))))
-  (def r (f/render-text buf text cursor-index))
+  (def r (render-units buf text cursor-index))
   (def block-end [z (b/line-length buf z)])
   (def positions (map |(get charpos $ block-end) (r :input-pos)))
   (def cs (r :cells))

@@ -305,6 +305,43 @@ as far as all the matches agree; pressing again cycles through them. In
 a Janet buffer, spc+45 completes the name before the cursor. File paths
 can start with ~ for your home folder.
 
+## Translation engines
+
+Dot translates with liblouis, and with janet-braille when it's
+installed. Which one runs is decided by the table's name: a name ending
+in `.janet` is a janet-braille table, anything else is liblouis's. Set
+it like any table, per buffer, mode, folder or file:
+
+```janet
+{:output-table "g3m.janet"}            # in a .dot file
+```
+
+or spc+b t o, completing with spc+45. Names are looked for as given,
+then in Dot's tables folder (`~/.config/dot/tables`), then among the
+tables installed with janet-braille.
+
+To install janet-braille, in its folder:
+
+```
+jpm install
+```
+
+Without it, Dot works as before with liblouis; only `.janet` tables
+report that janet-braille isn't installed.
+
+With either engine, the expand routing style shows the word under the
+cursor uncontracted. liblouis's own mode for this gives computer braille,
+so Dot translates that word again without contractions and splices it in.
+
+Reflowed paragraphs are translated a sentence at a time, so an edit
+retranslates only its sentence: about 7 ms with janet-braille's UEB,
+15 ms with G3M. Sentences split only after a word ending in lower case,
+so capitals passages stay whole; the output is the same as translating
+whole paragraphs.
+
+Adding rules from Dot (spc+b t a) is liblouis's: janet-braille tables
+are Janet, and their rules go in the table file.
+
 ## Translation rules
 
 spc+b t a adds a liblouis rule, typed in computer braille, to the current

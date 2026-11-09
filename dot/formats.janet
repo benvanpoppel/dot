@@ -83,6 +83,33 @@
 
 (defn- clamp-index [arr i] (if (empty? arr) 0 (in arr (max 0 (min i (dec (length arr)))))))
 
+(defn uncontracted-at
+  "Translate `text`, with the word holding character `cursor` written
+  uncontracted (liblouis's own mode for this gives computer braille).
+  The word is translated again without contractions and spliced in,
+  maps and all."
+  [tlist text cursor]
+  (def full (translate tlist text))
+  (def cps (n/utf8-decode text))
+  (defn space? [i] (index-of (in cps i) [32 9]))
+  (var ws (min cursor (length cps)))
+  (var we ws)
+  (while (and (> ws 0) (not (space? (dec ws)))) (-- ws))
+  (while (and (< we (length cps)) (not (space? we))) (++ we))
+  (def ip (full :input-pos))
+  (def k0 (find-index |(<= ws $ (dec we)) ip))
+  (var k1 nil)
+  (when k0
+    (set k1 k0)
+    (while (and (< k1 (length ip)) (<= ws (in ip k1) (dec we))) (++ k1)))
+  (if (or (= ws we) (nil? k0))
+    full
+    (let [word (translate tlist (n/utf8-encode (array/slice cps ws we)) nil [:no-contractions])]
+      {:cells (array/concat (array/slice (full :cells) 0 k0) (word :cells)
+                            (array/slice (full :cells) k1))
+       :input-pos (array/concat (array/slice ip 0 k0) (map |(+ ws $) (word :input-pos))
+                                (array/slice ip k1))})))
+
 # ------------------------------------------------------------------
 # Formats
 
@@ -101,9 +128,13 @@
    :views
    @{:braille {:doc "contracted or uncontracted braille, by the output table"
                :render (fn [buf text cursor]
-                         (def expand (and cursor (= (s/setting buf :route-style) :expand)))
-                         (translate (b/table-for buf :out) text
-                                    (when expand cursor) (when expand [:compbrl-at-cursor])))
+                         (def tl (b/table-for buf :out))
+                         (cond
+                           (not (and cursor (= (s/setting buf :route-style) :expand)))
+                           (translate tl text)
+                           # janet-braille expands the word uncontracted itself.
+                           (n/janet-table? tl) (translate tl text cursor [:compbrl-at-cursor])
+                           (uncontracted-at tl text cursor)))
                :input :compose
                :search :print}
      :print {:doc "the print text itself, in computer braille"

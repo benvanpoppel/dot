@@ -1,5 +1,88 @@
-# Loads the native shim and re-exports it without a prefix.
+# The native shim, re-exported without a prefix, with translation routed
+# between two engines by table name:
 #
-# Other modules use (import ./native :as n) and call n/louis-translate etc.
+#   a name ending in .janet   janet-braille (installed as a library)
+#   anything else             liblouis
+#
+# Other modules use (import ./native :as n) and call n/louis-translate
+# etc. as before; which engine runs is invisible to them.
 
 (import ../build/dotnative :prefix "" :export true)
+(import ../build/dotnative :as raw)
+
+# janet-braille is optional: without it, liblouis tables still work and
+# only .janet tables fail, with a message saying why.
+(def engine
+  "janet-braille's Dot interface (braille/compat), or nil if it isn't installed."
+  (try (require "braille/compat") ([_] nil)))
+
+(defn- engine-fn [name]
+  (unless engine
+    (error "janet-braille isn't installed: run jpm install in its folder"))
+  (get-in engine [(symbol name) :value]))
+
+(defn janet-table?
+  "True if a table name is a janet-braille table (one file ending .janet)."
+  [name]
+  (and (string/has-suffix? ".janet" name) (not (string/find "," name))))
+
+(defn- dot-home []
+  (or (os/getenv "DOT_HOME") (string (os/getenv "HOME" ".") "/.config/dot")))
+
+(defn janet-table-dirs
+  "Where janet-braille tables are looked for by name: Dot's own tables
+  folder, then the tables installed with janet-braille."
+  []
+  (def sys (dyn :syspath))
+  [(string (dot-home) "/tables") (string sys "/braille/tables") (string sys "/tables")])
+
+(defn resolve-janet-table
+  "The path of a janet-braille table named `name`: as given if that
+  exists, else found in janet-table-dirs."
+  [name]
+  (or (when (os/stat name) name)
+      (find os/stat (map |(string $ "/" name) (janet-table-dirs)))
+      (error (string "can't find table " name))))
+
+(defn louis-translate [tables text &opt cursor modes]
+  (if (janet-table? tables)
+    ((engine-fn "louis-translate") (resolve-janet-table tables) text cursor modes)
+    (raw/louis-translate tables text cursor modes)))
+
+(defn louis-back-translate [tables braille &opt cursor modes]
+  (if (janet-table? tables)
+    ((engine-fn "louis-back-translate") (resolve-janet-table tables) braille cursor modes)
+    (raw/louis-back-translate tables braille cursor modes)))
+
+(defn louis-check-table [tables]
+  (if (janet-table? tables)
+    (and engine
+         (truthy? (try (resolve-janet-table tables) ([_] nil)))
+         ((engine-fn "louis-check-table") (resolve-janet-table tables)))
+    (raw/louis-check-table tables)))
+
+(defn louis-compile-string [tables rule]
+  (if (janet-table? tables)
+    (error "janet-braille tables are Janet: add rules to the table file itself")
+    (raw/louis-compile-string tables rule)))
+
+(defn louis-messages []
+  (string (raw/louis-messages)
+          (if engine ((engine-fn "louis-messages")) "")))
+
+(defn louis-free []
+  (raw/louis-free)
+  (when engine ((engine-fn "louis-free"))))
+
+(defn louis-list-tables
+  "liblouis's tables, then the janet-braille tables found by name."
+  []
+  (array/concat
+    (raw/louis-list-tables)
+    (if engine
+      (seq [d :in (janet-table-dirs)
+            :when (= :directory (os/stat d :mode))
+            f :in (sort (os/dir d))
+            :when (string/has-suffix? ".janet" f)]
+        (string d "/" f))
+      @[])))

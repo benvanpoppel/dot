@@ -939,6 +939,9 @@
   [ed (output :y-or-n "output table? (n for input)") (rule :code "rule")]
   (def buf (current ed))
   (def dir (if output :out :in))
+  (when (n/janet-table? (b/table-for buf dir))
+    (error (string "this buffer uses " (b/table-for buf dir)
+                   "; janet-braille rules go in the table file itself")))
   (def [ok msg] (tables/add-rule (buf :mode) dir rule))
   (if ok
     (message ed "rule added")

@@ -104,7 +104,7 @@
   (e/set-local (e/current ed) :route-style :expand)
   (send ed (route 2))
   (e/redraw ed)
-  (check "expand mode shows the word under the cursor in computer braille"
+  (check "expand mode shows the word under the cursor uncontracted"
          (string/has-prefix? "⠮⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑" (line-shown ed))))
 
 # ------------------------------------------------------------------
@@ -776,6 +776,44 @@
 
 (let [ed (editor-with "⠁⠃\n⠉⠙" :kind :braille)]
   (check "braille keeps its lines by default" (= :lines (r/wrap-mode (e/current ed)))))
+
+(print "-- translation engines")
+
+(let [ed (editor-with "Café, 42% understanding.")]
+  (e/set-local (e/current ed) :route-style :expand)
+  (b/goto (e/current ed) [0 7])
+  (e/redraw ed)
+  (check "expand writes the word uncontracted with liblouis too, not computer braille"
+         (string/has-prefix? "⠠⠉⠁⠋⠘⠌⠑⠂⠀⠼⠙⠃⠨⠴⠀⠐⠥⠌⠯⠬⠲" (line-shown ed))))
+
+(check "a paragraph splits into sentences for translation"
+       (= 3 (length (r/sentence-units (n/utf8-decode "One. Two? THREE. FOUR. Five.")))))
+(check "but not inside a capitals passage"
+       (deep= @[[0 10] [10 28]] (r/sentence-units (n/utf8-decode "It ended. THE END. BOOK TWO."))))
+
+(if (nil? n/engine)
+  (print "     (janet-braille isn't installed: skipping its checks)")
+  (do
+    (let [ed (editor-with "the knowledge of the world")]
+      (e/set-local (e/current ed) :output-table "g3m.janet")
+      (b/goto (e/current ed) [0 26])
+      (e/redraw ed)
+      (check "a .janet table translates with janet-braille" (string/has-prefix? "⠮⠐⠅⠀⠷⠮⠸⠺" (line-shown ed)))
+      (e/set-local (e/current ed) :output-table "ueb-g2.janet")
+      (e/redraw ed)
+      (check "and UEB through it matches liblouis" (string/has-prefix? "⠮⠀⠅⠀⠷⠀⠮⠀⠸⠺" (line-shown ed)))
+      (check "its tables are offered for completion"
+             (find |(string/has-suffix? "/g3m.janet" $) (n/louis-list-tables)))
+      (send ed (chord "12") (typed "2345") (typed "1") (typed "13456")
+            ;(type-braille "⠺⠕⠗⠙⠀⠭⠀⠂") (typed "8"))
+      (check "liblouis rules aren't added for a janet-braille table"
+             (string/find "table file itself" (get-in ed [:message :text]))))
+    (let [ed (editor-with "⠮⠐⠅" :kind :braille)]
+      (e/set-local (e/current ed) :input-table "g3m.janet")
+      (send ed (chord "12") (typed "1236"))
+      (put ed :message nil) (e/redraw ed)
+      (check "a braille buffer's print view reads back through janet-braille (G3M by search)"
+             (string/has-prefix? "⠞⠓⠑⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑" (line-shown ed))))))
 
 (print "-- files")
 
