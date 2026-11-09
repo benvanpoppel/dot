@@ -9,10 +9,13 @@
 #   --host HOST          BRLAPI host, e.g. localhost:0
 #   --width N            width of the terminal display (default 40)
 #   --repl PORT          also serve a network REPL (needs spork)
+#   --no-init            skip ~/.dot.d (custom.janet, apps, init.janet)
 
 (import ./dot/display)
 (import ./dot/buffer :as b)
 (import ./dot/commands :as e)
+(import ./dot/customise)
+(import ./dot/config)
 
 (defn- parse-args [args]
   (def opts @{:display "brlapi" :files @[]})
@@ -24,6 +27,7 @@
       "--host" (do (++ i) (put opts :host (in args i)))
       "--width" (do (++ i) (put opts :width (scan-number (in args i))))
       "--repl" (do (++ i) (put opts :repl (scan-number (in args i))))
+      "--no-init" (put opts :no-init true)
       (array/push (opts :files) a))
     (++ i))
   opts)
@@ -42,10 +46,13 @@
            "terminal" (display/terminal-display :width (opts :width))
            (error (string "unknown display " (opts :display)))))
   (def ed (e/new-editor d))
+  # Your custom.janet, apps and init.janet, in ~/.dot.d.
+  (def problems (unless (opts :no-init) (config/start)))
   (if (empty? (opts :files))
     (e/add-buffer ed (b/new-buffer :name "notes"))
     (each f (opts :files) (e/add-buffer ed (b/load-file f))))
   (put ed :buffer (first (ed :buffers)))
+  (unless (empty? (or problems [])) (e/message ed (string/join problems "; ")))
   (when (opts :repl) (start-repl (opts :repl)))
   (e/run ed)
   (os/exit 0))

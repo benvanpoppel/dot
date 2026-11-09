@@ -169,6 +169,9 @@
 # ------------------------------------------------------------------
 # Buffers' formats and views
 
+# The source-format setting offers every format defined.
+(put-in s/registry [:source-format :choices] (fn [] (sort (keys formats))))
+
 (defn format-of
   "The format table for a buffer."
   [buf]

@@ -8,6 +8,8 @@
 (import ../dot/commands :as e)
 (import ../dot/tables)
 (import ../dot/formats :as f)
+(import ../dot/customise)
+(import ../dot/config)
 (import ../dot/native :as n)
 
 (var failures 0)
@@ -814,6 +816,129 @@
       (put ed :message nil) (e/redraw ed)
       (check "a braille buffer's print view reads back through janet-braille (G3M by search)"
              (string/has-prefix? "⠞⠓⠑⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑" (line-shown ed))))))
+
+(print "-- typed settings")
+
+(check "settings check their type" (not (first (protect (e/set-global :region-style :sideways)))))
+(check "nullable settings take nil" (do (e/set-global :mark-blink nil) true))
+(check "values read as words" (= "modified, time" (e/value-text [:modified :time])))
+(check "settings sit in nested groups"
+       (let [[gs ss] (e/group-members :display)]
+         (and (index-of :status gs) (index-of :wrap ss) (index-of :status-side (last (e/group-members :status))))))
+(table/clear e/global)
+
+(print "-- prompt widgets")
+
+(defn run-in-command
+  "Start `f` as a command and return a function giving its result."
+  [ed f]
+  (def box @{})
+  (e/start-command ed (fn [] (put box :v (f))))
+  (fn [] (box :v)))
+
+(let [ed (editor-with "")]
+  (def result (run-in-command ed |(e/read-field ed "name:" :initial "abc" :history :test)))
+  (send ed (typed "7") (typed "1245") (typed "8"))
+  (check "an edit field starts from its value" (= "abg" (result)))
+  (def r2 (run-in-command ed |(e/read-field ed "name:" :history :test)))
+  (send ed (chord "1") (typed "8"))
+  (check "spc+1 brings back the last answer" (= "abg" (r2))))
+
+(let [ed (editor-with "")]
+  (def result (run-in-command ed |(e/choose ed "salad" [{:text "dressing" :selectable false} :crisp :tired :glutinous])))
+  (e/redraw ed)
+  (check "a menu starts on its first selectable line" (string/has-prefix? "⠉⠗⠊⠎⠏" (braille-of (last ((ed :display) :frames)))))
+  (send ed (chord "4") (typed "8"))
+  (check "spc+4 moves, return picks" (= :tired (result)))
+  (def r2 (run-in-command ed |(e/choose ed "salad" [:crisp :tired :glutinous])))
+  (send ed (typed "1245") (typed "8"))
+  (check "a typed letter jumps to the line starting with it" (= :glutinous (r2)))
+  (def r3 (run-in-command ed |(e/choose-many ed "cells" [:modified :region :time] :chosen [:time])))
+  (send ed (typed "8") (chord "4") (chord "4") (typed "8") (chord "8"))
+  (check "a multi-select menu ticks with dot 8, finishes with spc+8" (deep= [:modified] (r3))))
+
+(print "-- Customise")
+
+(def custom-home (string (os/getenv "TMPDIR" "/tmp") "/dot-custom"))
+(defn clean-custom []
+  (when (os/stat custom-home)
+    (each d ["apps" ""]
+      (def dir (string custom-home "/" d))
+      (when (os/stat dir) (each f (os/dir dir) (unless (= :directory (os/stat (string dir "/" f) :mode)) (os/rm (string dir "/" f))))))
+    (when (os/stat (string custom-home "/apps")) (os/rmdir (string custom-home "/apps")))
+    (os/rmdir custom-home)))
+(clean-custom)
+(os/setenv "DOT_HOME" custom-home)
+
+(let [ed (editor-with "")]
+  (send ed (chord "123456") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8"))
+  (check "Customise opens on the top groups"
+         (and (= "customise" ((e/current ed) :name))
+              (string/has-prefix? "save for future sessions: nothing to save\nbraille: group\ndisplay: group" (text-of ed))))
+  (send ed (chord "4") (chord "4") (typed "8"))
+  (check "return opens a group" (string/find "region style: block" (text-of ed)))
+  (b/goto (e/current ed) [(index-of "region style: block" (string/split "\n" (text-of ed))) 0])
+  (send ed (typed "8"))
+  (check "dot 8 cycles a choice of a few states"
+         (and (= :mark (e/setting nil :region-style)) (string/find "region style: mark" (text-of ed))))
+  (b/goto (e/current ed) [(index-of "mark blink: none" (string/split "\n" (text-of ed))) 0])
+  (send ed (typed "8") ;(type-braille "⠼⠃") (typed "8"))
+  (check "a number gets an edit field after the colon" (= 2 (e/setting nil :mark-blink)))
+  (b/goto (e/current ed) [0 0])
+  (send ed (typed "8"))
+  (b/goto (e/current ed) [(index-of "status cells: none" (string/split "\n" (text-of ed))) 0])
+  (send ed (typed "8") (typed "8") (chord "4") (typed "8") (chord "8"))
+  (check "a set gets a menu with ticks" (deep= [:modified :region] (e/setting nil :status-cells)))
+  (send ed (chord "1356"))
+  (check "spc+z goes up a group" (string/find "status: group" (text-of ed)))
+  (send ed (chord "1356"))
+  (check "and up to the top, which counts the unsaved changes"
+         (string/has-prefix? "save for future sessions: 3 changes" (text-of ed)))
+  (send ed (chord "1356"))
+  (check "leaving asks whether to save" (not (nil? (ed :waiting))))
+  (send ed (typed "13456"))
+  (def saved (parse (slurp (config/custom-file))))
+  (check "and saves to custom.janet, as data"
+         (and (= :mark (saved :region-style)) (= 2 (saved :mark-blink))
+              (deep= [:modified :region] (saved :status-cells)))))
+
+(let [ed (editor-with "")]
+  (e/defsetting salad-preference :crisp "How you like your salad."
+    :type :choice :choices [:crisp :tired :glutinous] :group :display)
+  (e/defsetting dressing :oil "Dressing." :type :choice :choices [:oil :vinegar :mayo :none-at-all :tahini])
+  (send ed (chord "123456") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8") (chord "4") (chord "4") (typed "8"))
+  (b/goto (e/current ed) [(index-of "salad preference: crisp" (string/split "\n" (text-of ed))) 0])
+  (send ed (typed "8") (typed "8"))
+  (check "salad preference cycles crisp, tired, glutinous" (= :glutinous (e/setting nil :salad-preference)))
+  (send ed (chord "1356"))
+  (b/goto (e/current ed) [(index-of "dressing: oil" (string/split "\n" (text-of ed))) 0])
+  (send ed (typed "8"))
+  (check "a choice of many opens a menu instead" (not (nil? (ed :waiting))))
+  (send ed (chord "4") (chord "4") (typed "8"))
+  (check "which picks from it" (= :mayo (e/setting nil :dressing)))
+  (put e/registry :salad-preference nil) (put e/registry :dressing nil)
+  (table/clear config/customised))
+(table/clear e/global)
+
+(print "-- startup from ~/.dot.d")
+
+(os/mkdir (string custom-home "/apps"))
+(spit (config/custom-file) "{:wrap :lines :not-a-setting 3}")
+(spit (string custom-home "/apps/salad.janet")
+      "(defcommand salad \"Salad.\" [ed] (message ed \"salad\"))\n(register-application \"salad\" :salad)")
+(spit (config/init-file) "(set-global :status-side :left)\n(error \"oops\")")
+(let [problems (config/start)]
+  (check "custom.janet applies first" (= :lines (e/setting nil :wrap)))
+  (check "apps load and can join the menu" (find |(= ($ :name) "salad") e/applications))
+  (check "init.janet runs, with the last word" (= :left (e/setting nil :status-side)))
+  (check "problems are reported, not fatal"
+         (and (find |(string/find "not-a-setting" $) problems) (find |(string/find "oops" $) problems))))
+(os/setenv "DOT_HOME" nil)
+(table/clear e/global)
+(table/clear config/customised)
+(put e/applications (find-index |(= ($ :name) "salad") e/applications) nil)
+(array/remove e/applications (dec (length e/applications)))
+(clean-custom)
 
 (print "-- files")
 

@@ -27,7 +27,7 @@
   (and (string/has-suffix? ".janet" name) (not (string/find "," name))))
 
 (defn- dot-home []
-  (or (os/getenv "DOT_HOME") (string (os/getenv "HOME" ".") "/.config/dot")))
+  (or (os/getenv "DOT_HOME") (string (os/getenv "HOME" ".") "/.dot.d")))
 
 (defn janet-table-dirs
   "Where janet-braille tables are looked for by name: Dot's own tables

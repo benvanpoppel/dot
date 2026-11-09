@@ -22,10 +22,10 @@
     :list @{:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}})
 
 (defn config-dir
-  "Where Dot keeps its files: $DOT_HOME, else ~/.config/dot."
+  "Where Dot keeps its files: $DOT_HOME, else ~/.dot.d."
   []
   (or (os/getenv "DOT_HOME")
-      (string (os/getenv "HOME" ".") "/.config/dot")))
+      (string (os/getenv "HOME" ".") "/.dot.d")))
 
 (defn- mkdirs [path]
   (var p "")

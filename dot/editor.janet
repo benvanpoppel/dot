@@ -278,20 +278,33 @@
   run-command exists)."
   nil)
 
+(defn- text->cells [tables text]
+  (seq [d :in (get (n/louis-translate tables text) :dots)] d))
+
+(defn- cells->text [tables cells]
+  (get (n/louis-back-translate tables (n/utf8-encode (map cells/cell->cp cells))) :text))
+
 (defn read-cells
   "Read cells typed after a print label until return. Dot 7 deletes,
   spc+z cancels, and with a `completer`, spc+45 completes (`tables`
-  translates between the cells and the completer's text). Returns the
-  cells."
-  [ed lbl &opt tables completer]
-  (def cells @[])
+  translates between the cells and the completer's text). `initial`
+  is text to start from; `history`, an array of earlier answers (oldest
+  first), which spc+1 and spc+4 step back and forward through. Returns
+  the cells."
+  [ed lbl &opt tables completer initial history]
+  (def cells (if (and initial tables) (text->cells tables initial) @[]))
   (def comp (when completer (make-completion completer)))
+  (var h-index (when history (length history)))
   (defn complete []
-    (def text (get (n/louis-back-translate tables (n/utf8-encode (map cells/cell->cp cells))) :text))
-    (if-let [new ((comp :next) text)]
-      (do (array/clear cells)
-          (each d (get (n/louis-translate tables new) :dots) (array/push cells d)))
+    (if-let [new ((comp :next) (cells->text tables cells))]
+      (do (array/clear cells) (array/concat cells (text->cells tables new)))
       (message ed "no completions")))
+  (defn step-history [d]
+    (def i (+ h-index d))
+    (when (<= 0 i (length history))
+      (set h-index i)
+      (array/clear cells)
+      (when (< i (length history)) (array/concat cells (text->cells tables (in history i))))))
   (var done false)
   (while (not done)
     (def ev (read-key ed (fn [ed width blink] (show-input lbl cells width blink))))
@@ -308,19 +321,122 @@
                (= m (cells/dots "7")) (array/pop cells)
                (= m (cells/dots "8")) (set done true)
                completing (complete)
+               (and history (= m (cells/dots "1"))) (step-history -1)
+               (and history (= m (cells/dots "4"))) (step-history 1)
                # Any other command runs on top of the prompt, which
                # then carries on (a recursive prompt, if it asks too).
                (nested-runner ed ev))
       (nested-runner ed ev)))
   cells)
 
+(defn read-field
+  "An edit field: `lbl` (end it with a colon) and an answer typed after
+  it, back-translated with :tables (default: the prompt table). Options:
+  :initial, text to start from; :completer, for spc+45; :history, a name
+  (keyword) whose earlier answers spc+1 and spc+4 step through."
+  [ed lbl &named tables completer initial history]
+  (def t (or tables (ed-setting ed :prompt-table)))
+  (def hs (when history
+            (unless (ed :histories) (put ed :histories @{}))
+            (or (get-in ed [:histories history])
+                (let [h @[]] (put-in ed [:histories history] h) h))))
+  (def text (cells->text t (read-cells ed lbl t completer initial
+                                       (when hs (array/slice hs)))))
+  (when (and hs (not (empty? text)) (not= text (last hs)))
+    (array/push hs text))
+  text)
+
 (defn read-string
   "Read braille at a prompt and back-translate it with `tables`
   (default: the prompt table). With a `completer`, spc+45 completes."
   [ed lbl &opt tables completer]
-  (def t (or tables (ed-setting ed :prompt-table)))
-  (def cells (read-cells ed lbl t completer))
-  (get (n/louis-back-translate t (n/utf8-encode (map cells/cell->cp cells))) :text))
+  (read-field ed lbl :tables tables :completer completer))
+
+# ------------------------------------------------------------------
+# Menus
+#
+# A menu shows one line at a time: spc+1 and spc+4 (or the thumb keys)
+# move, a typed letter jumps to the next line starting with it, return
+# picks, spc+z cancels. Lines may be selectable or not (headings,
+# information).
+
+(defn- menu-item [x]
+  (if (and (dictionary? x) (x :text))
+    {:text (x :text) :value (get x :value (x :text)) :selectable (get x :selectable true)}
+    {:text (value-text x) :value x :selectable true}))
+
+(defn- menu-step [ev]
+  (def m (ev :dots))
+  (cond
+    (and (= (ev :kind) :chord) (= m (cells/dots "4"))) 1
+    (and (= (ev :kind) :chord) (= m (cells/dots "1"))) -1
+    (and (= (ev :kind) :key) (index-of (ev :name) [:thumb-right :thumb-next])) 1
+    (and (= (ev :kind) :key) (index-of (ev :name) [:thumb-left :thumb-previous])) -1
+    nil))
+
+(defn- menu-loop
+  "Run a menu over `items` (from menu-item); `on-pick` is called with an
+  item's index when return is pressed on a selectable one, and returns
+  true to finish. `finish-keys` are extra chords that finish."
+  [ed lbl items start on-pick &opt finish-keys]
+  (var i start)
+  (var done false)
+  (def letter-of |(get (n/utf8-decode (string/ascii-lower ((in items $) :text))) 0))
+  (while (not done)
+    (def ev (read-key ed (fn [ed width blink]
+                           (r/render-text (if (< i 0) lbl ((in items i) :text)) width))))
+    (def m (ev :dots))
+    (def step (menu-step ev))
+    (cond
+      step (set i (max -1 (min (dec (length items)) (+ i step))))
+      (and (= (ev :kind) :chord) (= m cancel-key)) (cancelled)
+      (and (= (ev :kind) :chord) finish-keys (index-of m finish-keys)) (set done true)
+      (or (and (= (ev :kind) :dots) (= m (cells/dots "8")))
+          (and (= (ev :kind) :chord) (index-of m [(cells/dots "8") (cells/dots "15")])))
+      (when (and (>= i 0) ((in items i) :selectable))
+        (when (on-pick i) (set done true)))
+      # A typed letter jumps to the next line starting with it.
+      (and (= (ev :kind) :dots) (not= m 0))
+      (let [c (get (n/utf8-decode (string/ascii-lower
+                                    (get (n/louis-back-translate "en-ueb-g1.ctb"
+                                                                 (n/utf8-encode [(cells/cell->cp m)]))
+                                         :text "")))
+                   0)
+            n (length items)]
+        (when-let [k (find |(= c (letter-of (% (+ i 1 $) n))) (range n))]
+          (set i (% (+ i 1 k) n)))))))
+
+(defn choose
+  "Ask for one of `choices` with a menu: values shown as their words, or
+  {:text :value :selectable} tables. The first line is `lbl`. Starts on
+  :initial (a value) if given. Returns the chosen value."
+  [ed lbl choices &named initial]
+  (def items (map menu-item choices))
+  (var picked nil)
+  (def start (or (find-index |(and (= ($ :value) initial) ($ :selectable)) items)
+                 (find-index |($ :selectable) items)
+                 -1))
+  (menu-loop ed lbl items start (fn [i] (set picked ((in items i) :value)) true))
+  picked)
+
+(defn choose-many
+  "Ask for some of `choices` with a menu: dot 8 ticks or unticks a line,
+  spc+8 or spc+e finishes. `chosen` are those ticked to start with.
+  Returns the ticked values in the order of `choices`."
+  [ed lbl choices &named chosen]
+  (def on (tabseq [c :in (or chosen [])] c true))
+  (def items (map (fn [c] @{:value c :text "" :selectable true}) choices))
+  (defn relabel [it] (put it :text (string (value-text (it :value)) ": "
+                                         (if (on (it :value)) "on" "off"))))
+  (each it items (relabel it))
+  (menu-loop ed lbl items (if (empty? items) -1 0)
+             (fn [i]
+               (def v ((in items i) :value))
+               (put on v (if (on v) nil true))
+               (relabel (in items i))
+               false)
+             [(cells/dots "8") (cells/dots "15")])
+  (tuple ;(filter on choices)))
 
 (defn y-or-n?
   "Ask a question answered with a single y or n (typed or with space)."
@@ -531,6 +647,12 @@
             (def t (os/date nil true))
             (def hhmm (string/format "%02d%02d" (t :hours) (t :minutes)))
             (seq [d :in (get (n/louis-translate "en-ueb-g2.ctb" hhmm) :dots)] d))})
+
+# The status settings offer every field defined.
+(each name [:status-cells :status-fields]
+  (put-in registry [name :choices]
+          (fn [] (distinct (array/concat @[:modified :region :time]
+                                         (sort (keys status-field-functions)))))))
 
 (defn status-cells
   "The status cells for the current state, or an empty array."

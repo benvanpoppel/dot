@@ -30,31 +30,114 @@
 (defn- squash [s]
   (string/join (filter |(not (empty? $)) (string/split " " (string/replace-all "\n" " " s))) " "))
 
+# ------------------------------------------------------------------
+# Types
+#
+# A setting's :type says what values it takes, and so how Customise
+# shows and changes it:
+#
+#   :boolean   on or off                      dot 8 toggles
+#   :choice    one of :choices                dot 8 cycles (up to
+#                                             cycle-limit), else a menu
+#   :set       some of :choices, in order     a menu where dot 8 ticks
+#   :number    a number                       an edit field
+#   :string    text                           an edit field
+#   :keyword   a keyword                      an edit field
+#   :table     a translation table name       an edit field, completing
+#   :data      any Janet data                 an edit field, as Janet
+#
+# :choices is a list, or a function returning one (for choices that
+# grow, such as source formats). :nullable allows nil, shown as "none".
+# :check is an extra test, for what the type can't say.
+
+(def cycle-limit "A :choice with at most this many choices cycles; more get a menu." 4)
+
+(defn choices-of
+  "The choices of a :choice or :set setting."
+  [s]
+  (def c (s :choices))
+  (if (function? c) (c) (or c [])))
+
+(defn type-ok?
+  "True if `value` suits setting description `s`."
+  [s value]
+  (and
+    (or (and (nil? value) (s :nullable))
+        (case (s :type)
+          :boolean (or (= value true) (= value false))
+          :choice (truthy? (index-of value (choices-of s)))
+          :set (and (indexed? value) (all |(index-of $ (choices-of s)) value))
+          :number (number? value)
+          :string (string? value)
+          :keyword (keyword? value)
+          :table (string? value)
+          true))
+    (if-let [c (s :check)] (truthy? (c value)) true)))
+
+(defn value-text
+  "A setting value as Customise shows it: on, off, none, plain words."
+  [value]
+  (cond
+    (= value true) "on"
+    (= value false) "off"
+    (nil? value) "none"
+    (keyword? value) (string value)
+    (string? value) value
+    (indexed? value) (if (empty? value) "none" (string/join (map value-text value) ", "))
+    (string/format "%j" value)))
+
+# ------------------------------------------------------------------
+# Groups
+#
+# Settings are found at the end of a chain of groups, as in Emacs's
+# Customise: the group :dot holds all of Dot's, with groups inside it.
+
+(def groups "Groups: name -> {:doc :parent}." @{})
+
+(defn declare-group [name docstring &named parent]
+  (put groups name @{:doc (squash docstring) :parent parent})
+  name)
+
+(defmacro defgroup
+  "(defgroup name \"doc\" :parent :dot)"
+  [name docstring & opts]
+  ~(,declare-group ,(keyword name) ,docstring ,;opts))
+
+(defn group-members
+  "The groups and settings directly in group `g`, each sorted by name:
+  [subgroups settings]."
+  [g]
+  [(sort (seq [[k v] :pairs groups :when (= (v :parent) g)] k))
+   (sort (seq [[k v] :pairs registry :when (= (v :group) g)] k))])
+
+(declare-group :dot "Everything Dot has to set.")
+
+# ------------------------------------------------------------------
+# Declaring settings
+
 (defn declare-setting
-  "Declare a setting. Options: :check, a function returning true for an
-  acceptable value; :safe, true if folder and file settings may set it."
-  [name dflt docstring &named check safe]
-  (put registry name {:default dflt :doc (squash docstring)
-                      :check check :safe (truthy? safe)})
+  "Declare a setting. Options: :type (see Types; :data if not given),
+  :choices, :nullable, :check, :group (:dot if not given), and :safe,
+  true if folder and file settings may set it."
+  [name dflt docstring &named type choices nullable check group safe]
+  (put registry name @{:default dflt :doc (squash docstring)
+                      :type (or type :data) :choices choices
+                      :nullable (truthy? nullable) :check check
+                      :group (or group :dot) :safe (truthy? safe)})
   name)
 
 (defmacro defsetting
-  "(defsetting name default \"doc\" :check pred :safe true)"
+  "(defsetting name default \"doc\" :type :choice :choices [...] :group g :safe true)"
   [name dflt docstring & opts]
   ~(,declare-setting ,(keyword name) ,dflt ,docstring ,;opts))
-
-(defn one-of "A check accepting only the given values." [& vals] (fn [v] (truthy? (index-of v vals))))
-(defn boolean-value? [v] (or (= v true) (= v false)))
-(defn table-name? [v] (or (nil? v) (string? v)))
-(defn number-or-nil? [v] (or (nil? v) (number? v)))
 
 (defn check-value
   "Error unless `value` is acceptable for setting `name`."
   [name value]
   (def s (get registry name))
   (unless s (error (string "no setting " name)))
-  (when-let [c (s :check)]
-    (unless (c value) (error (string/format "%q is not a valid value for %s" value name))))
+  (unless (type-ok? s value)
+    (error (string/format "%s can't be %s" name (value-text value))))
   value)
 
 # ------------------------------------------------------------------
@@ -243,83 +326,84 @@
 # ------------------------------------------------------------------
 # Dot's own settings
 
-(defn- keyword-list? [v] (and (indexed? v) (all keyword? v)))
+
+(defgroup display "How things show on the line." :parent :dot)
+(defgroup status "Status cells." :parent :display)
+(defgroup braille "Braille input and reading." :parent :dot)
+(defgroup tables "Translation tables." :parent :braille)
+(defgroup prompts "Messages and prompts." :parent :dot)
 
 (defsetting source-format :text
   "What a buffer's text is: :text for print, :braille for Unicode
   braille, or another format defined in formats.janet."
-  :check keyword? :safe true)
+  :type :choice :choices [:text :braille] :group :braille :safe true)
 
 (defsetting wrap :auto
-  "How text fills the display: :reflow joins each paragraph (lines up to
-  a blank line) and wraps it to fill every display line; :lines keeps
+  "How text fills the display: reflow joins each paragraph (lines up to
+  a blank line) and wraps it to fill every display line; lines keeps
   each line of text on display lines of its own, for code and
-  preformatted text. :auto reflows print and keeps braille's lines."
-  :check (one-of :auto :reflow :lines) :safe true)
+  preformatted text. auto reflows print and keeps braille's lines."
+  :type :choice :choices [:auto :reflow :lines] :group :display :safe true)
 
 (defsetting route-style :park
-  "Routing into contracted braille: :park puts the cursor on the first
-  print letter of the contraction; :expand shows the word under the
-  cursor in computer braille."
-  :check (one-of :park :expand) :safe true)
+  "Routing into contracted braille: park puts the cursor on the first
+  print letter of the contraction; expand shows the word under the
+  cursor uncontracted."
+  :type :choice :choices [:park :expand] :group :braille :safe true)
 
 (defsetting dots78-keys :auto
-  "Whether dots 7 and 8 alone are backspace and return (true) or type
-  dots (false). :auto means true in print buffers, false in braille
-  buffers."
-  :check (one-of true false :auto) :safe true)
+  "Whether dots 7 and 8 alone are backspace and return (on) or type
+  dots (off). auto means on in print buffers, off in braille buffers."
+  :type :choice :choices [:auto true false] :group :braille :safe true)
 
 (defsetting region-style :block
-  "How the region shows: :block puts dots 7-8 on every cell of it,
-  :mark only on the mark's cell."
-  :check (one-of :block :mark) :safe true)
+  "How the region shows: block puts dots 7-8 on every cell of it, mark
+  only on the mark's cell."
+  :type :choice :choices [:block :mark] :group :display :safe true)
 
 (defsetting mark-blink nil
-  "In :mark region style: nil keeps the mark steady; a number blinks it
+  "In mark region style: none keeps the mark steady; a number blinks it
   every that many half-second ticks."
-  :check number-or-nil? :safe true)
+  :type :number :nullable true :group :display :safe true)
 
 (defsetting status-cells []
-  "Status cell fields shown at one end of the line, e.g.
-  [:modified :region :time]; empty for none."
-  :check keyword-list? :safe true)
+  "The status cells showing now, at one end of the line."
+  :type :set :choices [:modified :region :time] :group :status :safe true)
 
 (defsetting status-fields [:modified :region :time]
-  "The fields toggle-status-cells turns on."
-  :check keyword-list? :safe true)
+  "The status cells spc+b s turns on."
+  :type :set :choices [:modified :region :time] :group :status :safe true)
 
 (defsetting status-side :right
-  "Which end of the line the status cells go: :left or :right."
-  :check (one-of :left :right) :safe true)
+  "Which end of the line the status cells go."
+  :type :choice :choices [:left :right] :group :status :safe true)
 
 (defsetting message-timeout 3
-  "Seconds a message stays on the line, or nil to keep it until a key."
-  :check number-or-nil? :safe true)
+  "Seconds a message stays on the line; none keeps it until a key."
+  :type :number :nullable true :group :prompts :safe true)
 
 (defsetting message-table "en-ueb-g2.ctb"
-  "liblouis table for messages."
-  :check string? :safe true)
+  "Table for messages."
+  :type :table :group :tables :safe true)
 
 (defsetting prompt-table "en-ueb-g1.ctb"
-  "liblouis table for names and numbers typed at prompts."
-  :check string? :safe true)
+  "Table for names and numbers typed at prompts."
+  :type :table :group :tables :safe true)
 
 (defsetting code-table "en-us-comp8-ext.utb"
-  "liblouis table for file names, table names, rules and code typed at
-  prompts."
-  :check string? :safe true)
+  "Table for file names, table names, rules and code typed at prompts."
+  :type :table :group :tables :safe true)
 
 (defsetting input-table nil
-  "liblouis table list for typing into print buffers; nil uses the
-  mode's own (with any user rules)."
-  :check table-name? :safe true)
+  "Table for typing into print buffers; none uses the mode's own (with
+  any user rules)."
+  :type :table :nullable true :group :tables :safe true)
 
 (defsetting output-table nil
-  "liblouis table list for showing print buffers; nil uses the mode's
-  own (with any user rules)."
-  :check table-name? :safe true)
+  "Table for showing print buffers; none uses the mode's own (with any
+  user rules)."
+  :type :table :nullable true :group :tables :safe true)
 
 (defsetting isearch-table nil
-  "liblouis table list for incremental search input; nil uses the
-  mode's own."
-  :check table-name? :safe true)
+  "Table for incremental search input; none uses the mode's own."
+  :type :table :nullable true :group :tables :safe true)

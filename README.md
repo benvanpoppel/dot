@@ -219,6 +219,93 @@ display line when reflowing and by line of text when lines are kept.
 Very long paragraphs are laid out 24 lines of text at a time, so a book
 with no blank lines stays quick.
 
+## Configuration
+
+Your Dot files live in `~/.dot.d` (or `$DOT_HOME`):
+
+| File | Holds |
+| --- | --- |
+| `init.janet` | Your own Janet code, run at startup |
+| `custom.janet` | What Customise saved: setting values, read as data, never run |
+| `apps/*.janet` | Your apps, loaded at startup in name order |
+| `tables/` | Your translation tables and rules |
+
+At startup Dot applies `custom.janet`, loads the apps, then runs
+`init.janet`, so your own code has the last word. A problem in any of
+them is reported on the line and in the message log (spc+m messages);
+it doesn't stop Dot starting. `--no-init` skips them all.
+
+`init.janet` runs in Dot's own environment, so everything in the
+Hacking section works there, and what it defines can be used from Janet
+buffers afterwards:
+
+```janet
+(set-global :status-cells [:modified :time])
+(set-for-mode :janet :route-style :expand)
+(defcommand hello "Say hello." [ed] (message ed "hello"))
+(bind [:key :display1] :hello)
+```
+
+An app is a Janet file that adds commands and settings and, if it
+likes, a place on the menu:
+
+```janet
+(defsetting salad-preference :crisp "How you like your salad."
+  :type :choice :choices [:crisp :tired :glutinous] :safe true)
+(defcommand salad "Report on the salad." [ed]
+  (message ed (string "salad " (ed-setting ed :salad-preference))))
+(register-application "salad" :salad)
+```
+
+## Customise
+
+Customise (spc+m, then customise) shows Dot's settings by group, one per
+line as `name: value`, each group as `name: group`. Return (dot 8, spc+8
+or spc+e) on a line:
+
+| Setting's type | Return |
+| --- | --- |
+| group | opens it |
+| on or off | toggles |
+| one of a few (up to four) | cycles to the next: `salad preference: crisp`, `tired`, `glutinous` |
+| one of many | opens a menu, one choice per line |
+| some of several | opens a menu: dot 8 ticks a line, spc+8 finishes |
+| number, text, table, Janet data | opens an edit field after the colon, starting from the value; spc+45 completes, spc+1 and spc+4 step through earlier answers |
+
+spc+z goes up a group, and from the top leaves Customise, asking
+whether to save. spc+i describes the setting on the line. Changes apply
+at once to every buffer; the top line saves them to `custom.janet` for
+future sessions, and says how many are unsaved.
+
+Settings are found by their group: `defsetting` takes `:group`, and
+`defgroup` makes groups, nested with `:parent`:
+
+```janet
+(defgroup kitchen "Food." :parent :dot)
+(defsetting salad-preference :crisp "How you like your salad."
+  :type :choice :choices [:crisp :tired :glutinous] :group :kitchen)
+```
+
+A setting's `:type` decides how it is shown and changed: `:boolean`,
+`:choice` and `:set` (with `:choices`, a list or a function returning
+one), `:number`, `:string`, `:keyword`, `:table` or `:data`.
+`:nullable true` allows nil, shown as "none".
+
+### Menus and fields for apps
+
+The same pieces are there for any command:
+
+```janet
+(choose ed "dressing" [:oil :vinegar :tahini])          # one of
+(choose-many ed "toppings" [:nuts :seeds :croutons])    # some of
+(read-field ed "name:" :initial "Ben" :history :names)  # an edit field
+```
+
+A menu line can be `{:text "..." :value v :selectable false}`, for
+headings and information. In a menu, spc+1 and spc+4 (or the thumb keys)
+move, a typed letter jumps to the next line starting with it, return
+picks, and spc+z cancels.
+
 ## Settings
 
 Dot's variables are settings, declared with a default and a description.
@@ -274,7 +361,7 @@ From Janet:
 (setting (current editor) :route-style)
 (set-global :status-side :left)
 (set-for-mode :janet :route-style :expand)
-(defsetting tab-width 4 "Spaces per tab." :check number? :safe true)
+(defsetting tab-width 4 "Spaces per tab." :type :number :group :display :safe true)
 ```
 
 ## Region display and status cells
@@ -317,7 +404,7 @@ it like any table, per buffer, mode, folder or file:
 ```
 
 or spc+b t o, completing with spc+45. Names are looked for as given,
-then in Dot's tables folder (`~/.config/dot/tables`), then among the
+then in Dot's tables folder (`~/.dot.d/tables`), then among the
 tables installed with janet-braille.
 
 To install janet-braille, in its folder:
@@ -349,7 +436,7 @@ mode's output or input table, e.g. `word knowledge 1-2-3`. It takes
 effect at once. If liblouis rejects it, you get liblouis's reason and the
 table carries on as before.
 
-Rules live in `~/.config/dot/tables` (or `$DOT_HOME/tables`):
+Rules live in `~/.dot.d/tables` (or `$DOT_HOME/tables`):
 
 - `text-out.new.cti`: rules added since the last save (spc+b t r saves,
   spc+b t d discards).
