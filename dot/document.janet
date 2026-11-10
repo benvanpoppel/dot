@@ -647,7 +647,7 @@
 # ------------------------------------------------------------------
 # Reading files
 
-(defn- run-program
+(defn run-program
   "Run a program and return what it printed; an error if it failed."
   [args needed-for]
   (def [ok proc] (protect (os/spawn args :p {:out :pipe :err :pipe})))
@@ -898,10 +898,13 @@
     (def blocks (get tree :blocks []))
     (def ctx (start-render buf tree))
     (def shown @{:meta (ctx :meta) :spans (ctx :spans) :notes @[] :source path :loading true})
+    # (buf :on-progress), if set, hears as lines arrive and when all have.
+    (defn progress [] (when-let [f (buf :on-progress)] (f buf)))
     (defn finish []
       (finish-render ctx)
       (array/concat (shown :notes) (ctx :note-texts))
-      (put shown :loading nil))
+      (put shown :loading nil)
+      (progress))
     # The first screenfuls now; the rest in slices between your keys,
     # when there's an event loop to share.
     (def background (truthy? (ed :channel)))
@@ -919,6 +922,7 @@
               (def t (os/clock))
               (set at (render-top ctx blocks at (fn [i] (> (- (os/clock) t) slice-seconds))))
               (put shown :progress (/ at (length blocks)))
+              (progress)
               (ev/sleep 0.002))
             (unless (buf :closed) (finish) (post ed (fn [ed] nil))))
           ([err] (put shown :loading nil)
@@ -932,7 +936,10 @@
   (when-let [old (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (ed :buffers))]
     (remove-buffer ed old))
   (add-buffer ed buf)
+  (run-hooks :after-visit ed buf)
   buf)
+
+(put openers "view" view)
 
 (defcommand view-file
   "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [ed (path :file "view file")]

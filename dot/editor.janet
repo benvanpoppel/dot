@@ -46,6 +46,14 @@
   [ed name]
   (setting (current ed) name))
 
+(def leave-functions
+  "Functions called with (ed buf) when a buffer stops being the one
+  showing, is closed, or Dot quits: for remembering where you were."
+  @[])
+
+(defn run-leave [ed buf]
+  (each f leave-functions (protect (f ed buf))))
+
 (defn note-viewed
   "Keep the record of which buffers were looked at most recently
   (ed :recent, newest first) up to date with the one showing now."
@@ -54,6 +62,8 @@
   (def recent (ed :recent))
   (def buf (ed :buffer))
   (when (and buf (not= buf (first recent)))
+    (when-let [old (first recent)]
+      (when (index-of old (ed :buffers)) (run-leave ed old)))
     (when-let [i (index-of buf recent)] (array/remove recent i))
     (array/insert recent 0 buf))
   recent)
@@ -69,6 +79,7 @@
   "Close a buffer. If it was showing, show the one before it. A buffer's
   :on-close function, if it has one, runs first."
   [ed buf]
+  (run-leave ed buf)
   (when-let [f (buf :on-close)] (put buf :on-close nil) (f))
   (def recent (note-viewed ed))
   (when-let [i (index-of buf (ed :buffers))] (array/remove (ed :buffers) i))
@@ -779,4 +790,5 @@
       :reconnected (do (message ed "display reconnected") (redraw ed))
       :call (do (try ((e :fn) ed) ([err] (message ed (string err)))) (redraw ed))
       (do (handle-event ed e) (redraw ed))))
+  (each buf (ed :buffers) (run-leave ed buf))
   (:close d))

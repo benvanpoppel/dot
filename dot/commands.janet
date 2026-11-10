@@ -640,6 +640,12 @@
   buffer it shows, if any."
   @[])
 
+(def openers
+  "Named ways of opening a file other than as text, for reopening it
+  the same way later: name -> (fn [ed path]). The document viewer is
+  \"view\"."
+  @{})
+
 (defn add-file-handler
   "Open files whose names match `glob` (\".z5\" is short for \"*.z5\")
   with (f ed path)."

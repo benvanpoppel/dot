@@ -1,0 +1,326 @@
+# Tools for writing: counting words, checking spelling, finding text
+# across a folder of notes, and exporting to Word and other formats.
+#
+#   spc+f w     count the words in the region, or the whole buffer
+#   spc+ch      check spelling from the cursor on (spc+16)
+#   spc+f g     find text in the files of this folder and those inside it
+#   spc+f e     export this buffer: to Word, OpenDocument, HTML, EPUB...
+
+(import ./native :as n)
+(import ./buffer :as b)
+(import ./cells)
+(import ./json)
+(import ./render :as r)
+(import ./commands :prefix "")
+(import ./document :as doc)
+
+(defgroup writing "Tools for writing." :parent :dot)
+
+# ------------------------------------------------------------------
+# Counting
+
+(defn count-text
+  "Words, characters and lines in code points: {:words :characters :lines}.
+  A word is a run of anything but spaces (blank cells, in braille)."
+  [cps]
+  (var words 0)
+  (var chars 0)
+  (var lines (if (empty? cps) 0 1))
+  (var in-word false)
+  (each c cps
+    (cond
+      (= c 10) (do (++ lines) (set in-word false))
+      (or (= c 32) (= c 9) (= c 0x2800)) (do (++ chars) (set in-word false))
+      (do (++ chars) (unless in-word (++ words) (set in-word true)))))
+  {:words words :characters chars :lines lines})
+
+(defcommand count-words
+  "Count the words, characters and lines in the region, or in the whole
+  buffer if there is no mark." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def [a z] (if (buf :mark)
+               (b/ordered (buf :mark) (b/point buf))
+               [[0 0] [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))]]))
+  (def c (count-text (b/slice-range buf a z)))
+  (defn n-of [k word] (string k " " word (if (= k 1) "" "s")))
+  (message ed (string (n-of (c :words) "word") ", " (n-of (c :characters) "character") ", "
+                      (n-of (c :lines) "line") (if (buf :mark) " in the region" ""))))
+
+# ------------------------------------------------------------------
+# Spelling
+#
+# The checker is aspell or hunspell, run with -a: Dot sends a line, it
+# answers with the words it doesn't know and what it would suggest.
+
+(defsetting spell-program "aspell"
+  "The spelling checker: aspell or hunspell, a name on your PATH or a
+  full path."
+  :type :string :group :writing)
+
+(defsetting spell-language "en_AU"
+  "The dictionary the spelling checker uses: en_AU, en_GB, en_US..."
+  :type :string :group :writing :safe true)
+
+(defn- read-until
+  "Read from a stream until what has come ends with `ending`."
+  [stream ending]
+  (def got @"")
+  (while (not (string/has-suffix? ending got))
+    (def chunk (ev/read stream 4096))
+    (unless chunk (break))
+    (buffer/push got chunk))
+  (string got))
+
+(defn start-speller
+  "Start the spelling checker for a buffer's settings. Returns a table
+  to pass to misspellings, learn and stop-speller."
+  [buf]
+  (def prog (setting buf :spell-program))
+  (def lang (setting buf :spell-language))
+  (def hunspell (string/find "hunspell" (last (string/split "/" prog))))
+  (def [ok proc] (protect (os/spawn [prog "-a" (if hunspell "-d" "-l") lang] :p
+                                    {:in :pipe :out :pipe :err :pipe})))
+  (unless ok (error (string "can't run " prog "; checking spelling needs aspell or hunspell")))
+  (def banner (read-until (proc :out) "\n"))
+  (unless (string/has-prefix? "@" banner)
+    (def err (string/trim (string (or (ev/read (proc :err) 4096) ""))))
+    (protect (os/proc-kill proc true))
+    (error (string prog ": " (if (empty? err) (string "no dictionary for " lang "?")
+                               (first (string/split "\n" err))))))
+  @{:proc proc})
+
+(defn stop-speller [sp]
+  (protect (:close ((sp :proc) :in)))
+  (protect (os/proc-kill (sp :proc) true)))
+
+(defn misspellings
+  "The words in `line` the checker doesn't know, in order:
+  [{:word :suggestions}]."
+  [sp line]
+  (if (empty? (string/trim line))
+    @[]
+    (do
+      (def proc (sp :proc))
+      # ^ stops a line being taken as a command to the checker.
+      (:write (proc :in) (string "^" (string/replace-all "\n" " " line) "\n"))
+      (def reply (read-until (proc :out) "\n\n"))
+      (def out @[])
+      (each l (string/split "\n" reply)
+        (cond
+          (string/has-prefix? "& " l)
+          (let [[head tail] (string/split ": " l 0 2)]
+            (array/push out {:word (get (string/split " " head) 1)
+                             :suggestions (map string/trim (string/split "," (or tail "")))}))
+          (string/has-prefix? "# " l)
+          (array/push out {:word (get (string/split " " l) 1) :suggestions []})))
+      out)))
+
+(defn learn
+  "Add a word to your own dictionary, for good."
+  [sp word]
+  (:write ((sp :proc) :in) (string "*" word "\n#\n")))
+
+(defn- col-of
+  "The code point column of byte offset `at` in a line's text."
+  [text at]
+  (length (n/utf8-decode (string/slice text 0 at))))
+
+(defcommand check-spelling
+  "Check spelling from the cursor to the end of the buffer. At each
+  word the checker doesn't know: choose a suggestion, skip it, skip it
+  everywhere, add it to your dictionary, or type a correction." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (when (= :braille (b/source-format buf))
+    (error "spelling is checked in print buffers; spc+b t b makes a print copy"))
+  (when (buf :read-only) (error (string (buf :name) " is read-only")))
+  (def sp (start-speller buf))
+  (def skipped @{})
+  (var changes 0)
+  (var found 0)
+  (defer (stop-speller sp)
+    (var l (buf :line))
+    (var from-col (buf :col))
+    (while (< l (b/line-count buf))
+      (def text (b/line-string buf l))
+      (var at 0)                        # byte offset to look for the next word from
+      (each miss (misspellings sp text)
+        (def word (miss :word))
+        (def i (string/find word text at))
+        (when i
+          (set at (+ i (length word)))
+          (def col (col-of text i))
+          (when (and (>= col from-col) (not (skipped word)))
+            (++ found)
+            (b/goto buf [l col])
+            (def around (string/slice text (max 0 (- i 30)) (min (length text) (+ i (length word) 30))))
+            (def choice
+              (choose ed word
+                      [{:text (string word ", in: " around) :selectable false}
+                       ;(map |{:text $ :value [:replace $]} (take 9 (miss :suggestions)))
+                       {:text "skip" :value [:skip]}
+                       {:text "skip everywhere" :value [:skip-all]}
+                       {:text "add to dictionary" :value [:add]}
+                       {:text "type a correction" :value [:type]}]))
+            (def [what arg] (or choice [:skip]))
+            (def fix (case what
+                       :replace arg
+                       :type (string/trim (read-field ed "correction:" :initial word))
+                       nil))
+            (case what
+              :skip-all (put skipped word true)
+              :add (do (learn sp word) (put skipped word true)))
+            (when (and fix (not= fix word) (not (empty? fix)))
+              (def end (+ col (length (n/utf8-decode word))))
+              (b/delete-range buf [l col] [l end])
+              (b/insert-string buf fix)
+              (b/undo-boundary buf)
+              (++ changes)
+              # The line changed under us: check the rest of it afresh.
+              (set from-col (+ col (length (n/utf8-decode fix))))
+              (break)))))
+      # Next line, unless this one was changed and needs another look.
+      (if (= text (b/line-string buf l))
+        (do (++ l) (set from-col 0))
+        nil)))
+  (message ed (cond (= found 0) "no spelling mistakes found"
+                    (string "spelling checked: " changes (if (= changes 1) " change" " changes")))))
+
+# ------------------------------------------------------------------
+# Finding text across files
+
+(defsetting search-file-limit 2000000
+  "Files bigger than this many bytes are skipped when searching a folder."
+  :type :number :group :writing)
+
+(defn search-folder
+  "Lines containing `text` (case ignored) in the files under `dir`:
+  [{:path :line :text}]. Hidden files, binary files and very big ones
+  are skipped."
+  [dir text &opt limit]
+  (def needle (string/ascii-lower text))
+  (def out @[])
+  (defn walk [d depth]
+    (when (< depth 8)
+      (each name (sort (os/dir d))
+        (def p (string d "/" name))
+        (def st (os/stat p))
+        (cond
+          (or (nil? st) (string/has-prefix? "." name)) nil
+          (= (st :mode) :directory) (walk p (inc depth))
+          (and (= (st :mode) :file) (<= (st :size) (or limit 2000000)))
+          (let [data (slurp p)]
+            (unless (string/find "\0" data)
+              (when (string/find needle (string/ascii-lower data))
+                (eachp [i line] (string/split "\n" data)
+                  (when (string/find needle (string/ascii-lower line))
+                    (array/push out {:path p :line i :text (string/trim line)}))))))))))
+  (walk dir 0)
+  out)
+
+(defcommand search-files
+  "Find text in the files of this buffer's folder and the folders
+  inside it; return on a line opens the file there."
+  [ed (text :string "find in files")]
+  (def text (string/trim text))
+  (when (empty? text) (error "nothing to find"))
+  (def buf (current ed))
+  (def dir (or (buf :directory)
+               (when-let [f (or (buf :file) (get-in buf [:document :source]))]
+                 (let [parts (string/split "/" (os/realpath f))] (string/join (slice parts 0 -2) "/")))
+               (os/cwd)))
+  (def found (search-folder dir text (setting buf :search-file-limit)))
+  (when (empty? found) (error (string "no " text " in " dir)))
+  (list-buffer ed "found" found
+               (fn [m] (string (string/slice (m :path) (inc (length dir))) ", line " (inc (m :line)) ": " (m :text)))
+               (fn [ed m]
+                 (def open (find |(and ($ :file) (os/stat ($ :file)) (= (os/realpath ($ :file)) (os/realpath (m :path))))
+                                 (ed :buffers)))
+                 (def target (if open (do (put ed :buffer open) open) (visit ed (m :path))))
+                 (when (and target (not (target :document)))
+                   (b/goto target [(min (m :line) (dec (b/line-count target))) 0]))))
+  (message ed (string (length found) (if (= 1 (length found)) " line" " lines") " found")))
+
+# ------------------------------------------------------------------
+# Exporting
+#
+# Pandoc again, the other way: the buffer's text in, a Word file (or
+# whatever the name you give ends in) out. Markdown, HTML, Org, LaTeX
+# and reStructuredText files are read as what they are. Anything else
+# is plain text: each paragraph - lines up to a blank line, or every
+# line where lines are kept - becomes a paragraph, with nothing read
+# into its characters.
+
+(def- source-formats
+  {"md" "markdown" "markdown" "markdown" "mkd" "markdown" "html" "html" "htm" "html"
+   "org" "org" "tex" "latex" "rst" "rst" "textile" "textile"})
+
+(defn- extension [path]
+  (def name (last (string/split "/" path)))
+  (def parts (string/split "." name))
+  (if (> (length parts) 1) (string/ascii-lower (last parts)) ""))
+
+(defn plain-tree
+  "A pandoc tree for a buffer of plain text."
+  [buf]
+  (def blocks @[])
+  (def para @[])
+  (defn end-para []
+    (unless (empty? para)
+      (array/push blocks {:t "Para" :c [{:t "Str" :c (string/join para " ")}]})
+      (array/clear para)))
+  (def reflow (= :reflow (r/wrap-mode buf)))
+  (for l 0 (b/line-count buf)
+    (def text (string/trim (b/line-string buf l)))
+    (cond (empty? text) (end-para)
+          reflow (array/push para text)
+          (do (end-para) (array/push para text) (end-para))))
+  (end-para)
+  blocks)
+
+(defn export
+  "Write buffer `buf` to `path` in the format its name ends in."
+  [buf path]
+  (when (= :braille (b/source-format buf))
+    (error "exporting is for print buffers; a braille buffer saves as it is (.brf for braille ASCII)"))
+  (def pandoc (setting buf :document-pandoc))
+  (def from (get source-formats (extension (or (buf :file) ""))))
+  (def tmp (string path ".dot-export"))
+  (defer (when (os/stat tmp) (os/rm tmp))
+    (if from
+      (do (spit tmp (b/text buf))
+          (doc/run-program [pandoc "-f" from "-s" "-o" path tmp] "to export"))
+      (do
+        # Pandoc wants its own version on a tree it's handed.
+        (def version (get (json/decode (doc/run-program [pandoc "-f" "markdown" "-t" "json" "/dev/null"] "to export"))
+                          :pandoc-api-version))
+        (spit tmp (json/encode {:pandoc-api-version version :meta {} :blocks (plain-tree buf)}))
+        (doc/run-program [pandoc "-f" "json" "-s" "-o" path tmp] "to export"))))
+  path)
+
+(defcommand export-file
+  "Export this buffer to another format: the name you give decides
+  which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...)." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def base (or (buf :file) (string (os/cwd) "/" (buf :name))))
+  (def parts (string/split "." base))
+  (def stem (if (and (> (length parts) 1) (not (string/find "/" (last parts))))
+              (string/join (slice parts 0 -2) ".")
+              base))
+  (def path (expand-home (string/trim (read-field ed "export to:"
+                                                  :tables (ed-setting ed :code-table)
+                                                  :completer file-completer
+                                                  :initial (string stem ".docx")
+                                                  :history :export))))
+  (when (= path (buf :file)) (error "that's this file; choose another name"))
+  (when (and (os/stat path) (not (y-or-n? ed (string (last (string/split "/" path)) " is there; replace it?"))))
+    (cancelled))
+  (export buf path)
+  (message ed (string "exported to " path)))
+
+(bind (letter "2456") :count-words (global-keymap (chord "124")))      # spc+f w
+(bind (letter "1245") :search-files (global-keymap (chord "124")))     # spc+f g
+(bind (letter "15") :export-file (global-keymap (chord "124")))        # spc+f e
+(bind (chord "16") :check-spelling)                                    # spc+ch

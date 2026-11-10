@@ -19,6 +19,8 @@
 (import ./dot/files)
 (import ./dot/fiction)
 (import ./dot/document)
+(import ./dot/places)
+(import ./dot/writing)
 (import ./dot/config)
 
 (defn- parse-args [args]

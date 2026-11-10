@@ -152,6 +152,12 @@ or without space.
 | spc+f s / a | Save / save as |
 | spc+f b / k | Switch to a buffer by name / close this buffer |
 | spc+f q | Leave this buffer without closing it (in a read-only buffer, just q) |
+| spc+f r | Recent files, with how far through each you were |
+| spc+f w | Count words (the region, or the whole buffer) |
+| spc+f g | Find text in the files of this folder |
+| spc+f e | Export to Word and other formats |
+| spc+ch (spc+16) | Check spelling from the cursor on |
+| spc+j a / b | Add a bookmark / this file's bookmarks |
 | spc+f m f / b | File manager / buffer manager |
 | spc+j l / p / m | Jump to a line / character position / the mark |
 | spc+h a | Apropos: commands matching a word |
@@ -505,6 +511,51 @@ Settings, in the files group of Customise: `file-fields` (size, date),
 `file-sort` and `file-hidden`. Like any setting they can be set for a
 folder in its `.dot`.
 
+## Places, bookmarks and recent files
+
+Dot remembers where you were in every file. When you leave a file's
+buffer, by switching away, closing it or quitting, the cursor's place is
+saved, and the file opens there next time. That goes for documents in
+the viewer as much as files you edit; a long document goes to your place
+as soon as that part has loaded. If a document is shown with different
+styles, so that its lines have changed, you land the same way through.
+
+| Keys | Action |
+| --- | --- |
+| spc+j a | Bookmark this line |
+| spc+j b | This file's bookmarks, each shown as its line (in braille, for a document); return goes to one, d removes it |
+| spc+f r | Recent files, newest first: name, how far through, when. Return opens one where you left it. Also "recent files" on the spc+m menu |
+
+It's all kept in `~/.dot.d/places.jdn`, as data. `remember-places`
+turns it off; `places-kept` (300) is how many files are remembered.
+Bookmarks in a file you go on editing stay on their line numbers, not
+with their text.
+
+## Writing tools
+
+| Keys | Action |
+| --- | --- |
+| spc+f w | Count words, characters and lines: in the region if there's a mark, else the buffer |
+| spc+ch (spc+16) | Check spelling from the cursor to the end |
+| spc+f g | Find text in the files of this buffer's folder and the folders inside it; return on a line opens the file there |
+| spc+f e | Export this buffer to another format |
+
+**Spelling** uses aspell (`brew install aspell`) or hunspell; the
+`spell-program` and `spell-language` settings (aspell, en_AU) choose. At
+each word the checker doesn't know, a menu opens on its suggestions,
+followed by skip, skip everywhere, add to dictionary and type a
+correction. The line above the suggestions gives the word and the text
+around it. spc+z stops. Print buffers only.
+
+**Export** runs pandoc the other way. The name you give decides the
+format: `.docx` (offered by default), `.odt`, `.html`, `.epub`, `.rtf`
+and the rest of what pandoc writes; PDF needs a LaTeX installation.
+Markdown, HTML, Org, LaTeX and reStructuredText files are read as what
+they are. Anything else is plain text: each paragraph (lines up to a
+blank line, or every line where lines are kept) becomes a paragraph,
+and asterisks and the like are left as they are. Braille buffers aren't
+exported; they save as they are, `.brf` for braille ASCII.
+
 ## Viewing documents
 
 `view-file` (run by name, spc+123456) shows a document as braille to
@@ -817,6 +868,8 @@ Other conventions:
 | `dot/janet-mode.janet` | Janet mode |
 | `dot/files.janet` | The file manager and the trash |
 | `dot/document.janet` | Viewing documents through pandoc; element styles |
+| `dot/places.janet` | Remembered places, bookmarks, recent files |
+| `dot/writing.janet` | Word count, spelling, search across files, export |
 | `dot/fiction.janet` | Interactive fiction |
 | `dot/json.janet` | JSON reading and writing |
 | `tools/build-interpreters.sh` | Builds glulxe and bocfel with RemGlk |
