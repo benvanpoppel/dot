@@ -574,15 +574,27 @@
 # ------------------------------------------------------------------
 # Buffers and files
 
-(defn- switch-by [ed step]
+# spc+23 and spc+56 walk the buffers in the order you last looked at
+# them. Going back sends this buffer to the back of the queue, so
+# pressing again goes further back; going forward brings the one at the
+# back to the front, undoing it.
+(defcommand previous-buffer
+  "Show the buffer you were looking at before this one; again goes
+  further back." :repeat [ed]
   (commit-composition ed)
-  (def bufs (ed :buffers))
-  (def i (or (find-index |(= $ (current ed)) bufs) 0))
-  (put ed :buffer (in bufs (% (+ i step (length bufs)) (length bufs))))
+  (unless (bury-buffer ed (current ed)) (error "there's no other buffer"))
   (message ed ((current ed) :name)))
 
-(defcommand next-buffer "Show the next buffer." [ed] (switch-by ed 1))
-(defcommand previous-buffer "Show the previous buffer." [ed] (switch-by ed -1))
+(defcommand next-buffer
+  "Show the buffer at the back of the queue: the one spc+23 last left,
+  or the one not looked at for longest." :repeat [ed]
+  (commit-composition ed)
+  (def recent (note-viewed ed))
+  (def buf (last (filter |(and (not= $ (current ed)) (index-of $ (ed :buffers))) recent)))
+  (unless buf (error "there's no other buffer"))
+  (put ed :buffer buf)
+  (note-viewed ed)
+  (message ed (buf :name)))
 
 (defcommand switch-to-buffer "Show a buffer by name." [ed (buf :buffer "buffer")]
   (put ed :buffer buf))

@@ -123,7 +123,7 @@ space with dots 1-4.
 | spc+2356 | Evaluate the Janet form before the cursor, show the result |
 | spc+23568 | Evaluate it and insert the result |
 | spc+i | Where you are: name, line, column, state, modes, and what the modes add |
-| spc+23 / spc+56 | Previous / next buffer |
+| spc+23 / spc+56 | The buffer you looked at before this (again: further back) / forward again |
 | spc+25 | Toggle routing: park on a contraction or expand the word |
 | spc+m | Application menu |
 | spc+45 | Complete (at prompts; in Janet buffers, the name before the cursor) |
@@ -170,7 +170,8 @@ Closing a buffer (spc+f k) goes back to the one you were looking at
 before it. Leaving one (spc+f q, or q where nothing can be typed: a
 document, the file manager, a list) does the same but keeps it, at the
 back of the queue. A list that took you somewhere goes to the back by
-itself.
+itself. spc+23 walks back through buffers in the order you last looked
+at them, and spc+56 walks forward again.
 
 The display keys 1 to 6, and thumb keys pressed with dots, are free for
 your own commands.

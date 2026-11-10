@@ -437,6 +437,23 @@
   (check "with no other buffer, there's nowhere to go"
          (and (= one (e/current ed)) (= "there's no other buffer" (get-in ed [:message :text])))))
 
+(let [ed (editor-with "a")]
+  (e/add-buffer ed (b/new-buffer :name "b" :text "b"))
+  (e/add-buffer ed (b/new-buffer :name "c" :text "c"))
+  (e/add-buffer ed (b/new-buffer :name "d" :text "d"))
+  (e/redraw ed)
+  (defn now [] (text-of ed))
+  (send ed (chord "23"))
+  (check "spc+23 goes to the buffer you looked at before" (= "c" (now)))
+  (send ed (chord "23"))
+  (check "again goes further back, not to and fro" (= "b" (now)))
+  (send ed (chord "56"))
+  (check "spc+56 undoes it" (= "c" (now)))
+  (send ed (chord "56"))
+  (check "and again" (= "d" (now)))
+  (send ed (chord "23") (chord "23") (chord "23") (chord "23"))
+  (check "going back far enough comes round" (= "d" (now))))
+
 (let [ed (editor-with "text")]
   (def text (e/current ed))
   (e/add-buffer ed (b/new-buffer :name "other" :text "other"))
