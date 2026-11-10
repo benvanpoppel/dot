@@ -555,7 +555,14 @@
 (defcommand activate-item "Act on the list item under the cursor." [ed]
   (def buf (current ed))
   (def item (get-in buf [:items (buf :line)]))
-  (when (and item (buf :activate)) ((buf :activate) ed item)))
+  (when (and item (buf :activate))
+    ((buf :activate) ed item)
+    # A list that led somewhere else has done its job: it goes to the
+    # back, so leaving where it led doesn't come back to it.
+    (when (and (not= buf (current ed)) (index-of buf (ed :buffers)))
+      (def now (current ed))
+      (bury-buffer ed buf)
+      (put ed :buffer now))))
 
 (defn text-buffer
   "Show read-only text in a buffer called `name`, replacing any old one."
@@ -591,6 +598,13 @@
     (cancelled))
   (remove-buffer ed buf)
   (message ed (string "closed " (buf :name))))
+
+(defcommand bury-buffer
+  "Leave this buffer without closing it, and go back to the one you
+  were looking at before." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (unless (bury-buffer ed buf) (error "there's no other buffer")))
 
 (defn- read-path
   "Read a file path, completing with spc+45; ~ means the home folder."
@@ -1005,6 +1019,8 @@
       # Editing
       [:dots (cells/dots "7")] :backspace
       [:dots (cells/dots "8")] :newline
+      # q leaves a read-only buffer (typed letters only reach keys there).
+      [:dots (cells/dots "12345")] :bury-buffer
       (chord "7") :backspace
       (chord "8") :newline
       (chord "15") :newline                    # e
@@ -1062,6 +1078,7 @@
         "1" :save-as                           #   a
         "12" :switch-to-buffer                 #   b
         "13" :kill-buffer                      #   k
+        "12345" :bury-buffer                   #   q
         "134" (prefix-keymap "manager"         #   m
                 "124" :file-manager            #     f
                 "12" :buffer-manager))         #     b

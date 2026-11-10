@@ -151,6 +151,7 @@ or without space.
 | spc+f c | Create a buffer |
 | spc+f s / a | Save / save as |
 | spc+f b / k | Switch to a buffer by name / close this buffer |
+| spc+f q | Leave this buffer without closing it (in a read-only buffer, just q) |
 | spc+f m f / b | File manager / buffer manager |
 | spc+j l / p / m | Jump to a line / character position / the mark |
 | spc+h a | Apropos: commands matching a word |
@@ -164,6 +165,12 @@ spc+j l goes to line 12; otherwise they ask.
 
 In list buffers (menus, managers, help lists) return acts on the line:
 open the file, show the buffer, run the command.
+
+Closing a buffer (spc+f k) goes back to the one you were looking at
+before it. Leaving one (spc+f q, or q where nothing can be typed: a
+document, the file manager, a list) does the same but keeps it, at the
+back of the queue. A list that took you somewhere goes to the back by
+itself.
 
 The display keys 1 to 6, and thumb keys pressed with dots, are free for
 your own commands.

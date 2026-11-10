@@ -46,9 +46,23 @@
   [ed name]
   (setting (current ed) name))
 
+(defn note-viewed
+  "Keep the record of which buffers were looked at most recently
+  (ed :recent, newest first) up to date with the one showing now."
+  [ed]
+  (unless (ed :recent) (put ed :recent @[]))
+  (def recent (ed :recent))
+  (def buf (ed :buffer))
+  (when (and buf (not= buf (first recent)))
+    (when-let [i (index-of buf recent)] (array/remove recent i))
+    (array/insert recent 0 buf))
+  recent)
+
 (defn add-buffer [ed buf]
+  (note-viewed ed)
   (array/push (ed :buffers) buf)
   (put ed :buffer buf)
+  (note-viewed ed)
   buf)
 
 (defn remove-buffer
@@ -56,11 +70,30 @@
   :on-close function, if it has one, runs first."
   [ed buf]
   (when-let [f (buf :on-close)] (put buf :on-close nil) (f))
-  (def i (index-of buf (ed :buffers)))
-  (when i (array/remove (ed :buffers) i))
-  (when (empty? (ed :buffers)) (add-buffer ed (b/new-buffer :name "notes")))
+  (def recent (note-viewed ed))
+  (when-let [i (index-of buf (ed :buffers))] (array/remove (ed :buffers) i))
+  (when-let [i (index-of buf recent)] (array/remove recent i))
   (when (= buf (current ed))
-    (put ed :buffer (in (ed :buffers) (max 0 (min (dec (or i 1)) (dec (length (ed :buffers)))))))))
+    (put ed :buffer nil)
+    (if (empty? (ed :buffers))
+      (add-buffer ed (b/new-buffer :name "notes"))
+      # Back to the buffer you were looking at before this one.
+      (put ed :buffer (or (find |(index-of $ (ed :buffers)) recent) (last (ed :buffers)))))
+    (note-viewed ed)))
+
+(defn bury-buffer
+  "Leave a buffer without closing it: show the one you were looking at
+  before, and put this one at the back of the queue. Returns the buffer
+  now showing, or nil if there is no other."
+  [ed buf]
+  (def recent (note-viewed ed))
+  (when-let [other (find |(and (not= $ buf) (index-of $ (ed :buffers))) recent)]
+    (when-let [i (index-of buf recent)] (array/remove recent i))
+    (array/push recent buf)
+    (when (= buf (current ed))
+      (put ed :buffer other)
+      (note-viewed ed))
+    other))
 
 (def message-log-limit 500)
 
@@ -684,6 +717,7 @@
   out)
 
 (defn redraw [ed]
+  (note-viewed ed)
   (def d (ed :display))
   (def width (d :width))
   (def blink (or (not (d :blink)) (ed :blink-on)))

@@ -408,6 +408,44 @@
   (send ed (chord "124") (typed "13") (typed "13456"))
   (check "y closes it" (= "second" (text-of ed))))
 
+(print "-- leaving buffers")
+
+(let [ed (editor-with "one")]
+  (def one (e/current ed))
+  (def two (e/add-buffer ed (b/new-buffer :name "two" :text "two")))
+  (def three (e/add-buffer ed (b/new-buffer :name "three" :text "three")))
+  (e/redraw ed)
+  # Look at one, then three, then close three: back to one, not two.
+  (send ed (chord "124") (typed "12") ;(type-braille "⠥⠝⠞") (chord "45") (typed "8"))
+  (check "switched to the first buffer" (= one (e/current ed)))
+  (put ed :buffer three) (e/redraw ed)
+  (send ed (chord "124") (typed "13"))
+  (check "closing a buffer goes back to the one you were looking at before" (= one (e/current ed)))
+  (send ed (chord "124") (typed "12345"))
+  (check "spc+f q leaves a buffer without closing it" (and (= two (e/current ed)) (index-of one (ed :buffers))))
+  (send ed (chord "124") (typed "12345"))
+  (check "and goes to the back: leaving the next doesn't return to it yet" (= one (e/current ed)))
+  (def list (e/add-buffer ed (b/new-buffer :name "list" :text "a\nb" :read-only true)))
+  (e/redraw ed)
+  (send ed (typed "12345"))
+  (check "q leaves a read-only buffer" (and (= one (e/current ed)) (index-of list (ed :buffers))))
+  (send ed (typed "12345"))
+  (check "but is a letter where you can type"
+         (and (= one (e/current ed)) (= 1 (length (one :composition)))))
+  (e/remove-buffer ed two) (e/remove-buffer ed list)
+  (send ed (chord "124") (typed "12345"))
+  (check "with no other buffer, there's nowhere to go"
+         (and (= one (e/current ed)) (= "there's no other buffer" (get-in ed [:message :text])))))
+
+(let [ed (editor-with "text")]
+  (def text (e/current ed))
+  (e/add-buffer ed (b/new-buffer :name "other" :text "other"))
+  (e/redraw ed)
+  (send ed (chord "124") (typed "134") (typed "12") (typed "8"))
+  (check "a list that led somewhere goes to the back" (= text (e/current ed)))
+  (send ed (chord "124") (typed "13"))
+  (check "so closing where it led returns to what you had before it" (= "other" ((e/current ed) :name))))
+
 (print "-- the file manager")
 
 (defn- rm-rf [p] (when (os/stat p) (fm/remove-path p)))
