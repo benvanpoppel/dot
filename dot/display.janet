@@ -44,13 +44,23 @@
     (when h (protect (n/brlapi-close h)))
     (set h nil))
   (connect)
+  # Why the display was lost, said once per reason, so a Dot that has
+  # gone quiet says what it's waiting for.
+  (var told nil)
+  (defn tell [what why]
+    (def text (string what ": " why))
+    (unless (= text told)
+      (set told text)
+      (eprintf "dot: %s; trying again every %d seconds" text reconnect-interval)))
   (def self
     @{:info info
       :blink true
       :write (fn [self dots]
                # A failed write just drops the connection; :read reconnects.
                (when h
-                 (unless (first (protect (n/brlapi-write-dots h dots)))
+                 (def [ok why] (protect (n/brlapi-write-dots h dots)))
+                 (unless ok
+                   (tell "can't write to the display" why)
                    (drop-connection))))
       :read (fn [self]
               (var ev nil)
@@ -58,12 +68,17 @@
                 (if (nil? h)
                   (do
                     (ev/sleep reconnect-interval)
-                    (when (first (protect (connect)))
-                      (put self :width (info :width))
-                      (set ev {:kind :reconnected})))
+                    (def [ok why] (protect (connect)))
+                    (if ok
+                      (do (put self :width (info :width))
+                          (set told nil)
+                          (eprint "dot: display reconnected")
+                          (set ev {:kind :reconnected}))
+                      (do (drop-connection)
+                          (tell "can't reach the display" why))))
                   (let [[ok k] (protect (n/brlapi-read-key h 0))]
                     (cond
-                      (not ok) (do (eprintf "dot: display connection lost: %s" k)
+                      (not ok) (do (tell "display connection lost" k)
                                    (drop-connection))
                       k (set ev (if use-raw (assemble k) (keys/from-command k)))
                       (ev/sleep poll-interval)))))
