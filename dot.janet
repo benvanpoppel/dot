@@ -3,14 +3,10 @@
 #
 #   janet dot.janet [options] [file ...]
 #
-#   --display brlapi     BRLTTY via BRLAPI, raw driver keys (default)
-#   --display commands   BRLTTY via BRLAPI, BRLTTY's own key table
-#   --display terminal   Unicode braille in this terminal (development)
-#   --host HOST          BRLAPI host, e.g. localhost:0
-#   --width N            width of the terminal display (default 40)
-#   --repl PORT          also serve a network REPL (needs spork)
-#   --no-init            skip ~/.dot.d (custom.janet, apps, init.janet)
+# janet dot.janet --help lists the options. Needs spork (jpm install spork).
 
+(import spork/argparse)
+(import spork/netrepl)
 (import ./dot/display)
 (import ./dot/buffer :as b)
 (import ./dot/commands :as e)
@@ -23,29 +19,53 @@
 (import ./dot/writing)
 (import ./dot/config)
 
-(defn- parse-args [args]
-  (def opts @{:display "brlapi" :files @[]})
-  (var i 0)
-  (while (< i (length args))
-    (def a (in args i))
-    (case a
-      "--display" (do (++ i) (put opts :display (in args i)))
-      "--host" (do (++ i) (put opts :host (in args i)))
-      "--width" (do (++ i) (put opts :width (scan-number (in args i))))
-      "--repl" (do (++ i) (put opts :repl (scan-number (in args i))))
-      "--no-init" (put opts :no-init true)
-      (array/push (opts :files) a))
-    (++ i))
-  opts)
+(def- displays ["brlapi" "commands" "terminal"])
+
+(defn- whole-number [what low high]
+  (fn [text]
+    (def v (scan-number text))
+    (unless (and v (= v (math/floor v)) (<= low v high))
+      (eprint "dot: " what " should be a whole number from " low " to " high ", not " text)
+      (os/exit 2))
+    v))
+
+(defn- parse-args
+  "The options given, or nil (with usage printed) if they're wrong or
+  --help was asked for."
+  [args]
+  (def res
+    (argparse/argparse
+      "Dot, a braille notetaking environment. Files named are opened."
+      :args ["dot" ;args]
+      "display" {:kind :option :short "d" :default "brlapi"
+                 :map (fn [v]
+                        (unless (index-of v displays)
+                          (eprint "dot: no display " v "; choose " (string/join displays ", "))
+                          (os/exit 2))
+                        v)
+                 :help (string "The display: brlapi (BRLTTY through BRLAPI, raw driver keys), "
+                               "commands (BRLAPI, BRLTTY's own key table) or terminal "
+                               "(Unicode braille in this terminal, for development).")}
+      "host" {:kind :option :short "H" :help "The BRLAPI host, e.g. localhost:0."}
+      "width" {:kind :option :short "w" :default "40" :map (whole-number "the width" 1 1000)
+               :help "The width of the terminal display, in cells."}
+      "repl" {:kind :option :short "r" :map (whole-number "the REPL port" 1 65535)
+              :help "Also serve a network REPL on this port of this computer."}
+      "no-init" {:kind :flag :short "n"
+                 :help "Skip ~/.dot.d (custom.janet, apps, init.janet)."}
+      :default {:kind :accumulate :help "Files to open."}))
+  (when res
+    @{:display (res "display") :host (res "host") :width (res "width")
+      :repl (res "repl") :no-init (res "no-init")
+      :files (or (res :default) @[])}))
 
 (defn- start-repl [port]
-  (def nr (try (require "spork/netrepl") ([err] nil)))
-  (if nr
-    (ev/spawn ((get-in nr ['server :value]) "127.0.0.1" port e/eval-env))
-    (eprint "dot: spork is not installed; no network REPL")))
+  (ev/spawn (netrepl/server "127.0.0.1" port e/eval-env)))
 
 (defn main [_ & args]
   (def opts (parse-args args))
+  # Wrong options, or --help: usage has been printed.
+  (unless opts (os/exit (if (or (index-of "--help" args) (index-of "-h" args)) 0 2)))
   (def d (case (opts :display)
            "brlapi" (display/brlapi-display :host (opts :host) :raw true)
            "commands" (display/brlapi-display :host (opts :host) :raw false)

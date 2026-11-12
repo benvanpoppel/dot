@@ -30,18 +30,22 @@ inside itself.
 - A document viewer: Word, EPUB, HTML and more as braille, through pandoc.
 - Translation: copy a buffer into braille or back to print, set tables per
   buffer, and add liblouis rules to a mode's tables from Dot.
-- A Janet interaction mode and an optional network REPL (`--repl PORT`,
-  needs spork).
+- A Janet interaction mode and an optional network REPL (`--repl PORT`).
 - Reconnection when BRLTTY loses the display and comes back.
 
 ## Building
 
-You need Janet, liblouis and BRLTTY's BRLAPI library and headers.
+You need Janet with jpm, liblouis and BRLTTY's BRLAPI library and headers.
 
 ```
+jpm deps        # installs spork, Janet's library of extras (may need sudo)
 make            # builds build/dotnative.so
 make test       # runs the tests
 ```
+
+`janet dot.janet --help` lists the command-line options. Each has a short
+form (`-d terminal -w 20`); a wrong option or value says what's wrong and
+stops.
 
 The Makefile assumes `/usr/local`. On macOS with Homebrew, try
 `make PREFIX=/opt/homebrew`. On Debian or Ubuntu, the packages are `janet`,
