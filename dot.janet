@@ -13,6 +13,7 @@
 (import ./dot/customise)
 (import ./dot/janet-mode)
 (import ./dot/files)
+(import ./dot/archives)
 (import ./dot/fiction)
 (import ./dot/document)
 (import ./dot/places)

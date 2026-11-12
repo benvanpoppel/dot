@@ -286,13 +286,13 @@
   (defer (when (os/stat tmp) (os/rm tmp))
     (if from
       (do (spit tmp (b/text buf))
-          (doc/run-program [pandoc "-f" from "-s" "-o" path tmp] "to export"))
+          (run-program [pandoc "-f" from "-s" "-o" path tmp] "to export"))
       (do
         # Pandoc wants its own version on a tree it's handed.
-        (def version (get (json/decode (doc/run-program [pandoc "-f" "markdown" "-t" "json" "/dev/null"] "to export"))
+        (def version (get (json/decode (run-program [pandoc "-f" "markdown" "-t" "json" "/dev/null"] "to export"))
                           :pandoc-api-version))
         (spit tmp (json/encode {:pandoc-api-version version :meta {} :blocks (plain-tree buf)}))
-        (doc/run-program [pandoc "-f" "json" "-s" "-o" path tmp] "to export"))))
+        (run-program [pandoc "-f" "json" "-s" "-o" path tmp] "to export"))))
   path)
 
 (defcommand export-file

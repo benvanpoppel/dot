@@ -649,17 +649,6 @@
 # ------------------------------------------------------------------
 # Reading files
 
-(defn run-program
-  "Run a program and return what it printed; an error if it failed."
-  [args needed-for]
-  (def [ok res] (protect (sh/exec-slurp-all ;args)))
-  (unless ok (error (string "can't run " (first args) "; Dot needs it " needed-for)))
-  (unless (= 0 (res :status))
-    (error (string (first args) ": "
-                   (or (first (filter |(not (empty? $)) (string/split "\n" (res :err))))
-                       (string "failed on " (last args))))))
-  (res :out))
-
 (defn text-tree
   "A document tree for plain text with no markup, such as pdftotext
   gives: lines up to a blank line (or a new page) are a paragraph, and

@@ -447,6 +447,7 @@ on or off), `:after-visit`, `:before-save` and `:after-save`.
 | Janet | program | `.janet` and `.jdn` files |
 | list | text | menus, file and buffer lists, help |
 | files | list | the file manager |
+| archive | list | the inside of a tar archive |
 | fiction | text | interactive fiction stories |
 | document | text | documents shown as braille |
 
@@ -500,6 +501,7 @@ there's nothing to type into, so they need no space.
 | s | Sort by name, size (largest first) or date (newest first), in turn |
 | h | Show or hide hidden files |
 | g | List again |
+| z | Compress or decompress (below) |
 | spc+s | Find a name |
 | spc+i | Where you are: folder, counts, marked, sort |
 
@@ -511,8 +513,35 @@ The trash is `~/.dot.d/trash`. `restore-from-trash` (run by name, spc+123456) li
 in it, with where it came from; return puts one back.
 `empty-trash` deletes it all, after you type yes.
 
+### Archives and compressed files
+
+z is one command for both directions. On a `.zip`, `.gz`, `.bz2`, `.xz`
+or tar archive (`.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tar.xz`) it
+unpacks here; on anything else, or the marked entries, it packs.
+
+Unpacking never replaces anything: if what would appear is already
+there, it says so and stops. An archive holding one thing puts it in
+this folder; one holding several gets a folder of its own, named after
+the archive. `notes.txt.gz` becomes `notes.txt` beside it. An archive
+whose contents would land outside the folder is refused. The packed
+file is kept.
+
+Packing makes a `.zip` by default: `notes.txt` becomes `notes.zip`, a
+folder `notes` becomes `notes.zip`, and several marked entries ask for a
+name. The `compress-format` setting chooses gz, bz2 or xz instead, where
+one file becomes `notes.txt.gz` and a folder or several entries become
+a `.tar.gz`. The originals are kept.
+
+Return on a tar archive looks inside it, like a folder: return goes
+into a folder or opens a file as a copy to read, `../` goes up and, at
+the top, back to the file manager; z unpacks the whole archive; spc+i
+says where you are in it.
+
+This uses `tar`, `zip`, `unzip`, `gzip`, `bzip2` and `xz` from your
+system.
+
 Settings, in the files group of Customise: `file-fields` (size, date),
-`file-sort` and `file-hidden`. Like any setting they can be set for a
+`file-sort`, `file-hidden` and `compress-format`. Like any setting they can be set for a
 folder in its `.dot`.
 
 ## Places, bookmarks and recent files
@@ -871,6 +900,7 @@ Other conventions:
 | `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line |
 | `dot/janet-mode.janet` | Janet mode |
 | `dot/files.janet` | The file manager and the trash |
+| `dot/archives.janet` | Packing, unpacking and looking inside tar archives |
 | `dot/document.janet` | Viewing documents through pandoc; element styles |
 | `dot/places.janet` | Remembered places, bookmarks, recent files |
 | `dot/writing.janet` | Word count, spelling, search across files, export |

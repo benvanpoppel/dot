@@ -168,13 +168,13 @@
   (def i (or (and on (find-index |(= ($ :path) on) es)) line 0))
   (b/goto buf [(max 0 (min i (dec (length es)))) 0]))
 
-(defn- relist [ed &opt on]
+(defn relist [ed &opt on]
   (def buf (current ed))
   (list-folder buf (buf :directory) on (buf :line)))
 
-(defn- entry-here [ed] (get-in (current ed) [:items ((current ed) :line)]))
+(defn entry-here [ed] (get-in (current ed) [:items ((current ed) :line)]))
 
-(defn- targets
+(defn targets
   "The marked entries, or the one under the cursor."
   [ed]
   (def buf (current ed))
@@ -184,7 +184,7 @@
     (and (entry-here ed) (not ((entry-here ed) :up))) @[(entry-here ed)]
     (error "nothing to act on")))
 
-(defn- what [es] (if (= 1 (length es)) ((first es) :name) (string (length es) " entries")))
+(defn what [es] (if (= 1 (length es)) ((first es) :name) (string (length es) " entries")))
 
 # ------------------------------------------------------------------
 # Commands

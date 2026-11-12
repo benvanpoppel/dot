@@ -5,6 +5,7 @@
 
 (import ./native :as n)
 (import spork/path)
+(import spork/sh)
 (import ./paths :prefix "" :export true)
 (import ./cells)
 (import ./buffer :as b)
@@ -628,6 +629,19 @@
   (def problems (get buf :settings-problems []))
   (unless (empty? problems) (message ed (string/join problems "; ")))
   buf)
+
+(defn run-program
+  "Run a program (args: its name, then its arguments) and return what
+  it printed; an error if it failed. `needed-for` finishes the message
+  when the program isn't there: \"to view documents\"."
+  [args needed-for]
+  (def [ok res] (protect (sh/exec-slurp-all ;args)))
+  (unless ok (error (string "can't run " (first args) "; Dot needs it " needed-for)))
+  (unless (= 0 (res :status))
+    (error (string (first args) ": "
+                   (or (first (filter |(not (empty? $)) (string/split "\n" (res :err))))
+                       (string "failed on " (last args))))))
+  (res :out))
 
 (def file-handlers
   "Files that open some other way than as text: [glob (fn [ed path])]
