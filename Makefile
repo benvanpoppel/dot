@@ -28,7 +28,11 @@ test: build/dotnative.so
 interpreters:
 	tools/build-interpreters.sh
 
+# The mail programs (Himalaya and Neverest), from source.
+mail:
+	tools/build-mail.sh
+
 clean:
 	rm -rf build
 
-.PHONY: test clean interpreters
+.PHONY: test clean interpreters mail

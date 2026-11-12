@@ -544,7 +544,10 @@
 (defn start-command
   "Run `thunk` as a command that may prompt."
   [ed thunk]
-  (drive ed (fiber/new thunk :ye) nil))
+  # i: the command sees the same dynamic bindings as the rest of Dot.
+  # Without it a pattern using Janet's named rules (:d, :s, :w...)
+  # can't be compiled inside a command.
+  (drive ed (fiber/new thunk :yei) nil))
 
 # ------------------------------------------------------------------
 # Composition (contracted input)

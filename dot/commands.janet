@@ -821,6 +821,22 @@
                        (string "failed on " (last args))))))
   (res :out))
 
+(def dot-root
+  "The folder Dot itself is in."
+  (let [here (os/realpath (dyn :current-file))]
+    (folder-of (folder-of here))))
+
+(defn find-program
+  "Where program `name` is: a path as given, else Dot's build/bin,
+  ~/.dot.d/bin, then each folder on PATH. Nil if nowhere."
+  [name]
+  (def name (expand-home name))
+  (if (string/find "/" name)
+    (when (os/stat name) name)
+    (some |(let [p (string $ "/" name)] (when (= :file (os/stat p :mode)) p))
+          (array/concat @[(string dot-root "/build/bin") (string (tables/config-dir) "/bin")]
+                        (string/split ":" (or (os/getenv "PATH") ""))))))
+
 (def file-handlers
   "Files that open some other way than as text: [glob (fn [ed path])]
   pairs, matched against the file's name. The function returns the

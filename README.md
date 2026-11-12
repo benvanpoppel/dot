@@ -28,6 +28,7 @@ inside itself.
 - An application menu, a file manager and a buffer manager.
 - Interactive fiction: Z-machine and Glulx stories, through bocfel and glulxe.
 - A document viewer: Word, EPUB, HTML and more as braille, through pandoc.
+- Mail that works offline, through Himalaya and Neverest.
 - Translation: copy a buffer into braille or back to print, set tables per
   buffer, and add liblouis rules to a mode's tables from Dot.
 - A Janet interaction mode and an optional network REPL (`--repl PORT`).
@@ -168,7 +169,7 @@ or without space.
 | spc+f e | Export to Word and other formats |
 | spc+ch (spc+16) | Check spelling from the cursor on |
 | spc+j a / b | Add a bookmark / this file's bookmarks |
-| spc+f m f / b | File manager / buffer manager |
+| spc+f m f / b / m | File manager / buffer manager / mail |
 | spc+j l / p / m | Jump to a line / character position / the mark |
 | spc+h a | Apropos: commands matching a word |
 | spc+h b | Keys that work in this buffer |
@@ -549,6 +550,123 @@ system.
 Settings, in the files group of Customise: `file-fields` (size, date),
 `file-sort`, `file-hidden` and `compress-format`. Like any setting they can be set for a
 folder in its `.dot`.
+
+## Mail
+
+Your mail lives on this computer, in a store kept in step with your mail
+server whenever there's a connection. Reading, searching, filing,
+deleting and writing all work without one: what you did is passed on at
+the next sync, and what you wrote leaves then. A sync cut off part-way
+is picked up by the next.
+
+Two programs do the work: [Neverest](https://github.com/pimalaya/neverest)
+syncs the store, [Himalaya](https://github.com/pimalaya/himalaya) reads
+and changes it. Neverest has no released version yet, so both are built
+from source, at the exact versions Dot was written against:
+
+```
+make mail       # needs Rust 1.89 or later; ten minutes or more each
+```
+
+### Setting up
+
+Each program has a file in `~/.dot.d/mail`. For Gmail, turn on 2-step
+verification and make an app password (Google account, Security, App
+passwords); your ordinary password won't work. This Gmail example has
+not been tried against Gmail itself yet, only the general shape against
+a test server.
+
+`~/.dot.d/mail/neverest.toml`:
+
+```toml
+[accounts.gmail]
+imap.server = "imaps://imap.gmail.com:993"
+imap.sasl.plain.username = "you@gmail.com"
+imap.sasl.plain.password.command = ["security", "find-generic-password", "-s", "dot-mail", "-w"]
+imap.collection.filter.exclude = ["[Gmail]/All Mail", "[Gmail]/Important", "[Gmail]/Starred"]
+imap.collection.create = true
+imap.collection.delete = false
+imap.item.create = true
+imap.item.delete = true
+item.filter.since = "1y"                  # only the last year's mail
+store.root = "~/.dot.d/mail/store"        # where the mail is kept
+
+smtp.server = "smtps://smtp.gmail.com:465"
+smtp.sasl.plain.username = "you@gmail.com"
+smtp.sasl.plain.password.command = ["security", "find-generic-password", "-s", "dot-mail", "-w"]
+```
+
+`~/.dot.d/mail/himalaya.toml`:
+
+```toml
+[accounts.gmail]
+email = "you@gmail.com"
+display-name = "Your Name"
+pimdir.root = "~/.dot.d/mail/store"       # the same place as above
+pimdir.account = "gmail"
+mailbox.alias.trash = "gmail/imap/[Gmail]/Trash"
+mailbox.alias.sent = "gmail/imap/[Gmail]/Sent Mail"
+```
+
+The password command above reads the macOS keychain; store the app
+password there once with `security add-generic-password -s dot-mail -a
+you@gmail.com -w`. Elsewhere use `pass` or the like. `password.raw =
+"..."` in place of `password.command` also works, but leaves the
+password readable in the file.
+
+Then open mail. The first time, Dot sets the store up and fetches your
+mail, and opens it when it has come. `neverest -c
+~/.dot.d/mail/neverest.toml check` tests the connection by hand.
+
+### Using it
+
+spc+f m m, or mail on the spc+m menu. The list is a mailbox, newest
+first: who, the subject, when. Unread messages start with `* `, flagged
+ones with `! `.
+
+| Key | In the list | 
+| --- | --- |
+| return | Read the message ("more", at the end, fetches older ones) |
+| c | Write a new message |
+| r / a / f | Reply / reply to everyone / forward |
+| d | Delete: move to the trash |
+| m | Move to another mailbox |
+| b | Show another mailbox |
+| u / t | Mark unread or read / flag or unflag |
+| / | Find messages by words in them, their subject or their people |
+| g | List the mailbox again (leaving a search) |
+| s | Sync now |
+| spc+i | The mailbox, how many unread, when it last synced, how many are waiting to go |
+
+A message opens on its words, with From, To, Date, Subject and any
+attachments on the lines above. A message written as a web page is
+shown as text. The same letters act on it, and:
+
+| Key | In a message |
+| --- | --- |
+| n / p | Read the next / previous message |
+| v | Save its attachments, in `~/Downloads` (`mail-attachments-folder`) |
+| q | Back to the list |
+
+A message you're writing is an ordinary buffer: `To:`, `Cc:` and
+`Subject:` lines (add `Bcc:` if you want one), a blank line, then your
+words. Several addresses are separated by commas. A reply comes with
+the message quoted, the cursor above it, and a `Source:` line that ties
+it to the message it answers; leave that line as it is.
+
+| Keys | Writing |
+| --- | --- |
+| spc+t | Send. It asks first, then queues the message; it leaves at the next sync |
+| spc+345 | Attach a file (it adds an `Attach:` line; delete the line to take it off) |
+| spc+f s | Save as a draft, in `~/.dot.d/mail/drafts`; open it from there to carry on |
+
+Mail syncs when you open it, every ten minutes after that
+(`mail-sync-minutes`; 0 for never), after you send, and on s. A sync
+tells you only when there's news: "mail: 2 new, 1 sent". Without a
+connection it says so and keeps what's waiting.
+
+Not yet: setting up from inside Dot, several accounts at once, links in
+web-page messages, threads, address completion, signatures.
 
 ## Shell commands
 
@@ -958,6 +1076,9 @@ Other conventions:
 | `dot/places.janet` | Remembered places, bookmarks, recent files |
 | `dot/writing.janet` | Word count, spelling, search across files, export |
 | `dot/shell.janet` | Shell commands, waited for and in the background |
+| `dot/mail.janet` | Mail, through Himalaya and Neverest |
+| `tools/build-mail.sh` | Builds Himalaya and Neverest at pinned versions |
+| `test/mail/` | A test mail server's helpers |
 | `dot/fiction.janet` | Interactive fiction |
 | `dot/json.janet` | JSON through spork, plus splitting a stream into values |
 | `dot/paths.janet` | The few path helpers spork/path lacks |

@@ -18,6 +18,7 @@
 (import ../dot/places :as pl)
 (import ../dot/writing :as w)
 (import ../dot/shell)
+(import ../dot/mail)
 (import ../dot/json)
 (import ../dot/settings :as s)
 (import ../dot/config)
@@ -1740,7 +1741,7 @@ Table (block):
 
 (def stories (string (os/cwd) "/test/stories"))
 
-(if (not (and (fic/find-program "glulxe") (fic/find-program "bocfel")))
+(if (not (and (e/find-program "glulxe") (e/find-program "bocfel")))
   (print "skipped: no glulxe or bocfel (see Interactive fiction in the README)")
   (each [file kind] [["cloak.z5" :zcode] ["cloak.ulx" :glulx]]
     (def home (string (os/getenv "TMPDIR" "/tmp") "/dot-if-" kind))
@@ -2027,6 +2028,203 @@ Table (block):
   (check "colour codes and carriage returns are dropped"
          (= "red plain" (shell/tidy "\e[31mred\e[0m plain\r")))
   (sh/rm dir))
+
+(print "-- mail")
+
+(check "mail dates are read, whatever their zone"
+       (and (= (mail/parse-date "2026-11-11T21:30:00Z") (mail/parse-date "2026-11-12T08:30:00+11:00"))
+            (= 3600 (- (mail/parse-date "2026-11-11T21:30:00Z") (mail/parse-date "2026-11-11T21:30:00+01:00")))
+            (nil? (mail/parse-date nil))))
+
+(check "a draft is its headers, a blank line, and the words"
+       (deep= @{:to @["a@x.org" "B <b@x.org>"] :cc @[] :bcc @["c@x.org"] :subject "Hello there"
+                :attach @["/tmp/f.txt"] :source {:kind "reply" :id "5" :mailbox "acct/imap/My Box"}
+                :body "First.\n\nSecond: with a colon."}
+              (mail/parse-draft "To: a@x.org, B <b@x.org>\nCc: \nBcc: c@x.org\nSubject: Hello there\nAttach: /tmp/f.txt\nSource: reply 5 acct/imap/My Box\n\nFirst.\n\nSecond: with a colon.\n")))
+
+(defn synced
+  "Wait for a mail sync to finish and report."
+  [ed]
+  (var t 0)
+  (while (and (mail/status :syncing) (< t 3000))
+    (ev/sleep 0.01) (++ t)
+    (e/run-posted ed))
+  (settle ed))
+
+(defn- have-python-module? [name]
+  (= 0 (os/execute ["python3" "-c" (string "import " name)] :p {:err (sh/devnull) :out (sh/devnull)})))
+
+(if (not (and (e/find-program "himalaya") (e/find-program "neverest") (e/find-program "pymap")
+              (have-python-module? "aiosmtpd")))
+  (print "skipped: needs himalaya and neverest (make mail), and pymap and aiosmtpd from pip, for a test mail server")
+  (let [home (string (os/getenv "TMPDIR" "/tmp") "/dot-mail-test")
+        imap-port "11143"
+        smtp-port "11025"
+        here (string (os/cwd) "/test/mail")
+        sent (string home "/sent")
+        saved (string home "/saved")]
+    (sh/rm home)
+    (sh/create-dirs (string home "/mail"))
+    (os/setenv "DOT_HOME" home)
+    (def null (sh/devnull))
+    (def imap (os/spawn ["pymap" "--port" imap-port "dict" "--demo-data"] :p {:out null :err null}))
+    (def smtp (os/spawn ["python3" (string here "/smtp_sink.py") smtp-port sent] :p {:out null :err null}))
+    (defn seed [& args] (sh/exec-slurp "python3" (string here "/seed.py") imap-port ;args))
+    (defn on-server [box] (json/decode (seed "dump" box)))
+    (defn sent-mail [] (if (os/stat sent) (map |(string (slurp (string sent "/" $))) (sort (os/dir sent))) @[]))
+    (defer (do (os/proc-kill imap) (os/proc-kill smtp) (os/setenv "DOT_HOME" test-home))
+      # Wait for the servers, then fill the mailbox.
+      (var up false)
+      (for _ 0 100
+        (unless up
+          (ev/sleep 0.1)
+          (set up (and (first (protect (:close (net/connect "127.0.0.1" imap-port))))
+                       (first (protect (:close (net/connect "127.0.0.1" smtp-port))))))))
+      (seed "init")
+      (spit (string home "/mail/neverest.toml")
+            (string "[accounts.test]\nconnections = 1\nimap.server = \"imap://127.0.0.1:" imap-port "\"\n"
+                    "imap.sasl.plain.username = \"demouser\"\nimap.sasl.plain.password.raw = \"demopass\"\n"
+                    "imap.collection.create = true\nimap.collection.delete = false\n"
+                    "imap.item.create = true\nimap.item.delete = true\n"
+                    "store.root = \"" home "/store\"\nsmtp.server = \"smtp://127.0.0.1:" smtp-port "\"\n"))
+      (spit (string home "/mail/himalaya.toml")
+            (string "[accounts.test]\nemail = \"demouser@example.com\"\ndisplay-name = \"Demo User\"\n"
+                    "pimdir.root = \"" home "/store\"\npimdir.account = \"test\"\n"
+                    "mailbox.alias.trash = \"test/imap/Trash\"\nmailbox.alias.sent = \"test/imap/Sent\"\n"))
+      (s/set-global :mail-attachments-folder saved)
+      (sh/exec-slurp (e/find-program "neverest") "-c" (string home "/mail/neverest.toml") "init")
+      (def ed (editor-with ""))
+      (check "the account is the first in himalaya.toml" (= "test" (mail/account)))
+      (e/run-command ed :mail-sync)
+      (synced ed)
+      (check "the first sync fetches what's on the server"
+             (string/has-prefix? "mail: 6 new" (get-in ed [:message :text])))
+      (send ed (chord "124") (typed "134") (typed "134"))
+      (def lst (e/current ed))
+      (def lines (string/split "\n" (text-of ed)))
+      (check "spc+f m m lists the inbox, newest first, unread starred"
+             (and (= :mail (lst :mode))
+                  (= "* Ada Lovelace, Lunch on Friday?, today 08:30, attachment" (in lines 0))
+                  (string/has-prefix? "* News, Newsletter, " (in lines 1))))
+      (check "spc+i says how things stand"
+             (and (string/find "INBOX, 6 messages, 4 unread, synced a minute ago" (e/mode-line ed lst))))
+      (send ed (typed "8"))
+      (def msg (e/current ed))
+      (check "return opens the message on its words, headers above"
+             (and (= :mail-message (msg :mode)) (= "Hi," (line-at-cursor ed))
+                  (string/has-prefix? "From: Ada Lovelace <ada@example.com>\nTo: Demo User <demouser@example.com>, bob@example.com\nCc: carol@example.com\nDate: today 08:30\nSubject: Lunch on Friday?\nAttachments: menu.txt (10 bytes)\n\nHi,\n\nAre you free" (text-of ed))))
+      (check "reading it marks it read" (string/has-prefix? "Ada Lovelace, Lunch" (b/line-string lst 0)))
+      (send ed (typed "1236"))
+      (check "v saves its attachments" (= "menu text\n" (string (slurp (string saved "/menu.txt")))))
+      (send ed (typed "1345"))
+      (check "n reads the next; a web-page message becomes text"
+             (string/has-suffix? "Subject: Newsletter\n\nBig news\n\nOnly HTML here." (text-of ed)))
+      (send ed (typed "1234") (typed "136"))
+      (check "p goes back; u marks it unread again"
+             (and (= "marked unread" (get-in ed [:message :text])) (string/has-prefix? "* Ada" (b/line-string lst 0))))
+      (send ed (typed "2345"))
+      (check "t flags it" (string/has-prefix? "* ! Ada" (b/line-string lst 0)))
+      # Replying.
+      (send ed (typed "1"))
+      (def draft (e/current ed))
+      (check "a replies to everyone, quoting the message"
+             (and (= :mail-compose (draft :mode))
+                  (string/has-prefix? "To: Ada Lovelace <ada@example.com>\nCc: bob@example.com, carol@example.com\nSubject: Re: Lunch on Friday?\nSource: reply-all " (text-of ed))
+                  (string/has-suffix? "\n\n\n\n> Hi,\n> \n> Are you free for lunch on Friday? The usual place.\n> Bring the notes.\n> \n> Ada" (text-of ed))
+                  (= "" (line-at-cursor ed))))
+      (b/insert-string draft "Yes, see you there.")
+      (def attachment (string home "/notes.txt"))
+      (spit attachment "the notes\n")
+      (send ed (chord "345") ;(comp attachment) (typed "8"))
+      (check "spc+345 attaches a file, as a header line"
+             (and (string/find (string "\nAttach: " attachment "\n\nYes, see you there.") (text-of ed))
+                  (= "Yes, see you there." (line-at-cursor ed))))
+      (send ed (chord "2345"))
+      (check "spc+t asks before sending" (ed :waiting))
+      (send ed (typed "13456"))
+      (check "then queues it, with no connection needed"
+             (and (= "queued; it goes at the next sync" (get-in ed [:message :text]))
+                  (not (index-of draft (ed :buffers))) (empty? (sent-mail))
+                  (string/find "waiting to go" (e/mode-line ed lst))))
+      (put ed :buffer lst) (e/redraw ed)
+      (send ed (typed "234"))
+      (synced ed)
+      (check "s syncs, and the message goes" (string/find "1 sent" (get-in ed [:message :text])))
+      (def out (first (sent-mail)))
+      (check "as a reply, to everyone, with the attachment, the quote once"
+             (and out (string/find "In-Reply-To: <lunch1@example.com>" out)
+                  (string/find "X-Envelope-To: ada@example.com,bob@example.com,carol@example.com" out)
+                  (string/find "Subject: Re: Lunch on Friday?" out)
+                  (string/find "filename=notes.txt" out)
+                  (string/find "Yes, see you there." out)
+                  (= 1 (length (string/find-all "> Are you free" out)))))
+      (check "the server has the flags you set" (find |(deep= $ @["Lunch on Friday?" @["\\Answered" "\\Flagged"]])
+                                                       (map |(array (first $) (sort (last $))) (on-server "INBOX"))))
+      # New mail.
+      (seed "new")
+      (send ed (typed "234"))
+      (synced ed)
+      (check "new mail comes at the next sync" (and (string/find "1 new" (get-in ed [:message :text]))
+                                                    (string/has-prefix? "* Grace, Fresh arrival, today 12:00" (b/line-string lst 0))))
+      # Moving, searching, other mailboxes.
+      (send ed (typed "134"))
+      (check "m asks where to move it" (ed :waiting))
+      (send ed ;(type-braille "⠁") (typed "8"))
+      (check "and moves it" (and (= "moved to Archive" (get-in ed [:message :text]))
+                                 (not (string/find "Fresh arrival" (text-of ed)))))
+      (send ed (typed "234"))
+      (synced ed)
+      (check "the server follows at the next sync"
+             (and (deep= @[@["Fresh arrival" @[]]] (on-server "Archive"))
+                  (not (find |(= "Fresh arrival" (first $)) (on-server "INBOX")))))
+      (send ed (typed "34") ;(type-braille "⠇⠥⠝⠉⠓") (typed "8"))
+      (check "/ finds messages" (and (= "Ada Lovelace, Lunch on Friday?" (string/slice (b/line-string lst 0) 4 34))
+                                     (= 1 (b/line-count lst)) (string/find "1 message found" (get-in ed [:message :text]))))
+      (send ed (typed "1245"))
+      (check "g lists the mailbox again" (> (b/line-count lst) 3))
+      (send ed (typed "12"))
+      (check "b asks which mailbox, starting on this one" (and (ed :waiting) (= "⠠⠠⠔⠃⠕⠭" (prompt-text ed))))
+      (send ed ;(type-braille "⠁") (typed "8"))
+      (check "and shows it" (and (= "Archive" (get-in lst [:mailbox :name]))
+                                        (string/has-prefix? "* Grace, Fresh arrival" (text-of ed))))
+      (send ed (typed "145"))
+      (check "d moves a message to the trash" (and (= "moved to the trash" (get-in ed [:message :text]))
+                                                    (= "no messages" (text-of ed))))
+      # A new message.
+      (send ed (typed "14"))
+      (def fresh (e/current ed))
+      (check "c starts a new message on its To line" (and (= "To: \nCc: \nSubject: \n\n" (text-of ed)) (deep= [0 4] (b/point fresh))))
+      (send ed (chord "2345"))
+      (check "it won't send to nobody" (string/has-prefix? "nobody to send it to" (get-in ed [:message :text])))
+      (b/insert-string fresh "grace@example.com")
+      (b/goto fresh [2 9]) (b/insert-string fresh "Thanks")
+      (b/goto fresh [4 0]) (b/insert-string fresh "Got it.")
+      (send ed (chord "124") (typed "234"))
+      (check "spc+f s saves it as a draft" (and (os/stat (fresh :file)) (string/has-suffix? ".draft" (fresh :file))))
+      (e/remove-buffer ed fresh)
+      (e/visit ed (fresh :file))
+      (check "a draft opens ready to carry on" (= :mail-compose ((e/current ed) :mode)))
+      (send ed (chord "2345") (typed "13456"))
+      (check "sending removes the draft" (not (os/stat (fresh :file))))
+      # No connection.
+      (def cfg (string home "/mail/neverest.toml"))
+      (def good (slurp cfg))
+      (spit cfg (string/replace imap-port "11199" good))
+      (put ed :buffer lst) (e/redraw ed)
+      (send ed (typed "234"))
+      (synced ed)
+      (check "with no connection it says so, and what's waiting"
+             (and (string/has-prefix? "mail: no connection" (get-in ed [:message :text]))
+                  (string/find "waiting to go" (get-in ed [:message :text]))
+                  (= 1 (length (sent-mail)))))
+      (check "and mail can still be read" (do (send ed (typed "12")) (send ed ;(type-braille "⠊") (typed "8") (typed "8"))
+                                            (= :mail-message ((e/current ed) :mode))))
+      (spit cfg good)
+      (send ed (typed "234"))
+      (synced ed)
+      (check "back on line, it goes" (and (= 2 (length (sent-mail))) (string/find "Got it." (last (sent-mail))))))
+    (s/set-global :mail-attachments-folder "~/Downloads")
+    (sh/rm home)))
 
 (if (> failures 0)
   (do (eprint failures " failure(s)") (os/exit 1))
