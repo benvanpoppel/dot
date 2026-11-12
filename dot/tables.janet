@@ -13,6 +13,9 @@
 # Adding a rule appends it to the pending file and reloads. If liblouis
 # rejects it, the line is taken out again and its message returned.
 
+(import spork/path)
+(import spork/sh)
+(import ./paths)
 (import ./native :as n)
 (import ./settings :as s)
 
@@ -28,11 +31,6 @@
   (or (os/getenv "DOT_HOME")
       (string (os/getenv "HOME" ".") "/.dot.d")))
 
-(defn- mkdirs [path]
-  (var p "")
-  (each part (string/split "/" path)
-    (set p (if (= p "") (if (= part "") "/" part) (string p (if (= p "/") "" "/") part)))
-    (when (and (not= p "/") (not= p "") (nil? (os/stat p))) (os/mkdir p))))
 
 (defn table-dir [] (string (config-dir) "/tables"))
 
@@ -43,7 +41,7 @@
 
 (defn- ensure-file [path]
   (unless (os/stat path)
-    (mkdirs (table-dir))
+    (sh/create-dirs (table-dir))
     (spit path ""))
   path)
 
@@ -141,9 +139,6 @@
 # ------------------------------------------------------------------
 # Copying tables
 
-(defn- dirname [path]
-  (def parts (string/split "/" path))
-  (if (> (length parts) 1) (string/join (slice parts 0 (dec (length parts))) "/") "."))
 
 (defn table-dirs
   "Folders liblouis finds tables in: $LOUIS_TABLEPATH, then the folder
@@ -152,7 +147,7 @@
   (def out @[])
   (when-let [p (os/getenv "LOUIS_TABLEPATH")]
     (array/concat out (filter |(not (empty? $)) (string/split "," p))))
-  (when-let [t (first (n/louis-list-tables))] (array/push out (dirname t)))
+  (when-let [t (first (n/louis-list-tables))] (array/push out (paths/folder-of t)))
   (distinct out))
 
 (defn resolve-table
@@ -161,7 +156,7 @@
   [name &opt from]
   (def candidates (array/concat
                     (if (string/has-prefix? "/" name) @[name] @[])
-                    (if from @[(string (dirname from) "/" name)] @[])
+                    (if from @[(string (paths/folder-of from) "/" name)] @[])
                     (map |(string $ "/" name) (table-dirs))))
   (or (find os/stat candidates)
       (error (string "can't find table " name))))
@@ -177,7 +172,7 @@
     @[]
     (do
       (put seen path true)
-      (def out @[(string "# --- " (last (string/split "/" path)))])
+      (def out @[(string "# --- " (path/basename path))])
       (each line (string/split "\n" (slurp path))
         (def words (filter |(not (empty? $)) (string/split " " (string/replace-all "\t" " " line))))
         (if (= (first words) "include")

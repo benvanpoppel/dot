@@ -28,6 +28,8 @@
 # are saved every turn, so closing one and opening it again carries on
 # where you were. restart-story starts afresh.
 
+(import spork/sh)
+(import spork/path)
 (import ./native :as n)
 (import ./buffer :as b)
 (import ./cells)
@@ -69,7 +71,7 @@
   [".z1" ".z2" ".z3" ".z4" ".z5" ".z6" ".z7" ".z8" ".zblorb" ".zlb"
    ".ulx" ".gblorb" ".glb" ".blorb" ".blb"])
 
-(defn story? [path] (truthy? (find |(glob-match? $ (last (string/split "/" path))) story-types)))
+(defn story? [path] (truthy? (find |(glob-match? $ (path/basename path)) story-types)))
 
 (defn story-format
   "What kind of story a file holds: :zcode, :glulx, or nil."
@@ -86,7 +88,7 @@
 
 (def- dot-root
   (let [here (os/realpath (dyn :current-file))]
-    (string/join (slice (string/split "/" here) 0 -3) "/")))
+    (folder-of (folder-of here))))
 
 (defn find-program
   "Where program `name` is: a path as given, else Dot's build/bin,
@@ -104,23 +106,7 @@
 (defn story-id
   "A story's name for its saves: its file name without the extension."
   [path]
-  (def base (last (string/split "/" path)))
-  (def parts (string/split "." base))
-  (def stem (if (> (length parts) 1) (string/join (slice parts 0 -2) ".") base))
-  (string/replace-all "/" "-" stem))
-
-(defn- mkdirs [path]
-  (var at "")
-  (each part (string/split "/" path)
-    (unless (empty? part)
-      (set at (string at "/" part))
-      (unless (os/stat at) (os/mkdir at)))))
-
-(defn- rm-tree [path]
-  (when (os/stat path)
-    (if (= :directory (os/stat path :mode))
-      (do (each f (os/dir path) (rm-tree (string path "/" f))) (os/rmdir path))
-      (os/rm path))))
+  (stem (path/basename path)))
 
 (defn save-dir [path] (string (games-dir) "/saves/" (story-id path)))
 (defn- auto-dir [path] (string (save-dir path) "/auto"))
@@ -371,7 +357,7 @@
                         ["read" "command"] "play commands from"
                         (string (s :filetype) " file")))
             (def dir (save-dir (game :path)))
-            (mkdirs dir)
+            (sh/create-dirs dir)
             (def answer
               (try (string/trim (read-field ed (string verb ":")
                                             :tables (ed-setting ed :code-table)
@@ -386,7 +372,7 @@
       (when (= true (u :exit))
         (put game :ended true)
         (put buf :read-only true)
-        (rm-tree (auto-dir (game :path)))
+        (sh/rm (auto-dir (game :path)))
         (message ed "the story has ended; restart-story begins again")))))
 
 (defn- finish [ed buf why]
@@ -413,7 +399,7 @@
                    "); see Interactive fiction in the README")))
   (def saves (save-dir path))
   (def auto (auto-dir path))
-  (mkdirs auto)
+  (sh/create-dirs auto)
   (def restoring (has-autosave? path))
   (def env (merge (os/environ) {:in :pipe :out :pipe :err :pipe}))
   (def args
@@ -424,7 +410,7 @@
                # bocfel reads its autosave settings from its own
                # configuration file; give it one of Dot's.
                (def cfg (string saves "/bocfel-config"))
-               (mkdirs (string cfg "/bocfel"))
+               (sh/create-dirs (string cfg "/bocfel"))
                (spit (string cfg "/bocfel/bocfelrc")
                      (string "autosave = 1\nautosave_librarystate = 1\nautosave_directory = " auto "\n"))
                (put env "XDG_CONFIG_HOME" cfg)
@@ -509,7 +495,7 @@
                      (ed :buffers))]
     (do (put ed :buffer old) old)
     (do
-      (unless (story-format path) (error (string (last (string/split "/" path)) " isn't a story Dot can play")))
+      (unless (story-format path) (error (string (path/basename path) " isn't a story Dot can play")))
       (def buf (new-story-buffer path))
       (set-major-mode ed buf :fiction)
       (start-interpreter ed buf)
@@ -529,7 +515,7 @@
   (def path (get-in buf [:game :path]))
   (when (y-or-n? ed "start again from the beginning?")
     (stop-interpreter (buf :game))
-    (rm-tree (auto-dir path))
+    (sh/rm (auto-dir path))
     (put buf :on-close nil)
     (remove-buffer ed buf)
     (play ed path)))

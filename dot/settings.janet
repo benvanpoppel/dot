@@ -19,6 +19,9 @@
 # Folder and file settings are read as Janet data with `parse`; nothing
 # in them is ever run. Only settings declared :safe may be set that way.
 
+(import spork/path)
+(import ./paths)
+
 (def registry "Declared settings: name -> {:default :doc :check :safe}." @{})
 
 (def global "Global values, over the declared defaults." @{})
@@ -299,24 +302,18 @@
     (when-let [t (get-in d [:modes m])] (take-from t)))
   [out ignored])
 
-(defn- dirname [path]
-  (def parts (string/split "/" path))
-  (if (> (length parts) 1) (string/join (slice parts 0 (dec (length parts))) "/") "."))
-
-(defn- absolute [path]
-  (if (string/has-prefix? "/" path) path (string (os/cwd) "/" path)))
 
 (defn folder-files
   "The .dot files that apply to `path`, nearest folder first."
   [path]
   (def out @[])
-  (var dir (dirname (absolute path)))
+  (var dir (paths/folder-of (paths/absolute path)))
   (var last-dir nil)
   (while (and dir (not= dir last-dir) (not (empty? dir)))
-    (def f (string dir "/.dot"))
+    (def f (path/join dir ".dot"))
     (when (= :file (os/stat f :mode)) (array/push out f))
     (set last-dir dir)
-    (set dir (if (= dir "/") nil (let [d (dirname dir)] (if (= d ".") "/" d)))))
+    (set dir (if (= dir "/") nil (paths/folder-of dir))))
   out)
 
 (defn header-settings
@@ -378,7 +375,7 @@
           :when d]
       [f d]))
   # The mode: the file's own, else a folder's mapping.
-  (def name (last (string/split "/" path)))
+  (def name (path/basename path))
   (def own (and file-data (file-data :mode)))
   (cond
     (keyword? own) (put buf :mode own)

@@ -53,6 +53,8 @@
 #
 #   (defrenderer "HorizontalRule" (fn [ctx c] (emit ctx (braille "* * *") {:kind :rule})))
 
+(import spork/sh)
+(import spork/path)
 (import ./native :as n)
 (import ./buffer :as b)
 (import ./cells)
@@ -650,15 +652,13 @@
 (defn run-program
   "Run a program and return what it printed; an error if it failed."
   [args needed-for]
-  (def [ok proc] (protect (os/spawn args :p {:out :pipe :err :pipe})))
+  (def [ok res] (protect (sh/exec-slurp-all ;args)))
   (unless ok (error (string "can't run " (first args) "; Dot needs it " needed-for)))
-  (def out (or (ev/read (proc :out) :all) ""))
-  (def err (or (ev/read (proc :err) :all) ""))
-  (unless (= 0 (os/proc-wait proc))
+  (unless (= 0 (res :status))
     (error (string (first args) ": "
-                   (or (first (filter |(not (empty? $)) (string/split "\n" (string err))))
+                   (or (first (filter |(not (empty? $)) (string/split "\n" (res :err))))
                        (string "failed on " (last args))))))
-  out)
+  (res :out))
 
 (defn text-tree
   "A document tree for plain text with no markup, such as pdftotext
@@ -853,8 +853,7 @@
 (defn- program-beside
   "The path of program `name` beside program `other`, or just its name."
   [name other]
-  (def parts (string/split "/" other))
-  (if (> (length parts) 1) (string/join [;(slice parts 0 -2) name] "/") name))
+  (if (string/find "/" other) (path/join (folder-of other) name) name))
 
 (defn read-pdf
   "The tree of a PDF: from its structure if it's tagged and the tags
@@ -886,7 +885,7 @@
   [ed path]
   (def path (expand-home path))
   (unless (os/stat path) (error (string "no file " path)))
-  (def name (last (string/split "/" path)))
+  (def name (path/basename path))
   (def buf (b/new-buffer :name name :format :braille :mode :document :read-only true))
   (set-major-mode ed buf :document)
   # A book is a big tree; collecting garbage less often while it's
@@ -1060,7 +1059,7 @@
     (when (buf :document)
       (put buf :document nil)
       (put buf :read-only false)
-      (put buf :name (last (string/split "/" (buf :file))))
+      (put buf :name (path/basename (buf :file)))
       (set-major-mode ed buf :text)
       (message ed (string "saved " (buf :file) "; it's now a braille file you can edit")))))
 

@@ -13,6 +13,7 @@
 #
 # Everything is kept in ~/.dot.d/places.jdn, as data.
 
+(import spork/path)
 (import ./native :as n)
 (import ./buffer :as b)
 (import ./cells)
@@ -219,7 +220,7 @@
                (fn [p]
                  (def place (all p))
                  (def total (get place :total 1))
-                 (string (last (string/split "/" (key-path p)))
+                 (string (path/basename (key-path p))
                          (if (> total 1)
                            (string ", " (math/round (* 100 (/ (place :line) (max 1 (dec total))))) " percent")
                            "")

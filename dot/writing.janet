@@ -6,6 +6,7 @@
 #   spc+f g     find text in the files of this folder and those inside it
 #   spc+f e     export this buffer: to Word, OpenDocument, HTML, EPUB...
 
+(import spork/path)
 (import ./native :as n)
 (import ./buffer :as b)
 (import ./cells)
@@ -78,7 +79,7 @@
   [buf]
   (def prog (setting buf :spell-program))
   (def lang (setting buf :spell-language))
-  (def hunspell (string/find "hunspell" (last (string/split "/" prog))))
+  (def hunspell (string/find "hunspell" (path/basename prog)))
   (def [ok proc] (protect (os/spawn [prog "-a" (if hunspell "-d" "-l") lang] :p
                                     {:in :pipe :out :pipe :err :pipe})))
   (unless ok (error (string "can't run " prog "; checking spelling needs aspell or hunspell")))
@@ -228,7 +229,7 @@
   (def buf (current ed))
   (def dir (or (buf :directory)
                (when-let [f (or (buf :file) (get-in buf [:document :source]))]
-                 (let [parts (string/split "/" (os/realpath f))] (string/join (slice parts 0 -2) "/")))
+                 (folder-of (os/realpath f)))
                (os/cwd)))
   (def found (search-folder dir text (setting buf :search-file-limit)))
   (when (empty? found) (error (string "no " text " in " dir)))
@@ -255,11 +256,6 @@
 (def- source-formats
   {"md" "markdown" "markdown" "markdown" "mkd" "markdown" "html" "html" "htm" "html"
    "org" "org" "tex" "latex" "rst" "rst" "textile" "textile"})
-
-(defn- extension [path]
-  (def name (last (string/split "/" path)))
-  (def parts (string/split "." name))
-  (if (> (length parts) 1) (string/ascii-lower (last parts)) ""))
 
 (defn plain-tree
   "A pandoc tree for a buffer of plain text."
@@ -304,18 +300,14 @@
   which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...)." [ed]
   (commit-composition ed)
   (def buf (current ed))
-  (def base (or (buf :file) (string (os/cwd) "/" (buf :name))))
-  (def parts (string/split "." base))
-  (def stem (if (and (> (length parts) 1) (not (string/find "/" (last parts))))
-              (string/join (slice parts 0 -2) ".")
-              base))
+  (def base (stem (or (buf :file) (path/join (os/cwd) (buf :name)))))
   (def path (expand-home (string/trim (read-field ed "export to:"
                                                   :tables (ed-setting ed :code-table)
                                                   :completer file-completer
-                                                  :initial (string stem ".docx")
+                                                  :initial (string base ".docx")
                                                   :history :export))))
   (when (= path (buf :file)) (error "that's this file; choose another name"))
-  (when (and (os/stat path) (not (y-or-n? ed (string (last (string/split "/" path)) " is there; replace it?"))))
+  (when (and (os/stat path) (not (y-or-n? ed (string (path/basename path) " is there; replace it?"))))
     (cancelled))
   (export buf path)
   (message ed (string "exported to " path)))

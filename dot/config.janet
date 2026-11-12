@@ -10,6 +10,7 @@
 # At startup Dot applies custom.janet, loads the apps, then runs
 # init.janet, so your own code has the last word.
 
+(import spork/path)
 (import ./native :as n)
 (import ./tables)
 (import ./commands :prefix "")
@@ -80,7 +81,7 @@
   for evaluated code too. Returns nil, or a problem."
   [path]
   (try (do (dofile path :env eval-env) nil)
-    ([err] (string (last (string/split "/" path)) ": " err))))
+    ([err] (string (path/basename path) ": " err))))
 
 (defn load-apps
   "Load every .janet file in apps/, in name order. Returns problems."

@@ -1,5 +1,6 @@
 # Tests for the Janet core, driven through events on a recording display.
 
+(import spork/sh)
 (import ../dot/cells)
 (import ../dot/keys)
 (import ../dot/display)
@@ -22,12 +23,7 @@
 
 # Tests keep their Dot files out of your own ~/.dot.d.
 (def test-home (string (os/getenv "TMPDIR" "/tmp") "/dot-test-home"))
-(defn- rm-all [p]
-  (when (os/lstat p)
-    (if (= :directory (os/lstat p :mode))
-      (do (each f (os/dir p) (rm-all (string p "/" f))) (os/rmdir p))
-      (os/rm p))))
-(rm-all test-home)
+(sh/rm test-home)
 (os/mkdir test-home)
 (os/setenv "DOT_HOME" test-home)
 
@@ -478,12 +474,11 @@
 
 (print "-- the file manager")
 
-(defn- rm-rf [p] (when (os/stat p) (fm/remove-path p)))
 
 (let [root (string (os/getenv "TMPDIR" "/tmp") "/dot-fm")
       dir (string root "/here")
       home (string root "/home")]
-  (rm-rf root)
+  (sh/rm root)
   (os/mkdir root) (os/mkdir dir) (os/mkdir home)
   (os/setenv "DOT_HOME" home)
   (os/mkdir (string dir "/sub"))
@@ -572,12 +567,38 @@
   (check "empty-trash deletes for good"
          (and (empty? (fm/trash-index)) (deep= @["index.jdn"] (os/dir (fm/trash-dir)))))
   (os/setenv "DOT_HOME" test-home)
-  (rm-rf root))
+  (sh/rm root))
+
+(let [root (string (os/getenv "TMPDIR" "/tmp") "/dot-links")
+      home (string root "/home")]
+  (sh/rm root)
+  (sh/create-dirs (string root "/kept"))
+  (sh/create-dirs (string root "/here/folder/inner"))
+  (spit (string root "/kept/precious.txt") "keep me")
+  (spit (string root "/here/folder/inner/a.txt") "a")
+  (os/symlink (string root "/kept") (string root "/here/link"))
+  (os/setenv "DOT_HOME" home)
+  (fm/trash (string root "/here/link"))
+  (def ed (editor-with ""))
+  (e/start-command ed |(e/run-command ed :empty-trash))
+  (send ed ;(type-braille "⠽⠑⠎") (typed "8"))
+  (check "deleting a link to a folder leaves the folder alone"
+         (and (empty? (fm/trash-index)) (= "keep me" (string (slurp (string root "/kept/precious.txt"))))))
+  (fm/move-path (string root "/here/folder") (string root "/here/moved"))
+  (check "a folder moves with everything in it"
+         (and (= "a" (string (slurp (string root "/here/moved/inner/a.txt")))) (not (os/stat (string root "/here/folder")))))
+  (check "paths: folder, extension, stem, absolute"
+         (and (= "/a/b" (e/folder-of "/a/b/c.txt")) (= "/" (e/folder-of "/a")) (= "." (e/folder-of "c.txt"))
+              (= "docx" (e/extension "/x/Notes.DOCX")) (= "" (e/extension "/x.d/Makefile")) (= "" (e/extension ".hidden"))
+              (= "/a.b/notes" (e/stem "/a.b/notes.txt")) (= "/a.b/notes" (e/stem "/a.b/notes"))
+              (= "/a/c" (e/absolute "/a/b/../c/")) (= (string (os/cwd) "/x") (e/absolute "x"))))
+  (os/setenv "DOT_HOME" test-home)
+  (sh/rm root))
 
 (print "-- choosing a mode for a file")
 
 (let [root (string (os/getenv "TMPDIR" "/tmp") "/dot-modes")]
-  (when (os/stat root) (fm/remove-path root))
+  (sh/rm root)
   (os/mkdir root)
   (os/mkdir (string root "/src"))
   (check "by extension" (= :janet (b/mode-for-file "x/y.janet")))
@@ -606,7 +627,7 @@
   (spit (string root "/src/s.janet") "(def x 1)")
   (e/visit ed (string root "/src/s.janet"))
   (check "names the folder doesn't map keep their mode" (= :janet ((e/current ed) :mode)))
-  (fm/remove-path root))
+  (sh/rm root))
 
 (let [ed (editor-with "beta\nalpha beta\ngamma")]
   (send ed (chord "456") (chord "1235") ;(type-braille "⠃⠑"))
@@ -1471,7 +1492,7 @@ Table (block):
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-places")
       file (string dir "/notes.txt")]
-  (when (os/stat dir) (fm/remove-path dir))
+  (sh/rm dir)
   (os/mkdir dir)
   (spit file "one\ntwo\nthree\nfour\nfive")
   (def ed (editor-with ""))
@@ -1527,7 +1548,7 @@ Table (block):
   (send ed (chord "4") (typed "8"))
   (check "return opens one where you left it"
          (and (= sample (get-in (e/current ed) [:document :source])) (<= 13 ((e/current ed) :line) 15)))
-  (fm/remove-path dir))
+  (sh/rm dir))
 
 (print "-- writing tools")
 
@@ -1563,7 +1584,7 @@ Table (block):
     (s/set-global :spell-language "en_AU")))
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-search")]
-  (when (os/stat dir) (fm/remove-path dir))
+  (sh/rm dir)
   (os/mkdir dir) (os/mkdir (string dir "/sub"))
   (spit (string dir "/a.txt") "salad days\nnothing here\nmore Salad")
   (spit (string dir "/sub/b.md") "x\nA SALAD")
@@ -1601,7 +1622,7 @@ Table (block):
   (send ed (typed "8"))
   (check "and asks before replacing one" (ed :waiting))
   (send ed (typed "1345"))
-  (fm/remove-path dir))
+  (sh/rm dir))
 
 
 (print "-- interactive fiction")
@@ -1628,7 +1649,7 @@ Table (block):
   (print "skipped: no glulxe or bocfel (see Interactive fiction in the README)")
   (each [file kind] [["cloak.z5" :zcode] ["cloak.ulx" :glulx]]
     (def home (string (os/getenv "TMPDIR" "/tmp") "/dot-if-" kind))
-    (when (os/stat home) (fm/remove-path home))
+    (sh/rm home)
     (os/mkdir home)
     (os/setenv "DOT_HOME" home)
     (def path (string stories "/" file))
@@ -1723,7 +1744,7 @@ Table (block):
            (and (= "TEST PANTRY" (line-at-cursor ed)) (string/find "Kitchen" (e/mode-line ed (e/current ed)))))
     (e/remove-buffer ed (e/current ed))
     (os/setenv "DOT_HOME" test-home)
-    (fm/remove-path home)))
+    (sh/rm home)))
 
 (let [ed (editor-with "")]
   (s/set-global :fiction-folder stories)

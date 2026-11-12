@@ -875,7 +875,8 @@ Other conventions:
 | `dot/places.janet` | Remembered places, bookmarks, recent files |
 | `dot/writing.janet` | Word count, spelling, search across files, export |
 | `dot/fiction.janet` | Interactive fiction |
-| `dot/json.janet` | JSON reading and writing |
+| `dot/json.janet` | JSON through spork, plus splitting a stream into values |
+| `dot/paths.janet` | The few path helpers spork/path lacks |
 | `tools/build-interpreters.sh` | Builds glulxe and bocfel with RemGlk |
 | `test/stories/` | A small test story (Inform 6 source, Z-machine and Glulx) |
 | `dot/config.janet` | `~/.dot.d`: custom.janet, apps, init.janet |

@@ -17,6 +17,8 @@
 # restore-from-trash and empty-trash look after the trash, in
 # ~/.dot.d/trash.
 
+(import spork/sh)
+(import spork/path)
 (import ./native :as n)
 (import ./buffer :as b)
 (import ./tables)
@@ -41,47 +43,17 @@
 # ------------------------------------------------------------------
 # Paths
 
-(defn join-path [dir name] (if (= dir "/") (string "/" name) (string dir "/" name)))
-
-(defn parent-of [path]
-  (def parts (string/split "/" path))
-  (def up (string/join (slice parts 0 (dec (length parts))) "/"))
-  (if (empty? up) "/" up))
-
-(defn base-name [path] (last (string/split "/" path)))
-
-(defn dir? [path] (= :directory (os/stat path :mode)))
-
-(defn absolute [path]
-  (def p (expand-home path))
-  (if (string/has-prefix? "/" p) p (join-path (os/cwd) p)))
+(defn dir? [p] (= :directory (os/stat p :mode)))
 
 # ------------------------------------------------------------------
 # Copying, moving, deleting
-
-(defn copy-path
-  "Copy a file, or a folder and everything in it."
-  [from to]
-  (if (dir? from)
-    (do (unless (os/stat to) (os/mkdir to))
-        (each name (os/dir from) (copy-path (join-path from name) (join-path to name))))
-    (do (spit to (slurp from))
-        (protect (os/chmod to (os/stat from :int-permissions))))))
-
-(defn remove-path
-  "Delete a file, or a folder and everything in it, for good."
-  [path]
-  (if (dir? path)
-    (do (each name (os/dir path) (remove-path (join-path path name)))
-        (os/rmdir path))
-    (os/rm path)))
 
 (defn move-path
   "Move a file or folder, copying across filesystems if need be."
   [from to]
   (unless (first (protect (os/rename from to)))
-    (copy-path from to)
-    (remove-path from)))
+    (sh/copy from to)
+    (sh/rm from)))
 
 # ------------------------------------------------------------------
 # The trash
@@ -104,15 +76,14 @@
   "Move a file or folder to the trash, remembering where it came from."
   [path]
   (def dir (trash-dir))
-  (unless (os/stat (tables/config-dir)) (os/mkdir (tables/config-dir)))
-  (unless (os/stat dir) (os/mkdir dir))
+  (sh/create-dirs dir)
   (def idx (trash-index))
-  (var name (string (os/time) "-" (base-name path)))
+  (var name (string (os/time) "-" (path/basename path)))
   (var k 1)
-  (while (or (idx name) (os/stat (join-path dir name)))
-    (set name (string (os/time) "-" k "-" (base-name path)))
+  (while (or (idx name) (os/stat (path/join dir name)))
+    (set name (string (os/time) "-" k "-" (path/basename path)))
     (++ k))
-  (move-path path (join-path dir name))
+  (move-path path (path/join dir name))
   (put idx name {:path path :time (os/time)})
   (save-trash-index idx)
   name)
@@ -124,7 +95,7 @@
   (def entry (idx name))
   (unless entry (error (string "nothing called " name " in the trash")))
   (when (os/stat (entry :path)) (error (string (entry :path) " is there again; not replacing it")))
-  (move-path (join-path (trash-dir) name) (entry :path))
+  (move-path (path/join (trash-dir) name) (entry :path))
   (put idx name nil)
   (save-trash-index idx)
   (entry :path))
@@ -156,7 +127,7 @@
 (defn- entries [dir hidden sort-by-what]
   (def names (filter |(or hidden (not (string/has-prefix? "." $))) (os/dir dir)))
   (def all (seq [name :in names
-                 :let [path (join-path dir name) st (os/stat path)]
+                 :let [path (path/join dir name) st (os/stat path)]
                  :when st]
              {:name name :path path :dir (= (st :mode) :directory)
               :size (st :size) :time (st :modified)}))
@@ -165,7 +136,7 @@
              :date |[(not ($ :dir)) (- ($ :time)) (string/ascii-lower ($ :name))]
              |[(not ($ :dir)) (string/ascii-lower ($ :name))]))
   (array/concat
-    (if (= dir "/") @[] @[{:name ".." :path (parent-of dir) :dir true :up true}])
+    (if (= dir "/") @[] @[{:name ".." :path (folder-of dir) :dir true :up true}])
     (sort-by key all)))
 
 (defn- line-of [buf e]
@@ -237,7 +208,7 @@
   (commit-composition ed)
   (def buf (current ed))
   (open-folder ed (or (buf :directory)
-                      (when-let [f (buf :file)] (parent-of (absolute f)))
+                      (when-let [f (buf :file)] (folder-of (absolute f)))
                       (os/cwd))))
 
 (defcommand file-open "Open the file, or go into the folder, under the cursor." [ed]
@@ -268,7 +239,7 @@
                                 :initial (string (buf :directory) "/")
                                 :history :file-destination)))
   (cond
-    (dir? to) (map |[$ (join-path to ($ :name))] es)
+    (dir? to) (map |[$ (path/join to ($ :name))] es)
     (> (length es) 1) (error (string to " isn't a folder"))
     @[[(first es) to]]))
 
@@ -277,15 +248,15 @@
   (def pairs (destination ed verb es))
   (each [e to] pairs
     (when (os/stat to)
-      (unless (y-or-n? ed (string (base-name to) " is there; replace it?")) (cancelled))
-      (remove-path to))
+      (unless (y-or-n? ed (string (path/basename to) " is there; replace it?")) (cancelled))
+      (sh/rm to))
     (f (e :path) to))
   (table/clear ((current ed) :marks))
   (relist ed)
-  (message ed (string (if (= f copy-path) "copied " "moved ") (what es))))
+  (message ed (string (if (= f sh/copy) "copied " "moved ") (what es))))
 
 (defcommand file-copy "Copy the marked entries, or this one, to a folder or a new name." [ed]
-  (carry ed "copy" copy-path))
+  (carry ed "copy" sh/copy))
 
 (defcommand file-move "Move the marked entries, or this one, to a folder or a new name." [ed]
   (carry ed "move" move-path))
@@ -296,7 +267,7 @@
   (def name (string/trim (read-field ed "rename to:" :tables (ed-setting ed :code-table)
                                      :initial (e :name))))
   (when (or (empty? name) (string/find "/" name)) (error "a name, without slashes"))
-  (def to (join-path ((current ed) :directory) name))
+  (def to (path/join ((current ed) :directory) name))
   (when (os/stat to) (error (string name " is there already")))
   (move-path (e :path) to)
   (relist ed to))
@@ -312,7 +283,7 @@
 (defcommand file-new-folder "Make a new folder here." [ed]
   (def name (string/trim (read-field ed "new folder:" :tables (ed-setting ed :code-table))))
   (when (or (empty? name) (string/find "/" name)) (error "a name, without slashes"))
-  (def path (join-path ((current ed) :directory) name))
+  (def path (path/join ((current ed) :directory) name))
   (os/mkdir path)
   (relist ed path))
 
@@ -338,7 +309,7 @@
   (when (empty? idx) (error "the trash is empty"))
   (def names (sort-by |(- (get-in idx [$ :time] 0)) (keys idx)))
   (list-buffer ed "trash" names
-               |(string (base-name (get-in idx [$ :path])) ", from " (parent-of (get-in idx [$ :path]))
+               |(string (path/basename (get-in idx [$ :path])) ", from " (folder-of (get-in idx [$ :path]))
                         ", " (date-text (get-in idx [$ :time])))
                (fn [ed name]
                  (def path (untrash name))
@@ -349,7 +320,7 @@
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
   (when (yes-or-no? ed (string "delete " (length idx) " entries in the trash for good?"))
-    (each name (keys idx) (protect (remove-path (join-path (trash-dir) name))))
+    (each name (keys idx) (protect (sh/rm (path/join (trash-dir) name))))
     (save-trash-index @{})
     (message ed "trash emptied")))
 

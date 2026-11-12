@@ -4,6 +4,8 @@
 # environment, so everything here and in editor.janet is in scope.
 
 (import ./native :as n)
+(import spork/path)
+(import ./paths :prefix "" :export true)
 (import ./cells)
 (import ./buffer :as b)
 (import ./render :as r)
@@ -297,13 +299,6 @@
 
 (defn buffer-completer [_] (map |($ :name) (editor :buffers)))
 
-(defn expand-home
-  "Turn a leading ~ into the home folder."
-  [path]
-  (if (string/has-prefix? "~" path)
-    (string (os/getenv "HOME" "") (string/slice path 1))
-    path))
-
 (defn file-completer
   "Paths that extend `text`; folders end in /. A leading ~ is kept."
   [text]
@@ -322,7 +317,7 @@
   [text]
   (if (string/find "/" text)
     (file-completer text)
-    (let [base |(last (string/split "/" $))
+    (let [base |(path/basename $)
           user (try (filter |(string/has-suffix? ".ctb" $) (os/dir (tables/table-dir))) ([_] @[]))]
       (array/concat (map base (n/louis-list-tables))
                     (map |(string (tables/table-dir) "/" $) user)))))
@@ -657,7 +652,7 @@
   "Show a file: as text in a new buffer, or the way a file handler
   says."
   [ed path]
-  (def name (last (string/split "/" path)))
+  (def name (path/basename path))
   (if-let [h (find |(glob-match? (first $) name) file-handlers)]
     ((last h) ed path)
     (visit-text ed path)))

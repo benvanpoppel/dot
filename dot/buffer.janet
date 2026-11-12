@@ -7,6 +7,7 @@
 # counted in code points of the canonical text.
 
 (import ./native :as n)
+(import spork/path)
 (import ./cells)
 (import ./tables)
 (import ./settings :as s)
@@ -33,9 +34,9 @@
   (when (string/has-prefix? "#!" text)
     (def line (first (string/split "\n" text)))
     (def words (filter |(not (empty? $)) (string/split " " (string/slice line 2))))
-    (def prog (last (string/split "/" (or (first words) ""))))
+    (def prog (path/basename (or (first words) "")))
     (if (and (= prog "env") (> (length words) 1))
-      (last (string/split "/" (in words 1)))
+      (path/basename (in words 1))
       prog)))
 
 (defn mode-for-file
@@ -45,7 +46,7 @@
   come first, are read with its settings.)"
   [path &opt text]
   (def text (or text ""))
-  (def name (last (string/split "/" path)))
+  (def name (path/basename path))
   (or
     (when-let [prog (interpreter-of text)]
       # janet1.43 is janet too.
@@ -432,7 +433,7 @@
 (defn- load-file-contents
   [path]
   (def raw (if (os/stat path) (slurp path) ""))
-  (def name (last (string/split "/" path)))
+  (def name (path/basename path))
   (cond
     (braille-text? raw)
     [:braille (new-buffer :name name :file path :text (string/replace-all "\r" "" raw))]
