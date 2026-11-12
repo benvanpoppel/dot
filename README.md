@@ -114,6 +114,9 @@ space with dots 1-4.
 | spc+e | New line (in lists: act on the item; in Janet buffers: evaluate and insert) |
 | spc+d | Delete at the cursor |
 | spc+the (spc+2346) / spc+23467 | Undo / redo |
+| spc+357 | Join this line to the one before (with spc+u: the next line to this one) |
+| spc+12356 | Put ( ) around the cursor (with a number: around that many expressions) |
+| spc+23456 | Move past the next closing bracket and start a new, indented line |
 | spc+sh (spc+146) | Run a shell command and wait for it |
 | spc+and (spc+12346) | Run a shell command in the background |
 | spc+123467 | Show *Async Shell Output* |
@@ -780,6 +783,26 @@ For reading and writing Janet, Dot's own source included:
 | spc+2356 | Evaluate it, show the result |
 | spc+45 | Complete the name before the cursor |
 | spc+h f | Describe a function, starting from the name under the cursor |
+
+Three keys for brackets and lines work in any print buffer, and know
+Janet's structure here:
+
+- **spc+357** joins this line to the one before. The line break and the
+  blanks around it become one space, or none after an opening bracket or
+  before a closing one. With spc+u first, it joins the next line to this
+  one.
+- **spc+12356** inserts `()` with the cursor between. With a number, it
+  wraps that many expressions after the cursor (words, in text). It adds
+  a space where the brackets would otherwise run into a word.
+- **spc+23456** moves past the bracket closing the form you're in. If
+  that bracket was alone on a line it is brought up to the text before
+  it (never into a comment). Then it starts a new line, indented.
+
+Indentation follows `janet-format`: two cells in for control forms such
+as `defn`, `let` and `when`, under the first argument for calls, and
+under the first element in square and curly brackets. `indent-line`
+(by name) indents the current line. In other modes a new line starts
+under the one above.
 
 spc+i adds the definition holding the cursor and how deeply nested it
 is: "Janet, in defn render-buffer, depth 3". Strings, long strings and

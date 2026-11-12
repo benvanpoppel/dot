@@ -1849,6 +1849,120 @@ Table (block):
   (s/set-global :fiction-folder "~/.dot.d/games"))
 
 
+(print "-- joining lines, brackets, indentation")
+
+(defn at [ed pos] (b/goto (e/current ed) pos) (e/redraw ed) ed)
+
+(let [ed (editor-with "one  \n   two\nthree")]
+  (send (at ed [1 4]) (chord "357"))
+  (check "spc+357 joins this line to the one before, with one space"
+         (and (= "one two\nthree" (text-of ed)) (deep= [0 3] (b/point (e/current ed)))))
+  (send ed (chord "136") (chord "357"))
+  (check "with spc+u it joins the next line to this one" (= "one two three" (text-of ed)))
+  (send ed (chord "357"))
+  (check "on the first line it says so" (= "this is the first line" (get-in ed [:message :text])))
+  (send ed (chord "2346") (chord "2346"))
+  (check "and it undoes" (= "one  \n   two\nthree" (text-of ed))))
+
+(let [ed (editor-with "(foo\n  )\n[a\n  b]\n\n  x" :mode :janet)]
+  (send (at ed [1 0]) (chord "357"))
+  (check "no space before a closing bracket" (= "(foo)\n[a\n  b]\n\n  x" (text-of ed)))
+  (send (at ed [2 0]) (chord "357"))
+  (check "one between words" (= "(foo)\n[a b]\n\n  x" (text-of ed)))
+  (send (at ed [3 0]) (chord "357"))
+  (check "none at the start of a line" (= "(foo)\n[a b]\nx" (text-of ed))))
+
+(let [ed (editor-with "⠁⠃⠉\n⠀⠀⠙⠑" :kind :braille)]
+  (send (at ed [1 0]) (chord "357"))
+  (check "braille lines join with a blank cell" (= "⠁⠃⠉⠀⠙⠑" (text-of ed)))
+  (send ed (chord "12356"))
+  (check "brackets are for print buffers" (= "insert-parentheses is for print buffers" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "(print  x)" :mode :janet)]
+  (send (at ed [0 7]) (chord "12356"))
+  (check "spc+12356 puts brackets round the cursor"
+         (and (= "(print () x)" (text-of ed)) (deep= [0 8] (b/point (e/current ed)))))
+  (send ed ;(type-braille "⠁") (chord "456") (chord "3") (chord "12356"))
+  (check "with a space before, after a word" (= "(print (a) x ())" (text-of ed)))
+  (send (at ed [0 7]) (chord "136") (typed "12") (chord "12356"))
+  (check "with a number, round that many expressions"
+         (and (= "(print ((a) x) ())" (text-of ed)) (deep= [0 8] (b/point (e/current ed)))))
+  (send (at ed [0 16]) (chord "136") (typed "12") (chord "12356"))
+  (check "more than there are says so" (= "not that many expressions after the cursor" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "see the cat sat")]
+  (send (at ed [0 4]) (chord "136") (typed "12") (chord "12356"))
+  (check "in text, round words" (= "see (the cat) sat" (text-of ed))))
+
+(let [ed (editor-with "(defn f [x]\n  (print x\n    )\n  )" :mode :janet)]
+  (send (at ed [1 9]) (chord "23456"))
+  (check "spc+23456 moves past the closing bracket, bringing it up, and starts an indented line"
+         (and (= "(defn f [x]\n  (print x)\n  \n  )" (text-of ed)) (deep= [2 2] (b/point (e/current ed)))))
+  (send ed ;(type-braille "⠭") (chord "23456"))
+  (check "again closes the next one" (and (= "(defn f [x]\n  (print x)\n  x)\n" (text-of ed))
+                                         (deep= [3 0] (b/point (e/current ed)))))
+  (send ed (chord "23456"))
+  (check "with none left it says so" (= "no closing bracket after the cursor" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "(foo # note\n  )" :mode :janet)]
+  (send (at ed [0 4]) (chord "23456"))
+  (check "a bracket isn't pulled up into a comment" (= "(foo # note\n  )\n" (text-of ed))))
+
+(let [ed (editor-with "a list (of\n    things\n  ) here")]
+  (send (at ed [1 6]) (chord "23456"))
+  (check "in text, the new line starts under the one above"
+         (and (= "a list (of\n    things)\n    here" (text-of ed)) (deep= [2 4] (b/point (e/current ed))))))
+
+# Indentation agrees with spork's formatter on its own output.
+(let [source ``
+(defn f [a
+         b]
+  (print "a"
+         "b")
+  (foo
+    bar
+    baz)
+  (let [x 1
+        y 2]
+    (if x
+      y
+      z))
+  (-> x
+      (inc))
+  {:a 1
+   :b 2}
+  @[1
+    2]
+  ((fn [] 1)
+    2)
+  (try (foo)
+    ([err] bar))
+  ~(a
+     b)
+  (def s "two
+  lines")
+  # (a comment
+  (my-macro x
+            y))
+(next-one)
+``
+      ed (editor-with source :mode :janet)
+      buf (e/current ed)
+      wrong @[]]
+  (for l 0 (b/line-count buf)
+    (def want (jm/indent-for buf l))
+    (def line (b/line-string buf l))
+    (def have (- (length line) (length (string/triml line))))
+    (when (and want (not= want have)) (array/push wrong [l want have])))
+  (check "Janet indentation matches janet-format" (empty? wrong))
+  (check "lines inside a string are left alone"
+         (nil? (jm/indent-for buf (find-index |(= "  lines\")" $) (map |(b/line-string buf $) (range (b/line-count buf)))))))
+  (b/goto buf [5 4])
+  (b/delete-range buf [5 0] [5 4])
+  (e/run-command ed :indent-line)
+  (check "indent-line puts a line where it belongs"
+         (and (= "    bar" (b/line-string buf 5)) (deep= [5 4] (b/point buf)))))
+
 (print "-- shell commands")
 
 (defn comp [text] (type-braille (get (n/louis-translate "en-us-comp8-ext.utb" text) :braille)))

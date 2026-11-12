@@ -242,6 +242,81 @@
                                            (symbol-at buf))))))
 
 # ------------------------------------------------------------------
+# Indentation, as spork's janet-format does it
+
+(def- indent-2-forms
+  (tabseq [w :in ["fn" "match" "with" "with-dyns" "def" "def-" "var" "var-" "defn" "defn-"
+                  "varfn" "defmacro" "defmacro-" "defer" "edefer" "loop" "seq" "tabseq" "catseq"
+                  "generate" "coro" "for" "each" "eachp" "eachk" "case" "cond" "do" "defglobal"
+                  "varglobal" "if" "when" "when-let" "when-with" "while" "with-syms" "with-vars"
+                  "if-let" "if-not" "if-with" "let" "short-fn" "try" "unless" "default" "forever"
+                  "upscope" "repeat" "forv" "compwhen" "compif" "ev/spawn" "ev/do-thread"
+                  "ev/spawn-thread" "ev/with-deadline" "label" "prompt"]]
+    w true))
+
+(defn- indent-2? [head]
+  (or (indent-2-forms head)
+      (some |(string/has-prefix? $ head) ["with-" "def" "if-" "when-"])))
+
+(defn indent-for
+  "The column line `l` of Janet source should start in, or nil if it
+  starts inside a string."
+  [buf l]
+  (def cps (n/utf8-decode (buffer-run buf)))
+  (def forms (forms-of buf))
+  (def off (offset-of buf [l 0]))
+  (def col |(last (pos-of buf $)))
+  (cond
+    # Inside a string: its lines are what they are.
+    (find |(and (not ($ :list)) (< ($ :start) off) (< off ($ :end))) forms) nil
+    (if-let [p (enclosing forms off)]
+      (do
+        (var bracket (p :start))
+        (while (prefixes (in cps bracket)) (++ bracket))
+        (def kids (filter |(and (= ($ :depth) (inc (p :depth))) (> ($ :start) bracket)
+                                (< ($ :start) off) (<= ($ :end) (p :end)))
+                          forms))
+        (def head (first kids))
+        (def second (get kids 1))
+        (cond
+          # Square and curly brackets: under the first element.
+          (not= 40 (in cps bracket)) (inc (col bracket))
+          (nil? head) (inc (col bracket))
+          # Control forms, and forms with nothing after their head on
+          # its line: two in from the bracket.
+          (and (not (head :list))
+               (indent-2? (n/utf8-encode (array/slice cps (head :start) (head :end)))))
+          (+ 2 (col bracket))
+          # Otherwise under the first argument, if it's on the head's line.
+          (and second (= (first (pos-of buf (second :start))) (first (pos-of buf bracket))))
+          (col (second :start))
+          (+ 2 (col bracket))))
+      0)))
+
+(defn- comment-line?
+  "Whether line `l` ends in a comment."
+  [buf l]
+  (def line (b/line-at buf l))
+  (def start (offset-of buf [l 0]))
+  # A # that no string holds starts one.
+  (def strings (filter |(not ($ :list)) (forms-of buf)))
+  (truthy? (find (fn [c] (and (= 35 (in line c))
+                              (not (find |(and (< ($ :start) (+ start c)) (< (+ start c) ($ :end))) strings))))
+                 (range (length line)))))
+
+(put mode-syntax :janet
+     {:indent indent-for
+      :close (fn [buf pos]
+               (when-let [p (enclosing (forms-of buf) (offset-of buf pos))]
+                 # An unclosed form "ends" at the end of the buffer.
+                 (def at (dec (p :end)))
+                 (def cps (n/utf8-decode (buffer-run buf)))
+                 (when (closers (get cps at)) (pos-of buf at))))
+      :expression-end (fn [buf pos]
+                        (when-let [o (form-forward buf (offset-of buf pos))] (pos-of buf o)))
+      :comment-line? comment-line?})
+
+# ------------------------------------------------------------------
 # The mode
 
 (defmode janet "Janet source code."

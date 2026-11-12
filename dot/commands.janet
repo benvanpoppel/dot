@@ -130,6 +130,184 @@
   (commit-composition ed)
   (b/insert (current ed) [10]))
 
+# ------------------------------------------------------------------
+# Lines and brackets
+#
+# What a mode knows about its text's structure, for the commands
+# below. Each entry is optional; a mode's parents are asked next.
+#
+#   :indent (fn [buf line])          the column a line should start in,
+#                                    or nil to leave it
+#   :close (fn [buf pos])            where the bracket closing the
+#                                    innermost bracketed text around
+#                                    `pos` is, or nil
+#   :expression-end (fn [buf pos])   where the expression after `pos` ends
+#   :comment-line? (fn [buf line])   whether a line ends in a comment
+
+(def mode-syntax "Structure functions by major mode: mode -> table (see above)." @{})
+
+(defn- syntax-fn [buf key]
+  (some |(get-in mode-syntax [$ key]) (mode-chain (buf :mode))))
+
+(def- openers {40 41 91 93 123 125})        # ( ) [ ] { }
+(def- closers {41 true 93 true 125 true})
+(def- quote-marks {39 true 126 true 44 true 59 true 64 true 124 true})   # ' ~ , ; @ |
+
+(defn- first-text-col
+  "The column of the first character of line `l` that isn't blank."
+  [buf l]
+  (def line (b/line-at buf l))
+  (or (find-index |(not (cells/blank? $)) line) (length line)))
+
+(defn- text-end-col
+  "The column just after the last character of line `l` that isn't blank."
+  [buf l]
+  (def line (b/line-at buf l))
+  (var c (length line))
+  (while (and (> c 0) (cells/blank? (in line (dec c)))) (-- c))
+  c)
+
+(defn join-line
+  "Join line `l` to the one before it, as delete-indentation does: the
+  line break and the blanks around it become one space - or none at
+  the start or end of a line, after an opening bracket or before a
+  closing one. Leaves the cursor at the join."
+  [buf l]
+  (when (or (< l 1) (>= l (b/line-count buf))) (error "no line to join"))
+  (def at [(dec l) (text-end-col buf (dec l))])
+  (b/delete-range buf at [l (first-text-col buf l)])
+  (def line (b/line-at buf (first at)))
+  (def col (last at))
+  (def before (when (> col 0) (in line (dec col))))
+  (def after (get line col))
+  (unless (or (nil? before) (nil? after) (closers after) (openers before)
+              (and (quote-marks before) (index-of :prog (mode-chain (buf :mode)))))
+    (b/goto buf at)
+    (b/insert-string buf (f/separator buf)))
+  (b/goto buf at))
+
+(defcommand delete-indentation
+  "Join this line to the one before, leaving one space where they meet
+  (none after an opening bracket or before a closing one). With a
+  numeric argument, join the next line to this one." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def l (if (ed :arg) (inc (buf :line)) (buf :line)))
+  (when (< l 1) (error "this is the first line"))
+  (when (>= l (b/line-count buf)) (error "this is the last line"))
+  (join-line buf l))
+
+(defn line-indentation
+  "The column line `l` should start in: what its mode says, else the
+  same as the nearest line above with text."
+  [buf l]
+  (if-let [f (syntax-fn buf :indent)]
+    (f buf l)
+    (do (var k (dec l))
+        (while (and (>= k 0) (= (first-text-col buf k) (b/line-length buf k))) (-- k))
+        (if (>= k 0) (first-text-col buf k) 0))))
+
+(defn indent-line-to
+  "Make line `l` start in column `col`, keeping the cursor on its text."
+  [buf l col]
+  (def have (first-text-col buf l))
+  (def [cl cc] (b/point buf))
+  (unless (= have col)
+    (when (> have 0) (b/delete-range buf [l 0] [l have]))
+    (b/goto buf [l 0])
+    (b/insert-string buf (string/repeat (f/separator buf) col)))
+  (b/goto buf (if (= cl l) [l (max col (+ cc (- col have)))] [cl cc])))
+
+(defcommand indent-line "Indent this line as its mode says it should be." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (when-let [col (line-indentation buf (buf :line))]
+    (indent-line-to buf (buf :line) col)))
+
+(defn- print-only [buf what]
+  (when (f/braille-canonical? buf) (error (string what " is for print buffers"))))
+
+(defn- next-close
+  "Where the bracket closing the text around `pos` is: the mode's
+  answer, else the first closing bracket after `pos` that nothing
+  before it opened."
+  [buf pos]
+  (if-let [f (syntax-fn buf :close)]
+    (f buf pos)
+    (do
+      (var depth 0)
+      (var found nil)
+      (var [l c] pos)
+      (while (and (nil? found) (< l (b/line-count buf)))
+        (def line (b/line-at buf l))
+        (while (and (nil? found) (< c (length line)))
+          (def ch (in line c))
+          (cond (openers ch) (++ depth)
+                (closers ch) (if (= depth 0) (set found [l c]) (-- depth)))
+          (++ c))
+        (++ l)
+        (set c 0))
+      found)))
+
+(defn- word-end [buf [l c]]
+  (def line (b/line-at buf l))
+  (var k c)
+  (while (and (< k (length line)) (cells/blank? (in line k))) (++ k))
+  (while (and (< k (length line)) (not (cells/blank? (in line k)))) (++ k))
+  [l k])
+
+(defcommand insert-parentheses
+  "Put ( and ) around the cursor, with the cursor between them. With a
+  numeric argument, put them around that many expressions after the
+  cursor (words, where the mode has no expressions). A space is added
+  before or after if they would otherwise run into a word." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (print-only buf "insert-parentheses")
+  (def n (ed :arg))
+  (def start (b/point buf))
+  (var end start)
+  (when n
+    (def step (or (syntax-fn buf :expression-end) word-end))
+    (repeat n
+      (def e (step buf end))
+      (unless (and e (b/pos< end e)) (error "not that many expressions after the cursor"))
+      (set end e)))
+  (def space (f/separator buf))
+  (def after (get (b/line-at buf (first end)) (last end)))
+  (def before (when (> (last start) 0) (in (b/line-at buf (first start)) (dec (last start)))))
+  (b/goto buf end)
+  (b/insert-string buf (string ")" (if (and after (not (cells/blank? after)) (not (closers after))) space "")))
+  (b/goto buf start)
+  (b/insert-string buf (string (if (and before (not (cells/blank? before)) (not (openers before))
+                                        (not (quote-marks before)))
+                                 space "")
+                               "(")))
+
+(defcommand move-past-close-and-reindent
+  "Move past the next closing bracket, bringing it up to the text
+  before it if it was on a line of its own, then start a new, indented
+  line." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (print-only buf "move-past-close-and-reindent")
+  (var close (next-close buf (b/point buf)))
+  (unless close (error "no closing bracket after the cursor"))
+  (def comment? (or (syntax-fn buf :comment-line?) (fn [buf l] false)))
+  # A bracket alone at the start of its line joins the line before,
+  # unless that would put it in a comment.
+  (while (and (> (first close) 0)
+              (= (last close) (first-text-col buf (first close)))
+              (not (comment? buf (dec (first close)))))
+    (join-line buf (first close))
+    (set close (b/point buf)))
+  (b/goto buf [(first close) (inc (last close))])
+  (b/insert buf [10])
+  (def l (buf :line))
+  (when-let [col (line-indentation buf l)]
+    (indent-line-to buf l col))
+  (b/goto buf [l (first-text-col buf l)]))
+
 (defcommand undo "Undo the last change." :repeat [ed]
   (def buf (current ed))
   (if (empty? (buf :composition))
@@ -1052,6 +1230,9 @@
       (chord "8") :newline
       (chord "15") :newline                    # e
       (chord "145") :delete                    # d
+      (chord "357") :delete-indentation
+      (chord "12356") :insert-parentheses      # ( in computer braille
+      (chord "23456") :move-past-close-and-reindent   # )
       (chord "2346") :undo                     # the
       (chord "23467") :redo                    # the, with dot 7
       # Mark, region and copy ring
