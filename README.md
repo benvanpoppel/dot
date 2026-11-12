@@ -113,7 +113,10 @@ space with dots 1-4.
 | Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line |
 | spc+e | New line (in lists: act on the item; in Janet buffers: evaluate and insert) |
 | spc+d | Delete at the cursor |
-| spc+and / spc+the | Undo / redo |
+| spc+the (spc+2346) / spc+23467 | Undo / redo |
+| spc+sh (spc+146) | Run a shell command and wait for it |
+| spc+and (spc+12346) | Run a shell command in the background |
+| spc+123467 | Show *Async Shell Output* |
 | Routing key / spc+routing key | Move the cursor / set the mark there |
 | spc+36 | Set the mark at the cursor |
 | spc+c, spc+x | Copy, cut the region |
@@ -544,6 +547,33 @@ Settings, in the files group of Customise: `file-fields` (size, date),
 `file-sort`, `file-hidden` and `compress-format`. Like any setting they can be set for a
 folder in its `.dot`.
 
+## Shell commands
+
+Both kinds run with your shell (`$SHELL`, or `sh`) in the folder of the
+current buffer: its file's folder, or the folder the file manager is
+showing. They have nothing to read from, so a command that waits for
+typing gets end of input. Output and errors come together, without
+colour codes.
+
+**spc+sh** runs a command and waits. The display says "running" until
+it's done; spc+z stops it, along with anything it started. Then:
+
+- one line of output shows as a message, in computer braille;
+- more goes to `*Shell Output*`, which is shown (q leaves it);
+- no output says "done";
+- a failure adds the exit code;
+- with spc+u first, the output is inserted at the cursor.
+
+**spc+and** runs a command in the background and leaves you where you
+are. Its output goes to `*Async Shell Output*`, which stays at the back
+of the queue until you ask for it with spc+123467. Each command's output
+starts with a line `$ ` and the command. A message says when it's done,
+with the exit code if it failed. In that buffer, k stops the commands
+still running; closing the buffer stops them too.
+
+The prompts keep a history (spc+1, spc+4) and complete file names
+(spc+45).
+
 ## Places, bookmarks and recent files
 
 Dot remembers where you were in every file. When you leave a file's
@@ -904,6 +934,7 @@ Other conventions:
 | `dot/document.janet` | Viewing documents through pandoc; element styles |
 | `dot/places.janet` | Remembered places, bookmarks, recent files |
 | `dot/writing.janet` | Word count, spelling, search across files, export |
+| `dot/shell.janet` | Shell commands, waited for and in the background |
 | `dot/fiction.janet` | Interactive fiction |
 | `dot/json.janet` | JSON through spork, plus splitting a stream into values |
 | `dot/paths.janet` | The few path helpers spork/path lacks |

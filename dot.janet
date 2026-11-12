@@ -18,6 +18,7 @@
 (import ./dot/document)
 (import ./dot/places)
 (import ./dot/writing)
+(import ./dot/shell)
 (import ./dot/config)
 
 (def- displays ["brlapi" "commands" "terminal"])

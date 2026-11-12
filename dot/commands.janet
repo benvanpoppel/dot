@@ -1052,8 +1052,8 @@
       (chord "8") :newline
       (chord "15") :newline                    # e
       (chord "145") :delete                    # d
-      (chord "12346") :undo                    # and
-      (chord "2346") :redo                     # the
+      (chord "2346") :undo                     # the
+      (chord "23467") :redo                    # the, with dot 7
       # Mark, region and copy ring
       [:route-space] :set-mark-at-route
       (chord "36") :set-mark

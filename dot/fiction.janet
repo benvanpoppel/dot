@@ -154,7 +154,7 @@
 (defn- line-end [buf] [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
 
 (defn- forget-undo
-  "The story isn't undone with spc+and; only what you type is."
+  "The story isn't undone with spc+the; only what you type is."
   [buf]
   (put buf :undo @[])
   (put buf :redo @[])
