@@ -274,6 +274,19 @@
   (send ed (chord "245") (typed "1346"))
   (check "a letter after a prefix that isn't bound says so, and isn't typed"
          (and (= "spc+j x is not bound" (get-in ed [:message :text])) (not (string/find "x" (text-of ed)))))
+  (send ed (chord "245") (chord "125"))
+  (check "spc+h after a prefix lists the keys under it"
+         (and (= "keys" ((e/current ed) :name))
+              (= "spc+j a add-bookmark\nspc+j b bookmarks\nspc+j l jump-to-line\nspc+j m jump-to-mark\nspc+j p jump-to-position"
+                 (text-of ed))))
+  (send ed (typed "12345") (chord "124") (typed "134") (chord "125"))
+  (check "after several prefixes, those under the last"
+         (= "spc+f m b buffer-manager\nspc+f m f file-manager\nspc+f m m mail" (text-of ed)))
+  (send ed (typed "12345") (chord "124") (chord "125"))
+  (check "a prefix inside a prefix is listed with its own keys"
+         (and (string/find "\nspc+f m manager prefix\nspc+f m b buffer-manager\n" (text-of ed))
+              (string/find "\nspc+f s save\n" (text-of ed))))
+  (send ed (typed "12345"))
   (send ed (chord "156"))
   (check "so does a key on its own" (= "spc+156 is not bound" (get-in ed [:message :text])))
   (send ed {:kind :key :name :thumb-left :dots (d "1")})

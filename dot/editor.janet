@@ -680,6 +680,17 @@
     :key-space (string "spc+" v)
     (string/format "%q" key)))
 
+(def prefix-help-key
+  "The key that, after a prefix, lists what the prefix offers - unless
+  the prefix binds it to something of its own."
+  [:chord (cells/dots "125")])                                          # spc+h
+
+(defn- prefix-help
+  "List the bindings under prefix keymap `km`, reached by `names`."
+  [ed km names]
+  (put ed :help-prefix {:keymap km :names (array/slice names)})
+  (run-command ed :describe-prefix-bindings))
+
 (defn say-unbound
   "Tell the reader that the key just pressed (the last of `names`, after
   any prefixes) does nothing."
@@ -695,8 +706,11 @@
       (def km v)
       (def next-ev (read-key ed (fn [ed width blink]
                                   (r/render-text (string (km :name) " -") width))))
-      (when-let [k (event-key next-ev)] (array/push names (describe-key-name k)))
-      (set v (lookup-in km next-ev)))
+      (set v (lookup-in km next-ev))
+      # spc+h after a prefix lists what it offers.
+      (if (and (nil? v) (deep= (event-key next-ev) prefix-help-key))
+        (set v (fn [ed] (prefix-help ed km names)))
+        (when-let [k (event-key next-ev)] (array/push names (describe-key-name k)))))
     (try
       (cond (keyword? v) (run-command ed v)
             (function? v) (v ed)
@@ -755,6 +769,9 @@
               (function? binding) (start-command ed |(binding ed))
               (keyword? binding) (start-command ed |(run-command ed binding))
               (nil? key) nil
+              # spc+h after a prefix lists what the prefix offers.
+              (and prefix (deep= key prefix-help-key))
+              (start-command ed |(prefix-help ed prefix (array/slice names 0 -2)))
               # A cell typed on its own is text, where text can go.
               (and (= (ev :kind) :dots) (not prefix) (not (buf :read-only)))
               (do (self-insert ed (ev :dots))

@@ -1142,6 +1142,16 @@
                (fn [[k v]] (string k " " (binding-name v)))
                (fn [ed [k v]] (unless (table? v) (run-binding ed v)))))
 
+(defcommand describe-prefix-bindings
+  "List the keys that follow the prefix just pressed. Pressing spc+h
+  after any prefix runs this." [ed]
+  (def {:keymap km :names names} (or (ed :help-prefix) (error "press a prefix, then spc+h")))
+  (def pairs (all-bindings km (string/join names " ")))
+  (when (empty? pairs) (error (string (string/join names " ") " has no keys yet")))
+  (list-buffer ed "keys" pairs
+               (fn [[k v]] (string k " " (binding-name v)))
+               (fn [ed [k v]] (unless (table? v) (run-binding ed v)))))
+
 (defcommand describe-mode "Describe this buffer's modes, its tables, and the keys its modes add." [ed]
   (def buf (current ed))
   (def chain (mode-chain (buf :mode)))
