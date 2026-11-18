@@ -2102,9 +2102,11 @@ Table (block):
       (send ed (chord "124") (typed "134") (typed "134"))
       (def lst (e/current ed))
       (def lines (string/split "\n" (text-of ed)))
+      # The test messages carry fixed dates; how they read depends on today.
+      (def lunch-date (fm/date-text (mail/parse-date "2026-11-12T08:30:00+11:00")))
       (check "spc+f m m lists the inbox, newest first, unread starred"
              (and (= :mail (lst :mode))
-                  (= "* Ada Lovelace, Lunch on Friday?, today 08:30, attachment" (in lines 0))
+                  (= (string "* Ada Lovelace, Lunch on Friday?, " lunch-date ", attachment") (in lines 0))
                   (string/has-prefix? "* News, Newsletter, " (in lines 1))))
       (check "spc+i says how things stand"
              (and (string/find "INBOX, 6 messages, 4 unread, synced a minute ago" (e/mode-line ed lst))))
@@ -2112,7 +2114,7 @@ Table (block):
       (def msg (e/current ed))
       (check "return opens the message on its words, headers above"
              (and (= :mail-message (msg :mode)) (= "Hi," (line-at-cursor ed))
-                  (string/has-prefix? "From: Ada Lovelace <ada@example.com>\nTo: Demo User <demouser@example.com>, bob@example.com\nCc: carol@example.com\nDate: today 08:30\nSubject: Lunch on Friday?\nAttachments: menu.txt (10 bytes)\n\nHi,\n\nAre you free" (text-of ed))))
+                  (string/has-prefix? (string "From: Ada Lovelace <ada@example.com>\nTo: Demo User <demouser@example.com>, bob@example.com\nCc: carol@example.com\nDate: " lunch-date "\nSubject: Lunch on Friday?\nAttachments: menu.txt (10 bytes)\n\nHi,\n\nAre you free") (text-of ed))))
       (check "reading it marks it read" (string/has-prefix? "Ada Lovelace, Lunch" (b/line-string lst 0)))
       (send ed (typed "1236"))
       (check "v saves its attachments" (= "menu text\n" (string (slurp (string saved "/menu.txt")))))
@@ -2165,7 +2167,7 @@ Table (block):
       (send ed (typed "234"))
       (synced ed)
       (check "new mail comes at the next sync" (and (string/find "1 new" (get-in ed [:message :text]))
-                                                    (string/has-prefix? "* Grace, Fresh arrival, today 12:00" (b/line-string lst 0))))
+                                                    (string/has-prefix? "* Grace, Fresh arrival, " (b/line-string lst 0))))
       # Moving, searching, other mailboxes.
       (send ed (typed "134"))
       (check "m asks where to move it" (ed :waiting))
