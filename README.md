@@ -445,6 +445,34 @@ delete it: carry on with a path from the root or from `~`, as in
 again from there. Return on the folder alone opens it in the file
 manager. spc+1 and spc+4 step through the files you've given before.
 
+## Changing what keys do
+
+Two commands, run by name (spc+123456) so they can't be pressed by
+accident:
+
+- `bind-key-globally` changes what a key does everywhere.
+- `bind-key-locally` changes it in the current buffer's mode, and the
+  modes built on that one.
+
+Each asks you to press the key on the display. A key can be several
+presses: after a prefix such as spc+f, Dot waits for the next. Then it
+asks for the command, with completion, naming what the key does now. An
+empty answer takes the binding away; locally, that gives the key back
+what it does everywhere. spc+z cancels at either step, so spc+z itself
+can't be rebound this way.
+
+A local binding after a prefix hides nothing else: bind spc+f s in
+Janet mode and the rest of spc+f still works there.
+
+These changes last until Dot quits. To keep one, put it in
+`~/.dot.d/init.janet`:
+
+```janet
+(bind (chord "156") :end-of-buffer)                        # everywhere
+(bind (chord "156") :end-of-buffer (mode-keymaps :janet))  # in Janet mode
+(bind (letter "1346") :count-words (global-keymap (chord "124")))   # spc+f x
+```
+
 ## Modes
 
 A buffer has one major mode (text, program, Janet, list) and any number

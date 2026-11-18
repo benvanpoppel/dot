@@ -1036,6 +1036,98 @@
     (when (table? v) (set km v)))
   (message ed (if (= v :unbound) "not bound" (describe-binding v))))
 
+# ------------------------------------------------------------------
+# Rebinding keys
+#
+# bind-key-globally and bind-key-locally ask for a key, pressed on the
+# display, then for the command it should run. A key may be several
+# presses: after a prefix such as spc+f, Dot waits for the next. Locally
+# means in the current buffer's major mode (and the modes built on it).
+# An empty answer takes the binding away; a local one then falls back
+# to what the key does everywhere.
+#
+# They have no keys of their own, on purpose: run them by name
+# (spc+123456). spc+z cancels, so it can't be rebound this way. What
+# they change lasts until Dot quits; (bind ...) in init.janet is for
+# keeps.
+
+(defn read-key-sequence
+  "Read a key from the display, following prefix keymaps from `top`
+  until a press that isn't a prefix. Returns [keys names]: the keys as
+  keymaps hold them, and their names (\"spc+f x\")."
+  [ed top lbl]
+  (def ks @[])
+  (def names @[])
+  (var km nil)
+  (var done false)
+  (while (not done)
+    (def ev (read-key ed (fn [ed width blink]
+                           (r/render-text (string lbl ": " (string/join names " ") (if (empty? names) "" " ") "-") width))))
+    (when (and (= (ev :kind) :chord) (= (ev :dots) cancel-key)) (cancelled))
+    (when-let [key (event-key ev)]
+      # Inside a prefix a letter is a letter, chorded or not.
+      (def key (if (and km (= (ev :kind) :chord)) [:dots (ev :dots)] key))
+      (def v (lookup-in (or km top) ev))
+      (array/push ks key)
+      (array/push names (describe-key-name key))
+      (if (table? v) (set km v) (set done true))))
+  [ks (string/join names " ")])
+
+(defn bind-sequence
+  "Bind the key sequence `ks` to `binding` in `keymap` (nil unbinds).
+  Prefix keymaps the keymap only inherits get a table of its own that
+  still inherits the rest, so one new binding hides nothing else."
+  [keymap ks binding]
+  (var m keymap)
+  (each k (slice ks 0 -2)
+    (def own (table/rawget m k))
+    (set m (if (table? own)
+             own
+             (let [inherited (get m k)
+                   fresh @{:name (if (table? inherited) (inherited :name) (describe-key-name k))}]
+               (when (table? inherited) (table/setproto fresh inherited))
+               (put m k fresh)
+               fresh))))
+  (put m (last ks) binding)
+  binding)
+
+(defn- rebind [ed keymap where]
+  (commit-composition ed)
+  (put ed :prefix nil)
+  (def [ks names] (read-key-sequence ed keymap "bind key"))
+  (var at keymap)
+  (each k (slice ks 0 -2) (set at (get at k)))
+  (def now (get at (last ks)))
+  (def answer (string/trim (string/ascii-lower
+                             (read-field ed (string "bind " names (if now (string " (" (binding-name now) ")") "") " to:")
+                                         :completer command-completer :history :command))))
+  (if (empty? answer)
+    (do (bind-sequence keymap ks nil)
+        (def left (get at (last ks)))
+        (message ed (if left
+                      (string names " is back to " (binding-name left))
+                      (string names " now does nothing" where))))
+    (let [matches (complete-command answer)]
+      (case (length matches)
+        0 (error (string "no command " answer))
+        1 (do (bind-sequence keymap ks (first matches))
+              (message ed (string names " now runs " (first matches) where)))
+        (error (string/join (map string (take 5 matches)) " "))))))
+
+(defcommand bind-key-globally
+  "Change what a key does everywhere: press the key, then name the
+  command. An empty answer takes the binding away." [ed]
+  (rebind ed global-keymap ""))
+
+(defcommand bind-key-locally
+  "Change what a key does in this buffer's mode: press the key, then
+  name the command. An empty answer gives the key back what it does
+  everywhere." [ed]
+  (def mode ((current ed) :mode))
+  (unless (mode-keymaps mode)
+    (put mode-keymaps mode (table/setproto @{} global-keymap)))
+  (rebind ed (mode-keymaps mode) (string " in " (mode-title mode) " mode")))
+
 (defcommand describe-command "Say what a command does." [ed (cmd :command "command")]
   (message ed (describe-binding cmd)))
 

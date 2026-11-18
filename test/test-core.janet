@@ -2100,6 +2100,70 @@ Table (block):
          (= "red plain" (shell/tidy "\e[31mred\e[0m plain\r")))
   (sh/rm dir))
 
+(print "-- rebinding keys")
+
+(defn label-braille [text] (get (n/louis-translate "en-ueb-g2.ctb" text) :braille))
+
+(defn name-command [ed name & keys]
+  (send ed (chord "123456") ;(type-braille name) (typed "8") ;keys))
+
+(let [ed (editor-with "one\ntwo\nthree")
+      buf (e/current ed)
+      saved-global (table/clone e/global-keymap)
+      file-map (e/global-keymap (e/chord "124"))
+      saved-file (table/clone file-map)
+      janet-map (e/mode-keymaps :janet)
+      saved-janet (table/clone janet-map)]
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽")
+  (check "bind-key-globally asks for a key" (and (ed :waiting) (string/has-prefix? "⠃⠔⠙⠀⠅⠑⠽⠒" (prompt-text ed))))
+  (send ed (chord "156"))
+  (check "then for a command, naming the key" (= (string (label-braille "bind spc+156 to:") "⠀⣀") (prompt-text ed)))
+  (send ed ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
+  (check "and says what it did" (= "spc+156 now runs end-of-buffer" (get-in ed [:message :text])))
+  (send ed (chord "156"))
+  (check "the key runs the command" (deep= [2 5] (b/point buf)))
+  # A key after a prefix.
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124"))
+  (check "a prefix waits for the next press" (and (ed :waiting) (= (label-braille "bind key: spc+f -") (prompt-text ed))))
+  (send ed (typed "1346") ;(type-braille "⠃⠑⠛") (chord "45") (typed "8"))
+  (check "and the whole key is bound" (= "spc+f x now runs beginning-of-buffer" (get-in ed [:message :text])))
+  (send ed (chord "124") (typed "1346"))
+  (check "it works" (deep= [0 0] (b/point buf)))
+  (send ed (chord "156") (chord "124") (chord "1346"))
+  (check "chorded too, as any letter after a prefix" (deep= [0 0] (b/point buf)))
+  # The current binding is named; an unknown command changes nothing; spc+z cancels.
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156"))
+  (check "the prompt names what the key does now"
+         (= (string (label-braille "bind spc+156 (end-of-buffer) to:") "⠀⣀") (prompt-text ed)))
+  (send ed ;(type-braille "⠵⠵⠵") (typed "8"))
+  (check "an unknown command is refused" (and (= "no command zzz" (get-in ed [:message :text]))
+                                             (= :end-of-buffer (e/global-keymap (e/chord "156")))))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "1356"))
+  (check "spc+z cancels" (and (nil? (ed :waiting)) (= :cancel (e/global-keymap (e/chord "1356")))))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156") (typed "8"))
+  (check "an empty answer takes the binding away"
+         (and (= "spc+156 now does nothing" (get-in ed [:message :text])) (nil? (e/global-keymap (e/chord "156")))))
+  # Locally: in this buffer's mode only.
+  (def code (e/add-buffer ed (b/new-buffer :name "code" :mode :janet :text "(a)\n(b)\n(c)")))
+  (e/redraw ed)
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
+  (check "bind-key-locally binds in the buffer's mode"
+         (= "spc+f s now runs end-of-buffer in Janet mode" (get-in ed [:message :text])))
+  (send ed (chord "124") (typed "234"))
+  (check "there the key runs it" (deep= [2 3] (b/point code)))
+  (send ed (chord "124") (typed "12") ;(type-braille "⠥⠝⠞") (chord "45") (typed "8"))
+  (check "the rest of the prefix still works there" (= buf (e/current ed)))
+  (send ed (chord "124") (typed "234"))
+  (check "and elsewhere the key does what it did" (and (ed :waiting) (string/has-prefix? (label-braille "save as:") (prompt-text ed))))
+  (send ed (chord "1356"))
+  (put ed :buffer code) (e/redraw ed)
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") (typed "8"))
+  (check "an empty answer locally gives the key back" (= "spc+f s is back to save" (get-in ed [:message :text])))
+  # Put everything back for the tests that follow.
+  (table/clear e/global-keymap) (merge-into e/global-keymap saved-global)
+  (table/clear file-map) (merge-into file-map saved-file)
+  (table/clear janet-map) (merge-into janet-map saved-janet))
+
 (print "-- consoles")
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-consoles")
