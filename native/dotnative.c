@@ -507,8 +507,11 @@ static Janet cfun_brl_info(int32_t argc, Janet *argv) {
 }
 
 /* (brlapi/enter-tty h &opt tty raw?)
- * tty nil  -> take the display at the root of the tty tree (a headless
- *             BRLTTY with no screen driver), via enterTtyModeWithPath.
+ * tty nil  -> take the display at the root of the tty tree, on every
+ *             console (a headless BRLTTY, or over SSH), via
+ *             enterTtyModeWithPath.
+ * tty -1   -> the console this program is running on, as BrlAPI works
+ *             it out (BRLAPI_TTY_DEFAULT); tty N -> console N.
  * raw? true -> ask for driver-specific key codes instead of BRLTTY
  *             commands, so Dot sees every key press and release. */
 static Janet cfun_brl_enter_tty(int32_t argc, Janet *argv) {

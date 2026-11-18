@@ -83,6 +83,13 @@ janet dot.janet notes.txt
 Use `-d bluetooth:` for Bluetooth. For a quick test you can add
 `-A auth=none` to BRLTTY, but that lets any local program use the display.
 
+If BRLTTY is already running as a service with a screen driver, showing
+the console, just run Dot: BRLTTY gives it the display and keys, and takes
+them back when Dot quits. By default Dot holds the display on every
+console (`--tty root`), which also works over SSH. `--tty auto` takes it
+only on the console Dot is running on, so switching consoles returns the
+display to BRLTTY; `--tty 2` names a console.
+
 Dot asks BRLTTY for raw driver keys, so it sees every press and release and
 assembles chords itself. `--display commands` uses BRLTTY's own key table
 instead; that mapping is only partial.

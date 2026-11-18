@@ -50,6 +50,19 @@
                                "commands (BRLAPI, BRLTTY's own key table) or terminal "
                                "(Unicode braille in this terminal, for development).")}
       "host" {:kind :option :short "H" :help "The BRLAPI host, e.g. localhost:0."}
+      "tty" {:kind :option :short "t" :default "root"
+             :map (fn [v]
+                    (cond (= v "root") nil
+                          (= v "auto") -1
+                          (let [k (scan-number v)]
+                            (unless (and k (= k (math/floor k)) (>= k 1))
+                              (eprint "dot: --tty takes root, auto or a console number, not " v)
+                              (os/exit 2))
+                            k)))
+             :help (string "Which console Dot takes the display on. root: every console, until Dot quits "
+                           "(right for a BRLTTY with no screen driver, and over SSH). auto: only the "
+                           "console Dot is running on, so switching consoles gives BRLTTY the display "
+                           "back. Or a console number.")}
       "width" {:kind :option :short "w" :default "40" :map (whole-number "the width" 1 1000)
                :help "The width of the terminal display, in cells."}
       "repl" {:kind :option :short "r" :map (whole-number "the REPL port" 1 65535)
@@ -58,7 +71,7 @@
                  :help "Skip ~/.dot.d (custom.janet, apps, init.janet)."}
       :default {:kind :accumulate :help "Files to open."}))
   (when res
-    @{:display (res "display") :host (res "host") :width (res "width")
+    @{:display (res "display") :host (res "host") :tty (res "tty") :width (res "width")
       :repl (res "repl") :no-init (res "no-init")
       :files (or (res :default) @[])}))
 
@@ -70,8 +83,8 @@
   # Wrong options, or --help: usage has been printed.
   (unless opts (os/exit (if (or (index-of "--help" args) (index-of "-h" args)) 0 2)))
   (def d (case (opts :display)
-           "brlapi" (display/brlapi-display :host (opts :host) :raw true)
-           "commands" (display/brlapi-display :host (opts :host) :raw false)
+           "brlapi" (display/brlapi-display :host (opts :host) :tty (opts :tty) :raw true)
+           "commands" (display/brlapi-display :host (opts :host) :tty (opts :tty) :raw false)
            "terminal" (display/terminal-display :width (opts :width))
            (error (string "unknown display " (opts :display)))))
   (def ed (e/new-editor d))
