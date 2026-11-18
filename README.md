@@ -90,6 +90,13 @@ console (`--tty root`), which also works over SSH. `--tty auto` takes it
 only on the console Dot is running on, so switching consoles returns the
 display to BRLTTY; `--tty 2` names a console.
 
+While Dot has the display it has every key as well, so BRLTTY's own
+console keys don't reach BRLTTY. Dot does the same job on the same keys:
+spc+12367 shows the previous Linux console and spc+12368 the next
+(`goto-console` by name takes a number). Run with `--tty auto`, Dot then
+gives up the display until you come back. This runs `chvt`, which works
+for a user logged in at the console, not over SSH.
+
 Dot asks BRLTTY for raw driver keys, so it sees every press and release and
 assembles chords itself. `--display commands` uses BRLTTY's own key table
 instead; that mapping is only partial.
@@ -128,6 +135,7 @@ space with dots 1-4.
 | spc+sh (spc+146) | Run a shell command and wait for it |
 | spc+and (spc+12346) | Run a shell command in the background |
 | spc+123467 | Show *Async Shell Output* |
+| spc+12367 / spc+12368 | Previous / next Linux console |
 | Routing key / spc+routing key | Move the cursor / set the mark there |
 | spc+36 | Set the mark at the cursor |
 | spc+c, spc+x | Copy, cut the region |

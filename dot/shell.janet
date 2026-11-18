@@ -221,6 +221,55 @@
   (put out :stopping true)
   (each p (array/slice running) (stop-process p)))
 
+# ------------------------------------------------------------------
+# Linux consoles
+#
+# While Dot has the display it has every key too, so BRLTTY's own keys
+# for changing console don't reach BRLTTY. These do the same job from
+# inside Dot, on the same keys. Started with --tty auto, Dot gives the
+# display up while another console is showing and takes it back when
+# you return; BRLTTY's keys work on the other consoles as usual.
+
+(def console
+  "How consoles are found and changed: the file naming the one showing,
+  and the program that changes it."
+  @{:active "/sys/class/tty/tty0/active" :program "chvt"})
+
+(defn current-console
+  "The number of the console showing, or nil where there are none."
+  []
+  (def [ok text] (protect (slurp (console :active))))
+  (when ok
+    (first (peg/match ~(* "tty" (number (some (range "09")))) (string/trim text)))))
+
+(defn switch-console
+  "Show console `k`."
+  [k]
+  (unless (and (number? k) (= k (math/floor k)) (<= 1 k 63)) (error "consoles are numbered from 1 to 63"))
+  (def [ok res] (protect (sh/exec-slurp-all (console :program) (string k))))
+  (unless ok (error (string "can't run " (console :program) " to change console")))
+  (unless (= 0 (res :status))
+    (error (string "can't change console: "
+                   (let [why (string/trim (res :err))] (if (empty? why) (string "exit code " (res :status)) why)))))
+  k)
+
+(defn- step-console [ed step]
+  (commit-composition ed)
+  (def now (or (current-console) (error "there are no consoles to change here")))
+  (def to (+ now step))
+  (when (< to 1) (error "this is the first console"))
+  (switch-console to))
+
+(defcommand next-console "Show the next Linux console." [ed] (step-console ed 1))
+(defcommand previous-console "Show the previous Linux console." [ed] (step-console ed -1))
+
+(defcommand goto-console "Show a Linux console by number." [ed (k :number "console")]
+  (commit-composition ed)
+  (switch-console k))
+
+(bind (chord "12367") :previous-console)
+(bind (chord "12368") :next-console)
+
 (bind (chord "146") :shell-command)                     # sh
 (bind (chord "12346") :async-shell-command)             # and
 (bind (chord "123467") :switch-to-async-shell-output)

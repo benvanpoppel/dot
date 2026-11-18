@@ -2029,6 +2029,35 @@ Table (block):
          (= "red plain" (shell/tidy "\e[31mred\e[0m plain\r")))
   (sh/rm dir))
 
+(print "-- consoles")
+
+(let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-consoles")
+      active (string dir "/active")
+      fake (string dir "/chvt")
+      real (table/clone shell/console)]
+  (sh/rm dir)
+  (sh/create-dirs dir)
+  (spit active "tty3\n")
+  # A stand-in for chvt: it refuses console 9, and otherwise records where it went.
+  (spit fake (string "#!/bin/sh\nif [ \"$1\" = 9 ]; then echo 'chvt: not allowed' >&2; exit 1; fi\necho tty$1 > " active "\n"))
+  (os/chmod fake 8r755)
+  (merge-into shell/console {:active active :program fake})
+  (def ed (editor-with "x"))
+  (check "the console showing is read" (= 3 (shell/current-console)))
+  (send ed (chord "12368"))
+  (check "spc+12368 goes to the next console" (= 4 (shell/current-console)))
+  (send ed (chord "12367") (chord "12367") (chord "12367"))
+  (check "spc+12367 goes back" (= 1 (shell/current-console)))
+  (send ed (chord "12367"))
+  (check "and stops at the first" (and (= 1 (shell/current-console)) (= "this is the first console" (get-in ed [:message :text]))))
+  (send ed (chord "136") (typed "24") (chord "123456") ;(comp "goto-console") (typed "8"))
+  (check "a refusal says why" (= "can't change console: chvt: not allowed" (get-in ed [:message :text])))
+  (put shell/console :active (string dir "/nothing"))
+  (send ed (chord "12368"))
+  (check "with no consoles it says so" (= "there are no consoles to change here" (get-in ed [:message :text])))
+  (merge-into shell/console real)
+  (sh/rm dir))
+
 (print "-- mail")
 
 (check "mail dates are read, whatever their zone"
