@@ -23,8 +23,6 @@
      (commit-composition ed)
      (,f (current ed))))
 
-(defmotion previous-word "Move to the previous word." b/word-backward)
-(defmotion next-word "Move to the next word." b/word-forward)
 (defmotion previous-character "Move back one character." b/char-backward)
 (defmotion next-character "Move forward one character." b/char-forward)
 (defmotion previous-paragraph "Move to the start of this or the previous paragraph." b/paragraph-backward)
@@ -478,14 +476,27 @@
 
 (defn buffer-completer [_] (map |($ :name) (editor :buffers)))
 
+(defn path-typed
+  "The path meant by what was typed after a folder already there: a
+  second start (// or /~/) begins again from the root or the home
+  folder, so the folder needn't be deleted first."
+  [text]
+  (var s (string/trim text))
+  (when-let [i (last (string/find-all "//" s))] (set s (string/slice s (inc i))))
+  (when-let [i (last (string/find-all "/~/" s))] (set s (string/slice s (inc i))))
+  (expand-home s))
+
 (defn file-completer
   "Paths that extend `text`; folders end in /. A leading ~ is kept."
   [text]
   (def slash (last (string/find-all "/" text)))
   (def dir-part (if slash (string/slice text 0 (inc slash)) ""))
-  (def dir (let [d (expand-home dir-part)] (if (empty? d) "." d)))
+  # What was typed may start again part way (// or /~/): look where
+  # that leads, but offer the text as it was typed, carried on.
+  (def real (path-typed dir-part))
+  (def dir (if (empty? real) "." real))
   (def entries (or (try (os/dir dir) ([_] nil)) @[]))
-  (def full |(string (if (= dir ".") "" (expand-home dir-part)) $))
+  (def full |(string (if (= dir ".") "" real) $))
   (map |(string dir-part $ (if (= :directory (os/stat (full $) :mode)) "/" ""))
        (filter |(or (string/has-prefix? "." (string/slice text (length dir-part)))
                     (not (string/has-prefix? "." $)))
@@ -685,20 +696,54 @@
 (defn- symbol-char? [c]
   (not (or (<= c 32) (index-of c (map |(in $ 0) ["(" ")" "[" "]" "{" "}" "\"" "'" "`" "," ";" "@" "|"])))))
 
-(defcommand complete-symbol
-  "Complete the Janet name before the cursor; again to cycle." [ed]
+(defn- completing-here?
+  "Whether the last thing done was completing the name the cursor is
+  still at the end of."
+  [ed]
+  (def buf (current ed))
+  (and (buf :completion)
+       (index-of (ed :last-command) [:complete-symbol :next-word :previous-word])
+       (deep= (buf :completion-point) (b/point buf))))
+
+(defn- complete-here
+  "Complete the Janet name before the cursor: with no `step`, as spc+45
+  does; with 1 or -1, the next or previous candidate."
+  [ed &opt step]
   (commit-composition ed)
   (def buf (current ed))
   (def line (b/line-at buf (buf :line)))
   (var start (buf :col))
   (while (and (> start 0) (symbol-char? (in line (dec start)))) (-- start))
   (def text (n/utf8-encode (array/slice line start (buf :col))))
-  (unless (and (= (ed :last-command) :complete-symbol) (buf :completion))
+  (unless (completing-here? ed)
     (put buf :completion (make-completion symbol-completer)))
-  (def new (((buf :completion) :next) text))
+  (def new (if step (((buf :completion) :step) text step) (((buf :completion) :next) text)))
   (unless new (error "no completions"))
   (b/delete-range buf [(buf :line) start] (b/point buf))
-  (b/insert-string buf new))
+  (b/insert-string buf new)
+  (put buf :completion-point (b/point buf)))
+
+(defcommand complete-symbol
+  "Complete the Janet name before the cursor; again to cycle. Straight
+  after, spc+5 and spc+2 step forward and back through the candidates."
+  [ed]
+  (complete-here ed))
+
+# Straight after completing a name, spc+5 and spc+2 choose among the
+# candidates; at any other time they move by word, as ever.
+(defcommand next-word
+  "Move to the next word. Straight after completing a name, show the
+  next completion instead." :repeat [ed]
+  (if (completing-here? ed)
+    (complete-here ed 1)
+    (do (commit-composition ed) (b/word-forward (current ed)))))
+
+(defcommand previous-word
+  "Move to the previous word. Straight after completing a name, show
+  the previous completion instead." :repeat [ed]
+  (if (completing-here? ed)
+    (complete-here ed -1)
+    (do (commit-composition ed) (b/word-backward (current ed)))))
 
 (defcommand eval-last-form "Evaluate the Janet form before the cursor and show the result." [ed]
   (message ed (string/format "%q" (eval-before-cursor ed)) (ed-setting ed :code-table)))
@@ -792,10 +837,33 @@
   (def buf (current ed))
   (unless (bury-buffer ed buf) (error "there's no other buffer")))
 
+(defn buffer-folder
+  "The folder a buffer is about: the one it shows, or its file's, or
+  the one Dot was started in."
+  [buf]
+  (def dir (or (buf :directory)
+               (when-let [f (or (buf :file) (get-in buf [:document :source]))]
+                 (folder-of (absolute f)))))
+  (if (and dir (= :directory (os/stat dir :mode))) dir (os/cwd)))
+
+(defn- short-home
+  "A path with the home folder written ~."
+  [p]
+  (def home (os/getenv "HOME" ""))
+  (cond (empty? home) p
+        (= p home) "~"
+        (string/has-prefix? (string home "/") p) (string "~" (string/slice p (length home)))
+        p))
+
 (defn- read-path
-  "Read a file path, completing with spc+45; ~ means the home folder."
+  "Read a file path, starting from the current buffer's folder and
+  completing with spc+45; ~ means the home folder."
   [ed lbl &opt completer]
-  (expand-home (string/trim (read-string ed lbl (ed-setting ed :code-table) (or completer file-completer)))))
+  (def here (short-home (buffer-folder (current ed))))
+  (path-typed (read-field ed lbl :tables (ed-setting ed :code-table)
+                          :completer (or completer file-completer)
+                          :initial (if (string/has-suffix? "/" here) here (string here "/"))
+                          :history :file)))
 
 (defn visit-text
   "Show a file as text in a new buffer, reporting any folder or file
@@ -861,9 +929,12 @@
   says."
   [ed path]
   (def name (path/basename path))
-  (if-let [h (find |(glob-match? (first $) name) file-handlers)]
-    ((last h) ed path)
-    (visit-text ed path)))
+  (cond
+    # A folder opens in the file manager.
+    (and (= :directory (os/stat path :mode)) (openers "folder")) ((openers "folder") ed path)
+    (if-let [h (find |(glob-match? (first $) name) file-handlers)]
+      ((last h) ed path)
+      (visit-text ed path))))
 
 (defcommand open-file "Open a file." [ed (path :file "file")]
   (visit ed path))
@@ -1146,7 +1217,8 @@
                                    :text (string/join lines "\n"))))))
 
 (defn- read-table [ed lbl]
-  (def name (read-path ed lbl table-completer))
+  (def name (expand-home (string/trim (read-field ed lbl :tables (ed-setting ed :code-table)
+                                                  :completer table-completer :history :table))))
   (when (empty? name) (break nil))
   (unless (n/louis-check-table name)
     (error (string "bad table: " (first (string/split "\n" (n/louis-messages))))))

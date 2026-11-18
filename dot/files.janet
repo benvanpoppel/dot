@@ -204,6 +204,8 @@
   (list-folder buf dir)
   buf)
 
+(put openers "folder" open-folder)
+
 (defcommand file-manager "List the files in the current buffer's folder." [ed]
   (commit-composition ed)
   (def buf (current ed))

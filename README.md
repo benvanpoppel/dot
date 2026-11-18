@@ -122,7 +122,7 @@ space with dots 1-4.
 | Keys | Action |
 | --- | --- |
 | spc+1 / spc+4 | Previous / next line |
-| spc+2 / spc+5 | Previous / next word |
+| spc+2 / spc+5 | Previous / next word (at a prompt, or straight after completing: previous / next completion) |
 | spc+3 / spc+6 | Previous / next character |
 | spc+k / spc+46 | Previous / next paragraph |
 | spc+l / spc+456 | Beginning / end of buffer |
@@ -431,9 +431,19 @@ field of your own, give it a function returning cells, then name it in
 
 spc+45 completes wherever Dot asks for a name: commands, buffers, files
 and folders, table names, and Janet functions. The first press completes
-as far as all the matches agree; pressing again cycles through them. In
-a Janet buffer, spc+45 completes the name before the cursor. File paths
-can start with ~ for your home folder.
+as far as all the matches agree; pressing again cycles through them.
+spc+5 and spc+2 step forward and back through the matches for what's
+there, with or without spc+45 first. In a Janet buffer, spc+45 completes
+the name before the cursor, and straight after it spc+5 and spc+2 step
+through the matches; at any other time they move by word.
+
+A prompt's label ends in a colon. A prompt for a file starts with the
+current buffer's folder already typed (your home folder written `~`), so
+a name in it is all you add. To go somewhere else, there's no need to
+delete it: carry on with a path from the root or from `~`, as in
+`~/notes//etc/hosts` or `~/notes/~/letters/a.txt`, and the path starts
+again from there. Return on the folder alone opens it in the file
+manager. spc+1 and spc+4 step through the files you've given before.
 
 ## Modes
 
@@ -1143,7 +1153,7 @@ Not yet tested on hardware:
 
 - Key input is polled every 20 ms; it could use the BRLAPI file descriptor.
 - No narrowing, no status cells outside isearch.
-- Command-name completion is prefix-only, with no cycling.
+- Completion matches from the start of a name only.
 - No tutorial or user guide yet (spc+h t and spc+h u in your notes).
 - Inserting a braille file into a print buffer (or the reverse) needs a
   translate step first.

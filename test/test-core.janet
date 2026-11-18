@@ -59,6 +59,9 @@
   (map |(if (= $ 0x2800) space {:kind :dots :dots (cells/cp->cell $)})
        (n/utf8-decode s)))
 
+# Key events for typing `text` in computer braille (replaces Janet's comp).
+(defn comp [text] (type-braille (get (n/louis-translate "en-us-comp8-ext.utb" text) :braille)))
+
 (defn text-of [ed] (b/text (e/current ed)))
 (defn line-shown [ed] (braille-of (map |(band $ 0x3F) ((ed :frame) :dots))))
 
@@ -362,6 +365,75 @@
   (send ed (chord "1356") (chord "123456") ;(type-braille "⠟⠟⠟") (chord "45"))
   (check "no match says so" (= "no completions" (get-in ed [:message :text])))
   (send ed (typed "7") (chord "1356")))
+
+(let [ed (editor-with "abc")]
+  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "5"))
+  (check "spc+5 at a prompt shows the first completion" (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text ed)))
+  (send ed (chord "5"))
+  (check "and the next" (string/has-suffix? "⠎⠁⠧⠑⠤⠁⠎⣀" (prompt-text ed)))
+  (send ed (chord "2"))
+  (check "spc+2 goes back" (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text ed)))
+  (send ed (chord "2"))
+  (check "and round to the last" (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text ed)))
+  (send ed (typed "7") (typed "7") (chord "45") (chord "5"))
+  (check "after spc+45, spc+5 steps from what's there"
+         (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text ed)))
+  (send ed (chord "1356"))
+  (send ed (chord "123456") ;(type-braille "⠵⠵⠵") (chord "5"))
+  (check "with nothing to offer it says so" (= "no completions" (get-in ed [:message :text])))
+  (send ed (typed "7") (chord "1356"))
+  (check "a prompt's label ends in a colon, a question in its question mark"
+         (and (= "file:" (e/prompt-label "file")) (= "save to:" (e/prompt-label "save to: "))
+              (= "send it?" (e/prompt-label "send it?"))))
+  (send ed (chord "245") (typed "123"))
+  (check "so a prompt reads as one" (string/has-prefix? "⠇⠔⠑⠒" (prompt-text ed)))
+  (send ed (chord "1356")))
+
+(let [ed (editor-with "(string/tri" :mode :janet)]
+  (send ed (chord "456") (chord "45"))
+  (check "spc+45 in a Janet buffer completes as far as it can" (= "(string/trim" (text-of ed)))
+  (send ed (chord "5"))
+  (check "then spc+5 shows the next completion" (= "(string/triml" (text-of ed)))
+  (send ed (chord "5"))
+  (check "and the next" (= "(string/trimr" (text-of ed)))
+  (send ed (chord "2"))
+  (check "spc+2 the one before" (= "(string/triml" (text-of ed)))
+  (send ed (chord "3") (chord "2"))
+  (check "after anything else, spc+2 moves by word again"
+         (and (= "(string/triml" (text-of ed)) (deep= [0 0] (b/point (e/current ed))))))
+
+(let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-here")]
+  (sh/rm dir)
+  (sh/create-dirs (string dir "/notes"))
+  (spit (string dir "/notes/todo.txt") "milk")
+  (def ed (editor-with ""))
+  (put (e/current ed) :directory dir)
+  (send ed (chord "124") (typed "135"))
+  (check "a file prompt starts from the buffer's folder"
+         (string/has-suffix? (string (get (n/louis-translate "en-us-comp8-ext.utb" (string dir "/")) :braille) "⣀")
+                             (prompt-text ed)))
+  (send ed ;(comp "no") (chord "45") (chord "45") (typed "8"))
+  (check "so a name in it is all that's typed" (= "milk" (text-of ed)))
+  (put ed :buffer (first (ed :buffers)))
+  (send ed (chord "124") (typed "135") ;(comp (string dir "/notes/to")) (chord "45"))
+  (check "a path from the root can be typed straight after it, and completes"
+         (string/has-suffix? (string (get (n/louis-translate "en-us-comp8-ext.utb" (string "/" dir "/notes/todo.txt")) :braille) "⣀")
+                             (prompt-text ed)))
+  (send ed (typed "8"))
+  (check "and opens" (and (= "milk" (text-of ed)) (= (string dir "/notes/todo.txt") ((e/current ed) :file))))
+  (put ed :buffer (first (ed :buffers)))
+  (check "a second start is where the path begins"
+         (and (= "/etc/hosts" (e/path-typed "~/notes//etc/hosts"))
+              (= (string (os/getenv "HOME") "/x") (e/path-typed "/a/b/~/x"))
+              (= "/a/b" (e/path-typed " /a/b "))))
+  (send ed (chord "124") (typed "135") (typed "8"))
+  (check "return on the folder alone opens the file manager there"
+         (and (= :files ((e/current ed) :mode)) (= dir ((e/current ed) :directory))))
+  (send ed (chord "124") (typed "135") (chord "1") (chord "1"))
+  (check "file prompts remember what you gave them"
+         (string/has-suffix? (string (get (n/louis-translate "en-us-comp8-ext.utb" "notes/todo.txt") :braille) "⣀") (prompt-text ed)))
+  (send ed (chord "1356"))
+  (sh/rm dir))
 
 (let [ed (editor-with "first")]
   (e/add-buffer ed (b/new-buffer :name "shopping list" :text "eggs"))
@@ -1966,7 +2038,6 @@ Table (block):
 
 (print "-- shell commands")
 
-(defn comp [text] (type-braille (get (n/louis-translate "en-us-comp8-ext.utb" text) :braille)))
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-shell")]
   (sh/rm dir)

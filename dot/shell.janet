@@ -37,13 +37,7 @@
 # ------------------------------------------------------------------
 # Running
 
-(defn folder-for
-  "The folder a buffer's shell commands run in."
-  [buf]
-  (def dir (or (buf :directory)
-               (when-let [f (or (buf :file) (get-in buf [:document :source]))]
-                 (folder-of (absolute f)))))
-  (if (and dir (= :directory (os/stat dir :mode))) dir (os/cwd)))
+(def folder-for "The folder a buffer's shell commands run in." buffer-folder)
 
 (defn- spawn-shell
   "Start `command` with the shell in folder `dir`, its output and

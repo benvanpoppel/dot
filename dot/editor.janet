@@ -266,8 +266,14 @@
   []
   (error :cancelled))
 
+(defn prompt-label
+  "A prompt's label as shown: ending in a colon, unless it's a question."
+  [lbl]
+  (def l (string/trim lbl))
+  (if (or (string/has-suffix? ":" l) (string/has-suffix? "?" l)) l (string l ":")))
+
 (defn- show-input [lbl cells width blink]
-  (def head (n/louis-translate "en-ueb-g2.ctb" lbl))
+  (def head (n/louis-translate "en-ueb-g2.ctb" (prompt-label lbl)))
   (def shown (array/concat (seq [d :in (head :dots)] d) @[0] cells))
   (def start (max 0 (- (inc (length shown)) width)))
   (def dots (buffer/new-filled width 0))
@@ -282,7 +288,8 @@
 # A completer is a function from the text typed so far to candidate
 # strings (it may return more than match; non-matches are dropped).
 # spc+45 completes: first to the longest common prefix, then, pressed
-# again, it cycles through the candidates.
+# again, it cycles through the candidates. spc+5 and spc+2 step forward
+# and back through the candidates for what's there.
 
 (def complete-key (cells/dots "45"))
 
@@ -309,6 +316,20 @@
   (var cycle nil)
   (var index 0)
   @{:reset (fn [] (set cycle nil))
+    # One candidate on (step 1) or back (step -1), round and round.
+    :step (fn [text step]
+            (unless cycle
+              (def cands (completions completer text))
+              (unless (empty? cands)
+                (set cycle cands)
+                # Starting forward lands on the first that isn't the
+                # text itself; starting back, on the last.
+                (set index (if (> step 0)
+                             (if (and (= (first cands) text) (> (length cands) 1)) 0 -1)
+                             0))))
+            (when cycle
+              (set index (% (+ index step (length cycle)) (length cycle)))
+              (in cycle index)))
     :next (fn [text]
             (if cycle
               (do (set index (% (inc index) (length cycle))) (in cycle index))
@@ -339,14 +360,16 @@
   spc+z cancels, and with a `completer`, spc+45 completes (`tables`
   translates between the cells and the completer's text). `initial`
   is text to start from; `history`, an array of earlier answers (oldest
-  first), which spc+1 and spc+4 step back and forward through. Returns
-  the cells."
+  first), which spc+1 and spc+4 step back and forward through. With a
+  completer, spc+5 and spc+2 step through the completions. Returns the
+  cells."
   [ed lbl &opt tables completer initial history]
   (def cells (if (and initial tables) (text->cells tables initial) @[]))
   (def comp (when completer (make-completion completer)))
   (var h-index (when history (length history)))
-  (defn complete []
-    (if-let [new ((comp :next) (cells->text tables cells))]
+  (defn complete [&opt step]
+    (def text (cells->text tables cells))
+    (if-let [new (if step ((comp :step) text step) ((comp :next) text))]
       (do (array/clear cells) (array/concat cells (text->cells tables new)))
       (message ed "no completions")))
   (defn step-history [d]
@@ -359,7 +382,9 @@
   (while (not done)
     (def ev (read-key ed (fn [ed width blink] (show-input lbl cells width blink))))
     (def m (ev :dots))
-    (def completing (and comp (= (ev :kind) :chord) (= m complete-key)))
+    (def stepping (and comp (= (ev :kind) :chord)
+                       (cond (= m (cells/dots "5")) 1 (= m (cells/dots "2")) -1)))
+    (def completing (and comp (= (ev :kind) :chord) (or stepping (= m complete-key))))
     (when (and comp (not completing)) ((comp :reset)))
     (case (ev :kind)
       :dots (cond
@@ -370,6 +395,7 @@
                (= m cancel-key) (cancelled)
                (= m (cells/dots "7")) (array/pop cells)
                (= m (cells/dots "8")) (set done true)
+               stepping (complete stepping)
                completing (complete)
                (and history (= m (cells/dots "1"))) (step-history -1)
                (and history (= m (cells/dots "4"))) (step-history 1)
