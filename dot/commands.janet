@@ -1043,8 +1043,7 @@
 # display, then for the command it should run. A key may be several
 # presses: after a prefix such as spc+f, Dot waits for the next, which
 # can be any control: spc+f f, spc+f spc+f and spc+f thumb-left are
-# three different keys. (A chord after a prefix that has no binding of
-# its own does what its letter does.) Locally
+# three different keys, none standing in for another. Locally
 # means in the current buffer's major mode (and the modes built on it).
 # An empty answer takes the binding away; a local one then falls back
 # to what the key does everywhere.
@@ -1094,26 +1093,19 @@
   (put m (last ks) binding)
   binding)
 
-(defn- binding-at
-  "What `key` does in keymap `km`, as pressing it would find: after a
-  prefix, a chord with no binding of its own does what its letter does."
-  [km key]
-  (or (get km key)
-      (when (and (km :name) (= (first key) :chord)) (get km [:dots (get key 1)]))))
-
 (defn- rebind [ed keymap where]
   (commit-composition ed)
   (put ed :prefix nil)
   (def [ks names] (read-key-sequence ed keymap "bind key"))
   (var at keymap)
   (each k (slice ks 0 -2) (set at (get at k)))
-  (def now (binding-at at (last ks)))
+  (def now (get at (last ks)))
   (def answer (string/trim (string/ascii-lower
                              (read-field ed (string "bind " names (if now (string " (" (binding-name now) ")") "") " to:")
                                          :completer command-completer :history :command))))
   (if (empty? answer)
     (do (bind-sequence keymap ks nil)
-        (def left (binding-at at (last ks)))
+        (def left (get at (last ks)))
         (message ed (if left
                       (string names " is back to " (binding-name left))
                       (string names " now does nothing" where))))

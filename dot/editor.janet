@@ -172,8 +172,8 @@
 # [:key name] or [:key name m] (a display key, alone or with dots),
 # [:key-space name], [:route], [:route-space].
 # Values are command names, functions of `ed`, or prefix keymaps
-# (tables with a :name). Inside a prefix, a typed letter and the same
-# letter chorded with space mean the same.
+# (tables with a :name). Every control is its own key, inside a prefix
+# as anywhere: after spc+f, the letter s and spc+s are different keys.
 #
 # Lookup order: prefix keymap, then the buffer's minor modes in order,
 # then its major mode keymap, which inherits from global-keymap.
@@ -224,10 +224,8 @@
 
 (defn lookup-in [km ev]
   (def key (event-key ev))
-  (or (get km key)
-      # In a prefix, a chorded letter with no binding of its own means
-      # the same as the typed one, so space needn't be let go.
-      (when (and (km :name) (= (ev :kind) :chord)) (get km [:dots (ev :dots)]))))
+  # Each control is its own key: after a prefix, spc+s is not s.
+  (get km key))
 
 (defn key-binding
   "What `ev` is bound to in the current state, or nil."
@@ -710,7 +708,12 @@
         (cond
           (ed :modal) ((get-in ed [:modal :handle]) ed ev)
           (ed :waiting) (drive ed (get-in ed [:waiting :fiber]) ev)
-          (let [binding (key-binding ed ev)]
+          (let [binding (key-binding ed ev)
+                prefix (ed :prefix)]
+            # A press after a prefix that leads nowhere says so, where
+            # a stray key on its own is just ignored.
+            (when (and prefix (nil? binding) (event-key ev))
+              (message ed (string "no " (prefix :name) " command on that key")))
             (put ed :prefix nil)
             (undo-boundary ed ev binding)
             (cond

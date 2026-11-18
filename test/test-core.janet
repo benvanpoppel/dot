@@ -267,8 +267,10 @@
   (check "a prefix key shows its name" (string/has-prefix? "⠚⠥⠍⠏⠀⠤" (braille-of (last ((ed :display) :frames)))))
   (send ed (typed "123") ;(type-braille "⠼⠑") (typed "8"))
   (check "spc+j l jumps to a line typed at a prompt" (= 4 ((e/current ed) :line)))
-  (send ed (chord "245") (chord "123") ;(type-braille "⠼⠁") (typed "8"))
-  (check "a chorded letter works in a prefix too" (= 0 ((e/current ed) :line)))
+  (send ed (chord "245") (chord "123"))
+  (check "a chord after a prefix is its own key, not its letter"
+         (and (= 4 ((e/current ed) :line)) (nil? (ed :waiting)) (nil? (ed :prefix))
+              (= "no jump command on that key" (get-in ed [:message :text]))))
   (send ed (chord "136") (typed "1") (typed "245") (chord "245") (typed "123"))
   (check "or the line comes from a numeric argument" (= 6 ((e/current ed) :line)))
   (send ed (chord "136") (typed "1") (typed "1") (chord "245") (typed "1234"))
@@ -2130,7 +2132,7 @@ Table (block):
   (send ed (chord "124") (typed "1346"))
   (check "it works" (deep= [0 0] (b/point buf)))
   (send ed (chord "156") (chord "124") (chord "1346"))
-  (check "chorded too, as any letter after a prefix" (deep= [0 0] (b/point buf)))
+  (check "the chord after the prefix is another key, and does nothing" (deep= [2 5] (b/point buf)))
   # Any control can end a key: a chord and a thumb key as well as a letter.
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "124"))
   (check "a chord after a prefix is a key of its own"
@@ -2147,8 +2149,8 @@ Table (block):
   (send ed (chord "124") {:kind :key :name :thumb-left})
   (check "and runs its command" (deep= [0 0] (b/point buf)))
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "234"))
-  (check "a chord with no binding of its own shows what its letter does"
-         (= (string (label-braille "bind spc+f spc+s (save) to:") "⠀⣀") (prompt-text ed)))
+  (check "a chord takes nothing from its letter: spc+f spc+s isn't spc+f s"
+         (= (string (label-braille "bind spc+f spc+s to:") "⠀⣀") (prompt-text ed)))
   (send ed (chord "1356"))
   # The current binding is named; an unknown command changes nothing; spc+z cancels.
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156"))

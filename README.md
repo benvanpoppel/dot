@@ -117,7 +117,9 @@ through computer braille).
 ## Default keys
 
 "spc+" means chorded with space. Letters stand for their dots: spc+c is
-space with dots 1-4.
+space with dots 1-4. In a key of several presses, such as spc+f s, the
+later presses are as written: s there is the letter alone, with space
+let go. spc+f spc+s would be a different key.
 
 | Keys | Action |
 | --- | --- |
@@ -457,9 +459,8 @@ accident:
 Each asks you to press the key on the display. A key can be several
 presses: after a prefix such as spc+f, Dot waits for the next, which can
 be any control on the display. spc+f f, spc+f spc+f and spc+f thumb-left
-are three different keys. (A chord after a prefix that has no binding of
-its own does what its letter does, so spc+f spc+s saves until you bind
-it to something else.) Then it
+are three different keys, and none stands in for another: spc+f s saves,
+and spc+f spc+s does nothing unless you bind it. Then it
 asks for the command, with completion, naming what the key does now. An
 empty answer takes the binding away; locally, that gives the key back
 what it does everywhere. spc+z cancels at either step, so spc+z itself
