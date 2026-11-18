@@ -416,27 +416,6 @@
 # ------------------------------------------------------------------
 # Key names (used by help and execute-command)
 
-(def- dot-names
-  "Letters and contractions for chords, used when describing keys."
-  {"1" "a" "12" "b" "14" "c" "145" "d" "15" "e" "124" "f" "1245" "g" "125" "h"
-   "24" "i" "245" "j" "13" "k" "123" "l" "134" "m" "1345" "n" "135" "o" "1234" "p"
-   "12345" "q" "1235" "r" "234" "s" "2345" "t" "136" "u" "1236" "v" "2456" "w"
-   "1346" "x" "13456" "y" "1356" "z" "12346" "and" "2346" "the"})
-
-(defn describe-key-name
-  "Readable name for a key: [:chord 13] -> \"spc+k\"."
-  [key]
-  (def [kind v m] [(first key) (get key 1) (get key 2)])
-  (defn dn [m] (def s (cells/dots->string m)) (get dot-names s s))
-  (case kind
-    :chord (string "spc+" (dn v))
-    :dots (dn v)
-    :route "routing"
-    :route-space "spc+routing"
-    :key (if m (string v "+" (dn m)) (string v))
-    :key-space (string "spc+" v)
-    (string/format "%q" key)))
-
 (defn- binding-name [v]
   (cond
     (keyword? v) (string v)

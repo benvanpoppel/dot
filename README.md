@@ -119,7 +119,8 @@ through computer braille).
 "spc+" means chorded with space. Letters stand for their dots: spc+c is
 space with dots 1-4. In a key of several presses, such as spc+f s, the
 later presses are as written: s there is the letter alone, with space
-let go. spc+f spc+s would be a different key.
+let go. spc+f spc+s would be a different key. A key that does nothing says
+so by name: "spc+f spc+s is not bound".
 
 | Keys | Action |
 | --- | --- |

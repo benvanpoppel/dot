@@ -659,16 +659,48 @@
   [ed name]
   (call-command ed name))
 
+(def dot-names
+  "Letters and contractions for chords, used when describing keys."
+  {"1" "a" "12" "b" "14" "c" "145" "d" "15" "e" "124" "f" "1245" "g" "125" "h"
+   "24" "i" "245" "j" "13" "k" "123" "l" "134" "m" "1345" "n" "135" "o" "1234" "p"
+   "12345" "q" "1235" "r" "234" "s" "2345" "t" "136" "u" "1236" "v" "2456" "w"
+   "1346" "x" "13456" "y" "1356" "z" "12346" "and" "2346" "the"})
+
+(defn describe-key-name
+  "Readable name for a key: [:chord 13] -> \"spc+k\"."
+  [key]
+  (def [kind v m] [(first key) (get key 1) (get key 2)])
+  (defn dn [m] (if (= m 0) "space" (let [s (cells/dots->string m)] (get dot-names s s))))
+  (case kind
+    :chord (string "spc+" (dn v))
+    :dots (dn v)
+    :route "routing"
+    :route-space "spc+routing"
+    :key (if m (string v "+" (dn m)) (string v))
+    :key-space (string "spc+" v)
+    (string/format "%q" key)))
+
+(defn say-unbound
+  "Tell the reader that the key just pressed (the last of `names`, after
+  any prefixes) does nothing."
+  [ed names &opt why]
+  (message ed (string (string/join names " ") " is not bound" (if why (string "; " why) ""))))
+
 (set nested-runner
   (fn [ed ev]
+    (def names @[])
+    (when-let [k (event-key ev)] (array/push names (describe-key-name k)))
     (var v (key-binding ed ev))
     (while (table? v)
       (def km v)
-      (set v (lookup-in km (read-key ed (fn [ed width blink]
-                                          (r/render-text (string (km :name) " -") width))))))
+      (def next-ev (read-key ed (fn [ed width blink]
+                                  (r/render-text (string (km :name) " -") width))))
+      (when-let [k (event-key next-ev)] (array/push names (describe-key-name k)))
+      (set v (lookup-in km next-ev)))
     (try
       (cond (keyword? v) (run-command ed v)
-            (function? v) (v ed))
+            (function? v) (v ed)
+            (not (empty? names)) (say-unbound ed names))
       ([err] (unless (= err :cancelled) (message ed (string err)))))))
 
 # ------------------------------------------------------------------
@@ -709,21 +741,29 @@
           (ed :modal) ((get-in ed [:modal :handle]) ed ev)
           (ed :waiting) (drive ed (get-in ed [:waiting :fiber]) ev)
           (let [binding (key-binding ed ev)
-                prefix (ed :prefix)]
-            # A press after a prefix that leads nowhere says so, where
-            # a stray key on its own is just ignored.
-            (when (and prefix (nil? binding) (event-key ev))
-              (message ed (string "no " (prefix :name) " command on that key")))
+                prefix (ed :prefix)
+                key (event-key ev)
+                # The key so far: the prefixes pressed, then this press.
+                names (array/concat (if prefix (array/slice (get ed :prefix-keys @[])) @[])
+                                    (if key [(describe-key-name key)] []))
+                buf (current ed)]
             (put ed :prefix nil)
+            (put ed :prefix-keys nil)
             (undo-boundary ed ev binding)
             (cond
-              (table? binding) (put ed :prefix binding)
+              (table? binding) (do (put ed :prefix binding) (put ed :prefix-keys names))
               (function? binding) (start-command ed |(binding ed))
               (keyword? binding) (start-command ed |(run-command ed binding))
-              (= (ev :kind) :dots) (do (self-insert ed (ev :dots))
-                                       (put ed :arg nil)
-                                       (put ed :last-command :self-insert))
-              nil)))
+              (nil? key) nil
+              # A cell typed on its own is text, where text can go.
+              (and (= (ev :kind) :dots) (not prefix) (not (buf :read-only)))
+              (do (self-insert ed (ev :dots))
+                  (put ed :arg nil)
+                  (put ed :last-command :self-insert))
+              # Every other key that leads nowhere says so.
+              (say-unbound ed names
+                           (when (and (= (ev :kind) :dots) (not prefix))
+                             (string (buf :name) " is read-only"))))))
         ([err] (message ed (string err))))
       # A key that ended a modal state or a numeric argument runs again
       # on its own.

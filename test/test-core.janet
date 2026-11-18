@@ -270,7 +270,23 @@
   (send ed (chord "245") (chord "123"))
   (check "a chord after a prefix is its own key, not its letter"
          (and (= 4 ((e/current ed) :line)) (nil? (ed :waiting)) (nil? (ed :prefix))
-              (= "no jump command on that key" (get-in ed [:message :text]))))
+              (= "spc+j spc+l is not bound" (get-in ed [:message :text]))))
+  (send ed (chord "245") (typed "1346"))
+  (check "a letter after a prefix that isn't bound says so, and isn't typed"
+         (and (= "spc+j x is not bound" (get-in ed [:message :text])) (not (string/find "x" (text-of ed)))))
+  (send ed (chord "156"))
+  (check "so does a key on its own" (= "spc+156 is not bound" (get-in ed [:message :text])))
+  (send ed {:kind :key :name :thumb-left :dots (d "1")})
+  (check "and any control" (= "thumb-left+a is not bound" (get-in ed [:message :text])))
+  (send ed (chord "245") (typed "123") (chord "156"))
+  (check "at a prompt too, which carries on"
+         (and (= "spc+156 is not bound" (get-in ed [:message :text])) (ed :waiting)))
+  (send ed (chord "1356"))
+  (put (e/current ed) :read-only true)
+  (send ed (typed "1356") space)
+  (check "where nothing can be typed, a letter is a key like any other"
+         (= (string "space is not bound; " ((e/current ed) :name) " is read-only") (get-in ed [:message :text])))
+  (put (e/current ed) :read-only false)
   (send ed (chord "136") (typed "1") (typed "245") (chord "245") (typed "123"))
   (check "or the line comes from a numeric argument" (= 6 ((e/current ed) :line)))
   (send ed (chord "136") (typed "1") (typed "1") (chord "245") (typed "1234"))
