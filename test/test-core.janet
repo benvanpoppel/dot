@@ -2131,6 +2131,25 @@ Table (block):
   (check "it works" (deep= [0 0] (b/point buf)))
   (send ed (chord "156") (chord "124") (chord "1346"))
   (check "chorded too, as any letter after a prefix" (deep= [0 0] (b/point buf)))
+  # Any control can end a key: a chord and a thumb key as well as a letter.
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "124"))
+  (check "a chord after a prefix is a key of its own"
+         (= (string (label-braille "bind spc+f spc+f to:") "⠀⣀") (prompt-text ed)))
+  (send ed ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
+  (send ed (chord "124") (chord "124"))
+  (check "it runs its command" (deep= [2 5] (b/point buf)))
+  (send ed (chord "124") (typed "124"))
+  (check "and the letter after the prefix is left as it was" (deep= [2 5] (b/point buf)))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") {:kind :key :name :thumb-left})
+  (check "a thumb key after a prefix is a key too"
+         (= (string (label-braille "bind spc+f thumb-left to:") "⠀⣀") (prompt-text ed)))
+  (send ed ;(type-braille "⠃⠑⠛") (chord "45") (typed "8"))
+  (send ed (chord "124") {:kind :key :name :thumb-left})
+  (check "and runs its command" (deep= [0 0] (b/point buf)))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "234"))
+  (check "a chord with no binding of its own shows what its letter does"
+         (= (string (label-braille "bind spc+f spc+s (save) to:") "⠀⣀") (prompt-text ed)))
+  (send ed (chord "1356"))
   # The current binding is named; an unknown command changes nothing; spc+z cancels.
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156"))
   (check "the prompt names what the key does now"

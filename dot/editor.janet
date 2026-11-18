@@ -225,7 +225,8 @@
 (defn lookup-in [km ev]
   (def key (event-key ev))
   (or (get km key)
-      # In a prefix, a chorded letter means the same as a typed one.
+      # In a prefix, a chorded letter with no binding of its own means
+      # the same as the typed one, so space needn't be let go.
       (when (and (km :name) (= (ev :kind) :chord)) (get km [:dots (ev :dots)]))))
 
 (defn key-binding
