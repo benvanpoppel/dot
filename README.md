@@ -85,16 +85,17 @@ Use `-d bluetooth:` for Bluetooth. For a quick test you can add
 
 If BRLTTY is already running as a service with a screen driver, showing
 the console, just run Dot: BRLTTY gives it the display and keys, and takes
-them back when Dot quits. By default Dot holds the display on every
-console (`--tty root`), which also works over SSH. `--tty auto` takes it
-only on the console Dot is running on, so switching consoles returns the
-display to BRLTTY; `--tty 2` names a console.
+them back when Dot quits. Started by someone logged in at a Linux
+console, Dot takes the display only on that console, so switching
+consoles returns the display to BRLTTY (`--tty auto`). Started any other
+way (over SSH, on a Mac), it holds the display on every console (`--tty
+root`). Either can be asked for, and `--tty 2` names a console.
 
 While Dot has the display it has every key as well, so BRLTTY's own
 console keys don't reach BRLTTY. Dot does the same job on the same keys:
 spc+12367 shows the previous Linux console and spc+12368 the next
-(`goto-console` by name takes a number). Run with `--tty auto`, Dot then
-gives up the display until you come back. This runs `chvt`, which works
+(`goto-console` by name takes a number). Dot then gives up the display
+until you come back. This runs `chvt`, which works
 for a user logged in at the console, not over SSH.
 
 Dot asks BRLTTY for raw driver keys, so it sees every press and release and

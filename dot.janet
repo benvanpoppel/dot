@@ -24,6 +24,15 @@
 
 (def- displays ["brlapi" "commands" "terminal"])
 
+(defn- console-login?
+  "Whether Dot was started by someone logged in at a Linux console, as
+  BrlAPI itself tells: a console number, and no graphical session."
+  []
+  (and (= :linux (os/which))
+       (truthy? (scan-number (or (os/getenv "XDG_VTNR") "")))
+       (not (os/getenv "DISPLAY"))
+       (not (os/getenv "WAYLAND_DISPLAY"))))
+
 (defn- whole-number [what low high]
   (fn [text]
     (def v (scan-number text))
@@ -50,19 +59,22 @@
                                "commands (BRLAPI, BRLTTY's own key table) or terminal "
                                "(Unicode braille in this terminal, for development).")}
       "host" {:kind :option :short "H" :help "The BRLAPI host, e.g. localhost:0."}
-      "tty" {:kind :option :short "t" :default "root"
+      "tty" {:kind :option :short "t" :default "default"
              :map (fn [v]
                     (cond (= v "root") nil
                           (= v "auto") -1
+                          # Logged in at a Linux console: that console.
+                          # Anywhere else (SSH, a Mac, a terminal window): all.
+                          (= v "default") (when (console-login?) -1)
                           (let [k (scan-number v)]
                             (unless (and k (= k (math/floor k)) (>= k 1))
                               (eprint "dot: --tty takes root, auto or a console number, not " v)
                               (os/exit 2))
                             k)))
-             :help (string "Which console Dot takes the display on. root: every console, until Dot quits "
-                           "(right for a BRLTTY with no screen driver, and over SSH). auto: only the "
-                           "console Dot is running on, so switching consoles gives BRLTTY the display "
-                           "back. Or a console number.")}
+             :help (string "Which console Dot takes the display on. auto: only the console Dot is "
+                           "running on, so switching consoles gives BRLTTY the display back. root: every "
+                           "console, until Dot quits. Or a console number. Left out, it is auto when you "
+                           "are logged in at a Linux console and root otherwise (over SSH, on a Mac).")}
       "width" {:kind :option :short "w" :default "40" :map (whole-number "the width" 1 1000)
                :help "The width of the terminal display, in cells."}
       "repl" {:kind :option :short "r" :map (whole-number "the REPL port" 1 65535)
