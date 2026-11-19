@@ -285,7 +285,12 @@ static Janet cfun_lou_translate(int32_t argc, Janet *argv) {
     formtype *forms = NULL;
     if (argc > 4 && !janet_checktype(argv[4], JANET_NIL)) {
         JanetView tf = janet_getindexed(argv, 4);
-        forms = calloc((size_t) in.wn + 1, sizeof(formtype));
+        /* liblouis reads one typeform per input character, and (in the
+         * versions that say so in their manual) writes one back per
+         * OUTPUT character, so the array has to be as long as the output
+         * buffer, not the input. Sized for the input alone, a line with
+         * emphasis overran it and corrupted the heap. */
+        forms = calloc((size_t) (cap > in.wn ? cap : in.wn) + 1, sizeof(formtype));
         if (!forms) janet_panic("out of memory");
         for (int32_t c = 0; c < cpn && c < tf.len; c++) {
             formtype v = (formtype) janet_unwrap_integer(tf.items[c]);
