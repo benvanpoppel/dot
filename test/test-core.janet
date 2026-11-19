@@ -59,6 +59,8 @@
   (map |(if (= $ 0x2800) space {:kind :dots :dots (cells/cp->cell $)})
        (n/utf8-decode s)))
 
+(defn label-braille [text] (get (n/louis-translate "en-ueb-g2.ctb" text) :braille))
+
 # Key events for typing `text` in computer braille (replaces Janet's comp).
 (defn comp [text] (type-braille (get (n/louis-translate "en-us-comp8-ext.utb" text) :braille)))
 
@@ -1655,6 +1657,39 @@ Table (block):
                 (= "" (in ls 1))
                 (= "⠠⠁⠀⠝⠑⠺⠀⠏⠁⠛⠑⠲" (in ls 2))))))
 
+# Tables.
+(let [ed (editor-with "")]
+  (def shown (doc/view ed sample))
+  (check "a document is in your usual braille" (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines ed)))
+  (b/goto shown [14 0])
+  (send ed (typed "2345"))
+  (check "t asks for a table" (and (ed :waiting) (string/has-prefix? (label-braille "document table:") (prompt-text ed))))
+  (send ed ;(comp "en-ueb-g1.ctb") (typed "8"))
+  (def again (e/current ed))
+  (check "and shows the document again with it"
+         (and (not= again shown) (not (index-of shown (ed :buffers)))
+              (find |(= "⠠⠅⠊⠝⠙⠎" $) (doc-lines ed))
+              (= "shown with en-ueb-g1.ctb" (get-in ed [:message :text]))))
+  (check "where you were" (= 14 (again :line)))
+  (send ed (typed "1245"))
+  (check "g shows it again, table kept" (and (not= again (e/current ed)) (find |(= "⠠⠅⠊⠝⠙⠎" $) (doc-lines ed))))
+  (send ed (chord "12") (typed "2345") (typed "135"))
+  (check "spc+b t o in a document is its table too"
+         (and (ed :waiting) (string/has-prefix? (label-braille "document table:") (prompt-text ed))))
+  (send ed (typed "8"))
+  (check "an empty answer goes back to the usual table" (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines ed)))
+  (e/remove-buffer ed (e/current ed))
+  (s/set-global :output-table "en-ueb-g1.ctb")
+  (doc/view ed sample)
+  (check "your output table, if you've set one, is the usual table" (find |(= "⠠⠅⠊⠝⠙⠎" $) (doc-lines ed)))
+  (s/set-global :output-table nil)
+  (e/remove-buffer ed (e/current ed))
+  (when n/engine
+    (def g3 (doc/view ed sample "g3m.janet"))
+    (check "a janet-braille table can show a document"
+           (and (> (b/line-count g3) 30) (not (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines ed)))
+                (= "g3m.janet" (doc/document-table g3))))))
+
 # Styles.
 (let [ed (editor-with "")]
   (s/set-global :document-paragraphs :indent)
@@ -2133,7 +2168,6 @@ Table (block):
 
 (print "-- rebinding keys")
 
-(defn label-braille [text] (get (n/louis-translate "en-ueb-g2.ctb" text) :braille))
 
 (defn name-command [ed name & keys]
   (send ed (chord "123456") ;(type-braille name) (typed "8") ;keys))

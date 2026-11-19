@@ -12,6 +12,8 @@
 #   l                the links; return goes to one
 #   routing          on a link, where it goes (or go there, inside the
 #                    document); on a note number, the note
+#   t                show it with another translation table (also spc+b t o)
+#   g                show it again, as the settings are now
 #   spc+i            the heading you're under, and what this line is
 #   spc+f a          save the braille as a file, which makes it editable
 #
@@ -87,7 +89,9 @@
   :type :choice :choices [:rows :cells] :group :documents :safe true)
 
 (defsetting document-table nil
-  "Table for translating documents; none uses text mode's (with your rules)."
+  "Table for translating documents; none uses your output table, or
+  failing that text mode's (with your rules). A .janet table works, but
+  without emphasis indicators for now."
   :type :table :nullable true :group :documents :safe true)
 
 (defsetting document-styles {}
@@ -596,9 +600,16 @@
         (r ctx (blk :c))))
     (flush-heading ctx)))
 
+(defn document-table
+  "The table a document buffer is translated with: its document-table
+  setting, else your output table, else text mode's own (with your
+  rules)."
+  [buf]
+  (or (setting buf :document-table) (setting buf :output-table) (tables/table-list :text :out)))
+
 (defn- start-render [buf tree]
   (def ctx @{:buf buf
-             :table (or (setting buf :document-table) (tables/table-list :text :out))
+             :table (document-table buf)
              :code-table (setting buf :code-table)
              :lines @[] :meta @[] :spans @[] :notes @[]
              :gap 0 :indent 0 :first-indent 0 :joined false})
@@ -870,13 +881,15 @@
 
 (defn view
   "Show the document in file `path` as braille, in a new read-only
-  buffer. A long document appears at once and fills in behind you."
-  [ed path]
+  buffer. A long document appears at once and fills in behind you.
+  `table`, if given, is the table for this showing of it."
+  [ed path &opt table]
   (def path (expand-home path))
   (unless (os/stat path) (error (string "no file " path)))
   (def name (path/basename path))
   (def buf (b/new-buffer :name name :format :braille :mode :document :read-only true))
   (set-major-mode ed buf :document)
+  (when table (set-local buf :document-table table))
   # A book is a big tree; collecting garbage less often while it's
   # read and rendered makes that several times quicker.
   (def gc (gcinterval))
@@ -1030,6 +1043,21 @@
                  (string "still loading, " (math/floor (* 100 (get shown :progress 0))) " percent"))])
       ", ")))
 
+(defcommand redisplay-document
+  "Show this document again from its file, as the settings are now:
+  after changing how elements look, or if the file has changed." [ed]
+  (def buf (doc-buffer ed))
+  (view ed (get-in buf [:document :source]) (get-in buf [:locals :document-table])))
+
+(defcommand set-document-table
+  "Show this document with another translation table (spc+u first: use
+  it for every document from now on); empty for the usual one."
+  [ed (table-name :table "document table")]
+  (def buf (doc-buffer ed))
+  (when (ed :arg) (set-global :document-table table-name))
+  (def shown (view ed (get-in buf [:document :source]) table-name))
+  (message ed (string "shown with " (document-table shown))))
+
 (defn- letter [s] [:dots (cells/dots s)])
 
 (defmode document "A document shown as braille to read."
@@ -1040,7 +1068,15 @@
              (chord "26") :previous-heading
              (letter "135") :document-outline      # o
              (letter "123") :document-links        # l
+             (letter "2345") :set-document-table   # t
+             (letter "1245") :redisplay-document   # g
              [:route] :document-route})
+
+# spc+b t o sets the output table everywhere else; in a document it
+# sets the document's table, and shows the document again with it.
+(bind-sequence (mode-keymaps :document)
+               [(chord "12") (letter "2345") (letter "135")]
+               :set-document-table)
 
 # Saving the braille makes it an ordinary braille file to edit.
 (add-hook :after-save

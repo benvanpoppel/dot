@@ -817,8 +817,13 @@ other document, though emphasis and link targets don't come through. An
 untagged PDF, or one whose tags hold less than half its text, is shown
 as plain paragraphs from `pdftotext`.
 
-The result is a read-only braille buffer, translated once with text
-mode's table (liblouis tables only, for now). A long book appears at once
+The result is a read-only braille buffer, translated once when it's
+shown. The table is the `document-table` setting if you've set it, else
+your output table (`output-table`), else text mode's own. t in a
+document shows it with another table, for that document; with spc+u
+first, for every document from then on. A janet-braille table (a name
+ending `.janet`) works, but italics, bold and uncontracted code aren't
+marked with it yet: emphasis is only passed to liblouis. A long book appears at once
 and fills in behind you; spc+i says how far it has got.
 
 | Keys | Action |
@@ -826,6 +831,8 @@ and fills in behind you; spc+i says how far it has got.
 | spc+35 / spc+26 | Next / previous heading |
 | o | The outline: every heading, in the document's braille; return goes to one |
 | l | The links; return goes to one |
+| t | Show it with another translation table (spc+b t o does the same here); empty for the usual one |
+| g | Show it again from its file, as the settings are now |
 | routing | On a link: where it goes, or go there if it's inside the document. On a note's number: read the note |
 | spc+i | The heading you're under, which of how many, and what this line is |
 | spc+f a | Save as Unicode braille (`.brf` for braille ASCII); the buffer becomes that file, editable |
@@ -859,7 +866,7 @@ The common choices are settings, in the documents group of Customise:
 | `document-run-in-headings` | The level from which headings run in (4); 7 for none |
 | `document-emphasis` | Indicators on or off |
 | `document-tables` | `rows`, or `cells`: a cell a line, after its column's heading |
-| `document-table` | The translation table, if not text mode's |
+| `document-table` | The translation table, if not your output table |
 | `document-styles` | Your own changes, as data (below) |
 
 Every element has a style, a struct of fields: `:gap` (blank lines
