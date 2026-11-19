@@ -527,7 +527,7 @@ on or off), `:after-visit`, `:before-save` and `:after-save`.
 | --- | --- | --- |
 | text | | prose and notes; paragraphs reflow |
 | braille | text | braille and nothing else: cells in, cells out, no translation table |
-| program | text | source code: lines kept, computer braille |
+| program | text | source code, build files, scripts, configuration: lines kept, computer braille |
 | Janet | program | `.janet` and `.jdn` files |
 | list | text | menus, file and buffer lists, help |
 | files | list | the file manager |
@@ -543,14 +543,20 @@ When Dot opens a file it picks the mode by, in order:
    three lines, or a `<file>.dot` beside it.
 2. The nearest folder's `.dot` mapping names to modes:
    `{:file-modes {"*.log" :list "notes-*" :text}}`.
-3. A `#!` line naming an interpreter a mode claims
-   (`#!/usr/bin/env janet` opens in Janet mode), even if the name says
-   otherwise.
+3. A `#!` line: the mode that claims its interpreter
+   (`#!/usr/bin/env janet` opens in Janet mode), or program mode for any
+   other script, even if the name says otherwise.
 4. What the file starts with, for modes with `:content`.
 5. Its name, against each mode's `:files`. These are globs: `".janet"`
    is short for `"*.janet"`, and `*`, `?` work as usual. A whole name
    ("Makefile") beats a pattern, and a longer pattern beats a shorter one.
 6. Otherwise text mode.
+
+Program mode claims the names where every line and character matters:
+`Makefile`, `*.mk`, `Dockerfile`, source files (`.c`, `.py`, `.sh`, `.rs`
+and so on), and configuration and data (`.json`, `.toml`, `.yaml`,
+`.ini`, `.csv`, `.html` and the like). A file in the wrong mode can be
+switched by name: `prog-mode` or `text-mode`.
 
 `:interpreters ["janet"]` and `:content ["<!doctype html" (fn [text] ...)]`
 go in `defmode` beside `:files`. A mode defined later (in init.janet,

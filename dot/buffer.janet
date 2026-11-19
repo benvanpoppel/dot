@@ -41,16 +41,18 @@
 
 (defn mode-for-file
   "The major mode a file opens in, from what it says about itself: a #!
-  line naming an interpreter, then content a mode recognises, then its
-  name; :text otherwise. (Its own dot: line and folder settings, which
+  line (the mode for its interpreter, or program mode), then content a
+  mode recognises, then its name; :text otherwise. (Its own dot: line and folder settings, which
   come first, are read with its settings.)"
   [path &opt text]
   (def text (or text ""))
   (def name (path/basename path))
   (or
     (when-let [prog (interpreter-of text)]
-      # janet1.43 is janet too.
-      (some (fn [[p m]] (when (string/has-prefix? p prog) m)) interpreter-modes))
+      # janet1.43 is janet too. A script in a language with no mode of
+      # its own is still a program: its lines are kept.
+      (or (some (fn [[p m]] (when (string/has-prefix? p prog) m)) interpreter-modes)
+          :prog))
     (let [head (string/ascii-lower (string/triml (string/slice text 0 (min 512 (length text)))))]
       (some (fn [[t m]] (when (if (function? t) (t text)
                                  (string/has-prefix? (string/ascii-lower t) head))

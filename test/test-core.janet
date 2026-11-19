@@ -804,6 +804,11 @@
   (os/mkdir (string root "/src"))
   (check "by extension" (= :janet (b/mode-for-file "x/y.janet")))
   (check "unknown names are text" (= :text (b/mode-for-file "notes")))
+  (check "build files, source and configuration keep their lines"
+         (deep= @[:prog :prog :prog :prog :prog :prog :prog :text :text]
+                (map b/mode-for-file ["/x/Makefile" "makefile" "rules.mk" "a.c" "conf.toml" "data.csv" "Makefile.in"
+                                      "notes.md" "Makefiles and me.txt"])))
+  (check "a script with no mode of its own is a program" (= :prog (b/mode-for-file "run" "#!/bin/sh\necho hi")))
   (check "by #! line" (= :janet (b/mode-for-file "tool" "#!/usr/bin/env janet\n(print 1)")))
   (check "#! with a path" (= :janet (b/mode-for-file "tool" "#!/usr/local/bin/janet -s\n")))
   (check "#! beats the name" (= :janet (b/mode-for-file "tool.txt" "#!/usr/bin/env janet\n")))
