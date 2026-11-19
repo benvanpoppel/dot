@@ -86,17 +86,27 @@
 (defn- key-path "The file a place is for." [key]
   (if (string/has-prefix? "view:" key) (string/slice key 5) key))
 
+# A buffer may be showing only some of its lines (a document with
+# sections folded). Places are kept in terms of all of them, through
+# three things such a buffer provides: :true-line, :true-lines, :goto-true.
+
+(defn- all-lines [buf] (if-let [f (buf :true-lines)] (f buf) (buf :lines)))
+(defn- line-here [buf] (if-let [f (buf :true-line)] (f buf (buf :line)) (buf :line)))
+(defn- goto-place [buf [l c]]
+  (if-let [f (buf :goto-true)] (f buf l c) (b/goto buf [l c])))
+
 (defn- resolve
   "Where a remembered [line col] is now. If the buffer has a different
   number of lines than when it was remembered (a document shown with
   other styles), the same way through."
   [buf place]
-  (def total (b/line-count buf))
+  (def lines (all-lines buf))
+  (def total (length lines))
   (def line (if (or (= total (get place :total total)) (get-in buf [:document :loading]))
               (place :line)
               (math/floor (* total (/ (place :line) (max 1 (get place :total 1)))))))
   (def l (max 0 (min (dec total) line)))
-  [l (min (get place :col 0) (b/line-length buf l))])
+  [l (min (get place :col 0) (length (in lines l)))])
 
 (defn remember
   "Note where the cursor is in `buf`, if it shows a file."
@@ -107,7 +117,7 @@
       (def all (places))
       (unless (all key) (put all key @{:bookmarks @[]}))
       (def p (all key))
-      (merge-into p {:line (buf :line) :col (buf :col) :total (b/line-count buf) :time (os/time)})
+      (merge-into p {:line (line-here buf) :col (buf :col) :total (length (all-lines buf)) :time (os/time)})
       (protect (save-places)))))
 
 (array/push leave-functions remember)
@@ -118,8 +128,8 @@
   (when-let [key (place-key buf)
              place (get (places) key)]
     (when (setting buf :remember-places)
-      (defn there? [] (< (place :line) (b/line-count buf)))
-      (defn go [] (b/goto buf (resolve buf place)))
+      (defn there? [] (< (place :line) (length (all-lines buf))))
+      (defn go [] (goto-place buf (resolve buf place)))
       (if (get-in buf [:document :loading])
         # A long document is still arriving: go when the place has, and
         # settle once it all has - unless you've moved in the meantime.
@@ -154,8 +164,9 @@
   (when braille (set-local list :source-format :braille))
   (put list :lines
        (map (fn [it]
-              (def l (max 0 (min (dec (b/line-count buf)) (it :line))))
-              (def cells (array/slice (b/line-at buf l) 0 (min 80 (b/line-length buf l))))
+              (def lines (all-lines buf))
+              (def l (max 0 (min (dec (length lines)) (it :line))))
+              (def cells (array/slice (in lines l) 0 (min 80 (length (in lines l)))))
               (if braille
                 cells
                 (n/utf8-decode (string "line " (inc l) ": " (n/utf8-encode cells)))))
@@ -170,9 +181,9 @@
   (remember ed buf)
   (def p (get (places) key))
   (def marks (p :bookmarks))
-  (if (find |(= ($ :line) (buf :line)) marks)
+  (if (find |(= ($ :line) (line-here buf)) marks)
     (message ed "already bookmarked")
-    (do (array/push marks {:line (buf :line) :col (buf :col) :total (b/line-count buf)})
+    (do (array/push marks {:line (line-here buf) :col (buf :col) :total (length (all-lines buf))})
         (sort-by |($ :line) marks)
         (save-places)
         (message ed (string "bookmark " (length marks) " added")))))
@@ -188,7 +199,7 @@
     (excerpt-list ed "bookmarks" buf items
                   (fn [ed it]
                     (put ed :buffer buf)
-                    (b/goto buf [(it :line) (min (get it :col 0) (b/line-length buf (it :line)))]))))
+                    (goto-place buf [(it :line) (min (get it :col 0) (length (in (all-lines buf) (it :line))))]))))
   # d removes the bookmark under the cursor.
   (put list :key-handler
        (fn [ed ev]

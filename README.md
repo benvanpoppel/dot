@@ -851,6 +851,9 @@ and fills in behind you; spc+i says how far it has got.
 | Keys | Action |
 | --- | --- |
 | spc+35 / spc+26 | Next / previous heading |
+| return, or f | Fold the section you're in: folded, then its sub-headings only, then all of it |
+| c | Fold the whole document: top headings only, then every heading, then everything |
+| u | Up to the heading this section is under |
 | o | The outline: every heading, in the document's braille; return goes to one |
 | l | The links; return goes to one |
 | t | Show it with another translation table (spc+b t o does the same here); empty for the usual one |
@@ -858,6 +861,18 @@ and fills in behind you; spc+i says how far it has got.
 | routing | On a link: where it goes, or go there if it's inside the document. On a note's number: read the note |
 | spc+i | The heading you're under, which of how many, and what this line is |
 | spc+f a | Save as Unicode braille (`.brf` for braille ASCII); the buffer becomes that file, editable |
+
+Folding works as Org's does. A heading's section runs to the next
+heading of its level or higher; folding hides lines and changes
+nothing. A heading with something folded away under it ends in ⠲⠲⠲
+(the `:folded` style's `:after`, to change with `doc/defstyle`), and
+spc+i says how many lines are out of sight. spc+35 and spc+26 move
+among the headings on show. The outline, the links, links inside the
+document and bookmarks still reach everything, and unfold what they
+need to get there; your place and bookmarks are kept in the document's
+own lines, so they hold however it's folded. Saving saves the whole
+document. Search only finds what's on show, and a document can't be
+folded until it has finished loading.
 
 How elements look by default. Everything starts in cell 1:
 

@@ -2518,6 +2518,78 @@ Table (block):
     (s/set-global :mail-attachments-folder "~/Downloads")
     (sh/rm home)))
 
+(defn true-line-of [buf]
+  (if-let [vis (get-in buf [:document :visible])] (in vis (buf :line)) (buf :line)))
+
+# Folding a document.
+(let [ed (editor-with "")]
+  (def buf (doc/view ed sample))
+  (def shown (buf :document))
+  (def total (length (shown :lines)))
+  (defn hs [] (map first (sort (seq [[l m] :pairs (shown :meta) :when (= (m :kind) :heading)] [l m]))))
+  (def [title leaves kinds storage orphan dressing] (hs))
+  (defn line-text [l] (n/utf8-encode (b/line-at buf l)))
+  (when (os/getenv "DOT_SHOW") (pp (hs)) (pp total))
+  # On Kinds (level 2, with two level 4 headings under it).
+  (b/goto buf [(inc kinds) 0])
+  (send ed (typed "124"))
+  (check "f folds the section the cursor is in, and puts the cursor on its heading"
+         (and (= (true-line-of buf) kinds)
+              (= (b/line-count buf) (- total (- dressing kinds 1)))))
+  (check "a folded heading is marked" (string/has-suffix? "⠀⠲⠲⠲" (line-text (buf :line))))
+  (check "the next line shown is the next heading at that level or above"
+         (string/has-prefix? "⠠⠙⠗⠑⠎⠎" (line-text (inc (buf :line)))))
+  (check "spc+i counts what's folded away"
+         (string/find (string (- dressing kinds 1) " lines folded away") (e/mode-line ed buf)))
+  (send ed (typed "124"))
+  (check "again: its sub-headings only"
+         (and (= (b/line-count buf) (+ 2 (- total (- dressing kinds 1))))
+              (string/has-prefix? "⠠⠌⠕⠗⠁⠛⠑" (line-text (inc (buf :line))))
+              (string/has-prefix? "⠠⠕⠗⠏⠓⠁⠝" (line-text (+ 2 (buf :line))))))
+  (send ed (chord "35"))
+  (check "spc+35 moves among the headings on show" (= (true-line-of buf) storage))
+  (send ed (typed "136"))
+  (check "u goes up to the heading above" (= (true-line-of buf) kinds))
+  (send ed (typed "136"))
+  (check "and up again" (= (true-line-of buf) leaves))
+  (b/goto buf [(inc (buf :line)) 0])
+  (send ed (typed "8"))
+  (send ed (typed "8"))
+  (check "return does the same; a third time shows everything"
+         (do (b/goto buf [(buf :line) 0]) true))
+  (send ed (typed "124") (typed "124") (typed "124"))
+  # Whatever state the above left, unfold everything through the global cycle.
+  (send ed (typed "14"))
+  (check "c shows top headings only (and what comes before the first)"
+         (and (= :top (shown :fold-view))
+              (deep= (filter |(>= $ title) (shown :visible))
+                     (filter |(= 1 (get-in shown [:meta $ :level])) (hs)))))
+  (send ed (typed "14"))
+  (check "again: every heading" (deep= (filter |(>= $ title) (shown :visible)) (hs)))
+  # The outline still lists everything and reveals where it goes.
+  (b/goto buf [0 0])
+  (send ed (typed "14"))
+  (check "again: everything" (and (nil? (shown :visible)) (= total (b/line-count buf))))
+  (send ed (typed "14"))
+  (send ed (typed "135"))
+  (check "the outline lists every heading whatever is folded"
+         (= (length (hs)) (b/line-count (e/current ed))))
+  (b/goto (e/current ed) [(index-of storage (hs)) 0])
+  (send ed (typed "8"))
+  (check "going to a folded heading reveals it and the headings above it"
+         (and (= buf (e/current ed)) (= (true-line-of buf) storage)
+              (index-of kinds (shown :visible)) (index-of leaves (shown :visible))))
+  # Places are kept in the document's own lines.
+  (e/run-command ed :add-bookmark)
+  (send ed (typed "14") (typed "14"))
+  (check "unfolding keeps the cursor on its line" (and (nil? (shown :visible)) (= storage (buf :line))))
+  (b/goto buf [0 0])
+  (send ed (typed "14"))
+  (e/run-command ed :bookmarks)
+  (send ed (typed "8"))
+  (check "a bookmark made while folded goes to the right line, revealing it"
+         (and (= buf (e/current ed)) (= (true-line-of buf) storage))))
+
 (if (> failures 0)
   (do (eprint failures " failure(s)") (os/exit 1))
   (print "all core tests passed"))

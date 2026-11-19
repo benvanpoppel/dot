@@ -8,6 +8,10 @@
 # way that element's style says.
 #
 #   spc+35 / spc+26  next / previous heading
+#   return, or f     fold this section: folded, its sub-headings, all of it
+#   c                fold the whole document: top headings, every
+#                    heading, everything
+#   u                up to the heading this section is under
 #   o                the outline: every heading; return goes to one
 #   l                the links; return goes to one
 #   routing          on a link, where it goes (or go there, inside the
@@ -877,6 +881,190 @@
     (read-pdf buf path)
     (json/decode (run-program [(setting buf :document-pandoc) "-t" "json" path] "to view documents"))))
 
+# ------------------------------------------------------------------
+# Lines shown and lines there
+#
+# The document keeps every line it was rendered to (:lines, with :meta
+# and :spans alongside, numbered the same way). The buffer shows them
+# all, or, when sections are folded, only some: then (shown :visible)
+# lists which, in order, and (shown :hidden) says for each line whether
+# it is out of sight. Everything about the document's structure is kept
+# in terms of all the lines; these turn that into what's on show and back.
+
+(defn- doc-buffer [ed]
+  (def buf (current ed))
+  (unless (buf :document) (error "this isn't a document"))
+  buf)
+
+(defn- true-line
+  "Which of all the document's lines buffer line `l` is."
+  [buf l]
+  (if-let [vis (get-in buf [:document :visible])] (get vis l (last vis)) l))
+
+(defn- shown-line
+  "Which buffer line shows document line `l`, or nil if it's folded away."
+  [buf l]
+  (if-let [vis (get-in buf [:document :visible])]
+    (do # visible is sorted: a binary search.
+        (var lo 0)
+        (var hi (dec (length vis)))
+        (var found nil)
+        (while (and (nil? found) (<= lo hi))
+          (def mid (div (+ lo hi) 2))
+          (def v (in vis mid))
+          (cond (= v l) (set found mid)
+                (< v l) (set lo (inc mid))
+                (set hi (dec mid))))
+        found)
+    l))
+
+(defn- cursor-line [buf] (true-line buf (buf :line)))
+
+(defn- headings
+  "The document's headings, in order: [line meta]."
+  [buf]
+  (sort (seq [[l m] :pairs (get-in buf [:document :meta]) :when (= (m :kind) :heading)] [l m])))
+
+# ------------------------------------------------------------------
+# Folding
+#
+# A heading's section runs to the next heading of its level or higher.
+# Folding hides lines; nothing is changed or thrown away.
+#
+#   return, or f   this section: folded, then its sub-headings only,
+#                  then all of it
+#   c              the whole document: top headings only, then every
+#                  heading, then everything
+#   u              up to the heading this one is under
+#
+# A heading with something folded away under it ends in the :folded
+# style's :after (three full stops, ⠲⠲⠲, unless you change it).
+
+(put styles :folded {:after "⠀⠲⠲⠲"})
+
+(defn- outline-of
+  "The shape of the document: for each heading {:line :level :end
+  :parent}, where :end is the line after its section and :parent the
+  index of the heading it is under (or nil)."
+  [buf]
+  (def hs (headings buf))
+  (def total (length (get-in buf [:document :lines])))
+  (def out (seq [[l m] :in hs] @{:line l :level (m :level)}))
+  (eachp [i h] out
+    (def stop (find |(<= ((in out $) :level) (h :level)) (range (inc i) (length out))))
+    (put h :end (if stop ((in out stop) :line) total))
+    (var p (dec i))
+    (while (and (>= p 0) (>= ((in out p) :level) (h :level))) (-- p))
+    (put h :parent (when (>= p 0) p)))
+  out)
+
+(defn- refresh-view
+  "Make the buffer show the lines that aren't hidden, keeping the cursor
+  on the document line it was on (or the nearest shown above it)."
+  [buf &opt keep]
+  (def shown (buf :document))
+  (def keep (or keep (cursor-line buf)))
+  (def col (buf :col))
+  (def all (shown :lines))
+  (def hidden (shown :hidden))
+  (if (or (nil? hidden) (not (some truthy? hidden)))
+    (do (put shown :hidden nil)
+        (put shown :visible nil)
+        (put buf :lines all))
+    (do
+      (def vis @[])
+      (for i 0 (length all) (unless (in hidden i) (array/push vis i)))
+      (put shown :visible vis)
+      # A heading with lines folded away under it says so.
+      (def mark (braille @{:table (document-table buf)} (get (style buf :folded) :after "")))
+      (def folded @{})
+      (each h (outline-of buf)
+        (when (some |(in hidden $) (range (inc (h :line)) (h :end))) (put folded (h :line) true)))
+      (put buf :lines (map |(if (folded $) (array/concat (array/slice (in all $)) mark) (in all $)) vis))))
+  # Back to where the cursor was, or the last shown line before it.
+  (var l keep)
+  (while (and (> l 0) (nil? (shown-line buf l))) (-- l))
+  (def at (or (shown-line buf l) 0))
+  (b/goto buf [at (if (= l keep) (min col (b/line-length buf at)) 0)]))
+
+(defn- hidden-lines [buf]
+  (def shown (buf :document))
+  (when (shown :loading) (error "still loading; fold when it's all here"))
+  (unless (shown :hidden)
+    (put shown :hidden (array/new-filled (length (shown :lines)) false)))
+  (shown :hidden))
+
+(defn reveal
+  "Bring document line `l` into view, with the headings it is under."
+  [buf l]
+  (when-let [hidden (get-in buf [:document :hidden])]
+    (put hidden l false)
+    (def outline (outline-of buf))
+    (var i (last (filter |(<= ((in outline $) :line) l) (range (length outline)))))
+    (while i
+      (put hidden ((in outline i) :line) false)
+      (set i ((in outline i) :parent)))
+    (refresh-view buf l)))
+
+(defn- goto-line
+  "Put the cursor on document line `l`, revealing it if it's folded away."
+  [buf l &opt col]
+  (when (nil? (shown-line buf l)) (reveal buf l))
+  (def at (or (shown-line buf l) 0))
+  (b/goto buf [at (min (or col 0) (b/line-length buf at))]))
+
+(defn- heading-here
+  "The index, in the outline, of the heading the cursor is on or under."
+  [buf outline]
+  (def here (cursor-line buf))
+  (last (filter |(<= ((in outline $) :line) here) (range (length outline)))))
+
+(defcommand fold-section
+  "Fold or unfold the section the cursor is in: folded, then its
+  sub-headings only, then all of it." [ed]
+  (def buf (doc-buffer ed))
+  (def hidden (hidden-lines buf))
+  (def outline (outline-of buf))
+  (def i (or (heading-here buf outline) (error "no heading above here to fold")))
+  (def h (in outline i))
+  (def body (range (inc (h :line)) (h :end)))
+  (when (empty? body) (error "nothing under this heading"))
+  (def kids (filter |(= ((in outline $) :parent) i) (range (length outline))))
+  (def said
+    (cond
+      # All on show: fold it.
+      (not (some |(in hidden $) body))
+      (do (each l body (put hidden l true)) "folded")
+      # All folded: its sub-headings, if it has any.
+      (and (all |(in hidden $) body) (not (empty? kids)))
+      (do (each k kids (put hidden ((in outline k) :line) false)) "sub-headings")
+      (do (each l body (put hidden l false)) "unfolded")))
+  (refresh-view buf (h :line))
+  (message ed said))
+
+(defcommand fold-document
+  "Fold the whole document: top headings only, then every heading, then
+  everything." [ed]
+  (def buf (doc-buffer ed))
+  (def shown (buf :document))
+  (def hidden (hidden-lines buf))
+  (def outline (outline-of buf))
+  (when (empty? outline) (error "no headings to fold by"))
+  (def first-heading ((first outline) :line))
+  (def top (min ;(map |($ :level) outline)))
+  (def next-view (case (shown :fold-view) :top :headings :headings :all :top))
+  (put shown :fold-view next-view)
+  (def heading-lines (tabseq [h :in outline] (h :line) (h :level)))
+  (for l 0 (length hidden)
+    (put hidden l
+         (case next-view
+           :all false
+           # What comes before the first heading always shows.
+           :top (and (>= l first-heading) (not= (heading-lines l) top))
+           :headings (and (>= l first-heading) (nil? (heading-lines l))))))
+  (refresh-view buf)
+  (message ed (case next-view :top "top headings" :headings "every heading" "everything")))
+
 (def- slice-seconds 0.03)
 
 (defn view
@@ -898,7 +1086,8 @@
     (def tree (read-document buf path))
     (def blocks (get tree :blocks []))
     (def ctx (start-render buf tree))
-    (def shown @{:meta (ctx :meta) :spans (ctx :spans) :notes @[] :source path :loading true})
+    (def shown @{:lines (ctx :lines) :meta (ctx :meta) :spans (ctx :spans) :notes @[]
+                 :source path :loading true})
     # (buf :on-progress), if set, hears as lines arrive and when all have.
     (defn progress [] (when-let [f (buf :on-progress)] (f buf)))
     (defn finish []
@@ -933,7 +1122,12 @@
     (when (empty? (ctx :lines)) (array/push (ctx :lines) @[]) (array/push (ctx :meta) {:kind :blank}))
     (put buf :lines (ctx :lines))
     (put buf :document shown)
-    (put buf :on-close (fn [] (put buf :closed true))))
+    (put buf :on-close (fn [] (put buf :closed true)))
+    # For remembering places: what counts is the document's own lines,
+    # however many are folded away at the moment.
+    (put buf :true-line (fn [buf l] (true-line buf l)))
+    (put buf :true-lines (fn [buf] (get-in buf [:document :lines])))
+    (put buf :goto-true (fn [buf l c] (goto-line buf l c))))
   (when-let [old (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (ed :buffers))]
     (remove-buffer ed old))
   (add-buffer ed buf)
@@ -951,38 +1145,42 @@
 # ------------------------------------------------------------------
 # Getting about
 
-(defn- doc-buffer [ed]
-  (def buf (current ed))
-  (unless (buf :document) (error "this isn't a document"))
-  buf)
-
-(defn- headings [buf]
-  (seq [[l m] :pairs (get-in buf [:document :meta]) :when (= (m :kind) :heading)] [l m]))
-
-(defcommand next-heading "Move to the next heading." :repeat [ed]
+(defcommand next-heading "Move to the next heading on show." :repeat [ed]
   (def buf (doc-buffer ed))
-  (if-let [[l _] (find |(> (first $) (buf :line)) (sort (headings buf)))]
-    (b/goto buf [l 0])
+  (def here (cursor-line buf))
+  (if-let [[l _] (find |(and (> (first $) here) (shown-line buf (first $))) (headings buf))]
+    (goto-line buf l)
     (error "no more headings")))
 
-(defcommand previous-heading "Move to this heading, or the one before." :repeat [ed]
+(defcommand previous-heading "Move to this heading, or the one on show before." :repeat [ed]
   (def buf (doc-buffer ed))
-  (def here (b/point buf))
-  (if-let [[l _] (last (filter |(b/pos< [(first $) 0] here) (sort (headings buf))))]
-    (b/goto buf [l 0])
+  (def here [(cursor-line buf) (buf :col)])
+  (if-let [[l _] (last (filter |(and (b/pos< [(first $) 0] here) (shown-line buf (first $))) (headings buf)))]
+    (goto-line buf l)
     (error "no heading before this")))
+
+(defcommand up-heading "Move to the heading this section is under." :repeat [ed]
+  (def buf (doc-buffer ed))
+  (def outline (outline-of buf))
+  (def i (or (heading-here buf outline) (error "no heading above here")))
+  (def h (in outline i))
+  # From inside a section, its own heading; from a heading, the one above it.
+  (cond (not= (h :line) (cursor-line buf)) (goto-line buf (h :line))
+        (h :parent) (goto-line buf ((in outline (h :parent)) :line))
+        (error "this is a top heading")))
 
 (defcommand document-outline "List the document's headings; return goes to one." [ed]
   (def buf (doc-buffer ed))
-  (def hs (sort (headings buf)))
+  (def hs (headings buf))
   (when (empty? hs) (error "no headings"))
-  (def at (last (filter |(<= (first $) (buf :line)) hs)))
+  (def here (cursor-line buf))
+  (def at (last (filter |(<= (first $) here) hs)))
   (def list
     (list-buffer ed "outline" hs
                  (fn [_] "")
                  (fn [ed [l _]]
                    (put ed :buffer buf)
-                   (b/goto buf [l 0]))))
+                   (goto-line buf l))))
   # The headings in the document's own braille, deeper ones indented.
   (set-local list :source-format :braille)
   (put list :lines (map (fn [[_ m]] (array/concat (blanks (* 2 (dec (m :level))))
@@ -999,13 +1197,14 @@
                (fn [s] (string (get-in s [:link :text]) ": " (get-in s [:link :url])))
                (fn [ed s]
                  (put ed :buffer buf)
-                 (b/goto buf [(s :line) (s :from)]))))
+                 (goto-line buf (s :line) (s :from)))))
 
 (defcommand document-route
   "On a link, say where it goes (or go there, inside the document); on a
   note's number, read the note; elsewhere, move the cursor." [ed]
   (def buf (current ed))
-  (when-let [[l c] (route-pos ed)]
+  (when-let [[vl c] (route-pos ed)]
+    (def l (true-line buf vl))
     (def s (find |(and (= ($ :line) l) (<= ($ :from) c) (< c ($ :to)))
                  (get-in buf [:document :spans] [])))
     (cond
@@ -1015,9 +1214,9 @@
             target (when (string/has-prefix? "#" url)
                      (find |(= (get (last $) :id) (string/slice url 1)) (headings buf)))]
         (if target
-          (b/goto buf [(first target) 0])
+          (goto-line buf (first target))
           (message ed url)))
-      (b/goto buf [l c]))))
+      (b/goto buf [vl c]))))
 
 (def- kind-names
   {:paragraph "paragraph" :plain "text" :heading "heading" :list-item "list item"
@@ -1026,9 +1225,10 @@
 
 (defn- where [ed buf]
   (when-let [shown (buf :document)]
-    (def hs (sort (headings buf)))
-    (def at (last (filter |(<= (first $) (buf :line)) hs)))
-    (def m (get-in shown [:meta (buf :line)] {}))
+    (def hs (headings buf))
+    (def here (cursor-line buf))
+    (def at (last (filter |(<= (first $) here) hs)))
+    (def m (get-in shown [:meta here] {}))
     (string/join
       (filter truthy?
               [(when at
@@ -1039,6 +1239,8 @@
                  :table-row (string "table row " (m :row) (if (m :header) ", headings" "")
                                     (if (m :column) (string ", column " (m :column)) ""))
                  (get kind-names (m :kind)))
+               (when (shown :visible)
+                 (string (- (length (shown :lines)) (length (shown :visible))) " lines folded away"))
                (when (shown :loading)
                  (string "still loading, " (math/floor (* 100 (get shown :progress 0))) " percent"))])
       ", ")))
@@ -1066,6 +1268,11 @@
   :settings {:wrap :lines}
   :bindings {(chord "35") :next-heading
              (chord "26") :previous-heading
+             [:dots (cells/dots "8")] :fold-section    # return
+             (chord "8") :fold-section
+             (letter "124") :fold-section          # f
+             (letter "14") :fold-document          # c
+             (letter "136") :up-heading            # u
              (letter "135") :document-outline      # o
              (letter "123") :document-links        # l
              (letter "2345") :set-document-table   # t
@@ -1078,11 +1285,21 @@
                [(chord "12") (letter "2345") (letter "135")]
                :set-document-table)
 
+# What's saved is the whole document, whatever is folded away.
+(add-hook :before-save
+  (fn [ed buf]
+    (when-let [shown (buf :document)]
+      (when (shown :hidden)
+        (put shown :hidden nil)
+        (put shown :fold-view nil)
+        (refresh-view buf)))))
+
 # Saving the braille makes it an ordinary braille file to edit.
 (add-hook :after-save
   (fn [ed buf]
     (when (buf :document)
       (put buf :document nil)
+      (each k [:true-line :true-lines :goto-true] (put buf k nil))
       (put buf :read-only false)
       (put buf :name (path/basename (buf :file)))
       (set-major-mode ed buf :text)
