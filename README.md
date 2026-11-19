@@ -247,6 +247,21 @@ and views that each render a line to cells with maps back to canonical
 columns (see `dot/formats.janet`). Markup formats (HTML, Pandoc JSON)
 will add a layout step, so one source block can become several lines.
 
+### Braille mode
+
+Braille mode is braille only. The buffer holds braille cells (Unicode
+braille), shows them exactly as they are, and takes what you type as
+the cells you typed. No translation table has any part in it, so a
+contraction stays the cells you brailled. Dots 7 and 8 are typed like
+any other dot; spc+7 deletes and spc+8 starts a line. Lines are kept as
+they are.
+
+`.brf` files and files of Unicode braille open in it, and a braille copy
+made with spc+b t b is in it. `braille-mode` (by name) switches an empty
+buffer, or one already in braille, to it; a buffer of print is refused,
+since calling print braille would not make it so. It has no print view;
+`text-mode` on the same buffer keeps the braille and allows spc+b v.
+
 ## Wrapping
 
 How text fills the display is the `wrap` setting (spc+b w switches):
@@ -511,6 +526,7 @@ on or off), `:after-visit`, `:before-save` and `:after-save`.
 | Mode | Parent | For |
 | --- | --- | --- |
 | text | | prose and notes; paragraphs reflow |
+| braille | text | braille and nothing else: cells in, cells out, no translation table |
 | program | text | source code: lines kept, computer braille |
 | Janet | program | `.janet` and `.jdn` files |
 | list | text | menus, file and buffer lists, help |

@@ -2166,11 +2166,48 @@ Table (block):
          (= "red plain" (shell/tidy "\e[31mred\e[0m plain\r")))
   (sh/rm dir))
 
+(defn name-command [ed name & keys]
+  (send ed (chord "123456") ;(type-braille name) (typed "8") ;keys))
+
+(print "-- braille mode")
+
+(let [ed (editor-with "")
+      buf (e/current ed)]
+  (name-command ed "⠃⠗⠁⠊⠇⠇⠑⠤⠍⠕⠙⠑")
+  (check "braille-mode switches an empty buffer" (and (= :braille (buf :mode)) (= :braille (b/source-format buf))
+                                                      (string/find "Braille" (e/mode-line ed buf))))
+  (send ed ;(type-braille "⠮⠀⠅⠝⠪") (typed "7") (typed "78"))
+  (check "what you type is what goes in: no contractions undone, dots 7 and 8 as dots"
+         (= "⠮⠀⠅⠝⠪⡀⣀" (text-of ed)))
+  (check "and what's shown is what's there" (string/has-prefix? "⠮⠀⠅⠝⠪⡀⣀" (braille-of ((ed :frame) :dots))))
+  (send ed (chord "7") (chord "8") ;(type-braille "⠁"))
+  (check "spc+7 deletes and spc+8 starts a line" (= "⠮⠀⠅⠝⠪⡀\n⠁" (text-of ed)))
+  (send ed (chord "12") (typed "1236"))
+  (check "there's no print view" (and (string/has-prefix? "braille mode is braille only" (get-in ed [:message :text]))
+                                     (= "braille" (string (f/view-name buf)))))
+  (name-command ed "⠞⠑⠭⠞⠤⠍⠕⠙⠑")
+  (send ed (chord "12") (typed "1236"))
+  (check "text-mode keeps the braille and allows one" (and (= :braille (b/source-format buf)) (= "print" (string (f/view-name buf)))))
+  (def print-buf (e/add-buffer ed (b/new-buffer :name "p" :text "some print")))
+  (e/redraw ed)
+  (name-command ed "⠃⠗⠁⠊⠇⠇⠑⠤⠍⠕⠙⠑")
+  (check "a buffer of print isn't called braille"
+         (and (= :text (print-buf :mode)) (string/has-prefix? "this buffer holds print" (get-in ed [:message :text]))))
+  (send ed (chord "12") (typed "2345") (typed "12"))
+  (check "its braille copy is in braille mode" (= :braille ((e/current ed) :mode)))
+  (def dir (string (os/getenv "TMPDIR" "/tmp") "/dot-braille-mode"))
+  (sh/rm dir) (sh/create-dirs dir)
+  (spit (string dir "/a.brf") "ABC\n")
+  (spit (string dir "/b.txt") "⠁⠃⠉\n")
+  (check "BRF files and files of braille open in braille mode"
+         (and (= :braille ((e/visit ed (string dir "/a.brf")) :mode))
+              (= :braille ((e/visit ed (string dir "/b.txt")) :mode))
+              (= :braille ((e/visit ed (string dir "/new.brf")) :mode))))
+  (sh/rm dir))
+
 (print "-- rebinding keys")
 
 
-(defn name-command [ed name & keys]
-  (send ed (chord "123456") ;(type-braille name) (typed "8") ;keys))
 
 (let [ed (editor-with "one\ntwo\nthree")
       buf (e/current ed)

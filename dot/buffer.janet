@@ -436,17 +436,18 @@
   (def name (path/basename path))
   (cond
     (braille-text? raw)
-    [:braille (new-buffer :name name :file path :text (string/replace-all "\r" "" raw))]
+    [:braille (new-buffer :name name :mode :braille :file path :text (string/replace-all "\r" "" raw))]
     (brf-file? path)
     (let [s (string/replace-all "\r" "" raw)
           lines (map (fn [ln] (n/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
                      (string/split "\n" s))]
-      [:braille (new-buffer :name name :file path :text (string/join lines "\n"))])
+      [:braille (new-buffer :name name :mode :braille :file path :text (string/join lines "\n"))])
     [:text (new-buffer :name name :mode (mode-for-file path raw) :file path :text raw)]))
 
 (defn load-file
   "Read a file into a new buffer. .brf files and files of Unicode
-  braille become braille buffers; .janet files open in Janet mode;
+  braille become braille buffers in braille mode; .janet files open in
+  Janet mode;
   anything else is print text. Folder and file settings are read too;
   any problems with them are in the buffer's :settings-problems."
   [path]

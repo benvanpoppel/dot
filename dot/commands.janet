@@ -1278,6 +1278,8 @@
   typed into." [ed]
   (commit-composition ed)
   (def buf (current ed))
+  (when (index-of :braille (mode-chain (buf :mode)))
+    (error "braille mode is braille only; text-mode gives this buffer a print view"))
   (def views (sort (keys ((f/format-of buf) :views))))
   (def now (f/view-name buf))
   (def next (in views (% (inc (index-of now views)) (length views))))
@@ -1292,7 +1294,7 @@
   (if (not (f/braille-canonical? buf))
     (let [tl (b/table-for buf :out)
           lines (map |(get (n/louis-translate tl (n/utf8-encode $)) :braille) (buf :lines))]
-      (add-buffer ed (b/new-buffer :name (string (buf :name) " braille") :format :braille
+      (add-buffer ed (b/new-buffer :name (string (buf :name) " braille") :format :braille :mode :braille
                                    :text (string/join lines "\n"))))
     (let [tl (tables/table-list :text :in)
           lines (map |(get (n/louis-back-translate tl (n/utf8-encode $)) :text) (buf :lines))]
@@ -1490,6 +1492,32 @@
 
 (defmode text "Print text: prose and notes. Paragraphs reflow."
   :title "Text")
+
+(defmode braille
+  "Braille and nothing else: the buffer holds braille cells, shows them
+  as they are, and takes what you type as the cells you typed. No
+  translation table has any part in it. Dots 7 and 8 are typed like any
+  other dot; spc+7 and spc+8 delete and start a line."
+  :parent :text :title "Braille"
+  :files [".brf"]
+  :settings {:source-format :braille})
+
+# The command defmode made would leave a buffer's own format as it was,
+# and a buffer of print can't simply be called braille.
+(defcommand braille-mode
+  "Switch this buffer to braille mode: braille cells in, braille cells
+  out, no translation. For an empty buffer or one already in braille; a
+  print buffer has spc+b t b to make a braille copy." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def print-here (some (fn [line] (some |(not (or (cells/braille-cp? $) (cells/blank? $))) line))
+                        (buf :lines)))
+  (when print-here
+    (error "this buffer holds print; spc+b t b makes a braille copy of it"))
+  (set-major-mode ed buf :braille)
+  (set-local buf :source-format :braille)
+  (put buf :view nil)
+  (message ed "braille mode"))
 
 (defmode prog
   "Program source. Lines are kept as they are, in computer braille, so
