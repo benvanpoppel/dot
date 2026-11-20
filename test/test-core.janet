@@ -2600,6 +2600,24 @@ Table (block):
   (send ed (chord "26"))
   (check "spc+26 goes back" (= 0 (buf :line))))
 
+# The reference is written from Dot itself, and reads in the viewer.
+(let [made (sh/exec-slurp "janet" "tools/reference.janet")
+      ed (editor-with "")]
+  (check "the reference covers commands, settings, modes and functions"
+         (and (string/find "\n## `open-file`\n\nOpen a file.\n\nKeys: " made)
+              (string/find "\n#### `wrap`\n" made)
+              (string/find "\n### `fiction`\n" made)
+              (string/find "Function: `(bind key binding &opt keymap)`." made)
+              (string/find "\n#### `autoload`\n" made)))
+  (check "doc/reference.md is up to date (make reference)"
+         (= (string/trim made) (string/trim (slurp "doc/reference.md"))))
+  (e/call-command ed :dot-reference)
+  (settle ed)
+  (def buf (e/current ed))
+  (send ed (typed "14"))
+  (check "it opens in the viewer and folds to its sections"
+         (and (= :document (buf :mode)) (<= (b/line-count buf) 8))))
+
 # Folding a document.
 (let [ed (editor-with "")]
   (def buf (doc/view ed sample))

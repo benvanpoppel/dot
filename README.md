@@ -1225,6 +1225,16 @@ Other conventions:
 - Messages stay up for `message-timeout` seconds (a setting), or until a
   key if that is nil. spc+m messages shows the log.
 
+## Reference
+
+`doc/reference.md` lists every command (with its keys), setting, mode
+and the functions, macros and tables code can use, each with the
+description from its source. `make reference` writes it again, and the
+tests fail if it's out of date. The command `dot-reference` opens it in
+the viewer: c folds it to its sections, return opens the one you're on,
+o lists every entry, and searching that list finds a name. It ends with
+the names that have no description yet.
+
 ## Layout
 
 | Path | Contents |
@@ -1258,6 +1268,7 @@ Other conventions:
 | `dot/autoloads.janet` | What mail and fiction provide, so they load when first used |
 | `dot/config.janet` | `~/.dot.d`: custom.janet, apps, init.janet |
 | `dot/customise.janet` | Customise |
+| `tools/reference.janet` | Writes `doc/reference.md` |
 | `dot.janet` | Command-line entry point |
 | `keylog.janet` | Show raw key events from the display |
 

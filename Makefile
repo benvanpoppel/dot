@@ -49,6 +49,8 @@ LIBDIR = $(DESTDIR)$(PREFIX)/lib/dot
 install: build/dotnative.so
 	mkdir -p $(BINDIR) $(SHAREDIR)/dot $(LIBDIR)
 	cp dot.janet keylog.janet $(SHAREDIR)/
+	mkdir -p $(SHAREDIR)/doc
+	cp doc/*.md $(SHAREDIR)/doc/
 	rm -f $(SHAREDIR)/dot/*.janet
 	cp dot/*.janet $(SHAREDIR)/dot/
 	cp build/dotnative.so $(LIBDIR)/
@@ -62,7 +64,12 @@ uninstall:
 	rm -f $(BINDIR)/dot
 	rm -rf $(SHAREDIR) $(LIBDIR)
 
+# Dot's reference, written out from the descriptions in its source.
+reference: build/dotnative.so
+	mkdir -p doc
+	janet tools/reference.janet > doc/reference.md
+
 clean:
 	rm -rf build
 
-.PHONY: test clean interpreters mail install uninstall
+.PHONY: test clean interpreters mail install uninstall reference

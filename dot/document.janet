@@ -1259,6 +1259,14 @@
   (def shown (view ed (get-in buf [:document :source]) table-name))
   (message ed (string "shown with " (document-table shown))))
 
+(defcommand dot-reference
+  "Read Dot's reference: every command, setting, mode and function,
+  from the descriptions in its source." [ed]
+  (def file (string dot-root "/doc/reference.md"))
+  (unless (os/stat file) (error "no reference here; make reference writes it"))
+  (view ed file)
+  (message ed "c folds it to sections, return opens one, o lists every entry"))
+
 (defn- letter [s] [:dots (cells/dots s)])
 
 (defmode document "A document shown as braille to read."
