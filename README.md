@@ -52,6 +52,22 @@ The Makefile assumes `/usr/local`. On macOS with Homebrew, try
 `make PREFIX=/opt/homebrew`. On Debian or Ubuntu, the packages are `janet`,
 `libjanet-dev`, `liblouis-dev` and `libbrlapi-dev`, if your release has them.
 
+### Installing
+
+`sudo make install` puts Dot where everyone on the machine can run it
+as `dot`:
+
+| Path | Holds |
+| --- | --- |
+| `/usr/local/bin/dot` | The command: `dot [options] [file ...]` |
+| `/usr/local/share/dot` | Dot's Janet source |
+| `/usr/local/lib/dot` | The native shim, and in `bin/` any interpreters or mail programs you built with `make interpreters` or `make mail` |
+
+`make install PREFIX=/opt/dot` installs somewhere else, and `DESTDIR`
+works as usual for packaging. Run it again after pulling to update;
+`sudo make uninstall` removes it all. Janet and spork still need to be
+installed for whoever runs it, and your own files stay in `~/.dot.d`.
+
 ## Running on the BI40
 
 Start BRLTTY headless: HumanWare driver, no screen driver, so Dot is the only
