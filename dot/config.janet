@@ -4,6 +4,8 @@
 #                  and never run
 #   apps/*.janet   your apps, loaded at startup; each may register
 #                  itself on the menu
+#   autoload/      modules loaded when first used; an app in apps/ (or
+#                  init.janet) says what each provides, with autoload
 #   init.janet     your own code, run at startup
 #   tables/        your translation tables and rules
 #
@@ -29,6 +31,21 @@
   name -> value. These are what saving writes."
   @{})
 
+(def waiting
+  "Values custom.janet has for settings nothing has declared yet: those
+  of apps that load when first used. Each is applied when its setting
+  is declared, and saved again meanwhile."
+  @{})
+
+(array/push declared-hooks
+  (fn [name]
+    (def v (waiting name))
+    (unless (nil? v)
+      (put waiting name nil)
+      (when (type-ok? (registry name) v)
+        (set-global name v)
+        (put customised name v)))))
+
 (def state @{:unsaved 0})
 
 (defn customise-setting
@@ -52,8 +69,9 @@
     (def data (when (and (not= (parser/status p) :error) (parser/has-more p)) (parser/produce p)))
     (if (dictionary? data)
       (eachp [k v] data
-        (if (and (registry k) (type-ok? (registry k) v))
-          (do (set-global k v) (put customised k v))
+        (cond
+          (nil? (registry k)) (put waiting k v)
+          (type-ok? (registry k) v) (do (set-global k v) (put customised k v))
           (array/push problems (string "custom.janet: ignored " k))))
       (array/push problems "custom.janet isn't a {...} table of settings")))
   problems)
@@ -64,8 +82,9 @@
   (def path (custom-file))
   (def dir (dot-dir))
   (unless (os/stat dir) (os/mkdir dir))
-  (def body (string/join (seq [k :in (sort (keys customised))]
-                           (let [v (customised k)]
+  (def all (merge waiting customised))
+  (def body (string/join (seq [k :in (sort (keys all))]
+                           (let [v (all k)]
                              (string/format "  %j %j" k (if (array? v) (tuple ;v) v))))
                          "\n"))
   (spit path (string "# Saved by Dot's Customise. Edit with care: it is read as data, not run.\n"

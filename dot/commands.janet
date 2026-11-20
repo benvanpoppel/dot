@@ -623,6 +623,9 @@
 
 (def eval-env "Environment for code evaluated from buffers." (make-env (curenv)))
 
+# A module of yours that loads when first used is run as init.janet is.
+(put loaders :file (fn [file] (dofile file :env eval-env)))
+
 (defn expose
   "Make names from a module's environment available to evaluated code
   and init.janet, as prefix/name: (expose \"doc\" (curenv) ['defstyle])."
@@ -884,35 +887,30 @@
           (array/concat @[(string dot-root "/build/bin") (string (tables/config-dir) "/bin")]
                         (string/split ":" (or (os/getenv "PATH") ""))))))
 
-(def file-handlers
-  "Files that open some other way than as text: [glob (fn [ed path])]
-  pairs, matched against the file's name. The function returns the
-  buffer it shows, if any."
-  @[])
-
 (def openers
   "Named ways of opening a file other than as text, for reopening it
   the same way later: name -> (fn [ed path]). The document viewer is
   \"view\"."
   @{})
 
-(defn add-file-handler
-  "Open files whose names match `glob` (\".z5\" is short for \"*.z5\")
-  with (f ed path)."
-  [glob f]
-  (when-let [i (find-index |(= (first $) glob) file-handlers)] (array/remove file-handlers i))
-  (array/push file-handlers [glob f]))
+(defn- opener-for
+  "How a file called `name` is shown, if not as text: the :open of the
+  mode auto-modes gives it (loading the mode's module if need be)."
+  [name]
+  (when-let [mode (b/auto-mode name)]
+    (ensure-mode mode)
+    (get-in modes [mode :open])))
 
 (defn visit
-  "Show a file: as text in a new buffer, or the way a file handler
+  "Show a file: as text in a new buffer, or the way its mode's :open
   says."
   [ed path]
   (def name (path/basename path))
   (cond
     # A folder opens in the file manager.
     (and (= :directory (os/stat path :mode)) (openers "folder")) ((openers "folder") ed path)
-    (if-let [h (find |(glob-match? (first $) name) file-handlers)]
-      ((last h) ed path)
+    (if-let [open (opener-for name)]
+      (open ed path)
       (visit-text ed path))))
 
 (defcommand open-file "Open a file." [ed (path :file "file")]
@@ -975,6 +973,8 @@
   (def entry {:name name :command command
               :doc (or docstring (get-in commands [command :doc]) "")})
   (if old (put applications old entry) (array/push applications entry)))
+
+(put loaders :application (fn [title command] (register-application title command)))
 
 (defcommand application-menu "Choose an application to run." [ed]
   (commit-composition ed)

@@ -19,6 +19,7 @@
 (import ../dot/writing :as w)
 (import ../dot/shell)
 (import ../dot/mail)
+(import ../dot/autoloads)
 (import ../dot/json)
 (import ../dot/settings :as s)
 (import ../dot/config)
@@ -815,9 +816,9 @@
   (check "globs" (and (s/glob-match? "README*" "README.md") (s/glob-match? "*.txt" "a.txt")
                       (not (s/glob-match? "*.txt" "a.txt.bak")) (s/glob-match? "Makefile" "Makefile")))
   (check "a whole name outweighs a pattern" (> (s/glob-weight "Makefile") (s/glob-weight "*.txt")))
-  (array/push b/file-modes ["notes-*" :list])
+  (put b/auto-modes "notes-*" :list)
   (check "user patterns" (= :list (b/mode-for-file "/a/notes-2026")))
-  (array/pop b/file-modes)
+  (put b/auto-modes "notes-*" nil)
   (array/push b/content-modes [(fn [text] (string/has-prefix? "LIST:" text)) :list])
   (check "content can decide" (= :list (b/mode-for-file "x" "LIST:\na")))
   (array/pop b/content-modes)
@@ -1349,8 +1350,76 @@
   (check "custom.janet applies first" (= :lines (e/setting nil :wrap)))
   (check "apps load and can join the menu" (find |(= ($ :name) "salad") e/applications))
   (check "init.janet runs, with the last word" (= :left (e/setting nil :status-side)))
-  (check "problems are reported, not fatal"
-         (and (find |(string/find "not-a-setting" $) problems) (find |(string/find "oops" $) problems))))
+  (check "problems are reported, not fatal" (find |(string/find "oops" $) problems))
+  # A setting nothing has declared may belong to an app not loaded yet.
+  (check "a value for a setting not declared yet waits for it"
+         (= 3 (config/waiting :not-a-setting)))
+  (config/save-custom)
+  (check "and is saved again meanwhile" (string/find ":not-a-setting 3" (slurp (config/custom-file))))
+  (e/declare-setting :not-a-setting 1 "For the test." :type :number)
+  (check "declaring it applies the value"
+         (and (= 3 (e/setting nil :not-a-setting)) (nil? (config/waiting :not-a-setting))))
+  (put e/registry :not-a-setting nil)
+  (put config/customised :not-a-setting nil))
+
+# Modules that load when first used.
+(let [dir (string custom-home "/autoload")
+      ed (editor-with "")]
+  (os/mkdir dir)
+  (spit (string dir "/soup.janet")
+        (string "(defsetting soup-salt 1 \"Salt.\" :type :number)\n"
+                "(defcommand soup \"Soup, really.\" [ed (n :number \"bowls\")] (message ed (string \"soup \" n)))\n"
+                "(defcommand soup-stir \"Stir.\" [ed] (message ed \"stirred\"))\n"
+                "(defmode soup \"Soup notes.\" :parent :text :settings {:wrap :lines} :files [\".soup\"])\n"
+                "(defmode stew \"Stew.\" :parent :list :files [\".stew\"]\n"
+                "  :open (fn [ed path] (list-buffer ed \"stew\" [path] string (fn [ed it] nil))))\n"))
+  (e/autoload "soup"
+    :commands {:soup "Soup." :soup-stir "Stir."}
+    :modes {:soup [".soup"] :stew [".stew"]}
+    :applications {"soup" :soup})
+  (check "an autoloaded command is there to describe and bind, its module not loaded"
+         (and (= "Soup." (get-in e/commands [:soup :doc])) (nil? (e/modes :soup))
+              (nil? (e/registry :soup-salt)) (find |(= ($ :name) "soup") e/applications)))
+  (check "its file patterns are in auto-modes" (= :soup (b/mode-for-file "/x/pea.soup")))
+  (e/call-command ed :soup 2)
+  (check "running it loads the module and runs the real command, with its arguments"
+         (and (= "soup 2" (get-in ed [:message :text])) (e/modes :soup) (e/registry :soup-salt)
+              (= "Soup, really." (get-in e/commands [:soup :doc]))))
+  (check "the module loads once" (true? (e/autoloads "soup")))
+  # By file.
+  (put e/autoloads "soup" false)
+  (each m [:soup :stew] (put e/modes m nil))
+  (spit (string custom-home "/pea.soup") "peas\n")
+  (e/visit ed (string custom-home "/pea.soup"))
+  (check "opening a file its mode claims loads it"
+         (and (= :soup ((e/current ed) :mode)) (= :lines (r/wrap-mode (e/current ed)))))
+  (put e/autoloads "soup" false)
+  (each m [:soup :stew] (put e/modes m nil))
+  (e/visit ed (string custom-home "/beef.stew"))
+  (check "and a mode with :open shows such files its own way" (= "stew" ((e/current ed) :name)))
+  (e/autoload "broth" :commands {:broth "Broth."})
+  (check "a module that isn't there says so"
+         (string/find "couldn't load broth" (string (try (e/call-command ed :broth) ([err] err)))))
+  (each c [:soup :soup-stir :broth] (put e/commands c nil))
+  (each m [:soup :stew] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/mode-autoloads m nil))
+  (each g [".soup" ".stew"] (put b/auto-modes g nil))
+  (each a ["soup" "broth"] (put e/autoloads a nil))
+  (put e/registry :soup-salt nil)
+  (array/remove e/applications (find-index |(= ($ :name) "soup") e/applications))
+  (sh/rm dir)
+  (each f ["pea.soup" "beef.stew"] (when (os/stat (string custom-home "/" f)) (os/rm (string custom-home "/" f)))))
+
+# Dot itself starts without mail or fiction, and loads each when asked.
+(let [script (string "(import ./dot/commands :as e) (import ./dot/document) (import ./dot/autoloads)"
+                     "(assert (nil? (e/modes :fiction))) (assert (nil? (e/modes :mail)))"
+                     "(assert (get-in e/commands [:games :autoload]))"
+                     "(e/command-entry :games) (e/ensure-mode :mail-compose)"
+                     "(assert (e/modes :fiction)) (assert (e/modes :mail))"
+                     "(assert (nil? (get-in e/commands [:mail :autoload])))"
+                     "(assert (= :document (e/auto-modes \".docx\")))"
+                     "(print \"lazy ok\")")
+      out (sh/exec-slurp "janet" "-e" script)]
+  (check "mail and fiction load when first used, into the same Dot" (string/find "lazy ok" out)))
 (os/setenv "DOT_HOME" test-home)
 (table/clear e/global)
 (table/clear config/customised)
@@ -1402,7 +1471,7 @@
   (each m [:salad :caesar] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/mode-settings m nil) (put e/mode-parents m nil))
   (put e/minor-modes :croutons nil)
   (put e/hooks :salad-mode nil) (put e/hooks :caesar-mode nil)
-  (each sfx [".salad" ".caesar.salad"] (array/remove b/file-modes (find-index |(= (first $) sfx) b/file-modes))))
+  (each sfx [".salad" ".caesar.salad"] (put b/auto-modes sfx nil)))
 
 (let [log @[] ed (editor-with "")]
   (def path (string (os/getenv "TMPDIR" "/tmp") "/dot-hooks.txt"))

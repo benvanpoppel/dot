@@ -627,6 +627,8 @@
 
 (defmode fiction "Interactive fiction: a story, and your commands at the end."
   :parent :text :title "Story"
+  :files story-types
+  :open (fn [ed path] (play ed path))
   :info where
   :settings {:wrap :lines}
   :bindings {[:dots (cells/dots "8")] :story-return
@@ -640,7 +642,6 @@
              (chord "1345") :send-key             # n
              [:route] :story-route})
 
-(each t story-types (add-file-handler t play))
 
 # ------------------------------------------------------------------
 # The games menu

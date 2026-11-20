@@ -749,4 +749,3 @@
              (chord "345") :mail-attach})         # spc+ar
 
 (register-application "mail" :mail)
-(bind (letter "134") :mail (get (global-keymap (chord "124")) (letter "134")))   # spc+f m m

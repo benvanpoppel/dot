@@ -14,12 +14,11 @@
 (import ./dot/janet-mode)
 (import ./dot/files)
 (import ./dot/archives)
-(import ./dot/fiction)
 (import ./dot/document)
 (import ./dot/places)
 (import ./dot/writing)
 (import ./dot/shell)
-(import ./dot/mail)
+(import ./dot/autoloads)
 (import ./dot/config)
 
 (def- displays ["brlapi" "commands" "terminal"])

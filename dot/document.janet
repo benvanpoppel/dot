@@ -1140,7 +1140,6 @@
   "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [ed (path :file "view file")]
   (view ed path))
 
-(each t [".docx" ".odt" ".epub" ".rtf" ".fb2" ".pdf"] (add-file-handler t view))
 
 # ------------------------------------------------------------------
 # Getting about
@@ -1264,6 +1263,8 @@
 
 (defmode document "A document shown as braille to read."
   :parent :text :title "Document"
+  :files [".docx" ".odt" ".epub" ".rtf" ".fb2" ".pdf"]
+  :open view
   :info where
   :settings {:wrap :lines}
   :bindings {(chord "35") :next-heading

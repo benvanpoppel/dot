@@ -12,10 +12,18 @@
 (import ./tables)
 (import ./settings :as s)
 
-(def file-modes
-  "Which major mode files open in by name: [glob mode] pairs, filled in
-  by defmode's :files. The most specific matching glob wins."
-  @[])
+(def auto-modes
+  "Which major mode a file opens in, by its name: glob -> mode.
+  \".janet\" is short for \"*.janet\"; \"Makefile\" is a whole name; `*`
+  and `?` work as usual. The most specific matching glob wins. defmode's
+  :files fills it in, autoload's :modes too, and init.janet may simply
+  put more: (put auto-modes \".log\" :list)."
+  @{})
+
+(def mode-hooks
+  "Set by the modes module. :wanted (fn [mode]) hears that a file is
+  about to open in `mode`, and returns the mode to use."
+  @{})
 
 (def interpreter-modes
   "Modes for files whose first line is #! naming an interpreter:
@@ -39,6 +47,16 @@
       (path/basename (in words 1))
       prog)))
 
+(defn auto-mode
+  "The mode auto-modes gives a file called `name`, or nil."
+  [name]
+  (var best nil)
+  (eachp [g m] auto-modes
+    (when (and (s/glob-match? g name)
+               (or (nil? best) (> (s/glob-weight g) (s/glob-weight (first best)))))
+      (set best [g m])))
+  (when best (last best)))
+
 (defn mode-for-file
   "The major mode a file opens in, from what it says about itself: a #!
   line (the mode for its interpreter, or program mode), then content a
@@ -58,13 +76,7 @@
                                  (string/has-prefix? (string/ascii-lower t) head))
                           m))
             content-modes))
-    (do
-      (var best nil)
-      (each [g m] file-modes
-        (when (and (s/glob-match? g name)
-                   (or (nil? best) (> (s/glob-weight g) (s/glob-weight (first best)))))
-          (set best [g m])))
-      (when best (last best)))
+    (auto-mode name)
     :text))
 
 (defn new-buffer
@@ -444,7 +456,9 @@
           lines (map (fn [ln] (n/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
                      (string/split "\n" s))]
       [:braille (new-buffer :name name :mode :braille :file path :text (string/join lines "\n"))])
-    [:text (new-buffer :name name :mode (mode-for-file path raw) :file path :text raw)]))
+    (let [mode (mode-for-file path raw)
+          mode (if-let [f (mode-hooks :wanted)] (f mode) mode)]
+      [:text (new-buffer :name name :mode mode :file path :text raw)])))
 
 (defn load-file
   "Read a file into a new buffer. .brf files and files of Unicode

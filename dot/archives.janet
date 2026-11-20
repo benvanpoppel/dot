@@ -290,7 +290,8 @@
 
 (defmode archive "A tar archive, looked through like a folder."
   :parent :list :title "Archive"
+  :files tar-endings
+  :open open-archive
   :info where
   :bindings {(letter "1356") :archive-unpack})                         # z
 
-(each t tar-endings (add-file-handler t open-archive))

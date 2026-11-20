@@ -125,6 +125,12 @@
 
 (defcommand customise "Browse and change Dot's settings." [ed]
   (commit-composition ed)
+  # Every app's settings, whether or not it has been used yet.
+  (each problem (load-all-modules) (message ed problem))
+  # What custom.janet has that still nothing knows of.
+  (unless (empty? config/waiting)
+    (message ed (string "custom.janet: no setting called "
+                        (string/join (map string (sort (keys config/waiting))) ", "))))
   (open-group ed :dot))
 
 (put minor-mode-keymaps :customise

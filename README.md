@@ -290,12 +290,42 @@ Your Dot files live in `~/.dot.d` (or `$DOT_HOME`):
 | `init.janet` | Your own Janet code, run at startup |
 | `custom.janet` | What Customise saved: setting values, read as data, never run |
 | `apps/*.janet` | Your apps, loaded at startup in name order |
+| `autoload/*.janet` | Modules loaded only when first used (see below) |
 | `tables/` | Your translation tables and rules |
 
 At startup Dot applies `custom.janet`, loads the apps, then runs
 `init.janet`, so your own code has the last word. A problem in any of
 them is reported on the line and in the message log (spc+m messages);
 it doesn't stop Dot starting. `--no-init` skips them all.
+
+### Loading an app only when it's used
+
+An app needn't be loaded until someone uses it. Mail and interactive
+fiction work this way: Dot starts without them, and each loads the
+first time you run one of its commands or open one of its files. Put
+your module in `~/.dot.d/autoload/soup.janet` and say what it provides,
+in `init.janet` or a small file in `apps/`:
+
+```janet
+(autoload "soup"
+  :commands {:soup "Make soup."                 # name and description
+             :soup-stir "Stir the soup."}
+  :modes {:soup [".soup" "Soupfile"]}           # mode and its file names
+  :applications {"soup" :soup})                 # on the application menu
+```
+
+The commands can be run by name, bound to keys and described straight
+away. The first one run loads the module, which defines them properly
+with `defcommand`, and then it runs. Opening a file that `auto-modes`
+gives one of the modes loads the module too. A module named with a
+path (`"~/src/soup/soup.janet"`) is loaded from there. If a module
+fails to load, the command says why and nothing else is affected.
+
+Settings an app declares don't exist until it loads. A value saved in
+`custom.janet` for one waits and is applied when the app loads, and
+Customise loads every such app when you open it, so all settings are
+there to change. One consequence: a misspelt name in `custom.janet`
+is no longer reported at startup, only when Customise is opened.
 
 `init.janet` runs in Dot's own environment, so everything in the
 Hacking section works there, and what it defines can be used from Janet
@@ -547,10 +577,24 @@ When Dot opens a file it picks the mode by, in order:
    (`#!/usr/bin/env janet` opens in Janet mode), or program mode for any
    other script, even if the name says otherwise.
 4. What the file starts with, for modes with `:content`.
-5. Its name, against each mode's `:files`. These are globs: `".janet"`
-   is short for `"*.janet"`, and `*`, `?` work as usual. A whole name
-   ("Makefile") beats a pattern, and a longer pattern beats a shorter one.
+5. Its name, in the `auto-modes` table: file name pattern to mode.
+   The patterns are globs: `".janet"` is short for `"*.janet"`, and `*`,
+   `?` work as usual. A whole name ("Makefile") beats a pattern, and a
+   longer pattern beats a shorter one.
 6. Otherwise text mode.
+
+`auto-modes` is the one place file names are tied to modes. A mode's
+`:files` puts its patterns there, and `init.janet` can put more:
+
+```janet
+(put auto-modes ".log" :list)
+(put auto-modes "TODO" :md)
+```
+
+A mode with `:open` (a function of the editor and the path) isn't for
+text read into a buffer: files `auto-modes` gives it are shown by that
+function instead. That is how documents (`.docx`, `.epub`, `.pdf`),
+tar archives and stories open.
 
 Program mode claims the names where every line and character matters:
 `Makefile`, `*.mk`, `Dockerfile`, source files (`.c`, `.py`, `.sh`, `.rs`
@@ -1179,7 +1223,7 @@ Other conventions:
 | `dot/formats.janet` | Source formats and their views |
 | `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
 | `dot/commands.janet` | Commands, default bindings, text, program and list modes |
-| `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line |
+| `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line; autoload |
 | `dot/janet-mode.janet` | Janet mode |
 | `dot/files.janet` | The file manager and the trash |
 | `dot/archives.janet` | Packing, unpacking and looking inside tar archives |
@@ -1195,6 +1239,7 @@ Other conventions:
 | `dot/paths.janet` | The few path helpers spork/path lacks |
 | `tools/build-interpreters.sh` | Builds glulxe and bocfel with RemGlk |
 | `test/stories/` | A small test story (Inform 6 source, Z-machine and Glulx) |
+| `dot/autoloads.janet` | What mail and fiction provide, so they load when first used |
 | `dot/config.janet` | `~/.dot.d`: custom.janet, apps, init.janet |
 | `dot/customise.janet` | Customise |
 | `dot.janet` | Command-line entry point |

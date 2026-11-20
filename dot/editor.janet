@@ -134,6 +134,24 @@
   [name entry]
   (put commands name entry))
 
+(def loaders
+  "Set by the modes module: :module (fn [name]) loads an autoloaded
+  module."
+  @{})
+
+(defn command-entry
+  "The command called `name`, its module loaded first if it is one
+  that loads when first used. Nil if there's no such command."
+  [name]
+  (def c (get commands name))
+  (if-let [module (and c (c :autoload))]
+    (do ((loaders :module) module)
+        (def now (get commands name))
+        (when (get now :autoload)
+          (error (string module " didn't define the command " name)))
+        now)
+    c))
+
 (defmacro defcommand
   "Define a command:
 
@@ -637,7 +655,7 @@
   "Run command `name` with the given arguments; any not given are read
   as when the command is run from a key."
   [ed name & given]
-  (def c (get commands name))
+  (def c (command-entry name))
   (unless c (error (string "no command " name)))
   (put ed :this-command name)
   (def specs (c :args))

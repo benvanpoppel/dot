@@ -15,7 +15,9 @@
 #     :title "Janet"                     # its name in spc+i
 #     :bindings {(chord "15") :eval-print-last-form}
 #     :settings {:route-style :expand}
-#     :info (fn [ed buf] "in defn main"))  # added to spc+i
+#     :info (fn [ed buf] "in defn main")   # added to spc+i
+#     :open (fn [ed path] ...))          # such files aren't read in as
+#                                        #   text: this shows them instead
 #
 #   (defminor spelling "Mark misspelt words."
 #     :title "spell" :bindings {...} :settings {...})
@@ -78,10 +80,112 @@
   (each m (reverse (mode-chain (buf :mode)))
     (run-hooks (keyword m "-mode") ed buf)))
 
+# ------------------------------------------------------------------
+# Loading when first used
+#
+# An app needn't be loaded until someone uses it. Say what it provides:
+#
+#   (autoload "fiction"
+#     :commands {:play-story "Play an interactive fiction story."
+#                :games "List your stories; return plays one."}
+#     :modes {:fiction [".z5" ".z8" ".ulx"]}
+#     :applications {"games" :games})
+#
+# The commands can be run by name, bound to keys and described straight
+# away; the first to be run loads the module, which defines them
+# properly, and then runs. Files matching a mode's patterns load the
+# module when one is opened, as does anything else that asks for the
+# mode. Customise loads every such module, to show all the settings.
+#
+# A module is one of Dot's own (dot/NAME.janet), or a file
+# ~/.dot.d/autoload/NAME.janet, or a path to a file. Dot's own are
+# loaded as modules; yours are run as init.janet is.
+
+(def auto-modes
+  "Which major mode a file opens in, by its name: glob -> mode. See
+  auto-modes in buffer.janet; this is the same table."
+  b/auto-modes)
+
+(def autoloads "Modules that load when first used: name -> true once loaded." @{})
+(def mode-autoloads "Modes whose module loads when first used: mode -> module." @{})
+
+# Where Dot's own modules are, as this one was asked for, so that a
+# module loaded later is the same module to everything that imports it.
+(def- this-file (dyn :current-file))
+
+(defn- module-file [name]
+  (def home (or (os/getenv "DOT_HOME") (string (os/getenv "HOME") "/.dot.d")))
+  (cond
+    (or (string/find "/" name) (string/has-prefix? "~" name))
+    (if (string/has-prefix? "~" name) (string (os/getenv "HOME") (string/slice name 1)) name)
+    (string home "/autoload/" name ".janet")))
+
+(defn load-module
+  "Load an autoloaded module now, if it hasn't been."
+  [name]
+  (unless (autoloads name)
+    (def own (string (if this-file (string/slice this-file 0 (- (length this-file) (length "modes.janet"))) "./dot/") name ".janet"))
+    (try
+      (if (and (not (string/find "/" name)) (os/stat own))
+        (with-dyns [:current-file this-file] (require (string "./" name)))
+        (let [file (module-file name)]
+          (unless (os/stat file) (error (string "no file " file)))
+          ((or (loaders :file) dofile) file)))
+      ([err] (error (string "couldn't load " name ": " err))))
+    (put autoloads name true))
+  name)
+
+(put loaders :module load-module)
+
+(defn load-all-modules
+  "Load every module that would load when first used. Returns problems."
+  []
+  (def problems @[])
+  (each name (sort (keys autoloads))
+    (try (load-module name) ([err] (array/push problems (string err)))))
+  problems)
+
+(def- all-commands commands)
+(def- all-modes modes)
+
+(defn autoload
+  "Have module `name` load when first used: when one of `commands`
+  (name -> description) is run, or a file opens in one of `modes` (mode
+  -> file name patterns, as defmode's :files). `applications` (menu name
+  -> command) go in the application menu."
+  [name &named commands modes applications]
+  (unless (autoloads name) (put autoloads name false))
+  (eachp [c docstring] (or commands {})
+    (unless (and (get all-commands c) (not (get-in all-commands [c :autoload])))
+      (register-command c @{:doc docstring :repeat false :args [] :arg-names [] :autoload name})))
+  (eachp [m globs] (or modes {})
+    (unless (all-modes m)
+      (put mode-autoloads m name)
+      (each g globs (put b/auto-modes g m))))
+  (eachp [title c] (or applications {})
+    (when-let [f (loaders :application)] (f title c)))
+  name)
+
+(defn ensure-mode
+  "Load the module that defines major mode `name`, if it isn't loaded."
+  [name]
+  (when-let [module (and (nil? (modes name)) (mode-autoloads name))]
+    (load-module module)
+    (unless (modes name) (error (string module " didn't define the mode " name))))
+  name)
+
+# A file about to open as text in a mode: load the mode. A mode that
+# opens files its own way isn't one for a buffer of text.
+(put b/mode-hooks :wanted
+     (fn [mode]
+       (def mode (try (ensure-mode mode) ([err] (eprint err) :text)))
+       (if (and (modes mode) (not (get-in modes [mode :open]))) mode :text)))
+
 (defn set-major-mode
   "Put `buf` in major mode `name`: clear its own settings (all but
   permanent ones) and minor modes, then run the mode hooks."
   [ed buf name]
+  (ensure-mode name)
   (unless (modes name) (error (string "no major mode " name)))
   (kill-all-locals buf)
   (array/clear (buf :minor-modes))
@@ -92,9 +196,9 @@
 
 (defn define-mode
   "Define a major mode; see the top of modes.janet."
-  [name docstring &named parent files interpreters content title bindings settings info]
+  [name docstring &named parent files interpreters content title bindings settings info open]
   (put modes name @{:doc docstring :parent parent :files (or files [])
-                    :title (or title (capitalise (string name))) :info info})
+                    :title (or title (capitalise (string name))) :info info :open open})
   (put mode-parents name parent)
   # Keys: the mode's own table, inheriting its parent's (or the global
   # keymap).
@@ -108,7 +212,7 @@
     (each e (or entries [])
       (when-let [i (find-index |(= (first $) e) registry)] (array/remove registry i))
       (array/push registry [e name])))
-  (register b/file-modes files)
+  (each g (or files []) (put b/auto-modes g name))
   (register b/interpreter-modes interpreters)
   (register b/content-modes content)
   (register-command (keyword name "-mode")

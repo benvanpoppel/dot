@@ -156,6 +156,10 @@
 # ------------------------------------------------------------------
 # Declaring settings
 
+(def declared-hooks
+  "Functions called with a setting's name when it is declared."
+  @[])
+
 (defn declare-setting
   "Declare a setting. Options: :type (see Types; :data if not given),
   :choices, :nullable, :check, :group (:dot if not given), :safe, true
@@ -167,6 +171,7 @@
                       :nullable (truthy? nullable) :check check
                       :group (or group :dot) :safe (truthy? safe)
                       :permanent (truthy? permanent)})
+  (each f declared-hooks (f name))
   name)
 
 (defmacro defsetting
