@@ -634,6 +634,56 @@
     (when-let [binding (get env name)]
       (put eval-env (symbol prefix "/" name) binding))))
 
+(defn- public-bindings
+  "A module's own public bindings (not what it passes on from others)."
+  [env]
+  (seq [[sym binding] :pairs env
+        :when (and (symbol? sym) (table? binding) (not (binding :private))
+                   (nil? (table/getproto binding)))]
+    [sym binding]))
+
+(defn- dot-modules
+  "Dot's loaded modules: [name env] pairs, name as in dot/NAME.janet,
+  with the native shim last, as native."
+  []
+  (def found @[])
+  (def shim @[])
+  (eachp [file env] module/cache
+    (when (and (string? file) (table? env))
+      (cond
+        (string/find "dotnative" file) (array/push shim ["native" env])
+        (and (string/has-suffix? ".janet" file)
+             (= "dot" (get (string/split "/" file) (- (length (string/split "/" file)) 2))))
+        (array/push found [(string/slice (path/basename file) 0 -7) env]))))
+  (array/concat (sort-by first found) shim))
+
+(defn expose-modules
+  "Give evaluated code and init.janet every public name of every Dot
+  module that is loaded, as module/name: buffer/goto, files/open-folder,
+  mail/account. Run again whenever a module loads."
+  []
+  (each [name env] (dot-modules)
+    (each [sym binding] (public-bindings env)
+      (def full (symbol name "/" sym))
+      (unless (and (= name "native") (get eval-env full))
+        (put eval-env full binding)))))
+
+(put loaders :loaded (fn [name] (expose-modules)))
+
+(defn use-module
+  "Bring every public name of a Dot module in without its prefix, for
+  init.janet: after (use-module \"mail\"), mail/account is also account.
+  A module that loads when first used is loaded now. `prefix`, if
+  given, goes before each name instead: (use-module \"buffer\" \"b/\")."
+  [name &opt prefix]
+  (when (index-of name (keys autoloads)) (load-module name))
+  (expose-modules)
+  (def found (find |(= (first $) name) (dot-modules)))
+  (unless found (error (string "no module " name " is loaded")))
+  (each [sym binding] (public-bindings (last found))
+    (put eval-env (symbol (or prefix "") sym) binding))
+  name)
+
 (defn symbol-completer
   "Names defined in the evaluation environment, Janet's core included."
   [_]

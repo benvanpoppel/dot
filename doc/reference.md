@@ -1675,45 +1675,45 @@ Print text: prose and notes. Paragraphs reflow.
 
 # Functions, macros and tables
 
-What code can use: in `init.janet`, in an app, or evaluated in a Janet buffer. Each is under the file that defines it, by the name `init.janet` knows it by. A name marked *import* isn't in that environment: its file has to be imported first.
+What code can use: in `init.janet`, in an app, or evaluated in a Janet buffer. Each is under the file that defines it, by the name `init.janet` knows it by: bare for the core, otherwise its module's name and a slash. `(use-module "files")` brings a module's names in bare. Mail and fiction load when first used, so their names are there once they have, or after `(use-module "mail")`.
 
 ## `dot/archives.janet`
 
-#### `archive-kind`
+#### `archives/archive-kind`
 
-Function: `(archive-kind name)`. *Import* its file to use it.
+Function: `(archives/archive-kind name)`.
 
 What kind of packed file a name says it is: :tar (compressed or not), :zip, :single (one compressed file), or nil.
 
-#### `members`
+#### `archives/members`
 
-Function: `(members archive)`. *Import* its file to use it.
+Function: `(archives/members archive)`.
 
 The names of everything in a tar or zip archive, as the archive has them.
 
-#### `open-archive`
+#### `archives/open-archive`
 
-Function: `(open-archive ed archive)`. *Import* its file to use it.
+Function: `(archives/open-archive ed archive)`.
 
 Show what's in a tar archive, to look through like a folder.
 
-#### `pack`
+#### `archives/pack`
 
-Function: `(pack dir names fmt &opt out-name)`. *Import* its file to use it.
+Function: `(archives/pack dir names fmt &opt out-name)`.
 
 Pack `names` (files and folders in folder `dir`) in `fmt` (:zip, :gz, :bz2 or :xz) as `out-name`, or a name made from them. Replaces nothing. Returns the path of what was made.
 
-#### `unpack`
+#### `archives/unpack`
 
-Function: `(unpack archive dir)`. *Import* its file to use it.
+Function: `(archives/unpack archive dir)`.
 
 Unpack a packed file into folder `dir`, replacing nothing. Returns the path of what appeared: a file or a folder.
 
 ## `dot/buffer.janet`
 
-#### `b/auto-mode`
+#### `buffer/auto-mode`
 
-Function: `(b/auto-mode name)`.
+Function: `(buffer/auto-mode name)`.
 
 The mode auto-modes gives a file called `name`, or nil.
 
@@ -1723,135 +1723,135 @@ Table or value.
 
 Which major mode a file opens in, by its name: glob -> mode. ".janet" is short for "\*.janet"; "Makefile" is a whole name; `\*` and `?` work as usual. The most specific matching glob wins. defmode's :files fills it in, autoload's :modes too, and init.janet may simply put more: (put auto-modes ".log" :list).
 
-#### `b/braille-text?`
+#### `buffer/braille-text?`
 
-Function: `(b/braille-text? s)`.
+Function: `(buffer/braille-text? s)`.
 
 True if every character other than spaces and newlines is a braille pattern (and there is at least one).
 
-#### `b/clamp-point`
+#### `buffer/clamp-point`
 
-Function: `(b/clamp-point buf)`.
+Function: `(buffer/clamp-point buf)`.
 
 Keep the cursor inside the buffer.
 
-#### `b/content-modes`
+#### `buffer/content-modes`
 
 Variable.
 
 Modes for files whose content says what they are: \[test mode] pairs, filled in by defmode's :content. A test is a string the file starts with (after spaces, ignoring case) or a function of the text.
 
-#### `b/delete-backward`
+#### `buffer/delete-backward`
 
-Function: `(b/delete-backward buf)`.
+Function: `(buffer/delete-backward buf)`.
 
 Delete one code point before the cursor (joining lines at column 0).
 
-#### `b/delete-forward`
+#### `buffer/delete-forward`
 
-Function: `(b/delete-forward buf)`.
+Function: `(buffer/delete-forward buf)`.
 
 Delete one code point after the cursor (joining lines at the end).
 
-#### `b/delete-range`
+#### `buffer/delete-range`
 
-Function: `(b/delete-range buf a b)`.
+Function: `(buffer/delete-range buf a b)`.
 
 Delete between two positions; returns the deleted code points and leaves the cursor at the start of the range.
 
-#### `b/insert`
+#### `buffer/insert`
 
-Function: `(b/insert buf cps)`.
+Function: `(buffer/insert buf cps)`.
 
 Insert code points at the cursor; 10 (newline) splits the line.
 
-#### `b/interpreter-modes`
+#### `buffer/interpreter-modes`
 
 Variable.
 
 Modes for files whose first line is \#! naming an interpreter: \[interpreter mode] pairs, filled in by defmode's :interpreters.
 
-#### `b/load-file`
+#### `buffer/load-file`
 
-Function: `(b/load-file path)`.
+Function: `(buffer/load-file path)`.
 
 Read a file into a new buffer. .brf files and files of Unicode braille become braille buffers in braille mode; .janet files open in Janet mode; anything else is print text. Folder and file settings are read too; any problems with them are in the buffer's :settings-problems.
 
-#### `b/mode-for-file`
+#### `buffer/mode-for-file`
 
-Function: `(b/mode-for-file path &opt text)`.
+Function: `(buffer/mode-for-file path &opt text)`.
 
 The major mode a file opens in, from what it says about itself: a \#! line (the mode for its interpreter, or program mode), then content a mode recognises, then its name; :text otherwise. (Its own dot: line and folder settings, which come first, are read with its settings.)
 
-#### `b/mode-hooks`
+#### `buffer/mode-hooks`
 
 Table or value.
 
 Set by the modes module. :wanted (fn \[mode]) hears that a file is about to open in `mode`, and returns the mode to use.
 
-#### `b/new-buffer`
+#### `buffer/new-buffer`
 
-Function: `(b/new-buffer &named name format mode text file read-only)`.
+Function: `(buffer/new-buffer &named name format mode text file read-only)`.
 
 Make a buffer. :format, if given, sets its source format (:text, :braille); :mode is its major mode (see modes.janet), :text if not given.
 
-#### `b/paragraph-backward`
+#### `buffer/paragraph-backward`
 
-Function: `(b/paragraph-backward buf)`.
+Function: `(buffer/paragraph-backward buf)`.
 
 Move to the start of this paragraph, or of the previous one if already there.
 
-#### `b/paragraph-forward`
+#### `buffer/paragraph-forward`
 
-Function: `(b/paragraph-forward buf)`.
+Function: `(buffer/paragraph-forward buf)`.
 
 Move to the start of the next paragraph (lines separated by blank lines), or the end of the buffer.
 
-#### `b/redo`
+#### `buffer/redo`
 
-Function: `(b/redo buf)`.
+Function: `(buffer/redo buf)`.
 
 Redo the last undone group; false if there is none.
 
-#### `b/save-file`
+#### `buffer/save-file`
 
-Function: `(b/save-file buf &opt path)`.
+Function: `(buffer/save-file buf &opt path)`.
 
 Write the buffer to its file (or `path`). Braille buffers saved as .brf become braille ASCII; others are written as UTF-8.
 
-#### `b/search-backward`
+#### `buffer/search-backward`
 
-Function: `(b/search-backward buf needle from)`.
+Function: `(buffer/search-backward buf needle from)`.
 
 Find code points `needle` starting before `from`; returns \[line col] or nil. Matching as in search-forward.
 
-#### `b/search-forward`
+#### `buffer/search-forward`
 
-Function: `(b/search-forward buf needle from)`.
+Function: `(buffer/search-forward buf needle from)`.
 
 Find code points `needle` at or after `from`; returns \[line col] or nil. Print text is matched case-insensitively for ASCII.
 
-#### `b/slice-range`
+#### `buffer/slice-range`
 
-Function: `(b/slice-range buf a b)`.
+Function: `(buffer/slice-range buf a b)`.
 
 Code points between two positions, newlines as 10.
 
-#### `b/table-for`
+#### `buffer/table-for`
 
-Function: `(b/table-for buf dir)`.
+Function: `(buffer/table-for buf dir)`.
 
 The table list a buffer uses for :in, :out or :isearch: its setting, else the mode's own (with user rules).
 
-#### `b/text`
+#### `buffer/text`
 
-Function: `(b/text buf)`.
+Function: `(buffer/text buf)`.
 
 The whole buffer as a string (Unicode braille for braille buffers).
 
-#### `b/undo`
+#### `buffer/undo`
 
-Function: `(b/undo buf)`.
+Function: `(buffer/undo buf)`.
 
 Undo the last change group; false if there is none.
 
@@ -1942,6 +1942,12 @@ Environment for code evaluated from buffers.
 Function: `(expose prefix env names)`.
 
 Make names from a module's environment available to evaluated code and init.janet, as prefix/name: (expose "doc" (curenv) \['defstyle]).
+
+#### `expose-modules`
+
+Function: `(expose-modules)`.
+
+Give evaluated code and init.janet every public name of every Dot module that is loaded, as module/name: buffer/goto, files/open-folder, mail/account. Run again whenever a module loads.
 
 #### `file-completer`
 
@@ -2057,6 +2063,12 @@ Function: `(text-buffer ed name text &opt mode)`.
 
 Show read-only text in a buffer called `name`, replacing any old one.
 
+#### `use-module`
+
+Function: `(use-module name &opt prefix)`.
+
+Bring every public name of a Dot module in without its prefix, for init.janet: after (use-module "mail"), mail/account is also account. A module that loads when first used is loaded now. `prefix`, if given, goes before each name instead: (use-module "buffer" "b/").
+
 #### `visit`
 
 Function: `(visit ed path)`.
@@ -2071,189 +2083,189 @@ Show a file as text in a new buffer, reporting any folder or file settings that 
 
 ## `dot/config.janet`
 
-#### `customise-setting`
+#### `config/customise-setting`
 
-Function: `(customise-setting name value)`. *Import* its file to use it.
+Function: `(config/customise-setting name value)`.
 
 Set a setting for every buffer, as Customise does: for this session, and to be saved.
 
-#### `customised`
+#### `config/customised`
 
-Table or value. *Import* its file to use it.
+Table or value.
 
 Setting values set through Customise or loaded from custom.janet: name -> value. These are what saving writes.
 
-#### `dot-dir`
+#### `config/dot-dir`
 
-Function: `(dot-dir)`. *Import* its file to use it.
+Function: `(config/dot-dir)`.
 
 Where your Dot files are: $DOT\_HOME, else ~/.dot.d.
 
-#### `load-apps`
+#### `config/load-apps`
 
-Function: `(load-apps)`. *Import* its file to use it.
+Function: `(config/load-apps)`.
 
 Load every .janet file in apps/, in name order. Returns problems.
 
-#### `load-custom`
+#### `config/load-custom`
 
-Function: `(load-custom)`. *Import* its file to use it.
+Function: `(config/load-custom)`.
 
 Apply custom.janet's values globally. Returns a list of problems.
 
-#### `run-init`
+#### `config/run-init`
 
-Function: `(run-init)`. *Import* its file to use it.
+Function: `(config/run-init)`.
 
 Run init.janet, if there is one. Returns problems.
 
-#### `save-custom`
+#### `config/save-custom`
 
-Function: `(save-custom)`. *Import* its file to use it.
+Function: `(config/save-custom)`.
 
 Write the customised values to custom.janet. Returns its path.
 
-#### `start`
+#### `config/start`
 
-Function: `(start)`. *Import* its file to use it.
+Function: `(config/start)`.
 
 Apply custom.janet, load apps, run init.janet. Returns problems, each a line of text; none of them stops Dot starting.
 
-#### `waiting`
+#### `config/waiting`
 
-Table or value. *Import* its file to use it.
+Table or value.
 
 Values custom.janet has for settings nothing has declared yet: those of apps that load when first used. Each is applied when its setting is declared, and saved again meanwhile.
 
 ## `dot/customise.janet`
 
-#### `new-value`
+#### `customise/new-value`
 
-Function: `(new-value ed name)`. *Import* its file to use it.
+Function: `(customise/new-value ed name)`.
 
 Ask for setting `name`'s new value in the way its type calls for.
 
 ## `dot/display.janet`
 
-#### `brlapi-display`
+#### `display/brlapi-display`
 
-Function: `(brlapi-display &named host auth raw tty)`. *Import* its file to use it.
+Function: `(display/brlapi-display &named host auth raw tty)`.
 
 Connect to BRLTTY and take the display. :raw true (default) asks for driver key codes so Dot sees every key; :raw false uses BRLTTY's key table and command codes. :tty nil takes the display at the root (headless BRLTTY). If the connection fails later, :read keeps trying to reconnect and returns {:kind :reconnected} when it does.
 
-#### `parse-terminal-tokens`
+#### `display/parse-terminal-tokens`
 
-Function: `(parse-terminal-tokens line)`. *Import* its file to use it.
+Function: `(display/parse-terminal-tokens line)`.
 
 Turn one input line into a list of Dot events.
 
 ## `dot/document.janet`
 
-#### `doc/braille`
+#### `document/braille`
 
-Function: `(doc/braille ctx text)`.
+Function: `(document/braille ctx text)`.
 
 Braille code points for `text` in a rendering context: translated with the document's table, or as it is if it's braille already.
 
-#### `doc/defrenderer`
+#### `document/defrenderer`
 
-Function: `(doc/defrenderer name f)`.
+Function: `(document/defrenderer name f)`.
 
 Show pandoc blocks of type `name` ("Para", "Table"...) with (f ctx content).
 
-#### `doc/defstyle`
+#### `document/defstyle`
 
-Function: `(doc/defstyle element fields)`.
+Function: `(document/defstyle element fields)`.
 
 Change fields of an element's style: (defstyle :quote {:indent 4}).
 
-#### `document-table`
+#### `document/document-table`
 
-Function: `(document-table buf)`. *Import* its file to use it.
+Function: `(document/document-table buf)`.
 
 The table a document buffer is translated with: its document-table setting, else your output table, else text mode's own (with your rules).
 
-#### `doc/emit`
+#### `document/emit`
 
-Function: `(doc/emit ctx cells meta &opt spans)`.
+Function: `(document/emit ctx cells meta &opt spans)`.
 
 Add a line: braille code points, with what the line is ({:kind ...}) and the links and notes in it.
 
-#### `doc/gap`
+#### `document/gap`
 
-Function: `(doc/gap ctx k)`.
+Function: `(document/gap ctx k)`.
 
 Ask for at least `k` blank lines before the next line.
 
-#### `doc/inline-cells`
+#### `document/inline-cells`
 
-Function: `(doc/inline-cells ctx inlines)`.
+Function: `(document/inline-cells ctx inlines)`.
 
 Braille for pandoc inlines: {:cells code-points :spans \[{:from :to :link or :note}]}.
 
-#### `doc/plain-text`
+#### `document/plain-text`
 
-Function: `(doc/plain-text x)`.
+Function: `(document/plain-text x)`.
 
 The words of pandoc inlines or blocks, without formatting.
 
-#### `read-document`
+#### `document/read-document`
 
-Function: `(read-document buf path)`. *Import* its file to use it.
+Function: `(document/read-document buf path)`.
 
 The tree of a document: pandoc's, or for a PDF (which pandoc can't read) what read-pdf makes of it.
 
-#### `read-pdf`
+#### `document/read-pdf`
 
-Function: `(read-pdf buf path)`. *Import* its file to use it.
+Function: `(document/read-pdf buf path)`.
 
 The tree of a PDF: from its structure if it's tagged and the tags hold most of its text; otherwise its text as plain paragraphs.
 
-#### `doc/render`
+#### `document/render`
 
-Function: `(doc/render buf tree)`.
+Function: `(document/render buf tree)`.
 
 Braille for a pandoc document (its JSON, read): {:lines :meta :spans :notes}. Each line is an array of braille code points; :meta says what each line is; :spans are the links and notes, by line and cell.
 
-#### `doc/renderers`
+#### `document/renderers`
 
 Table or value.
 
 How each pandoc block is shown: its type -> (fn \[ctx content]).
 
-#### `reveal`
+#### `document/reveal`
 
-Function: `(reveal buf l)`. *Import* its file to use it.
+Function: `(document/reveal buf l)`.
 
 Bring document line `l` into view, with the headings it is under.
 
-#### `structure-tree`
+#### `document/structure-tree`
 
-Function: `(structure-tree text)`. *Import* its file to use it.
+Function: `(document/structure-tree text)`.
 
 A document tree from the structure of a tagged PDF, as poppler's pdfinfo -struct-text prints it. Its :characters is how much text the structure holds.
 
-#### `doc/style`
+#### `document/style`
 
-Function: `(doc/style buf element)`.
+Function: `(document/style buf element)`.
 
 The style of `element` for a buffer: Dot's, then the documents settings, then your document-styles.
 
-#### `doc/styles`
+#### `document/styles`
 
 Table or value.
 
 How each element looks: element -> style. See the top of this file.
 
-#### `text-tree`
+#### `document/text-tree`
 
-Function: `(text-tree text)`. *Import* its file to use it.
+Function: `(document/text-tree text)`.
 
 A document tree for plain text with no markup, such as pdftotext gives: lines up to a blank line (or a new page) are a paragraph, and a word hyphenated across lines is joined.
 
-#### `doc/view`
+#### `document/view`
 
-Function: `(doc/view ed path &opt table)`.
+Function: `(document/view ed path &opt table)`.
 
 Show the document in file `path` as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
 
@@ -2549,297 +2561,297 @@ Ask a question answered with the whole word yes or no, then return.
 
 ## `dot/fiction.janet`
 
-#### `has-autosave?`
+#### `fiction/has-autosave?`
 
-Function: `(has-autosave? path)`. *Import* its file to use it.
+Function: `(fiction/has-autosave? path)`.
 
 Whether a story was left part way through.
 
-#### `play`
+#### `fiction/play`
 
-Function: `(play ed path)`. *Import* its file to use it.
+Function: `(fiction/play ed path)`.
 
 Play the story in file `path`, carrying on where you left it.
 
-#### `reply-starts`
+#### `fiction/reply-starts`
 
-Function: `(reply-starts buf)`. *Import* its file to use it.
+Function: `(fiction/reply-starts buf)`.
 
 Where each reply starts: the first line with text after each command.
 
-#### `status-text`
+#### `fiction/status-text`
 
-Function: `(status-text game)`. *Import* its file to use it.
+Function: `(fiction/status-text game)`.
 
 The status line, tidied: runs of spaces become commas.
 
-#### `story-format`
+#### `fiction/story-format`
 
-Function: `(story-format path)`. *Import* its file to use it.
+Function: `(fiction/story-format path)`.
 
 What kind of story a file holds: :zcode, :glulx, or nil.
 
-#### `story-id`
+#### `fiction/story-id`
 
-Function: `(story-id path)`. *Import* its file to use it.
+Function: `(fiction/story-id path)`.
 
 A story's name for its saves: its file name without the extension.
 
-#### `story-types`
+#### `fiction/story-types`
 
-Table or value. *Import* its file to use it.
+Table or value.
 
 File name patterns of stories.
 
 ## `dot/files.janet`
 
-#### `date-text`
+#### `files/date-text`
 
-Function: `(date-text t)`. *Import* its file to use it.
+Function: `(files/date-text t)`.
 
 When, as briefly as is clear: today 14:02, yesterday 09:15, 3 nov, 3 nov 2025.
 
-#### `list-folder`
+#### `files/list-folder`
 
-Function: `(list-folder buf dir &opt on line)`. *Import* its file to use it.
+Function: `(files/list-folder buf dir &opt on line)`.
 
 Show folder `dir` in `buf`, with the cursor on `on` (a path) if it's there, else on line `line`.
 
-#### `move-path`
+#### `files/move-path`
 
-Function: `(move-path from to)`. *Import* its file to use it.
+Function: `(files/move-path from to)`.
 
 Move a file or folder, copying across filesystems if need be.
 
-#### `open-folder`
+#### `files/open-folder`
 
-Function: `(open-folder ed dir)`. *Import* its file to use it.
+Function: `(files/open-folder ed dir)`.
 
 Show the file manager on folder `dir`.
 
-#### `targets`
+#### `files/targets`
 
-Function: `(targets ed)`. *Import* its file to use it.
+Function: `(files/targets ed)`.
 
 The marked entries, or the one under the cursor.
 
-#### `trash`
+#### `files/trash`
 
-Function: `(trash path)`. *Import* its file to use it.
+Function: `(files/trash path)`.
 
 Move a file or folder to the trash, remembering where it came from.
 
-#### `trash-index`
+#### `files/trash-index`
 
-Function: `(trash-index)`. *Import* its file to use it.
+Function: `(files/trash-index)`.
 
 What's in the trash: name in the trash -> {:path where it was :time}.
 
-#### `untrash`
+#### `files/untrash`
 
-Function: `(untrash name)`. *Import* its file to use it.
+Function: `(files/untrash name)`.
 
 Put something from the trash back where it was.
 
 ## `dot/formats.janet`
 
-#### `f/back-translate`
+#### `formats/back-translate`
 
-Function: `(f/back-translate tlist braille)`.
+Function: `(formats/back-translate tlist braille)`.
 
 Unicode braille to print with liblouis, cached: {:cps :input-pos (print char -> cell) :output-pos (cell -> print char)}.
 
-#### `f/dots78-keys?`
+#### `formats/dots78-keys?`
 
-Function: `(f/dots78-keys? buf)`.
+Function: `(formats/dots78-keys? buf)`.
 
 True if dots 7 and 8 alone are backspace and return in `buf`.
 
-#### `f/format-of`
+#### `formats/format-of`
 
-Function: `(f/format-of buf)`.
+Function: `(formats/format-of buf)`.
 
 The format table for a buffer.
 
-#### `f/formats`
+#### `formats/formats`
 
 Table or value.
 
 Source formats: name -> {:canonical :print\|:braille :views {...} :default-view name :doc}.
 
-#### `f/render-text`
+#### `formats/render-text`
 
-Function: `(f/render-text buf text &opt cursor)`.
+Function: `(formats/render-text buf text &opt cursor)`.
 
 Cells for canonical `text` in the buffer's view: {:cells :input-pos}.
 
-#### `f/translate`
+#### `formats/translate`
 
-Function: `(f/translate tlist text &opt cursor modes)`.
+Function: `(formats/translate tlist text &opt cursor modes)`.
 
 Print text to cells with liblouis, cached: {:cells :input-pos :output-pos}.
 
-#### `f/uncontracted-at`
+#### `formats/uncontracted-at`
 
-Function: `(f/uncontracted-at tlist text cursor)`.
+Function: `(formats/uncontracted-at tlist text cursor)`.
 
 Translate `text`, with the word holding character `cursor` written uncontracted (liblouis's own mode for this gives computer braille). The word is translated again without contractions and spliced in, maps and all.
 
-#### `f/view-name`
+#### `formats/view-name`
 
-Function: `(f/view-name buf)`.
+Function: `(formats/view-name buf)`.
 
 The view a buffer is shown in: its :view, if its format has it, else the format's default.
 
 ## `dot/janet-mode.janet`
 
-#### `enclosing`
+#### `janet-mode/enclosing`
 
-Function: `(enclosing forms off)`. *Import* its file to use it.
+Function: `(janet-mode/enclosing forms off)`.
 
 The innermost list holding offset `off` (inside its brackets), or nil.
 
-#### `form-backward`
+#### `janet-mode/form-backward`
 
-Function: `(form-backward buf off)`. *Import* its file to use it.
+Function: `(janet-mode/form-backward buf off)`.
 
 Offset of the start of the form before the cursor at its level, or nil.
 
-#### `form-forward`
+#### `janet-mode/form-forward`
 
-Function: `(form-forward buf off)`. *Import* its file to use it.
+Function: `(janet-mode/form-forward buf off)`.
 
 Offset just past the next form at the cursor's level, or nil.
 
-#### `forms-of`
+#### `janet-mode/forms-of`
 
-Function: `(forms-of buf)`. *Import* its file to use it.
+Function: `(janet-mode/forms-of buf)`.
 
 The buffer's forms, scanned once per change of its text.
 
-#### `indent-for`
+#### `janet-mode/indent-for`
 
-Function: `(indent-for buf l)`. *Import* its file to use it.
+Function: `(janet-mode/indent-for buf l)`.
 
 The column line `l` of Janet source should start in, or nil if it starts inside a string.
 
-#### `offset-of`
+#### `janet-mode/offset-of`
 
-Function: `(offset-of buf [l c])`. *Import* its file to use it.
+Function: `(janet-mode/offset-of buf [l c])`.
 
 Offset of position \[line col] in the buffer's run.
 
-#### `pos-of`
+#### `janet-mode/pos-of`
 
-Function: `(pos-of buf off)`. *Import* its file to use it.
+Function: `(janet-mode/pos-of buf off)`.
 
 Position \[line col] of an offset in the buffer's run.
 
-#### `scan`
+#### `janet-mode/scan`
 
-Function: `(scan cps)`. *Import* its file to use it.
+Function: `(janet-mode/scan cps)`.
 
 The forms in a run of code points: an array of {:start :end :depth :list bool}, in order of their starts. :depth is how many lists hold the form; :end is just past it.
 
-#### `symbol-at`
+#### `janet-mode/symbol-at`
 
-Function: `(symbol-at buf)`. *Import* its file to use it.
+Function: `(janet-mode/symbol-at buf)`.
 
 The Janet name under or just before the cursor, or nil.
 
-#### `where`
+#### `janet-mode/where`
 
-Function: `(where ed buf)`. *Import* its file to use it.
+Function: `(janet-mode/where ed buf)`.
 
 Where the cursor is in Janet source, as text for spc+i.
 
 ## `dot/json.janet`
 
-#### `decode`
+#### `json/decode`
 
-Function: `(decode text &opt null)`. *Import* its file to use it.
+Function: `(json/decode text &opt null)`.
 
 Read one JSON value from `text`. null leaves its key out of an object, unless `null` is :null, which keeps it as that keyword.
 
-#### `encode`
+#### `json/encode`
 
-Function: `(encode v)`. *Import* its file to use it.
+Function: `(json/encode v)`.
 
 JSON text for `v`.
 
-#### `splitter`
+#### `json/splitter`
 
-Function: `(splitter)`. *Import* its file to use it.
+Function: `(json/splitter)`.
 
 A function that takes chunks of a stream of JSON values and returns an array of the complete values (as text) the chunks have finished.
 
 ## `dot/keys.janet`
 
-#### `chord-assembler`
+#### `keys/chord-assembler`
 
-Function: `(chord-assembler keymap)`. *Import* its file to use it.
+Function: `(keys/chord-assembler keymap)`.
 
 Returns a function that takes raw key events {:press bool :group g :number n} and returns a Dot event when the last key of a chord is released, else nil. `keymap` is an entry from driver-keymaps.
 
-#### `driver-keymaps`
+#### `keys/driver-keymaps`
 
-Table or value. *Import* its file to use it.
+Table or value.
 
 Raw key tables by BRLTTY driver name. Add more drivers here.
 
-#### `from-command`
+#### `keys/from-command`
 
-Function: `(from-command k)`. *Import* its file to use it.
+Function: `(keys/from-command k)`.
 
 Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot event. Partial: raw mode is the intended way to run Dot.
 
 ## `dot/mail.janet`
 
-#### `account`
+#### `mail/account`
 
-Function: `(account)`. *Import* its file to use it.
+Function: `(mail/account)`.
 
 The account Dot uses: the mail-account setting, else the first \[accounts.NAME] in himalaya.toml.
 
-#### `drain`
+#### `mail/drain`
 
-Function: `(drain)`. *Import* its file to use it.
+Function: `(mail/drain)`.
 
 Apply what was just done to the local store, so it shows at once. Needs no connection. Returns how much is waiting for the next sync.
 
-#### `himalaya`
+#### `mail/himalaya`
 
-Function: `(himalaya & args)`. *Import* its file to use it.
+Function: `(mail/himalaya & args)`.
 
 Run Himalaya on the account with `args`, and return what it said, as data (it is always asked for JSON).
 
-#### `mailboxes`
+#### `mail/mailboxes`
 
-Function: `(mailboxes)`. *Import* its file to use it.
+Function: `(mail/mailboxes)`.
 
 The account's mailboxes: \[{:id :name :role}].
 
-#### `message-text`
+#### `mail/message-text`
 
-Function: `(message-text msg)`. *Import* its file to use it.
+Function: `(mail/message-text msg)`.
 
 A message (as Himalaya gives it) as text to read: its headers, a blank line, its words.
 
-#### `parse-date`
+#### `mail/parse-date`
 
-Function: `(parse-date text)`. *Import* its file to use it.
+Function: `(mail/parse-date text)`.
 
 The time of an ISO date such as 2026-11-11T21:30:00Z or 2026-11-12T08:30:00+11:00, or nil.
 
-#### `parse-draft`
+#### `mail/parse-draft`
 
-Function: `(parse-draft text)`. *Import* its file to use it.
+Function: `(mail/parse-draft text)`.
 
 A draft's text as {:to :cc :bcc :subject :attach :source :body}: header lines up to the first blank line, then the body.
 
-#### `status`
+#### `mail/status`
 
-Table or value. *Import* its file to use it.
+Table or value.
 
 Where mail stands: :last-sync (a time), :waiting (messages queued to send or changes to pass on), :syncing, :last-error.
 
@@ -2973,39 +2985,39 @@ Switch minor mode `name` on or off in `buf`, running its hook.
 
 ## `dot/native.janet`
 
-#### `n/engine`
+#### `native/engine`
 
 Table or value.
 
 janet-braille's Dot interface (braille/compat), or nil if it isn't installed.
 
-#### `n/janet-table-dirs`
+#### `native/janet-table-dirs`
 
-Function: `(n/janet-table-dirs)`.
+Function: `(native/janet-table-dirs)`.
 
 Where janet-braille tables are looked for by name: Dot's own tables folder, then the tables installed with janet-braille.
 
-#### `n/janet-table?`
+#### `native/janet-table?`
 
-Function: `(n/janet-table? name)`.
+Function: `(native/janet-table? name)`.
 
 True if a table name is a janet-braille table (one file ending .janet).
 
-#### `n/louis-list-tables`
+#### `native/louis-list-tables`
 
-Function: `(n/louis-list-tables)`.
+Function: `(native/louis-list-tables)`.
 
 liblouis's tables, then the janet-braille tables found by name.
 
-#### `n/louis-translate`
+#### `native/louis-translate`
 
-Function: `(n/louis-translate tables text &opt cursor modes typeforms)`.
+Function: `(native/louis-translate tables text &opt cursor modes typeforms)`.
 
 Translate text to braille. `typeforms`, for liblouis tables only, gives each code point's emphasis: 1 italic, 2 underline, 4 bold, 0x1000 no contractions.
 
-#### `n/resolve-janet-table`
+#### `native/resolve-janet-table`
 
-Function: `(n/resolve-janet-table name)`.
+Function: `(native/resolve-janet-table name)`.
 
 The path of a janet-braille table named `name`: as given if that exists, else found in janet-table-dirs.
 
@@ -3043,41 +3055,41 @@ A path without its file name's extension: /a/notes for /a/notes.txt.
 
 ## `dot/places.janet`
 
-#### `place-key`
+#### `places/place-key`
 
-Function: `(place-key buf)`. *Import* its file to use it.
+Function: `(places/place-key buf)`.
 
 What a buffer's place is filed under: the path of its file, or of the document it shows. Nil for buffers that aren't a file.
 
-#### `places`
+#### `places/places`
 
-Function: `(places)`. *Import* its file to use it.
+Function: `(places/places)`.
 
 Every remembered place: path -> @{:line :col :total :time :bookmarks}.
 
-#### `remember`
+#### `places/remember`
 
-Function: `(remember ed buf)`. *Import* its file to use it.
+Function: `(places/remember ed buf)`.
 
 Note where the cursor is in `buf`, if it shows a file.
 
 ## `dot/render.janet`
 
-#### `r/block-of`
+#### `render/block-of`
 
-Function: `(r/block-of buf l)`.
+Function: `(render/block-of buf l)`.
 
 The block holding line `l`: \[first last] line numbers.
 
-#### `r/layout-block`
+#### `render/layout-block`
 
-Function: `(r/layout-block buf [a z] width &opt cursor)`.
+Function: `(render/layout-block buf [a z] width &opt cursor)`.
 
 Display lines for block \[a z], wrapped to `width`: an array of {:cells @\[...] :positions @\[\[line col] per cell] :start pos}. `cursor`, a position in the block, is passed on to the view.
 
-#### `r/locate`
+#### `render/locate`
 
-Function: `(r/locate buf pos width &opt cursor)`.
+Function: `(render/locate buf pos width &opt cursor)`.
 
 Where position `pos` is shown: {:block \[a z] :lines display-lines :k index :cell cell}. Pass `cursor` to render the block for the cursor.
 
@@ -3087,63 +3099,63 @@ Table or value.
 
 The most lines of text reflowed as one block. A longer paragraph is laid out in chunks of this many lines, counted from its start, so a book without blank lines stays quick to edit.
 
-#### `r/next-display-line`
+#### `render/next-display-line`
 
-Function: `(r/next-display-line buf pos width)`.
+Function: `(render/next-display-line buf pos width)`.
 
 Start of the display line after the one showing `pos`, or nil.
 
-#### `r/previous-display-line`
+#### `render/previous-display-line`
 
-Function: `(r/previous-display-line buf pos width)`.
+Function: `(render/previous-display-line buf pos width)`.
 
 Start of the display line before the one showing `pos`, or nil.
 
-#### `r/render-buffer`
+#### `render/render-buffer`
 
-Function: `(r/render-buffer buf width blink-on &opt mark-on)`.
+Function: `(render/render-buffer buf width blink-on &opt mark-on)`.
 
 Render the display line holding the cursor into `width` cells. `blink-on` shows the cursor; `mark-on` shows the mark in :mark style (it may blink at its own rate, or be steady). Returns {:dots buffer :positions @\[pos per cell] :width width}; :positions is how routing keys find the text under a cell (nil over pending input).
 
-#### `r/render-text`
+#### `render/render-text`
 
-Function: `(r/render-text text width &opt tlist segment)`.
+Function: `(render/render-text text width &opt tlist segment)`.
 
 Translate a print string for display (messages, prompts): the segment-th display segment of it, broken at words (the first if not given).
 
-#### `r/route->pos`
+#### `render/route->pos`
 
-Function: `(r/route->pos frame cell)`.
+Function: `(render/route->pos frame cell)`.
 
 The position under display cell `cell` of a frame from render-buffer, or nil (pending input, or past the text).
 
-#### `r/segment-for`
+#### `render/segment-for`
 
-Function: `(r/segment-for segs c width)`.
+Function: `(render/segment-for segs c width)`.
 
 The segment that shows cell `c`. A cursor just past a full last segment gets an empty segment of its own.
 
-#### `r/segments`
+#### `render/segments`
 
-Function: `(r/segments cells width)`.
+Function: `(render/segments cells width)`.
 
 Break `n` cells into display segments of at most `width`, breaking after a blank cell when possible. Returns an array of \[start end].
 
-#### `r/sentence-units`
+#### `render/sentence-units`
 
-Function: `(r/sentence-units cps)`.
+Function: `(render/sentence-units cps)`.
 
 Code point ranges \[start end] splitting print `text` after each sentence: a lower-case letter, \[.!?], perhaps closing quotes or brackets, spaces, then a capital (or an opening quote or bracket and a capital). Each range keeps the spaces after it.
 
-#### `r/text-segments`
+#### `render/text-segments`
 
-Function: `(r/text-segments text width &opt tlist)`.
+Function: `(render/text-segments text width &opt tlist)`.
 
 The display segments of a print string: \[start end] cell ranges, broken at words, `width` cells at most.
 
-#### `r/wrap-mode`
+#### `render/wrap-mode`
 
-Function: `(r/wrap-mode buf)`.
+Function: `(render/wrap-mode buf)`.
 
 The buffer's wrapping: :lines or :reflow.
 
@@ -3319,15 +3331,15 @@ A setting value as Customise shows it: on, off, none, plain words.
 
 ## `dot/shell.janet`
 
-#### `console`
+#### `shell/console`
 
-Table or value. *Import* its file to use it.
+Table or value.
 
 How consoles are found and changed: the file naming the one showing, and the program that changes it.
 
-#### `current-console`
+#### `shell/current-console`
 
-Function: `(current-console)`. *Import* its file to use it.
+Function: `(shell/current-console)`.
 
 The number of the console showing, or nil where there are none.
 
@@ -3337,33 +3349,33 @@ Function.
 
 The folder a buffer's shell commands run in.
 
-#### `run-and-wait`
+#### `shell/run-and-wait`
 
-Function: `(run-and-wait ed command dir)`. *Import* its file to use it.
+Function: `(shell/run-and-wait ed command dir)`.
 
 Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+z stops it (an error, as cancelling is).
 
-#### `start-async`
+#### `shell/start-async`
 
-Function: `(start-async ed command dir)`. *Import* its file to use it.
+Function: `(shell/start-async ed command dir)`.
 
 Run a shell command in the background, its output going to \*Async Shell Output\*. Returns the process.
 
-#### `stop-process`
+#### `shell/stop-process`
 
-Function: `(stop-process proc)`. *Import* its file to use it.
+Function: `(shell/stop-process proc)`.
 
 Stop a process and everything it started: a shell command is often a shell with the real work running under it.
 
-#### `switch-console`
+#### `shell/switch-console`
 
-Function: `(switch-console k)`. *Import* its file to use it.
+Function: `(shell/switch-console k)`.
 
 Show console `k`.
 
-#### `tidy`
+#### `shell/tidy`
 
-Function: `(tidy text)`. *Import* its file to use it.
+Function: `(shell/tidy text)`.
 
 Output without colour codes and carriage returns.
 
@@ -3455,161 +3467,119 @@ The table list for a mode and direction (:in :out :isearch). A janet-braille tab
 
 ## `dot/writing.janet`
 
-#### `count-text`
+#### `writing/count-text`
 
-Function: `(count-text cps)`. *Import* its file to use it.
+Function: `(writing/count-text cps)`.
 
 Words, characters and lines in code points: {:words :characters :lines}. A word is a run of anything but spaces (blank cells, in braille).
 
-#### `export`
+#### `writing/export`
 
-Function: `(export buf path)`. *Import* its file to use it.
+Function: `(writing/export buf path)`.
 
 Write buffer `buf` to `path` in the format its name ends in.
 
-#### `learn`
+#### `writing/learn`
 
-Function: `(learn sp word)`. *Import* its file to use it.
+Function: `(writing/learn sp word)`.
 
 Add a word to your own dictionary, for good.
 
-#### `misspellings`
+#### `writing/misspellings`
 
-Function: `(misspellings sp line)`. *Import* its file to use it.
+Function: `(writing/misspellings sp line)`.
 
 The words in `line` the checker doesn't know, in order: \[{:word :suggestions}].
 
-#### `plain-tree`
+#### `writing/plain-tree`
 
-Function: `(plain-tree buf)`. *Import* its file to use it.
+Function: `(writing/plain-tree buf)`.
 
 A pandoc tree for a buffer of plain text.
 
-#### `search-folder`
+#### `writing/search-folder`
 
-Function: `(search-folder dir text &opt limit)`. *Import* its file to use it.
+Function: `(writing/search-folder dir text &opt limit)`.
 
 Lines containing `text` (case ignored) in the files under `dir`: \[{:path :line :text}]. Hidden files, binary files and very big ones are skipped.
 
-#### `start-speller`
+#### `writing/start-speller`
 
-Function: `(start-speller buf)`. *Import* its file to use it.
+Function: `(writing/start-speller buf)`.
 
 Start the spelling checker for a buffer's settings. Returns a table to pass to misspellings, learn and stop-speller.
 
 ## `native/dotnative.c`
 
-#### `n/brlapi-close`
+#### `native/brlapi-close`
 
-Function: `(n/brlapi-close h)`.
+Function: `(native/brlapi-close h)`.
 
 Close the connection.
 
-#### `n/brlapi-enter-tty`
+#### `native/brlapi-enter-tty`
 
-Function: `(n/brlapi-enter-tty h &opt tty raw?)`.
+Function: `(native/brlapi-enter-tty h &opt tty raw?)`.
 
 Take the display.
 
-#### `n/brlapi-fd`
+#### `native/brlapi-fd`
 
-Function: `(n/brlapi-fd h)`.
+Function: `(native/brlapi-fd h)`.
 
 Connection file descriptor.
 
-#### `n/brlapi-info`
+#### `native/brlapi-info`
 
-Function: `(n/brlapi-info h)`.
+Function: `(native/brlapi-info h)`.
 
 Driver, model and display size.
 
-#### `n/brlapi-leave-tty`
+#### `native/brlapi-leave-tty`
 
-Function: `(n/brlapi-leave-tty h)`.
+Function: `(native/brlapi-leave-tty h)`.
 
 Release the display.
 
-#### `n/brlapi-open`
+#### `native/brlapi-open`
 
-Function: `(n/brlapi-open &opt host auth)`.
+Function: `(native/brlapi-open &opt host auth)`.
 
 Connect to BRLTTY.
 
-#### `n/brlapi-read-key`
+#### `native/brlapi-read-key`
 
-Function: `(n/brlapi-read-key h &opt timeout-ms)`.
+Function: `(native/brlapi-read-key h &opt timeout-ms)`.
 
 Read one key event.
 
-#### `n/brlapi-write-dots`
+#### `native/brlapi-write-dots`
 
-Function: `(n/brlapi-write-dots h dots)`.
+Function: `(native/brlapi-write-dots h dots)`.
 
 Show dot patterns.
 
-#### `louis-back-translate`
+#### `native/louis-version`
 
-Function: `(louis-back-translate tables braille &opt cursor modes)`. *Import* its file to use it.
-
-Back-translate Unicode braille to print.
-
-#### `louis-check-table`
-
-Function: `(louis-check-table tables)`. *Import* its file to use it.
-
-True if the table list compiles.
-
-#### `louis-compile-string`
-
-Function: `(louis-compile-string tables rule)`. *Import* its file to use it.
-
-Add a rule to compiled tables in memory.
-
-#### `louis-free`
-
-Function: `(louis-free)`. *Import* its file to use it.
-
-Drop compiled tables so they reload from file.
-
-#### `louis-list-tables`
-
-Function: `(louis-list-tables)`. *Import* its file to use it.
-
-Paths of the tables liblouis knows.
-
-#### `louis-messages`
-
-Function: `(louis-messages)`. *Import* its file to use it.
-
-Return and clear liblouis's warnings and errors.
-
-#### `louis-translate`
-
-Function: `(louis-translate tables text &opt cursor modes)`. *Import* its file to use it.
-
-Translate print to braille with positions.
-
-#### `n/louis-version`
-
-Function: `(n/louis-version)`.
+Function: `(native/louis-version)`.
 
 liblouis version string.
 
-#### `n/utf8-decode`
+#### `native/utf8-decode`
 
-Function: `(n/utf8-decode s)`.
+Function: `(native/utf8-decode s)`.
 
 Decode UTF-8 bytes into an array of code points.
 
-#### `n/utf8-encode`
+#### `native/utf8-encode`
 
-Function: `(n/utf8-encode cps)`.
+Function: `(native/utf8-encode cps)`.
 
 Encode code points as a UTF-8 string.
 
-#### `n/utf8-length`
+#### `native/utf8-length`
 
-Function: `(n/utf8-length s)`.
+Function: `(native/utf8-length s)`.
 
 Number of code points in a UTF-8 string.
 
@@ -3618,27 +3588,25 @@ Number of code points in a UTF-8 string.
 Names code can reach that have no description in the source yet.
 
 - `add-buffer (dot/editor.janet)`
-- `apps-dir (dot/config.janet)`
-- `async-buffer-name (dot/shell.janet)`
-- `b/char-backward (dot/buffer.janet)`
-- `b/char-forward (dot/buffer.janet)`
-- `b/goto (dot/buffer.janet)`
-- `b/insert-string (dot/buffer.janet)`
-- `b/line-at (dot/buffer.janet)`
-- `b/line-backward (dot/buffer.janet)`
-- `b/line-count (dot/buffer.janet)`
-- `b/line-forward (dot/buffer.janet)`
-- `b/line-length (dot/buffer.janet)`
-- `b/line-string (dot/buffer.janet)`
-- `b/ordered (dot/buffer.janet)`
-- `b/point (dot/buffer.janet)`
-- `b/pos< (dot/buffer.janet)`
-- `b/source-format (dot/buffer.janet)`
-- `b/undo-boundary (dot/buffer.janet)`
-- `b/undo-limit (dot/buffer.janet)`
-- `b/word-backward (dot/buffer.janet)`
-- `b/word-forward (dot/buffer.janet)`
 - `buffer-completer (dot/commands.janet)`
+- `buffer/char-backward (dot/buffer.janet)`
+- `buffer/char-forward (dot/buffer.janet)`
+- `buffer/goto (dot/buffer.janet)`
+- `buffer/insert-string (dot/buffer.janet)`
+- `buffer/line-at (dot/buffer.janet)`
+- `buffer/line-backward (dot/buffer.janet)`
+- `buffer/line-count (dot/buffer.janet)`
+- `buffer/line-forward (dot/buffer.janet)`
+- `buffer/line-length (dot/buffer.janet)`
+- `buffer/line-string (dot/buffer.janet)`
+- `buffer/ordered (dot/buffer.janet)`
+- `buffer/point (dot/buffer.janet)`
+- `buffer/pos< (dot/buffer.janet)`
+- `buffer/source-format (dot/buffer.janet)`
+- `buffer/undo-boundary (dot/buffer.janet)`
+- `buffer/undo-limit (dot/buffer.janet)`
+- `buffer/word-backward (dot/buffer.janet)`
+- `buffer/word-forward (dot/buffer.janet)`
 - `cancel-key (dot/editor.janet)`
 - `cells/braille-cp? (dot/cells.janet)`
 - `cells/brf-chars (dot/cells.janet)`
@@ -3647,58 +3615,60 @@ Names code can reach that have no description in the source yet.
 - `common-prefix (dot/editor.janet)`
 - `complete-command (dot/commands.janet)`
 - `complete-key (dot/editor.janet)`
+- `config/apps-dir (dot/config.janet)`
+- `config/custom-file (dot/config.janet)`
+- `config/init-file (dot/config.janet)`
+- `config/state (dot/config.janet)`
 - `current (dot/editor.janet)`
-- `custom-file (dot/config.janet)`
 - `declare-group (dot/settings.janet)`
-- `dir? (dot/files.janet)`
-- `doc/render-blocks (dot/document.janet)`
-- `drafts-dir (dot/mail.janet)`
-- `entry-here (dot/files.janet)`
+- `display/poll-interval (dot/display.janet)`
+- `display/reconnect-interval (dot/display.janet)`
+- `display/terminal-display (dot/display.janet)`
+- `display/test-display (dot/display.janet)`
+- `document/render-blocks (dot/document.janet)`
 - `event-key (dot/editor.janet)`
-- `f/braille-canonical? (dot/formats.janet)`
-- `f/cache-limit (dot/formats.janet)`
-- `f/define-format (dot/formats.janet)`
-- `f/separator (dot/formats.janet)`
-- `f/view-of (dot/formats.janet)`
-- `games-dir (dot/fiction.janet)`
+- `fiction/games-dir (dot/fiction.janet)`
+- `fiction/new-story-buffer (dot/fiction.janet)`
+- `fiction/save-dir (dot/fiction.janet)`
+- `fiction/story? (dot/fiction.janet)`
+- `files/dir? (dot/files.janet)`
+- `files/entry-here (dot/files.janet)`
+- `files/relist (dot/files.janet)`
+- `files/size-text (dot/files.janet)`
+- `files/trash-dir (dot/files.janet)`
+- `files/what (dot/files.janet)`
+- `formats/braille-canonical? (dot/formats.janet)`
+- `formats/cache-limit (dot/formats.janet)`
+- `formats/define-format (dot/formats.janet)`
+- `formats/separator (dot/formats.janet)`
+- `formats/view-of (dot/formats.janet)`
 - `handle-event (dot/editor.janet)`
-- `humanware-keys (dot/keys.janet)`
-- `init-file (dot/config.janet)`
+- `keys/humanware-keys (dot/keys.janet)`
 - `lookup-in (dot/editor.janet)`
-- `mail-dir (dot/mail.janet)`
+- `mail/drafts-dir (dot/mail.janet)`
+- `mail/mail-dir (dot/mail.janet)`
+- `mail/sync (dot/mail.janet)`
 - `major-keymap (dot/editor.janet)`
 - `message-log-limit (dot/editor.janet)`
 - `minor-mode-on? (dot/modes.janet)`
 - `mode-title (dot/modes.janet)`
-- `n/louis-back-translate (dot/native.janet)`
-- `n/louis-check-table (dot/native.janet)`
-- `n/louis-compile-string (dot/native.janet)`
-- `n/louis-free (dot/native.janet)`
-- `n/louis-messages (dot/native.janet)`
+- `native/louis-back-translate (dot/native.janet)`
+- `native/louis-check-table (dot/native.janet)`
+- `native/louis-compile-string (dot/native.janet)`
+- `native/louis-free (dot/native.janet)`
+- `native/louis-messages (dot/native.janet)`
 - `new-editor (dot/editor.janet)`
-- `new-story-buffer (dot/fiction.janet)`
-- `output-buffer-name (dot/shell.janet)`
-- `places-file (dot/places.janet)`
-- `poll-interval (dot/display.janet)`
+- `places/places-file (dot/places.janet)`
 - `read-arg (dot/editor.janet)`
-- `reconnect-interval (dot/display.janet)`
 - `redraw (dot/editor.janet)`
-- `relist (dot/files.janet)`
 - `remove-hook (dot/modes.janet)`
 - `run-leave (dot/editor.janet)`
-- `save-dir (dot/fiction.janet)`
 - `self-insert (dot/editor.janet)`
 - `set-global (dot/settings.janet)`
-- `size-text (dot/files.janet)`
-- `state (dot/config.janet)`
-- `stop-speller (dot/writing.janet)`
-- `story? (dot/fiction.janet)`
-- `sync (dot/mail.janet)`
+- `shell/async-buffer-name (dot/shell.janet)`
+- `shell/output-buffer-name (dot/shell.janet)`
 - `tables/merged-file (dot/tables.janet)`
 - `tables/pending-rules (dot/tables.janet)`
 - `tables/saved-rules (dot/tables.janet)`
 - `tables/table-dir (dot/tables.janet)`
-- `terminal-display (dot/display.janet)`
-- `test-display (dot/display.janet)`
-- `trash-dir (dot/files.janet)`
-- `what (dot/files.janet)`
+- `writing/stop-speller (dot/writing.janet)`

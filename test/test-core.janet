@@ -1792,8 +1792,18 @@ Table (block):
   (check "defrenderer replaces how an element is shown" (find |(= "⠐⠔⠀⠐⠔⠀⠐⠔" $) ls2))
   (doc/defstyle :bullet-item {:prefix "⠸⠲⠀"})
   (doc/defrenderer "HorizontalRule" old-rule)
-  (check "init.janet can reach the viewer as doc/..."
-         (= doc/defstyle (eval-string "doc/defstyle" e/eval-env))))
+  (e/expose-modules)
+  (check "init.janet can reach every module's names by its name"
+         (and (= doc/defstyle (eval-string "document/defstyle" e/eval-env))
+              (= b/goto (eval-string "buffer/goto" e/eval-env))
+              (= fm/open-folder (eval-string "files/open-folder" e/eval-env))
+              (= mail/account (eval-string "mail/account" e/eval-env))
+              (= n/utf8-encode (eval-string "native/utf8-encode" e/eval-env))))
+  (e/use-module "places")
+  (check "use-module brings a module's names in bare"
+         (= pl/place-key (eval-string "place-key" e/eval-env)))
+  (e/use-module "buffer" "bf/")
+  (check "or under a prefix of your own" (= b/goto (eval-string "bf/goto" e/eval-env))))
 
 
 (print "-- places and bookmarks")

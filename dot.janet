@@ -100,6 +100,7 @@
            (error (string "unknown display " (opts :display)))))
   (def ed (e/new-editor d))
   # Your custom.janet, apps and init.janet, in ~/.dot.d.
+  (e/expose-modules)
   (def problems (unless (opts :no-init) (config/start)))
   (def problems (array/concat @[] (or problems [])))
   (each f (opts :files)

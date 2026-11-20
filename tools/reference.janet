@@ -169,10 +169,19 @@
 (line "# Functions, macros and tables")
 (line)
 (para "What code can use: in `init.janet`, in an app, or evaluated in a Janet buffer. "
-      "Each is under the file that defines it, by the name `init.janet` knows it by. "
-      "A name marked *import* isn't in that environment: its file has to be imported first.")
+      "Each is under the file that defines it, by the name `init.janet` knows it by: "
+      "bare for the core, otherwise its module's name and a slash. "
+      "`(use-module \"files\")` brings a module's names in bare. "
+      "Mail and fiction load when first used, so their names are there once they have, "
+      "or after `(use-module \"mail\")`.")
 
-# The name evaluated code has for each value.
+(e/expose-modules)
+
+# The name evaluated code has for each value: bare if it has one, else
+# under its module's name.
+(defn rank [sym]
+  (def i (string/find "/" sym))
+  (cond (nil? i) 0 (> i 2) 1 2))
 (def visible @{})
 (var env e/eval-env)
 (while (and env (not= env root-env))
@@ -183,7 +192,9 @@
       (unless (or (nil? v) (root :private))
         (def old (visible v))
         # The shortest name wins: bind rather than e/bind.
-        (when (or (nil? old) (< (length sym) (length old))) (put visible v sym)))))
+        (when (or (nil? old) (< (rank sym) (rank old))
+                  (and (= (rank sym) (rank old)) (< (length sym) (length old))))
+          (put visible v sym)))))
   (set env (table/getproto env)))
 
 (def by-file @{})
@@ -203,8 +214,11 @@
                  # Defined here, not passed on from another file.
                  (nil? (table/getproto binding)))
         (def v (if (binding :ref) (binding :ref) (binding :value)))
+        # The shim's translation functions are reached through the
+        # wrappers in native.janet, which have their names.
+        (unless (and (= file "native/dotnative.c") (nil? (visible v)))
         (note file {:name (or (visible v) sym) :own sym :reachable (truthy? (visible v))
-                    :doc (binding :doc) :macro (binding :macro) :value v})))))
+                    :doc (binding :doc) :macro (binding :macro) :value v}))))))
 
 (def undocumented @[])
 (each file (sort (keys by-file))
@@ -222,7 +236,7 @@
         (para kind
               (if sig? (string ": " (code (string/replace (string "(" (it :own)) (string "(" (it :name)) (one-line (first parts))))) "")
               "."
-              (if (it :reachable) "" " *Import* its file to use it."))
+              (if (it :reachable) "" " Not reachable from `init.janet`."))
         (para (prose (if sig? (last parts) (it :doc)))))
       (array/push undocumented (string (it :name) " (" file ")")))))
 

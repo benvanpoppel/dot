@@ -1313,8 +1313,3 @@
       (put buf :name (path/basename (buf :file)))
       (set-major-mode ed buf :text)
       (message ed (string "saved " (buf :file) "; it's now a braille file you can edit")))))
-
-# For init.janet and evaluated code: doc/defstyle, doc/defrenderer...
-(expose "doc" (curenv)
-        ['defstyle 'defrenderer 'styles 'renderers 'style 'emit 'gap 'braille
-         'inline-cells 'render-blocks 'plain-text 'render 'view])

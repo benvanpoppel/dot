@@ -132,7 +132,8 @@
           (unless (os/stat file) (error (string "no file " file)))
           ((or (loaders :file) dofile) file)))
       ([err] (error (string "couldn't load " name ": " err))))
-    (put autoloads name true))
+    (put autoloads name true)
+    (when-let [f (loaders :loaded)] (f name)))
   name)
 
 (put loaders :module load-module)

@@ -354,6 +354,22 @@ buffers afterwards:
 (bind [:key :display1] :hello)
 ```
 
+The core's names are there bare (`bind`, `message`, `set-global`,
+`defcommand`). Everything else is under its module's name and a slash,
+the module being the file in `dot/` that defines it:
+`buffer/goto`, `files/open-folder`, `document/defstyle`,
+`places/remember`, `native/louis-translate`. To have a module's names
+bare, or under a prefix of your own:
+
+```janet
+(use-module "files")          # open-folder, as well as files/open-folder
+(use-module "buffer" "b/")    # b/goto
+```
+
+Mail and fiction load when first used, so `mail/...` and `fiction/...`
+aren't there until they have; `(use-module "mail")` loads the module
+there and then. `dot-reference` lists every name.
+
 An app is a Janet file that adds commands and settings and, if it
 likes, a place on the menu:
 
@@ -931,7 +947,7 @@ and fills in behind you; spc+i says how far it has got.
 Folding works as Org's does. A heading's section runs to the next
 heading of its level or higher; folding hides lines and changes
 nothing. A heading with something folded away under it ends in ⠲⠲⠲
-(the `:folded` style's `:after`, to change with `doc/defstyle`), and
+(the `:folded` style's `:after`, to change with `document/defstyle`), and
 spc+i says how many lines are out of sight. spc+35 and spc+26 move
 among the headings on show. The outline, the links, links inside the
 document and bookmarks still reach everything, and unfold what they
@@ -988,19 +1004,19 @@ As data, in Customise, a folder's `.dot`, or anywhere a setting goes:
 {:document-styles {:heading-1 {:prefix "⠿⠀"} :quote {:indent 0 :prefix "⠦⠀"}}}
 ```
 
-From Janet, in init.janet (the viewer's functions are there as `doc/...`):
+From Janet, in init.janet (the viewer's functions are there as `document/...`):
 
 ```janet
-(doc/defstyle :link {:before "⠸⠣" :after "⠸⠜"})      # mark links
+(document/defstyle :link {:before "⠸⠣" :after "⠸⠜"})      # mark links
 
 # Anything a style can't say: replace how an element is rendered.
-(doc/defrenderer "HorizontalRule"
-  (fn [ctx c] (doc/emit ctx (doc/braille ctx "* * *") {:kind :rule})))
+(document/defrenderer "HorizontalRule"
+  (fn [ctx c] (document/emit ctx (document/braille ctx "* * *") {:kind :rule})))
 ```
 
 A renderer gets the rendering context and the element's pandoc content;
-`doc/emit` adds a line, `doc/gap` asks for blank lines, `doc/inline-cells`
-turns inline content into braille, `doc/render-blocks` renders nested
+`document/emit` adds a line, `document/gap` asks for blank lines, `document/inline-cells`
+turns inline content into braille, `document/render-blocks` renders nested
 blocks. The built-in renderers in `dot/document.janet` are the examples.
 
 Not yet: maths as braille, table cells that span, superscripts and
