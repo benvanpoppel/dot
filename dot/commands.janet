@@ -1540,6 +1540,54 @@
              :output-table "en-us-comp8-ext.utb"
              :isearch-table "en-us-comp8-ext.utb"})
 
+# Markdown: prose, so contracted like text, but a line break means
+# something (a list item, a table row, a line of code), so lines are kept.
+
+(defn- md-heading?
+  "Is this line (an array of characters) a Markdown heading?"
+  [line]
+  (var n 0)
+  (while (and (< n (length line)) (= (in line n) (chr "#"))) (++ n))
+  (and (<= 1 n 6) (or (= n (length line)) (= (in line n) (chr " ")))))
+
+(defn- md-headings
+  "The lines of `buf` that are headings, leaving out fenced code."
+  [buf]
+  (var fenced false)
+  (def out @[])
+  (eachp [i line] (buf :lines)
+    (def fence (and (>= (length line) 3)
+                    (or (all |(= $ (chr "`")) (array/slice line 0 3))
+                        (all |(= $ (chr "~")) (array/slice line 0 3)))))
+    (cond fence (set fenced (not fenced))
+          (and (not fenced) (md-heading? line)) (array/push out i)))
+  out)
+
+(defcommand md-next-heading "Move to the next Markdown heading." :repeat [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (if-let [l (find |(> $ (buf :line)) (md-headings buf))]
+    (b/goto buf [l 0])
+    (error "no more headings")))
+
+(defcommand md-previous-heading "Move to this heading, or the one before." :repeat [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def here (b/point buf))
+  (if-let [l (last (filter |(b/pos< [$ 0] here) (md-headings buf)))]
+    (b/goto buf [l 0])
+    (error "no heading before this")))
+
+(defmode md
+  "Markdown, to write. Contracted like text, but every line stays a line
+  of its own, so lists, tables and code keep their shape. view-file
+  shows the finished document."
+  :parent :text :title "Markdown"
+  :files [".md" ".markdown" ".mdown" ".mkd"]
+  :settings {:wrap :lines}
+  :bindings {(chord "35") :md-next-heading
+             (chord "26") :md-previous-heading})
+
 (defmode list
   "A read-only list, one item a line: menus, file and buffer lists, help.
   Return acts on the item."

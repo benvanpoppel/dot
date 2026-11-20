@@ -805,7 +805,7 @@
   (check "by extension" (= :janet (b/mode-for-file "x/y.janet")))
   (check "unknown names are text" (= :text (b/mode-for-file "notes")))
   (check "build files, source and configuration keep their lines"
-         (deep= @[:prog :prog :prog :prog :prog :prog :prog :text :text]
+         (deep= @[:prog :prog :prog :prog :prog :prog :prog :md :text]
                 (map b/mode-for-file ["/x/Makefile" "makefile" "rules.mk" "a.c" "conf.toml" "data.csv" "Makefile.in"
                                       "notes.md" "Makefiles and me.txt"])))
   (check "a script with no mode of its own is a program" (= :prog (b/mode-for-file "run" "#!/bin/sh\necho hi")))
@@ -2520,6 +2520,16 @@ Table (block):
 
 (defn true-line-of [buf]
   (if-let [vis (get-in buf [:document :visible])] (in vis (buf :line)) (buf :line)))
+
+# Markdown mode: lines are kept, headings can be stepped through.
+(let [ed (editor-with "# One\n\n- a\n- b\n\n```\n# not a heading\n```\n\n## Two\ntext\n")]
+  (def buf (e/current ed))
+  (e/set-major-mode ed buf :md)
+  (check "markdown mode keeps lines" (= :lines (r/wrap-mode buf)))
+  (send ed (chord "35"))
+  (check "spc+35 goes to the next heading, not into fenced code" (= 9 (buf :line)))
+  (send ed (chord "26"))
+  (check "spc+26 goes back" (= 0 (buf :line))))
 
 # Folding a document.
 (let [ed (editor-with "")]

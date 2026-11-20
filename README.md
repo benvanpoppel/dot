@@ -558,6 +558,12 @@ and so on), and configuration and data (`.json`, `.toml`, `.yaml`,
 `.ini`, `.csv`, `.html` and the like). A file in the wrong mode can be
 switched by name: `prog-mode` or `text-mode`.
 
+Markdown mode (`md-mode`) claims `.md` and `.markdown` files. It is
+text mode, contracted braille and all, except that every line stays a
+line of its own, so list items, table rows and code keep their shape
+instead of being run together as a paragraph. spc+35 and spc+26 move to
+the next and previous heading. `view-file` shows the finished document.
+
 `:interpreters ["janet"]` and `:content ["<!doctype html" (fn [text] ...)]`
 go in `defmode` beside `:files`. A mode defined later (in init.janet,
 say) takes over a pattern an earlier one claimed.
