@@ -245,6 +245,23 @@
   # Each control is its own key: after a prefix, spc+s is not s.
   (get km key))
 
+(def transient-keymaps
+  "Keymaps in force only while something is going on: [active? keymap]
+  pairs, where (active? ed) says whether it is. They come before a
+  buffer's own keys, so their keys are free for anything else the rest
+  of the time."
+  @[])
+
+(def completion-keymap
+  "Keys while choosing among completions: at a prompt that completes,
+  and in a buffer straight after completing a name. Bind others with
+  (bind key :next-completion completion-keymap)."
+  @{[:chord (cells/dots "48")] :next-completion
+    [:chord (cells/dots "17")] :previous-completion})
+
+(defn- transient-binding [ed ev]
+  (some (fn [[active? km]] (and (active? ed) (lookup-in km ev))) transient-keymaps))
+
 (defn key-binding
   "What `ev` is bound to in the current state, or nil."
   [ed ev]
@@ -253,6 +270,7 @@
     (ed :prefix) (lookup-in (ed :prefix) ev)
     # A buffer can take keys itself first (a game waiting for a key).
     (and (buf :key-handler) ((buf :key-handler) ed ev)) ((buf :key-handler) ed ev)
+    (transient-binding ed ev) (transient-binding ed ev)
     # Typed cells reach the keymaps only as dots 7 and 8 alone, and only
     # when the buffer uses them as editing keys - except in read-only
     # buffers, where nothing is typed and letters can be keys.
@@ -305,7 +323,7 @@
 # A completer is a function from the text typed so far to candidate
 # strings (it may return more than match; non-matches are dropped).
 # spc+45 completes: first to the longest common prefix, then, pressed
-# again, it cycles through the candidates. spc+5 and spc+2 step forward
+# again, it cycles through the candidates. spc+48 and spc+17 step forward
 # and back through the candidates for what's there.
 
 (def complete-key (cells/dots "45"))
@@ -378,7 +396,7 @@
   translates between the cells and the completer's text). `initial`
   is text to start from; `history`, an array of earlier answers (oldest
   first), which spc+1 and spc+4 step back and forward through. With a
-  completer, spc+5 and spc+2 step through the completions. Returns the
+  completer, spc+48 and spc+17 step through the completions. Returns the
   cells."
   [ed lbl &opt tables completer initial history]
   (def cells (if (and initial tables) (text->cells tables initial) @[]))
@@ -399,8 +417,8 @@
   (while (not done)
     (def ev (read-key ed (fn [ed width blink] (show-input lbl cells width blink))))
     (def m (ev :dots))
-    (def stepping (and comp (= (ev :kind) :chord)
-                       (cond (= m (cells/dots "5")) 1 (= m (cells/dots "2")) -1)))
+    (def stepping (and comp (case (lookup-in completion-keymap ev)
+                              :next-completion 1 :previous-completion -1)))
     (def completing (and comp (= (ev :kind) :chord) (or stepping (= m complete-key))))
     (when (and comp (not completing)) ((comp :reset)))
     (case (ev :kind)

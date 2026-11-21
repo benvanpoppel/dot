@@ -177,7 +177,8 @@ keys that can follow it, each with its command; return on a line runs it.
 | Keys | Action |
 | --- | --- |
 | spc+1 / spc+4 | Previous / next line |
-| spc+2 / spc+5 | Previous / next display line; pan a message longer than the display (at a prompt, or straight after completing: previous / next completion) |
+| spc+2 / spc+5 | Previous / next display line; pan a message longer than the display |
+| spc+17 / spc+48 | Previous / next completion, at a prompt or straight after completing a name; free for other bindings the rest of the time |
 | spc+3 / spc+6 | Previous / next character |
 | spc+k / spc+46 | Previous / next paragraph |
 | spc+l / spc+456 | Beginning / end of buffer |
@@ -548,10 +549,16 @@ field of your own, give it a function returning cells, then name it in
 spc+45 completes wherever Dot asks for a name: commands, buffers, files
 and folders, table names, and Janet functions. The first press completes
 as far as all the matches agree; pressing again cycles through them.
-spc+5 and spc+2 step forward and back through the matches for what's
+spc+48 and spc+17 step forward and back through the matches for what's
 there, with or without spc+45 first. In a Janet buffer, spc+45 completes
-the name before the cursor, and straight after it spc+5 and spc+2 step
-through the matches; at any other time they move by word.
+the name before the cursor, and straight after it spc+48 and spc+17 step
+through the matches.
+
+Those two keys are in a keymap of their own, `completion-keymap`, that
+is in force only at a prompt that completes and straight after
+completing a name. The rest of the time spc+17 and spc+48 are free to
+bind to anything. To step with other keys:
+`(bind (chord "5") :next-completion completion-keymap)`.
 
 A prompt's label ends in a colon. A prompt for a file starts with the
 current buffer's folder already typed (your home folder written `~`), so

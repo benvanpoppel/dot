@@ -134,7 +134,7 @@ Keys: spc+16.
 
 ## `complete-symbol`
 
-Complete the Janet name before the cursor; again to cycle. Straight after, spc+5 and spc+2 step forward and back through the candidates.
+Complete the Janet name before the cursor; again to cycle. Straight after, spc+48 and spc+17 step forward and back through the candidates.
 
 Keys: spc+45 in Janet mode.
 
@@ -692,6 +692,10 @@ Keys: spc+6.
 
 A number given first with spc+u repeats it.
 
+## `next-completion`
+
+Show the next completion of the name before the cursor.
+
 ## `next-console`
 
 Show the next Linux console.
@@ -754,7 +758,7 @@ Asks for: path (file).
 
 ## `pan-backward`
 
-Show the previous display line. Straight after completing a name, show the previous completion instead.
+Show the previous display line.
 
 Keys: spc+2, thumb-previous.
 
@@ -762,7 +766,7 @@ A number given first with spc+u repeats it.
 
 ## `pan-forward`
 
-Show the next display line. Straight after completing a name, show the next completion instead.
+Show the next display line.
 
 Keys: spc+5, thumb-next.
 
@@ -807,6 +811,10 @@ Move back one character.
 Keys: spc+3.
 
 A number given first with spc+u repeats it.
+
+## `previous-completion`
+
+Show the previous completion of the name before the cursor.
 
 ## `previous-console`
 
@@ -2333,6 +2341,12 @@ Function: `(commit-composition ed)`.
 
 Back-translate pending cells with the buffer's input table and insert the result at the cursor.
 
+#### `completion-keymap`
+
+Table or value.
+
+Keys while choosing among completions: at a prompt that completes, and in a buffer straight after completing a name. Bind others with (bind key :next-completion completion-keymap).
+
 #### `completions`
 
 Function: `(completions completer text)`.
@@ -2457,7 +2471,7 @@ A prompt's label as shown: ending in a colon, unless it's a question.
 
 Function: `(read-cells ed lbl &opt tables completer initial history)`.
 
-Read cells typed after a print label until return. Dot 7 deletes, spc+z cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+5 and spc+2 step through the completions. Returns the cells.
+Read cells typed after a print label until return. Dot 7 deletes, spc+z cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. Returns the cells.
 
 #### `read-field`
 
@@ -2542,6 +2556,12 @@ The status cells for the current state, or an empty array.
 Table or value.
 
 Status cell fields: name -> function of ed returning dot patterns. Each field keeps its width, blank when it has nothing to say.
+
+#### `transient-keymaps`
+
+Variable.
+
+Keymaps in force only while something is going on: \[active? keymap] pairs, where (active? ed) says whether it is. They come before a buffer's own keys, so their keys are free for anything else the rest of the time.
 
 #### `y-or-n?`
 

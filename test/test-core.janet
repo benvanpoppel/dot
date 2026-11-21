@@ -467,19 +467,19 @@
   (send ed (typed "7") (chord "1356")))
 
 (let [ed (editor-with "abc")]
-  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "5"))
-  (check "spc+5 at a prompt shows the first completion" (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text ed)))
-  (send ed (chord "5"))
+  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "48"))
+  (check "spc+48 at a prompt shows the first completion" (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text ed)))
+  (send ed (chord "48"))
   (check "and the next" (string/has-suffix? "⠎⠁⠧⠑⠤⠁⠎⣀" (prompt-text ed)))
-  (send ed (chord "2"))
-  (check "spc+2 goes back" (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text ed)))
-  (send ed (chord "2"))
+  (send ed (chord "17"))
+  (check "spc+17 goes back" (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text ed)))
+  (send ed (chord "17"))
   (check "and round to the last" (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text ed)))
-  (send ed (typed "7") (typed "7") (chord "45") (chord "5"))
-  (check "after spc+45, spc+5 steps from what's there"
+  (send ed (typed "7") (typed "7") (chord "45") (chord "48"))
+  (check "after spc+45, spc+48 steps from what's there"
          (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text ed)))
   (send ed (chord "1356"))
-  (send ed (chord "123456") ;(type-braille "⠵⠵⠵") (chord "5"))
+  (send ed (chord "123456") ;(type-braille "⠵⠵⠵") (chord "48"))
   (check "with nothing to offer it says so" (= "no completions" (get-in ed [:message :text])))
   (send ed (typed "7") (chord "1356"))
   (check "a prompt's label ends in a colon, a question in its question mark"
@@ -492,15 +492,15 @@
 (let [ed (editor-with "(string/tri" :mode :janet)]
   (send ed (chord "456") (chord "45"))
   (check "spc+45 in a Janet buffer completes as far as it can" (= "(string/trim" (text-of ed)))
-  (send ed (chord "5"))
-  (check "then spc+5 shows the next completion" (= "(string/triml" (text-of ed)))
-  (send ed (chord "5"))
+  (send ed (chord "48"))
+  (check "then spc+48 shows the next completion" (= "(string/triml" (text-of ed)))
+  (send ed (chord "48"))
   (check "and the next" (= "(string/trimr" (text-of ed)))
-  (send ed (chord "2"))
-  (check "spc+2 the one before" (= "(string/triml" (text-of ed)))
-  (send ed (chord "3") (chord "2"))
-  (check "after anything else, spc+2 pans again"
-         (and (= "(string/triml" (text-of ed)) (= :pan-backward (ed :last-command)))))
+  (send ed (chord "17"))
+  (check "spc+17 the one before" (= "(string/triml" (text-of ed)))
+  (send ed (chord "3") (chord "17"))
+  (check "after anything else, spc+17 is whatever else it's bound to"
+         (and (= "(string/triml" (text-of ed)) (= "spc+17 is not bound" (get-in ed [:message :text])))))
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-here")]
   (sh/rm dir)

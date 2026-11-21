@@ -70,7 +70,6 @@
 
 (defcommand pan-forward "Show the next display line." :repeat [ed] (display-line-move ed :forward))
 (defcommand pan-backward "Show the previous display line." :repeat [ed] (display-line-move ed :backward))
-(def- plain-pan {:forward (get-in commands [:pan-forward :fn]) :backward (get-in commands [:pan-backward :fn])})
 
 (defcommand next-line
   "Move to the next line: the next display line when paragraphs are
@@ -735,7 +734,7 @@
   [ed]
   (def buf (current ed))
   (and (buf :completion)
-       (index-of (ed :last-command) [:complete-symbol :pan-forward :pan-backward])
+       (index-of (ed :last-command) [:complete-symbol :next-completion :previous-completion])
        (deep= (buf :completion-point) (b/point buf))))
 
 (defn- complete-here
@@ -758,21 +757,22 @@
 
 (defcommand complete-symbol
   "Complete the Janet name before the cursor; again to cycle. Straight
-  after, spc+5 and spc+2 step forward and back through the candidates."
+  after, spc+48 and spc+17 step forward and back through the candidates."
   [ed]
   (complete-here ed))
 
-# Straight after completing a name, the keys that pan (spc+5 and spc+2,
-# the outer thumb keys) choose among the candidates instead.
-(defcommand pan-forward
-  "Show the next display line. Straight after completing a name, show
-  the next completion instead." :repeat [ed]
-  (if (completing-here? ed) (complete-here ed 1) ((plain-pan :forward) ed)))
+# Straight after completing a name, completion-keymap is in force:
+# spc+48 and spc+17 choose among the candidates. At any other time
+# those keys are whatever else they are bound to.
+(array/push transient-keymaps [completing-here? completion-keymap])
 
-(defcommand pan-backward
-  "Show the previous display line. Straight after completing a name,
-  show the previous completion instead." :repeat [ed]
-  (if (completing-here? ed) (complete-here ed -1) ((plain-pan :backward) ed)))
+(defcommand next-completion
+  "Show the next completion of the name before the cursor." [ed]
+  (complete-here ed 1))
+
+(defcommand previous-completion
+  "Show the previous completion of the name before the cursor." [ed]
+  (complete-here ed -1))
 
 (defcommand next-word "Move to the next word." :repeat [ed]
   (commit-composition ed)
