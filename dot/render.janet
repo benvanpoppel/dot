@@ -13,8 +13,10 @@
 
 (defn segments
   "Break `n` cells into display segments of at most `width`, breaking
-  after a blank cell when possible. Returns an array of [start end]."
-  [cells width]
+  after a blank cell when possible. `breaks`, if given, marks other
+  cells a segment may start at (breaks i is true): where a new word
+  begins with no blank before it. Returns an array of [start end]."
+  [cells width &opt breaks]
   (def n (length cells))
   (def out @[])
   (var s 0)
@@ -23,7 +25,7 @@
       (do (array/push out [s n]) (set s n))
       (do
         (var e (+ s width))
-        (while (and (> e s) (not= 0 (in cells (dec e)))) (-- e))
+        (while (and (> e s) (not= 0 (in cells (dec e))) (not (get breaks e))) (-- e))
         (when (= e s) (set e (+ s width)))
         (array/push out [s e])
         (set s e))))
@@ -132,6 +134,26 @@
         (array/concat ip (map |(+ a $) (r :input-pos))))
       {:cells cells :input-pos ip})))
 
+(defn- word-breaks
+  "Where a display line may start inside a run of cells with no blanks:
+  at each cell that begins a new word of the print `cps`, by the cells'
+  positions in it. Braille that runs words together (grade 3's
+  sequencing, \"to\" and \"by\" joined to the next word) can then be
+  split between words to fill the display, not moved whole to the next
+  line. An array, true at such cells."
+  [cs input-pos cps]
+  (def out (array/new-filled (length cs) false))
+  (defn space? [i] (let [c (get cps i)] (and c (<= c 32))))
+  (for i 1 (length cs)
+    (def p (get input-pos i))
+    (def q (get input-pos (dec i)))
+    (when (and p q (> p q) (not= 0 (in cs i)) (not= 0 (in cs (dec i)))
+               (not (space? p))
+               # A space somewhere between the two cells' characters.
+               (some space? (range (inc q) p)))
+      (put out i true)))
+  out)
+
 (defn layout-block
   "Display lines for block [a z], wrapped to `width`: an array of
   {:cells @[...] :positions @[[line col] per cell] :start pos}.
@@ -155,7 +177,9 @@
     (map (fn [[s e]] {:cells (array/slice cs s e)
                       :positions (array/slice positions s e)
                       :start (in positions s)})
-         (segments cs width))))
+         (segments cs width
+                   (when (and (s/setting buf :split-sequences) (not (f/braille-canonical? buf)))
+                     (word-breaks cs (r :input-pos) (n/utf8-decode text)))))))
 
 (defn- cell-of
   "Cell of display line `dl` showing position `pos`: the cell for it, or

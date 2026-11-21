@@ -2712,6 +2712,30 @@ Table (block):
   (check "typing shows the end" (string/has-suffix? "⠭⠁⣀" (prompt-text ed)))
   (send ed (chord "1356")))
 
+# Braille that runs words together splits between them to fill the line.
+(let [cs (seq [c :in "aaaa bbbbccccdddd eeee"] (if (= c 32) 0 1))
+      breaks (array/new-filled (length cs) false)]
+  (check "a run with no blanks moves whole to the next line"
+         (deep= @[[0 5] [5 18] [18 22]] (r/segments cs 14)))
+  (put breaks 9 true) (put breaks 13 true)
+  (check "unless it may be split between its words, which fills the line"
+         (deep= @[[0 13] [13 22]] (r/segments cs 14 breaks))))
+(let [ed (editor-with "it is up to go by the way to go and by the river to go on by the sea" :width 20)]
+  (def buf (e/current ed))
+  (e/set-local buf :output-table "en-us-g2.ctb")
+  (def joined (r/layout-block buf [0 0] 20))
+  (e/set-local buf :split-sequences false)
+  (def whole (r/layout-block buf [0 0] 20))
+  (defn fill [dls] (map |(length ($ :cells)) dls))
+  (when (os/getenv "DOT_SHOW") (pp (fill joined)) (pp (fill whole))
+    (each d joined (print (n/utf8-encode (map cells/cell->cp (d :cells))))))
+  (check "a line can start at a word joined to the one before it"
+         (some |(and (not= 0 (first ($ :cells))) (> (length ($ :cells)) 0)
+                     (not= [0 0] ($ :start))
+                     (not (index-of ($ :start) (map |($ :start) whole))))
+               joined))
+  (check "and the lines are at least as full" (<= (length joined) (length whole))))
+
 # Folding a document.
 (let [ed (editor-with "")]
   (def buf (doc/view ed sample))

@@ -333,6 +333,14 @@ display line when reflowing and by line of text when lines are kept.
 Very long paragraphs are laid out 24 lines of text at a time, so a book
 with no blank lines stays quick.
 
+Some braille runs words together with no space between them: grade 3's
+sequencing, or "to" and "by" joined to the next word in older English
+braille. Such a run may be split between its words at the end of a
+display line, so the line is filled; the next line then starts with the
+rest of the run. With the `split-sequences` setting off, a run is only
+split when it is longer than the display, and otherwise moves whole to
+the next line, which can leave the line before it short.
+
 ## Configuration
 
 Your Dot files live in `~/.dot.d` (or `$DOT_HOME`):

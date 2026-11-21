@@ -1254,6 +1254,12 @@ How the region shows: block puts dots 7-8 on every cell of it, mark only on the 
 
 Type: choice (block, mark). Default: `:block`. Safe in files.
 
+#### `split-sequences`
+
+Whether words the braille runs together with no space between them (grade 3's sequencing) may be split between words at the end of a display line, to fill the line. Off, such a run moves whole to the next line whenever it fits there, leaving the line before it short.
+
+Type: boolean. Default: `true`. Safe in files.
+
 #### `wrap`
 
 How text fills the display: reflow joins each paragraph (lines up to a blank line) and wraps it to fill every display line; lines keeps each line of text on display lines of its own, for code and preformatted text. auto reflows print and keeps braille's lines.
@@ -3177,9 +3183,9 @@ The segment that shows cell `c`. A cursor just past a full last segment gets an 
 
 #### `render/segments`
 
-Function: `(render/segments cells width)`.
+Function: `(render/segments cells width &opt breaks)`.
 
-Break `n` cells into display segments of at most `width`, breaking after a blank cell when possible. Returns an array of \[start end].
+Break `n` cells into display segments of at most `width`, breaking after a blank cell when possible. `breaks`, if given, marks other cells a segment may start at (breaks i is true): where a new word begins with no blank before it. Returns an array of \[start end].
 
 #### `render/sentence-units`
 
