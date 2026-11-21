@@ -2736,6 +2736,23 @@ Table (block):
                joined))
   (check "and the lines are at least as full" (<= (length joined) (length whole))))
 
+# The same in a document being viewed, whose buffer is braille already.
+(let [ed (editor-with "" :width 20)
+      file (string (os/getenv "TMPDIR" "/tmp") "/dot-sequence.md")]
+  (spit file "# Joined\n\nIt is up to go by the way to go and by the river to go on by the sea.\n")
+  (e/set-global :document-table "en-us-g2.ctb")
+  (def buf (doc/view ed file))
+  (def l (find-index |(> (length $) 30) (buf :lines)))
+  (def split (r/layout-block buf [l l] 20))
+  (e/set-local buf :split-sequences false)
+  (def whole (r/layout-block buf [l l] 20))
+  (check "a document's paragraph knows where its joined words begin"
+         (not (empty? (get-in buf [:document :breaks l] []))))
+  (check "and its display lines split there"
+         (not (deep= (map |(length ($ :cells)) split) (map |(length ($ :cells)) whole))))
+  (e/set-global :document-table nil)
+  (os/rm file))
+
 # Folding a document.
 (let [ed (editor-with "")]
   (def buf (doc/view ed sample))

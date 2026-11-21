@@ -317,6 +317,16 @@
         (def out (n/utf8-decode (res :braille)))
         (def op (res :output-pos))
         (def base (length cells))
+        # Where a new word begins with no blank cell before it (braille
+        # that runs words together), a display line may start: noted as
+        # a span of no length, which emit files under the line.
+        (def cps (n/utf8-decode text))
+        (for p 1 (length cps)
+          (when (and (> (in cps p) 32) (<= (in cps (dec p)) 32))
+            (def c (get op p))
+            (when (and c (< 0 c (length out))
+                       (not= 0x2800 (in out c)) (not= 0x2800 (in out (dec c))))
+              (array/push spans {:from (+ base c) :to (+ base c) :break true}))))
         (eachp [k r] group
           (when (or (r :link) (r :note))
             (def a (in starts k))
@@ -359,7 +369,10 @@
   (put ctx :first-indent 0)
   (def l (length lines))
   (each s (or spans [])
-    (array/push (ctx :spans) (merge s {:line l :from (+ (s :from) (length head)) :to (+ (s :to) (length head))})))
+    (if (s :break)
+      (do (unless (get-in ctx [:breaks l]) (put-in ctx [:breaks l] @[]))
+          (array/push (get-in ctx [:breaks l]) (+ (s :from) (length head))))
+      (array/push (ctx :spans) (merge s {:line l :from (+ (s :from) (length head)) :to (+ (s :to) (length head))}))))
   (array/push lines (array/concat head cells))
   (array/push (ctx :meta) meta))
 
@@ -454,7 +467,7 @@
   "The blocks of a table cell (or anything else) as one run of braille."
   [ctx blocks]
   (def sub (merge-into @{} ctx))
-  (merge-into sub @{:lines @[] :meta @[] :spans @[] :gap 0 :indent 0 :prefix nil
+  (merge-into sub @{:lines @[] :meta @[] :spans @[] :breaks @{} :gap 0 :indent 0 :prefix nil
                     :joined false :run-in nil :first-indent 0 :list-depth 0})
   (render-blocks sub blocks)
   (def out @[])
@@ -615,7 +628,7 @@
   (def ctx @{:buf buf
              :table (document-table buf)
              :code-table (setting buf :code-table)
-             :lines @[] :meta @[] :spans @[] :notes @[]
+             :lines @[] :meta @[] :spans @[] :breaks @{} :notes @[]
              :gap 0 :indent 0 :first-indent 0 :joined false})
   (when-let [title (get-in tree [:meta :title])]
     (when (= "MetaInlines" (title :t)) (heading ctx 1 nil (title :c) :title)))
@@ -1125,6 +1138,9 @@
     (put buf :on-close (fn [] (put buf :closed true)))
     # For remembering places: what counts is the document's own lines,
     # however many are folded away at the moment.
+    (put shown :breaks (ctx :breaks))
+    # Where display lines may start inside a line's runs of joined words.
+    (put buf :cell-breaks (fn [buf l] (get-in buf [:document :breaks (true-line buf l)])))
     (put buf :true-line (fn [buf l] (true-line buf l)))
     (put buf :true-lines (fn [buf] (get-in buf [:document :lines])))
     (put buf :goto-true (fn [buf l c] (goto-line buf l c))))
@@ -1308,7 +1324,7 @@
   (fn [ed buf]
     (when (buf :document)
       (put buf :document nil)
-      (each k [:true-line :true-lines :goto-true] (put buf k nil))
+      (each k [:true-line :true-lines :goto-true :cell-breaks] (put buf k nil))
       (put buf :read-only false)
       (put buf :name (path/basename (buf :file)))
       (set-major-mode ed buf :text)

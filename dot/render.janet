@@ -178,8 +178,17 @@
                       :positions (array/slice positions s e)
                       :start (in positions s)})
          (segments cs width
-                   (when (and (s/setting buf :split-sequences) (not (f/braille-canonical? buf)))
-                     (word-breaks cs (r :input-pos) (n/utf8-decode text)))))))
+                   (when (s/setting buf :split-sequences)
+                     (cond
+                       (not (f/braille-canonical? buf))
+                       (word-breaks cs (r :input-pos) (n/utf8-decode text))
+                       # Braille made from print elsewhere (a document
+                       # being viewed) says itself where words begin.
+                       (and (buf :cell-breaks) (= a z))
+                       (when-let [at ((buf :cell-breaks) buf a)]
+                         (def marks (array/new-filled (length cs) false))
+                         (each i at (when (< 0 i (length cs)) (put marks i true)))
+                         marks)))))))
 
 (defn- cell-of
   "Cell of display line `dl` showing position `pos`: the cell for it, or
