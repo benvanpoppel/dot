@@ -177,7 +177,7 @@ keys that can follow it, each with its command; return on a line runs it.
 | Keys | Action |
 | --- | --- |
 | spc+1 / spc+4 | Previous / next line |
-| spc+2 / spc+5 | Previous / next display line; pan a message longer than the display |
+| spc+2 / spc+5 | Previous / next display line; pan a message, prompt or completion longer than the display |
 | spc+17 / spc+48 | Previous / next completion, at a prompt or straight after completing a name; free for other bindings the rest of the time |
 | spc+3 / spc+6 | Previous / next character |
 | spc+k / spc+46 | Previous / next paragraph |

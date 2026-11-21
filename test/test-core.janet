@@ -2696,6 +2696,22 @@ Table (block):
   (check "it opens in the viewer and folds to its sections"
          (and (= :document (buf :mode)) (<= (b/line-count buf) 8))))
 
+# A prompt longer than the display pans.
+(let [ed (editor-with "abc")]
+  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "48") (chord "48") (chord "48"))
+  (def whole (prompt-text ed))
+  (send ed ;(type-braille "⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭"))
+  (def end-view (prompt-text ed))
+  (send ed (chord "2"))
+  (check "spc+2 pans a long prompt back to its start"
+         (and (not= end-view (prompt-text ed))
+              (string/has-prefix? (string/slice whole 0 30) (prompt-text ed))))
+  (send ed (chord "5"))
+  (check "spc+5 pans forward to the end again" (= end-view (prompt-text ed)))
+  (send ed (chord "2") (typed "1"))
+  (check "typing shows the end" (string/has-suffix? "⠭⠁⣀" (prompt-text ed)))
+  (send ed (chord "1356")))
+
 # Folding a document.
 (let [ed (editor-with "")]
   (def buf (doc/view ed sample))

@@ -2471,7 +2471,7 @@ A prompt's label as shown: ending in a colon, unless it's a question.
 
 Function: `(read-cells ed lbl &opt tables completer initial history)`.
 
-Read cells typed after a print label until return. Dot 7 deletes, spc+z cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. Returns the cells.
+Read cells typed after a print label until return. Dot 7 deletes, spc+z cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. The keys that pan show the earlier part of a line longer than the display. Returns the cells.
 
 #### `read-field`
 

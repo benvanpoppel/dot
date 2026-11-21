@@ -307,10 +307,16 @@
   (def l (string/trim lbl))
   (if (or (string/has-suffix? ":" l) (string/has-suffix? "?" l)) l (string l ":")))
 
-(defn- show-input [lbl cells width blink]
+(defn- input-cells [lbl cells]
   (def head (n/louis-translate "en-ueb-g2.ctb" (prompt-label lbl)))
-  (def shown (array/concat (seq [d :in (head :dots)] d) @[0] cells))
-  (def start (max 0 (- (inc (length shown)) width)))
+  (array/concat (seq [d :in (head :dots)] d) @[0] cells))
+
+(defn- show-input
+  "A prompt's line: its label, then what's typed, the end of it in view
+  unless `back` cells of panning say to show earlier."
+  [lbl cells width blink &opt back]
+  (def shown (input-cells lbl cells))
+  (def start (max 0 (- (inc (length shown)) width (or back 0))))
   (def dots (buffer/new-filled width 0))
   (for k start (length shown) (put dots (- k start) (in shown k)))
   (def cur (- (length shown) start))
@@ -396,8 +402,9 @@
   translates between the cells and the completer's text). `initial`
   is text to start from; `history`, an array of earlier answers (oldest
   first), which spc+1 and spc+4 step back and forward through. With a
-  completer, spc+48 and spc+17 step through the completions. Returns the
-  cells."
+  completer, spc+48 and spc+17 step through the completions. The keys
+  that pan show the earlier part of a line longer than the display.
+  Returns the cells."
   [ed lbl &opt tables completer initial history]
   (def cells (if (and initial tables) (text->cells tables initial) @[]))
   (def comp (when completer (make-completion completer)))
@@ -414,14 +421,24 @@
       (array/clear cells)
       (when (< i (length history)) (array/concat cells (text->cells tables (in history i))))))
   (var done false)
+  # How far back from the end the line is panned, in cells.
+  (var back 0)
   (while (not done)
-    (def ev (read-key ed (fn [ed width blink] (show-input lbl cells width blink))))
+    (def ev (read-key ed (fn [ed width blink] (show-input lbl cells width blink back))))
     (def m (ev :dots))
+    # The keys that pan (spc+2 and spc+5, unless they've been bound to
+    # something else, and any others bound to panning) pan a prompt or
+    # a completion longer than the display. Anything else shows its end.
+    (def pan ({:pan-backward -1 :pan-forward 1} (lookup-in global-keymap ev)))
+    (def width ((ed :display) :width))
+    (def furthest (max 0 (- (inc (length (input-cells lbl cells))) width)))
+    (set back (if pan (max 0 (min furthest (- back (* pan width)))) 0))
     (def stepping (and comp (case (lookup-in completion-keymap ev)
                               :next-completion 1 :previous-completion -1)))
     (def completing (and comp (= (ev :kind) :chord) (or stepping (= m complete-key))))
-    (when (and comp (not completing)) ((comp :reset)))
-    (case (ev :kind)
+    (when (and comp (not completing) (not pan)) ((comp :reset)))
+    (case (if pan :pan (ev :kind))
+      :pan nil
       :dots (cond
               (= m (cells/dots "7")) (array/pop cells)
               (= m (cells/dots "8")) (set done true)
