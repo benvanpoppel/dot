@@ -188,6 +188,18 @@ Cut the region to the copy ring.
 
 Keys: spc+x.
 
+## `cut-line-down`
+
+Cut this line to the copy ring and go to the line after it. Again straight away adds that line to the same cut.
+
+Keys: spc+1458.
+
+## `cut-line-up`
+
+Cut this line to the copy ring and go to the line before it. Again straight away adds that line to the same cut.
+
+Keys: spc+1457.
+
 ## `delete`
 
 Delete the character at the cursor.
@@ -636,6 +648,12 @@ Mark this message unread, or read.
 
 Keys: u in Mail mode; u in Message mode.
 
+## `mark-whole-buffer`
+
+Make the whole buffer the region: the cursor at its start, the mark at its end.
+
+Keys: spc+3678.
+
 ## `md-mode`
 
 Switch this buffer to Markdown mode: Markdown, to write. Contracted like text, but every line stays a line of its own, so lists, tables and code keep their shape. view-file shows the finished document.
@@ -982,7 +1000,7 @@ Asks for: table-name (table).
 
 ## `set-mark`
 
-Set the mark at the cursor.
+Set the mark at the cursor. If there was a mark already, pressing again straight away swaps the cursor and that mark instead: the region is as it was, with the cursor at its other end. Each further press swaps them back and forth.
 
 Keys: spc+36.
 

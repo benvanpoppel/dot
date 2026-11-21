@@ -194,7 +194,9 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+123467 | Show *Async Shell Output* |
 | spc+12367 / spc+12368 | Previous / next Linux console |
 | Routing key / spc+routing key | Move the cursor / set the mark there |
-| spc+36 | Set the mark at the cursor |
+| spc+36 | Set the mark at the cursor. With a mark already set, twice in a row swaps the cursor and the mark, leaving the region as it was |
+| spc+3678 | Mark the whole buffer: cursor at its start, mark at its end |
+| spc+1457 / spc+1458 | Cut this line and go to the one before / after it; repeated, the lines join one cut |
 | spc+c, spc+x | Copy, cut the region |
 | spc+p | Paste the copy ring entry at the pointer |
 | spc+12347 / spc+12348 | Move the pointer to an older / newer entry and paste it |

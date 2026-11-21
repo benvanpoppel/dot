@@ -2753,6 +2753,48 @@ Table (block):
   (e/set-global :document-table nil)
   (os/rm file))
 
+# Cutting lines, marking the buffer, swapping cursor and mark.
+(let [ed (editor-with "one\ntwo\nthree\nfour\nfive")]
+  (def buf (e/current ed))
+  (b/goto buf [2 2])
+  (send ed (chord "1458"))
+  (check "spc+1458 cuts the line and stays where the next one now is"
+         (and (= "one\ntwo\nfour\nfive" (text-of ed)) (deep= [2 0] (b/point buf))))
+  (send ed (chord "1458"))
+  (check "again adds the next line to the same cut"
+         (and (= "one\ntwo\nfive" (text-of ed)) (= 1 (length (ed :copy-ring)))
+              (= "three\nfour\n" (n/utf8-encode (first (ed :copy-ring))))))
+  (send ed (chord "1457"))
+  (check "spc+1457 cuts the line and goes to the one before"
+         (and (= "one\ntwo" (text-of ed)) (deep= [1 0] (b/point buf))
+              (= "five\n" (n/utf8-encode (first (ed :copy-ring))))))
+  (send ed (chord "1457"))
+  (check "again adds the line above, in buffer order"
+         (and (= "one" (text-of ed)) (deep= [0 0] (b/point buf))
+              (= "two\nfive\n" (n/utf8-encode (first (ed :copy-ring))))))
+  (send ed (chord "1234"))
+  (check "pasting puts whole lines back" (= "two\nfive\none" (text-of ed)))
+  (send ed (chord "3678"))
+  (check "spc+3678 marks the whole buffer"
+         (and (deep= [0 0] (b/point buf)) (deep= [2 3] (buf :mark))))
+  (b/goto buf [1 2])
+  (send ed (chord "36"))
+  (check "spc+36 sets the mark at the cursor, as before" (deep= [1 2] (buf :mark)))
+  (b/goto buf [2 2])
+  (send ed (chord "3") (chord "36"))
+  (check "with a mark already set it still sets it" (deep= [2 1] (buf :mark)))
+  (send ed (chord "36"))
+  (check "again straight away swaps the cursor and the old mark, the region as it was"
+         (and (deep= [1 2] (b/point buf)) (deep= [2 1] (buf :mark))))
+  (send ed (chord "36"))
+  (check "and back again" (and (deep= [2 1] (b/point buf)) (deep= [1 2] (buf :mark))))
+  (send ed (chord "3") (chord "36") (chord "36"))
+  (check "after another command it sets the mark, then swaps with the one before"
+         (and (deep= [1 2] (b/point buf)) (deep= [2 0] (buf :mark))))
+  (put buf :mark nil)
+  (send ed (chord "6") (chord "36") (chord "36"))
+  (check "with no mark before, twice just sets it" (deep= (b/point buf) (buf :mark))))
+
 # Folding a document.
 (let [ed (editor-with "")]
   (def buf (doc/view ed sample))

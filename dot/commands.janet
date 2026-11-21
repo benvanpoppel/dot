@@ -352,10 +352,43 @@
     (put (current ed) :mark p)
     (message ed "mark set")))
 
-(defcommand set-mark "Set the mark at the cursor." [ed]
+(defcommand set-mark
+  "Set the mark at the cursor. If there was a mark already, pressing
+  again straight away swaps the cursor and that mark instead: the
+  region is as it was, with the cursor at its other end. Each further
+  press swaps them back and forth." [ed]
   (commit-composition ed)
-  (put (current ed) :mark (b/point (current ed)))
-  (message ed "mark set"))
+  (def buf (current ed))
+  (def again (= (ed :last-command) :set-mark))
+  (cond
+    # The second press: the mark this command just replaced comes back
+    # as the cursor, and the cursor's place becomes the mark.
+    (and again (buf :mark-before))
+    (let [old (buf :mark-before)]
+      (put buf :mark-before nil)
+      (put buf :mark (b/point buf))
+      (b/goto buf old)
+      (put buf :swapping true)
+      (message ed "cursor and mark swapped"))
+    (and again (buf :swapping) (buf :mark))
+    (let [here (b/point buf)]
+      (b/goto buf (buf :mark))
+      (put buf :mark here)
+      (message ed "cursor and mark swapped"))
+    (do (put buf :mark-before (buf :mark))
+        (put buf :swapping nil)
+        (put buf :mark (b/point buf))
+        (message ed "mark set"))))
+
+(defcommand mark-whole-buffer
+  "Make the whole buffer the region: the cursor at its start, the mark
+  at its end." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def end (dec (b/line-count buf)))
+  (put buf :mark [end (b/line-length buf end)])
+  (b/goto buf [0 0])
+  (message ed "whole buffer marked"))
 
 (defn- region [ed]
   (def buf (current ed))
@@ -379,6 +412,43 @@
   (def buf (current ed))
   (ring-push ed (b/delete-range buf a z))
   (put buf :mark nil))
+
+(defn- cut-line
+  "Cut the cursor's line of text, its line break with it, to the copy
+  ring, and go to the line before (`dir` -1) or the one that followed
+  (1). Lines cut one after another with the same command are one entry
+  in the ring, in the order they were in the buffer."
+  [ed dir name]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def l (buf :line))
+  (def end (dec (b/line-count buf)))
+  (def gone
+    (cond
+      (< l end) (b/delete-range buf [l 0] [(inc l) 0])
+      # The last line: its break is the one before it.
+      (> l 0) (let [cps (b/delete-range buf [(dec l) (b/line-length buf (dec l))] [l (b/line-length buf l)])]
+                (array/concat (array/slice cps 1) @[10]))
+      (array/concat (b/delete-range buf [0 0] [0 (b/line-length buf 0)]) @[10])))
+  (put buf :mark nil)
+  (def ring (ed :copy-ring))
+  (if (and (= (ed :last-command) name) (not (empty? ring)))
+    (do (put ring 0 (if (> dir 0) (array/concat (array/slice (first ring)) gone)
+                                  (array/concat gone (first ring))))
+        (put ed :ring-index 0))
+    (ring-push ed gone))
+  (def last-line (dec (b/line-count buf)))
+  (b/goto buf [(max 0 (min last-line (if (< dir 0) (dec l) l))) 0]))
+
+(defcommand cut-line-up
+  "Cut this line to the copy ring and go to the line before it. Again
+  straight away adds that line to the same cut." [ed]
+  (cut-line ed -1 :cut-line-up))
+
+(defcommand cut-line-down
+  "Cut this line to the copy ring and go to the line after it. Again
+  straight away adds that line to the same cut." [ed]
+  (cut-line ed 1 :cut-line-down))
 
 (def- paste-commands [:paste :paste-older :paste-newer])
 
@@ -1467,6 +1537,9 @@
       # Mark, region and copy ring
       [:route-space] :set-mark-at-route
       (chord "36") :set-mark
+      (chord "3678") :mark-whole-buffer
+      (chord "1457") :cut-line-up
+      (chord "1458") :cut-line-down
       (chord "14") :copy                       # c
       (chord "1346") :cut                      # x
       (chord "1234") :paste                    # p
