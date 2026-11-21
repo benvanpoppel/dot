@@ -511,6 +511,44 @@ static Janet cfun_brl_info(int32_t argc, Janet *argv) {
     return janet_wrap_struct(janet_struct_end(st));
 }
 
+/* (brlapi/driver-keys h) -> array of [group number name], or nil.
+ * The keys the connected display's driver defines, with BRLTTY's names
+ * for them, as BRLTTY reports them for the model that is connected. A
+ * whole group of keys (the routing keys) has number 255. Nil if this
+ * BRLTTY is too old to say, or has no display. */
+static Janet cfun_brl_driver_keys(int32_t argc, Janet *argv) {
+    janet_fixarity(argc, 1);
+    DotBrl *b = getbrl(argv, 0);
+#ifdef BRLAPI_PARAMF_GLOBAL
+    size_t len = 0;
+    brlapi_param_driverKeycode_t *codes = brlapi__getParameterAlloc(
+        b->h, BRLAPI_PARAM_DEFINED_DRIVER_KEYCODES, 0, BRLAPI_PARAMF_GLOBAL, &len);
+    if (!codes) return janet_wrap_nil();
+    size_t count = len / sizeof(*codes);
+    JanetArray *out = janet_array((int32_t) count);
+    for (size_t i = 0; i < count; i++) {
+        int32_t group = (int32_t) BRLAPI_DRV_KEY_GROUP(codes[i]);
+        int32_t number = (int32_t) BRLAPI_DRV_KEY_NUMBER(codes[i]);
+        size_t nlen = 0;
+        char *name = brlapi__getParameterAlloc(
+            b->h, BRLAPI_PARAM_DRIVER_KEYCODE_NAME,
+            ((brlapi_param_subparam_t) group << 8) | (brlapi_param_subparam_t) number,
+            BRLAPI_PARAMF_GLOBAL, &nlen);
+        if (!name) continue;
+        Janet tup[3] = { janet_wrap_integer(group), janet_wrap_integer(number),
+                         janet_stringv((const uint8_t *) name, (int32_t) nlen) };
+        janet_array_push(out, janet_wrap_tuple(janet_tuple_n(tup, 3)));
+        free(name);
+    }
+    free(codes);
+    if (out->count == 0) return janet_wrap_nil();
+    return janet_wrap_array(out);
+#else
+    (void) b;
+    return janet_wrap_nil();
+#endif
+}
+
 /* (brlapi/enter-tty h &opt tty raw?)
  * tty nil  -> take the display at the root of the tty tree, on every
  *             console (a headless BRLTTY, or over SSH), via
@@ -640,6 +678,8 @@ static const JanetReg cfuns[] = {
      "(louis-back-translate tables braille &opt cursor modes)\n\nBack-translate Unicode braille to print."},
     {"brlapi-open", cfun_brl_open, "(brlapi-open &opt host auth)\n\nConnect to BRLTTY."},
     {"brlapi-info", cfun_brl_info, "(brlapi-info h)\n\nDriver, model and display size."},
+    {"brlapi-driver-keys", cfun_brl_driver_keys,
+     "(brlapi-driver-keys h)\n\nThe keys the display's driver defines, as [group number name] with BRLTTY's name for each; a whole group (routing keys) has number 255. Nil if BRLTTY can't say."},
     {"brlapi-enter-tty", cfun_brl_enter_tty, "(brlapi-enter-tty h &opt tty raw?)\n\nTake the display."},
     {"brlapi-leave-tty", cfun_brl_leave_tty, "(brlapi-leave-tty h)\n\nRelease the display."},
     {"brlapi-write-dots", cfun_brl_write_dots, "(brlapi-write-dots h dots)\n\nShow dot patterns."},

@@ -740,9 +740,7 @@ A number given first with spc+u repeats it.
 
 ## `next-word`
 
-Move to the next word. Straight after completing a name, show the next completion instead.
-
-Keys: spc+5.
+Move to the next word.
 
 A number given first with spc+u repeats it.
 
@@ -756,17 +754,17 @@ Asks for: path (file).
 
 ## `pan-backward`
 
-Show the previous display line.
+Show the previous display line. Straight after completing a name, show the previous completion instead.
 
-Keys: thumb-previous.
+Keys: spc+2, thumb-previous.
 
 A number given first with spc+u repeats it.
 
 ## `pan-forward`
 
-Show the next display line.
+Show the next display line. Straight after completing a name, show the next completion instead.
 
-Keys: thumb-next.
+Keys: spc+5, thumb-next.
 
 A number given first with spc+u repeats it.
 
@@ -858,9 +856,7 @@ A number given first with spc+u repeats it.
 
 ## `previous-word`
 
-Move to the previous word. Straight after completing a name, show the previous completion instead.
-
-Keys: spc+2.
+Move to the previous word.
 
 A number given first with spc+u repeats it.
 
@@ -2791,19 +2787,43 @@ A function that takes chunks of a stream of JSON values and returns an array of 
 
 Function: `(keys/chord-assembler keymap)`.
 
-Returns a function that takes raw key events {:press bool :group g :number n} and returns a Dot event when the last key of a chord is released, else nil. `keymap` is an entry from driver-keymaps.
-
-#### `keys/driver-keymaps`
-
-Table or value.
-
-Raw key tables by BRLTTY driver name. Add more drivers here.
+Returns a function that takes raw key events {:press bool :group g :number n} and returns a Dot event when the last key of a chord is released, else nil. `keymap` is as keymap-for makes.
 
 #### `keys/from-command`
 
 Function: `(keys/from-command k)`.
 
 Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot event. Partial: raw mode is the intended way to run Dot.
+
+#### `keys/key-name`
+
+Function: `(keys/key-name name)`.
+
+Dot's name for a key BRLTTY calls `name`: ThumbPrevious -> :thumb-previous, LeftScrollUp -> :left-scroll-up, F1 -> :f1.
+
+#### `keys/key-table`
+
+Function: `(keys/key-table driver model)`.
+
+Dot's key table for a display, by BRLTTY's driver and model names: "Driver/model" if there is one, else "Driver", else nil.
+
+#### `keys/key-tables`
+
+Table or value.
+
+Dot's key tables, by "Driver/model" or "Driver" as BRLTTY names them. Each may have :names, BRLTTY key name -> Dot key name (a keyword), and :numbers, {:groups {group {number key}} :routing-group g}, for a BRLTTY that can't name the keys.
+
+#### `keys/keymap-for`
+
+Function: `(keys/keymap-for driver model named)`.
+
+The keymap for a display: from BRLTTY's names for its keys (`named`, or nil if it can't say) and Dot's key table for it; else from the table's key numbers; else nil, and BRLTTY's own table must do. Also says how it was made: \[keymap how].
+
+#### `keys/keymap-from-names`
+
+Function: `(keys/keymap-from-names named &opt renames)`.
+
+A keymap for chord-assembler from BRLTTY's own account of the keys: `named` is \[group number name] for each (number 255: every key in the group). `renames`, a key table's :names, gives keys Dot's names.
 
 ## `dot/mail.janet`
 
@@ -3517,6 +3537,12 @@ Function: `(native/brlapi-close h)`.
 
 Close the connection.
 
+#### `native/brlapi-driver-keys`
+
+Function: `(native/brlapi-driver-keys h)`.
+
+The keys the display's driver defines, as \[group number name] with BRLTTY's name for each; a whole group (routing keys) has number 255. Nil if BRLTTY can't say.
+
 #### `native/brlapi-enter-tty`
 
 Function: `(native/brlapi-enter-tty h &opt tty raw?)`.
@@ -3643,7 +3669,6 @@ Names code can reach that have no description in the source yet.
 - `formats/separator (dot/formats.janet)`
 - `formats/view-of (dot/formats.janet)`
 - `handle-event (dot/editor.janet)`
-- `keys/humanware-keys (dot/keys.janet)`
 - `lookup-in (dot/editor.janet)`
 - `mail/drafts-dir (dot/mail.janet)`
 - `mail/mail-dir (dot/mail.janet)`

@@ -75,7 +75,68 @@
 (check "dots to numbers" (= "145" (cells/dots->string 0x19)))
 (check "BRF letters" (= (d "125") (cells/brf->cell (chr "H"))))
 
-(let [asm (keys/chord-assembler (keys/driver-keymaps "HumanWare"))
+# Which key is which, from BRLTTY's names for a display's keys.
+(let [emotion [[1 255 "RoutingKey"]
+               [0 0 "Dot1"] [0 1 "Dot2"] [0 2 "Dot3"] [0 3 "Dot4"] [0 4 "Dot5"] [0 5 "Dot6"] [0 6 "Dot7"] [0 7 "Dot8"]
+               [0 8 "Space"] [0 16 "LeftScrollUp"] [0 19 "LeftScrollDown"] [0 17 "RightScrollUp"] [0 18 "RightScrollDown"]
+               [0 11 "Control"] [0 12 "Alt"] [0 22 "F1"] [0 23 "F2"] [0 9 "F3"] [0 10 "F4"]]
+      [km how] (keys/keymap-for "HIMS" "emotion" emotion)
+      asm (keys/chord-assembler km)
+      press (fn [g n] (asm {:press true :group g :number n}))
+      release (fn [g n] (asm {:press false :group g :number n}))]
+  (check "key names become Dot's: capitals to hyphens"
+         (deep= @[:thumb-previous :left-scroll-up :f1 :display1 :action]
+                (map keys/key-name ["ThumbPrevious" "LeftScrollUp" "F1" "Display1" "Action"])))
+  (check "a display with no table of Dot's own is known by BRLTTY's names" (= how :names))
+  (check "and has a braille keyboard" (km :braille))
+  (press 0 8) (press 0 0) (press 0 3) (release 0 0) (release 0 3)
+  (check "its chords work" (deep= {:kind :chord :dots (cells/dots "14")} (release 0 8)))
+  (press 0 0)
+  (check "and its dots" (deep= {:kind :dots :dots 1} (release 0 0)))
+  (press 1 7)
+  (check "and its routing keys" (deep= {:kind :route :cell 7 :space false} (release 1 7)))
+  (press 0 16)
+  (check "its other keys have BRLTTY's names"
+         (deep= {:kind :key :name :left-scroll-up :space false :dots 0} (release 0 16)))
+  (press 0 22)
+  (check "numbers that mean something else on other models are this model's" (= :f1 ((release 0 22) :name)))
+  # A table of Dot's own gives keys the names the default bindings use.
+  (put keys/key-tables "HIMS/emotion" {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
+  (def [km2 how2] (keys/keymap-for "HIMS" "emotion" emotion))
+  (def asm2 (keys/chord-assembler km2))
+  (asm2 {:press true :group 0 :number 16})
+  (check "a table for the model renames keys"
+         (and (= how2 :table) (= :thumb-previous ((asm2 {:press false :group 0 :number 16}) :name))))
+  (put keys/key-tables "HIMS/emotion" nil)
+  (put keys/key-tables "HIMS" {:names {"F1" :display1}})
+  (check "a table for the driver serves its models"
+         (= [:key :display1] (get-in (first (keys/keymap-for "HIMS" "emotion" emotion)) [:groups 0 22])))
+  (put keys/key-tables "HIMS" nil)
+  (check "a BRLTTY that can't name keys falls back on a table's numbers"
+         (let [[km how] (keys/keymap-for "HumanWare" "BI40" nil)]
+           (and (= how :numbers) (= [:space] (get-in km [:groups 0 10])))))
+  (check "and with neither, BRLTTY's own table runs the display"
+         (deep= [nil :commands] (keys/keymap-for "Nobody" "x" nil)))
+  (def hw (first (keys/keymap-for "HumanWare" "BI40"
+                                  [[1 255 "RoutingKey"] [0 2 "Dot1"] [0 10 "Space"] [0 17 "ThumbPrevious"] [0 11 "Display1"]])))
+  (check "the Brailliant's names come out as they always were"
+         (and (= [:key :thumb-previous] (get-in hw [:groups 0 17])) (= [:key :display1] (get-in hw [:groups 0 11]))
+              (= 1 (hw :routing-group))))
+  (check "space keys by other names are space; backspace isn't"
+         (let [km (keys/keymap-from-names [[0 1 "LeftSpace"] [0 2 "SpaceRight"] [0 3 "Backspace"]])]
+           (and (= [:space] (get-in km [:groups 0 1])) (= [:space] (get-in km [:groups 0 2]))
+                (= [:key :backspace] (get-in km [:groups 0 3]))))))
+
+(let [ed (editor-with "one two three four five six seven eight nine ten eleven twelve")]
+  (send ed (chord "5"))
+  (check "spc+5 pans forward" (and (= :pan-forward (ed :last-command)) (> ((e/current ed) :col) 0)))
+  (send ed (chord "2"))
+  (check "spc+2 pans back" (deep= [0 0] (b/point (e/current ed))))
+  (e/message ed "one two three four five six seven eight nine ten eleven twelve thirteen")
+  (send ed (chord "5"))
+  (check "and they pan a long message" (= 1 (get-in ed [:message :segment]))))
+
+(let [asm (keys/chord-assembler (get-in keys/key-tables ["HumanWare" :numbers]))
       press |{:press true :group 0 :number $}
       release |{:press false :group 0 :number $}]
   (check "keys pressed together give nothing until released"
@@ -165,8 +226,11 @@
 # ------------------------------------------------------------------
 (print "-- region, copy ring, cancel")
 
+(defn words-forward [ed n] (repeat n (e/run-command ed :next-word)) (e/redraw ed) ed)
+
 (let [ed (editor-with "one two three")]
-  (send ed (route 0 true) (chord "5") (chord "5"))
+  (send ed (route 0 true))
+  (words-forward ed 2)
   (check "space + routing key sets the mark" (deep= [0 0] ((e/current ed) :mark)))
   (send ed (chord "1346"))
   (check "X chord cuts the region" (= "three" (text-of ed)))
@@ -252,7 +316,9 @@
   (check "undo restores deleted text, a step at a time" (= "the knowledge " (text-of ed))))
 
 (let [ed (editor-with "one two three")]
-  (send ed (route 0 true) (chord "5") (chord "1346") (chord "2346"))
+  (send ed (route 0 true))
+  (words-forward ed 1)
+  (send ed (chord "1346") (chord "2346"))
   (check "undo restores a cut region" (= "one two three" (text-of ed))))
 
 (let [ed (editor-with "abc")]
@@ -433,8 +499,8 @@
   (send ed (chord "2"))
   (check "spc+2 the one before" (= "(string/triml" (text-of ed)))
   (send ed (chord "3") (chord "2"))
-  (check "after anything else, spc+2 moves by word again"
-         (and (= "(string/triml" (text-of ed)) (deep= [0 0] (b/point (e/current ed))))))
+  (check "after anything else, spc+2 pans again"
+         (and (= "(string/triml" (text-of ed)) (= :pan-backward (ed :last-command)))))
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-here")]
   (sh/rm dir)
@@ -1873,7 +1939,9 @@ Table (block):
 (let [ed (editor-with "one two  three\nfour")]
   (send ed (chord "124") (typed "2456"))
   (check "spc+f w counts the buffer" (= "4 words, 18 characters, 2 lines" (get-in ed [:message :text])))
-  (send ed (chord "36") (chord "5") (chord "5") (chord "124") (typed "2456"))
+  (send ed (chord "36"))
+  (words-forward ed 2)
+  (send ed (chord "124") (typed "2456"))
   (check "or the region" (= "2 words, 9 characters, 1 line in the region" (get-in ed [:message :text]))))
 
 (if (not (os/stat "/usr/local/bin/hunspell"))

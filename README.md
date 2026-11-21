@@ -118,6 +118,41 @@ Dot asks BRLTTY for raw driver keys, so it sees every press and release and
 assembles chords itself. `--display commands` uses BRLTTY's own key table
 instead; that mapping is only partial.
 
+### Other displays
+
+Everything Dot needs is on the braille keyboard: every command has a
+chord or a name, and spc+2 and spc+5 pan. So any display with a braille
+keyboard that BRLTTY drives should work, and Dot finds out which keys
+are which like this, each time it connects:
+
+1. It asks BRLTTY which display is connected and for its name for
+   every key on that model. Dot1 to Dot8 and Space are the keyboard, the
+   RoutingKey group is the routing keys, and every other key becomes a
+   named key: BRLTTY's name in lower case with hyphens, so
+   `LeftScrollUp` is `:left-scroll-up` and `F1` is `:f1`. They can be
+   bound straight away, with `bind-key-globally` or
+   `(bind [:key :left-scroll-up] :pan-backward)`.
+2. A key table of Dot's own for the display renames keys to the names
+   the default bindings use (`:thumb-previous` and `:thumb-next` pan,
+   `:thumb-left` and `:thumb-right` move by line), so they work without
+   binding anything. In `init.janet`:
+
+   ```janet
+   (put keys/key-tables "HIMS/emotion"
+        {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
+   ```
+
+   Tables are found by `"Driver/model"`, then `"Driver"`, as BRLTTY
+   reports them. Without one, Dot says so once at startup and carries
+   on with BRLTTY's names.
+3. If BRLTTY is too old to name the keys (before 6.1), a table's
+   `:numbers` are used, as the Brailliant's built-in table has.
+4. Failing that, BRLTTY's own key table runs the display and Dot takes
+   the commands it sends.
+
+`janet keylog.janet` prints the driver and model, how Dot knows the
+keys, the name of each, and what every press sends.
+
 ## Running without a display
 
 ```
@@ -142,7 +177,7 @@ keys that can follow it, each with its command; return on a line runs it.
 | Keys | Action |
 | --- | --- |
 | spc+1 / spc+4 | Previous / next line |
-| spc+2 / spc+5 | Previous / next word (at a prompt, or straight after completing: previous / next completion) |
+| spc+2 / spc+5 | Previous / next display line; pan a message longer than the display (at a prompt, or straight after completing: previous / next completion) |
 | spc+3 / spc+6 | Previous / next character |
 | spc+k / spc+46 | Previous / next paragraph |
 | spc+l / spc+456 | Beginning / end of buffer |
@@ -174,7 +209,7 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+25 | Toggle routing: park on a contraction or expand the word |
 | spc+m | Application menu |
 | spc+45 | Complete (at prompts; in Janet buffers, the name before the cursor) |
-| Outer thumb keys | Previous / next display line; pan a message longer than the display |
+| Outer thumb keys | The same as spc+2 / spc+5, on displays that have them |
 | Inner thumb keys | Previous / next line (see Wrapping) |
 
 Straight after a paste, spc+12347 and spc+12348 replace what was just
@@ -1256,7 +1291,7 @@ the names that have no description yet.
 | Path | Contents |
 | --- | --- |
 | `native/dotnative.c` | BRLAPI, liblouis and UTF-8 shim |
-| `dot/keys.janet` | Raw key tables and chord assembly |
+| `dot/keys.janet` | Which key is which on a display; key tables; chord assembly |
 | `dot/display.janet` | BRLAPI, terminal and test displays |
 | `dot/buffer.janet` | Buffers, editing, motion, search, files |
 | `dot/render.janet` | Translation cache, line breaking, cursor, routing |
@@ -1319,6 +1354,11 @@ Tested here:
 Not yet tested on hardware:
 
 - Bluetooth.
+- Asking BRLTTY for a display's key names. No display was connected
+  here, so only the case where BRLTTY has none to give was run; the
+  rest is tested against the names in BRLTTY's source for the
+  Brailliant and the HIMS eMotion. `janet keylog.janet` shows what a
+  real display reports.
 - Thumb keys pressed together with dots on the BI40 (keylog.janet shows
   whether they arrive together).
 

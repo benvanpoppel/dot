@@ -31,13 +31,30 @@
   (var use-raw false)
   (var assemble nil)
   (var info nil)
+  (var said nil)
+  (var key-source nil)
   (defn connect []
     (set h (n/brlapi-open host auth))
     (set info (n/brlapi-info h))
-    (def keymap (get keys/driver-keymaps (info :driver)))
-    (set use-raw (and raw (not (nil? keymap))))
-    (when (and raw (nil? keymap))
-      (eprintf "dot: no raw key table for driver %s; using BRLTTY commands" (info :driver)))
+    # Which display is this, and what are its keys? Asked afresh at
+    # every connection, so another display can take this one's place.
+    (def [keymap how] (if raw
+                        (keys/keymap-for (info :driver) (info :model) (n/brlapi-driver-keys h))
+                        [nil :commands]))
+    (set use-raw (not (nil? keymap)))
+    (def id (string (info :driver) "/" (info :model)))
+    (unless (= id said)
+      (set said id)
+      (case how
+        :names (eprintf "dot: %s has no key table of Dot's own; the braille keyboard and chords work, and its other keys have BRLTTY's names"
+                        id)
+        :commands (when raw
+                    (eprintf "dot: BRLTTY can't name the keys of %s and Dot has no table for it; using BRLTTY's own key table"
+                             id))
+        nil)
+      (when (and keymap (not (get keymap :braille true)))
+        (eprintf "dot: %s reports no braille keyboard" id)))
+    (set key-source how)
     (n/brlapi-enter-tty h tty use-raw)
     (set assemble (when use-raw (keys/chord-assembler keymap))))
   (defn drop-connection []
@@ -71,6 +88,8 @@
                     (def [ok why] (protect (connect)))
                     (if ok
                       (do (put self :width (info :width))
+                          (put self :info info)
+                          (put self :keys key-source)
                           (set told nil)
                           (eprint "dot: display reconnected")
                           (set ev {:kind :reconnected}))
@@ -88,6 +107,7 @@
                  (protect (n/brlapi-leave-tty h))
                  (drop-connection)))})
   (put self :width (info :width))
+  (put self :keys key-source)
   self)
 
 # ------------------------------------------------------------------

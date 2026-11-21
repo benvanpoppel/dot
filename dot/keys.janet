@@ -9,20 +9,116 @@
 
 (import ./cells)
 
-# HumanWare driver key numbers in BRLTTY (Drivers/Braille/HumanWare/brldefs-hw.h).
-# Group 0 is navigation keys, group 1 routing keys (number = cell).
-(def humanware-keys
-  {2 [:dot 1] 3 [:dot 2] 4 [:dot 3] 5 [:dot 4] 6 [:dot 5] 7 [:dot 6] 8 [:dot 7] 9 [:dot 8]
-   10 [:space]
-   11 [:key :display1] 12 [:key :display2] 13 [:key :display3]
-   14 [:key :display4] 15 [:key :display5] 16 [:key :display6]
-   17 [:key :thumb-previous] 18 [:key :thumb-left]
-   19 [:key :thumb-right] 20 [:key :thumb-next]
-   21 [:key :up] 22 [:key :down] 23 [:key :left] 24 [:key :right] 25 [:key :action]})
+# Which key is which
+# ------------------
+# A display's keys arrive as numbers that mean different things on
+# different models. Dot finds out what they are in this order:
+#
+# 1. It asks BRLTTY, which knows the model that is connected and has a
+#    name for every key on it. Dot1 to Dot8 and Space are the braille
+#    keyboard; a group called RoutingKey is the routing keys; every other
+#    key becomes a named key, BRLTTY's name in lower case with hyphens:
+#    ThumbPrevious is :thumb-previous, LeftScrollUp is :left-scroll-up,
+#    F1 is :f1. So every control on any display BRLTTY knows can be
+#    bound from the start.
+#
+# 2. A key table of Dot's own for the display, if there is one in
+#    key-tables, can then give keys the names Dot's default bindings
+#    use (:thumb-previous and :thumb-next pan, :thumb-left and
+#    :thumb-right move by line), so those bindings work on that model:
+#
+#      (put keys/key-tables "HIMS/emotion"
+#           {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
+#
+#    A table is looked up by "Driver/model", then "Driver", as BRLTTY
+#    reports them (keylog.janet says what they are).
+#    Without one, the braille keyboard and so every chorded command
+#    works, and the other keys keep BRLTTY's names.
+#
+# 3. If BRLTTY is too old to name the keys, a table's :numbers (key
+#    numbers by group) is used instead, if it has them.
+#
+# 4. Failing all that, Dot lets BRLTTY's own key table run the display
+#    and takes the commands it sends: typing, and what chords it passes.
 
-(def driver-keymaps
-  "Raw key tables by BRLTTY driver name. Add more drivers here."
-  @{"HumanWare" {:groups {0 humanware-keys} :routing-group 1}})
+(def key-tables
+  "Dot's key tables, by \"Driver/model\" or \"Driver\" as BRLTTY names
+  them. Each may have :names, BRLTTY key name -> Dot key name (a
+  keyword), and :numbers, {:groups {group {number key}} :routing-group
+  g}, for a BRLTTY that can't name the keys."
+  @{"HumanWare"
+    # Drivers/Braille/HumanWare/brldefs-hw.h. Group 0 is navigation
+    # keys, group 1 routing keys (number = cell).
+    {:numbers
+     {:groups {0 {2 [:dot 1] 3 [:dot 2] 4 [:dot 3] 5 [:dot 4] 6 [:dot 5] 7 [:dot 6] 8 [:dot 7] 9 [:dot 8]
+                  10 [:space]
+                  11 [:key :display1] 12 [:key :display2] 13 [:key :display3]
+                  14 [:key :display4] 15 [:key :display5] 16 [:key :display6]
+                  17 [:key :thumb-previous] 18 [:key :thumb-left]
+                  19 [:key :thumb-right] 20 [:key :thumb-next]
+                  21 [:key :up] 22 [:key :down] 23 [:key :left] 24 [:key :right] 25 [:key :action]}}
+      :routing-group 1}}})
+
+(defn key-table
+  "Dot's key table for a display, by BRLTTY's driver and model names:
+  \"Driver/model\" if there is one, else \"Driver\", else nil."
+  [driver model]
+  (or (get key-tables (string driver "/" model)) (get key-tables driver)))
+
+(defn key-name
+  "Dot's name for a key BRLTTY calls `name`: ThumbPrevious ->
+  :thumb-previous, LeftScrollUp -> :left-scroll-up, F1 -> :f1."
+  [name]
+  (def out @"")
+  (eachp [i c] name
+    (def upper (<= (chr "A") c (chr "Z")))
+    (def prev (when (> i 0) (in name (dec i))))
+    # A hyphen before a capital that starts a word: after a small
+    # letter, but not between capitals or after a digit.
+    (when (and upper prev (<= (chr "a") prev (chr "z"))) (buffer/push out "-"))
+    (buffer/push-byte out (if upper (+ c 32) c)))
+  (keyword out))
+
+(defn- space-name? [name]
+  (def n (string/ascii-lower name))
+  (and (or (= n "space") (string/has-prefix? "space" n) (string/has-suffix? "space" n))
+       (not (string/find "back" n))))
+
+(defn keymap-from-names
+  "A keymap for chord-assembler from BRLTTY's own account of the keys:
+  `named` is [group number name] for each (number 255: every key in the
+  group). `renames`, a key table's :names, gives keys Dot's names."
+  [named &opt renames]
+  (def groups @{})
+  (var routing nil)
+  (def other @{})
+  (each [group number name] named
+    (def name (string/trim name "\0 "))
+    (def dot (and (= 4 (length name)) (string/has-prefix? "Dot" name) (scan-number (string/slice name 3))))
+    (def key (cond
+               (and dot (<= 1 dot 8)) [:dot dot]
+               (space-name? name) [:space]
+               [:key (or (get renames name) (key-name name))]))
+    (cond
+      (not= number 255) (do (unless (groups group) (put groups group @{}))
+                            (put-in groups [group number] key))
+      (string/find "routing" (string/ascii-lower name)) (unless routing (set routing group))
+      # Any other whole group: its keys are named and numbered.
+      (put other group (get key 1))))
+  {:groups groups :routing-group routing :other-groups other
+   :braille (truthy? (some |(= (first $) :dot) (mapcat values (values groups))))})
+
+(defn keymap-for
+  "The keymap for a display: from BRLTTY's names for its keys (`named`,
+  or nil if it can't say) and Dot's key table for it; else from the
+  table's key numbers; else nil, and BRLTTY's own table must do. Also
+  says how it was made: [keymap how]."
+  [driver model named]
+  (def table (key-table driver model))
+  (cond
+    named [(keymap-from-names named (get table :names)) (if (get table :names) :table :names)]
+    (get table :numbers) [(table :numbers) :numbers]
+    [nil :commands]))
 
 (defn- classify
   "Make one Dot event from the set of keys held down together."
@@ -47,16 +143,17 @@
 (defn chord-assembler
   "Returns a function that takes raw key events
   {:press bool :group g :number n} and returns a Dot event when the
-  last key of a chord is released, else nil. `keymap` is an entry from
-  driver-keymaps."
+  last key of a chord is released, else nil. `keymap` is as keymap-for
+  makes."
   [keymap]
   (def down @{})
   (def acc @[])
   (fn [ev]
     (def g (ev :group))
     (def n (ev :number))
-    (def k (if (= g (keymap :routing-group))
-             [:route n]
+    (def k (cond
+             (= g (keymap :routing-group)) [:route n]
+             (get-in keymap [:other-groups g]) [:key (keyword (get-in keymap [:other-groups g]) "-" n)]
              (get-in keymap [:groups g n])))
     (when k
       (if (ev :press)

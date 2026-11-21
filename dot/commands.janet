@@ -70,6 +70,7 @@
 
 (defcommand pan-forward "Show the next display line." :repeat [ed] (display-line-move ed :forward))
 (defcommand pan-backward "Show the previous display line." :repeat [ed] (display-line-move ed :backward))
+(def- plain-pan {:forward (get-in commands [:pan-forward :fn]) :backward (get-in commands [:pan-backward :fn])})
 
 (defcommand next-line
   "Move to the next line: the next display line when paragraphs are
@@ -734,7 +735,7 @@
   [ed]
   (def buf (current ed))
   (and (buf :completion)
-       (index-of (ed :last-command) [:complete-symbol :next-word :previous-word])
+       (index-of (ed :last-command) [:complete-symbol :pan-forward :pan-backward])
        (deep= (buf :completion-point) (b/point buf))))
 
 (defn- complete-here
@@ -761,21 +762,25 @@
   [ed]
   (complete-here ed))
 
-# Straight after completing a name, spc+5 and spc+2 choose among the
-# candidates; at any other time they move by word, as ever.
-(defcommand next-word
-  "Move to the next word. Straight after completing a name, show the
-  next completion instead." :repeat [ed]
-  (if (completing-here? ed)
-    (complete-here ed 1)
-    (do (commit-composition ed) (b/word-forward (current ed)))))
+# Straight after completing a name, the keys that pan (spc+5 and spc+2,
+# the outer thumb keys) choose among the candidates instead.
+(defcommand pan-forward
+  "Show the next display line. Straight after completing a name, show
+  the next completion instead." :repeat [ed]
+  (if (completing-here? ed) (complete-here ed 1) ((plain-pan :forward) ed)))
 
-(defcommand previous-word
-  "Move to the previous word. Straight after completing a name, show
-  the previous completion instead." :repeat [ed]
-  (if (completing-here? ed)
-    (complete-here ed -1)
-    (do (commit-composition ed) (b/word-backward (current ed)))))
+(defcommand pan-backward
+  "Show the previous display line. Straight after completing a name,
+  show the previous completion instead." :repeat [ed]
+  (if (completing-here? ed) (complete-here ed -1) ((plain-pan :backward) ed)))
+
+(defcommand next-word "Move to the next word." :repeat [ed]
+  (commit-composition ed)
+  (b/word-forward (current ed)))
+
+(defcommand previous-word "Move to the previous word." :repeat [ed]
+  (commit-composition ed)
+  (b/word-backward (current ed)))
 
 (defcommand eval-last-form "Evaluate the Janet form before the cursor and show the result." [ed]
   (message ed (string/format "%q" (eval-before-cursor ed)) (ed-setting ed :code-table)))
@@ -1436,8 +1441,9 @@
     @{# Motion
       (chord "1") :previous-line
       (chord "4") :next-line
-      (chord "2") :previous-word
-      (chord "5") :next-word
+      # On every display with a braille keyboard, whatever else it has.
+      (chord "2") :pan-backward
+      (chord "5") :pan-forward
       (chord "3") :previous-character
       (chord "6") :next-character
       (chord "13") :previous-paragraph         # k

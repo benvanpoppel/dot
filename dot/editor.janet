@@ -756,13 +756,14 @@
               (when (> (- (os/clock) (m :time)) t)
                 (put ed :message nil))))
     (if-let [m (ed :message)
-             step (and (= (ev :kind) :key)
-                       ({:thumb-next 1 :thumb-previous -1} (ev :name)))
+             step (and (not (ed :prefix))
+                       ({:pan-forward 1 :pan-backward -1} (lookup-in global-keymap ev)))
              n (length (r/text-segments (m :text) ((ed :display) :width) (m :tables)))
              seg (+ (get m :segment 0) step)
              _ (< -1 seg n)]
-      # The outer thumb keys pan through a message longer than the
-      # display, and keep it up a while longer.
+      # The keys that pan (spc+5 and spc+2; the outer thumb keys where
+      # there are any) pan through a message longer than the display,
+      # and keep it up a while longer.
       (put ed :message (merge m {:segment seg :time (os/clock)}))
     (do
       (put ed :message nil)
