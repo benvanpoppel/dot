@@ -1158,7 +1158,7 @@ Asks for: cmd (command).
 
 ## `writing/check-spelling`
 
-Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know: choose a suggestion, skip it, skip it everywhere, add it to your dictionary, or type a correction.
+Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know you are shown it where it stands, with the suggestions on the lines after: return on one replaces the word. From any line, s skips it, the full cell skips it everywhere, a adds it to your dictionary and n asks for a correction.
 
 Keys: spc+16.
 
@@ -3126,9 +3126,9 @@ Abandon the current command quietly.
 
 #### `choose`
 
-Function: `(choose ed lbl choices &named initial)`.
+Function: `(choose ed lbl choices &named initial at keys)`.
 
-Ask for one of `choices` with a menu: values shown as their words, or {:text :value :selectable} tables. The first line is `lbl`. Starts on :initial (a value) if given. Returns the chosen value.
+Ask for one of `choices` with a menu: values shown as their words, or {:text :value :selectable} tables. The first line is `lbl`. Starts on :initial (a value) if given, or on line :at (0 is the first choice, selectable or not). :keys gives the menu keys of its own, key -> value: pressing one chooses that value at once, as {(letter "234") :skip}; typed letters then don't jump to lines. Returns the chosen value.
 
 #### `choose-many`
 

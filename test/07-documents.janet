@@ -359,14 +359,29 @@ Table (block):
     (check "a buffer with rules of dashes in it is checked to the end"
            (= "no spelling mistakes found" (get-in ed3 [:message :text])))
     (send ed (chord "16"))
-    (check "spc+ch stops at the first unknown word and offers suggestions"
-           (and (ed :waiting) (= "⠮" (prompt-text ed))))
-    (send ed (chord "1"))
-    (check "above them, the word and where it is" (string/has-prefix? "⠞⠑⠓⠂⠀⠊⠝⠒⠀⠞⠑⠓⠀⠟⠅" (prompt-text ed)))
-    (send ed (chord "4") (typed "8"))
+    (check "spc+ch stops at the first unknown word and shows it where it stands"
+           (and (ed :waiting) (string/has-prefix? "⠞⠑⠓⠂⠀⠊⠝⠒⠀⠞⠑⠓⠀⠟⠅" (prompt-text ed))))
+    (send ed (chord "4"))
+    (check "the suggestions are on the lines after" (= "⠮" (prompt-text ed)))
+    (send ed (typed "8"))
     (check "choosing one replaces the word, and it moves on"
            (and (= "the quick\nthsi fox" (text-of ed)) (ed :waiting)
                 (deep= [1 0] (b/point (e/current ed)))))
+    (send ed (typed "234"))
+    (check "s skips the word" (and (nil? (ed :waiting)) (= "the quick\nthsi fox" (text-of ed))
+                                   (string/find "spelling checked" (get-in ed [:message :text]))))
+    (def ed4 (editor-with "thsi and thsi and teh"))
+    (send ed4 (chord "16") (typed "123456"))
+    (check "the full cell skips it everywhere: the next stop is another word"
+           (and (ed4 :waiting) (string/has-prefix? "⠞⠑⠓" (prompt-text ed4))))
+    (send ed4 (typed "1345") (chord "7") (chord "7") (chord "7") ;(type-braille "⠞⠓⠑") (typed "8"))
+    (check "n asks for a correction, starting from the word"
+           (= "thsi and thsi and the" (text-of ed4)))
+    (def ed5 (editor-with "teh"))
+    (send ed5 (chord "16") (typed "24"))
+    (check "other letters do nothing there" (and (ed5 :waiting) (string/has-prefix? "⠞⠑⠓" (prompt-text ed5))))
+    (send ed5 (chord "1356"))
+    (send ed (chord "16"))
     (send ed (chord "1356"))
     (check "spc+z stops" (and (nil? (ed :waiting)) (= "the quick\nthsi fox" (text-of ed))))
     (s/set-global :writing/spell-program "aspell")

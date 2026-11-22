@@ -142,8 +142,10 @@
 
 (defcommand writing/check-spelling
   "Check spelling from the cursor to the end of the buffer. At each
-  word the checker doesn't know: choose a suggestion, skip it, skip it
-  everywhere, add it to your dictionary, or type a correction." [ed]
+  word the checker doesn't know you are shown it where it stands, with
+  the suggestions on the lines after: return on one replaces the word.
+  From any line, s skips it, the full cell skips it everywhere, a adds
+  it to your dictionary and n asks for a correction." [ed]
   (commit-composition ed)
   (def buf (current ed))
   (when (= :braille (b/source-format buf))
@@ -169,14 +171,21 @@
             (++ found)
             (b/goto buf [l col])
             (def around (string/slice text (max 0 (- i 30)) (min (length text) (+ i (length word) 30))))
+            # The word where it stands comes first; the suggestions
+            # follow. s, the full cell, a and n act from any line.
             (def choice
               (choose ed word
                       [{:text (string word ", in: " around) :selectable false}
                        ;(map |{:text $ :value [:replace $]} (take 9 (miss :suggestions)))
-                       {:text "skip" :value [:skip]}
-                       {:text "skip everywhere" :value [:skip-all]}
-                       {:text "add to dictionary" :value [:add]}
-                       {:text "type a correction" :value [:type]}]))
+                       {:text "s: skip" :value [:skip]}
+                       {:text "full cell: skip everywhere" :value [:skip-all]}
+                       {:text "a: add to dictionary" :value [:add]}
+                       {:text "n: type a correction" :value [:type]}]
+                      :at 0
+                      :keys {(letter "234") [:skip]
+                             (letter "123456") [:skip-all]
+                             (letter "1") [:add]
+                             (letter "1345") [:type]}))
             (def [what arg] (or choice [:skip]))
             (def fix (case what
                        :replace arg

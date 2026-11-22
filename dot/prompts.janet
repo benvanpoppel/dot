@@ -272,8 +272,10 @@
 (defn- menu-loop
   "Run a menu over `items` (from menu-item); `on-pick` is called with an
   item's index when it is accepted, and returns true to finish. With
-  `ticks`, the finish keys end the menu and accepting only picks."
-  [ed lbl items start on-pick &opt ticks]
+  `ticks`, the finish keys end the menu and accepting only picks. With
+  `on-key`, a function of an event, a key it answers for (by returning
+  true) is the menu's own, and typed letters don't jump to lines."
+  [ed lbl items start on-pick &opt ticks on-key]
   (var i start)
   (var done false)
   (def letter-of |(get (n/utf8-decode (string/ascii-lower ((in items $) :text))) 0))
@@ -290,6 +292,8 @@
       (or (= action :accept) (= action :finish))
       (when (and (>= i 0) ((in items i) :selectable))
         (when (on-pick i) (set done true)))
+      # The menu's own keys.
+      on-key (when (on-key ev) (set done true))
       # A letter goes to the next line starting with it.
       (and (= (ev :kind) :dots) (not= m 0))
       (let [c (get (n/utf8-decode (string/ascii-lower
@@ -304,14 +308,23 @@
 (defn choose
   "Ask for one of `choices` with a menu: values shown as their words, or
   {:text :value :selectable} tables. The first line is `lbl`. Starts on
-  :initial (a value) if given. Returns the chosen value."
-  [ed lbl choices &named initial]
+  :initial (a value) if given, or on line :at (0 is the first choice,
+  selectable or not). :keys gives the menu keys of its own, key ->
+  value: pressing one chooses that value at once, as
+  {(letter \"234\") :skip}; typed letters then don't jump to lines.
+  Returns the chosen value."
+  [ed lbl choices &named initial at keys]
   (def items (map menu-item choices))
   (var picked nil)
-  (def start (or (find-index |(and (= ($ :value) initial) ($ :selectable)) items)
+  (def start (or (when at (max -1 (min at (dec (length items)))))
+                 (find-index |(and (= ($ :value) initial) ($ :selectable)) items)
                  (find-index |($ :selectable) items)
                  -1))
-  (menu-loop ed lbl items start (fn [i] (set picked ((in items i) :value)) true))
+  (menu-loop ed lbl items start (fn [i] (set picked ((in items i) :value)) true) nil
+             (when keys
+               (fn [ev]
+                 (def v (get keys (event-key ev)))
+                 (unless (nil? v) (set picked v) true))))
   picked)
 
 (defn choose-many

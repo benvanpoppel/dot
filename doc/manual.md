@@ -730,10 +730,20 @@ with their text.
 
 **Spelling** uses aspell (`brew install aspell`) or hunspell; the
 `writing/spell-program` and `writing/spell-language` settings (aspell, en_AU) choose. At
-each word the checker doesn't know, a menu opens on its suggestions,
-followed by skip, skip everywhere, add to dictionary and type a
-correction. The line above the suggestions gives the word and the text
-around it. spc+z stops. Print buffers only.
+each word the checker doesn't know, a menu opens on the word and the
+text around it. The suggestions are on the lines after; return on one
+replaces the word. From any line of the menu:
+
+| Key | Action |
+| --- | --- |
+| s | Skip this word |
+| Full cell (dots 123456) | Skip it everywhere in this check |
+| a | Add it to your dictionary |
+| n | Type a correction, starting from the word as it is |
+| spc+z | Stop checking |
+
+The same four are the last lines of the menu, for return. Print
+buffers only.
 
 **Export** runs pandoc the other way. The name you give decides the
 format: `.docx` (offered by default), `.odt`, `.html`, `.epub`, `.rtf`
