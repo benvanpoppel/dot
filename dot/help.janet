@@ -328,6 +328,22 @@
   (def buf (text-buffer ed "messages" (string/join log "\n")))
   (b/goto buf [(dec (b/line-count buf)) 0]))
 
+(def- day-names ["Sunday" "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday"])
+(def- month-names ["January" "February" "March" "April" "May" "June" "July" "August"
+                   "September" "October" "November" "December"])
+
+(defn time-text
+  "The time and date as Dot says them, the time first: 16:31, Sunday 22
+  November 2026. `at` is seconds since 1970 (default: now)."
+  [&opt at]
+  (def t (os/date at true))
+  (string/format "%02d:%02d, %s %d %s %d" (t :hours) (t :minutes)
+                 (in day-names (t :week-day)) (inc (t :month-day))
+                 (in month-names (t :month)) (t :year)))
+
+(defcommand show-time "Say the time and the date." [ed]
+  (message ed (time-text)))
+
 (defcommand buffer-info
   "Say where you are and what the buffer is: its name, position, state,
   modes, and whatever the modes add (like Emacs's mode line)." [ed]

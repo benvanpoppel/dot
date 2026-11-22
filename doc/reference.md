@@ -1076,6 +1076,12 @@ Stop the background commands still running.
 
 Keys: k in Shell mode.
 
+## `show-time`
+
+Say the time and the date.
+
+Keys: spc+t.
+
 ## `switch-to-buffer`
 
 Show a buffer by name.
@@ -2659,6 +2665,12 @@ Readable names of the keys that run `command` in the current buffer.
 Function: `(read-key-sequence ed top lbl)`.
 
 Read a key from the display, following prefix keymaps from `top` until a press that isn't a prefix. Returns \[keys names]: the keys as keymaps hold them, and their names ("spc+f x").
+
+#### `time-text`
+
+Function: `(time-text &opt at)`.
+
+The time and date as Dot says them, the time first: 16:31, Sunday 22 November 2026. `at` is seconds since 1970 (default: now).
 
 ## `dot/hooks.janet`
 

@@ -47,6 +47,7 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+2356 | Evaluate the Janet form before the cursor, show the result |
 | spc+23568 | Evaluate it and insert the result |
 | spc+i | Where you are: name, line, column, state, modes, and what the modes add |
+| spc+t | The time and the date: 16:31, Sunday 22 November 2026 |
 | spc+23 / spc+56 | The buffer you looked at before this (again: further back) / forward again |
 | spc+25 | Toggle routing: park on a contraction or expand the word |
 | spc+13478 | Application menu |

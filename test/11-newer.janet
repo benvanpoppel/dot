@@ -271,4 +271,11 @@
          (and (= :document (buf :mode)) (< (b/line-count buf) 40)
               (some |(string/has-prefix? "⠠⠙⠑⠋⠁⠥⠇⠞⠀⠅⠑⠽⠎" (n/utf8-encode $)) (buf :lines)))))
 
+# The time.
+(let [ed (editor-with "abc")]
+  (check "the time is said first, then the date"
+         (= "09:05, Tuesday 3 March 2026" (e/time-text (os/mktime {:year 2026 :month 2 :month-day 2 :hours 9 :minutes 5} true))))
+  (send ed (chord "2345"))
+  (check "spc+t says the time" (peg/match '(* :d :d ":" :d :d ", ") (get-in ed [:message :text]))))
+
 (finish)

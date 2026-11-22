@@ -218,6 +218,7 @@
       (chord "2356") :eval-last-form
       (chord "23568") :eval-print-last-form
       (chord "24") :buffer-info                # i
+      (chord "2345") :show-time                # t
       (chord "23") :previous-buffer
       (chord "56") :next-buffer
       (chord "25") :toggle-route-style
