@@ -116,13 +116,11 @@
 
 (def custom-home (string (os/getenv "TMPDIR" "/tmp") "/dot-custom"))
 
-(defn clean-custom []
-  (when (os/stat custom-home)
-    (each d ["apps" ""]
-      (def dir (string custom-home "/" d))
-      (when (os/stat dir) (each f (os/dir dir) (unless (= :directory (os/stat (string dir "/" f) :mode)) (os/rm (string dir "/" f))))))
-    (when (os/stat (string custom-home "/apps")) (os/rmdir (string custom-home "/apps")))
-    (os/rmdir custom-home)))
+(defn clean-custom
+  "Remove the folder the settings tests use for their Dot files, with
+  whatever an earlier run that stopped part way left in it."
+  []
+  (when (os/stat custom-home) (sh/rm custom-home)))
 
 (def jsrc ``(def x "a ( string" # a comment (
   `long ) string`)
