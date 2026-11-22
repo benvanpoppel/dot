@@ -1,0 +1,1011 @@
+---
+title: Dot manual
+---
+
+How to use Dot: its keys, its settings, and each of the things it does. In Dot, the command `dot-manual` opens this; c folds it to its sections, return opens the one you are on, and o lists every heading. Building and running Dot are in the README; writing code for it is in `doc/hacking.md`; every command, setting and function is listed in `doc/reference.md` (`dot-reference`).
+
+# Default keys
+
+"spc+" means chorded with space. Letters stand for their dots: spc+c is
+space with dots 1-4. In a key of several presses, such as spc+f s, the
+later presses are as written: s there is the letter alone, with space
+let go. spc+f spc+s would be a different key. A key that does nothing says
+so by name: "spc+f spc+s is not bound". After any prefix, spc+h lists the
+keys that can follow it, each with its command; return on a line runs it.
+
+| Keys | Action |
+| --- | --- |
+| spc+1 / spc+4 | Previous / next line |
+| spc+2 / spc+5 | Previous / next display line; pan a message, prompt or completion longer than the display |
+| spc+17 / spc+48 | Previous / next completion, at a prompt or straight after completing a name; free for other bindings the rest of the time |
+| spc+3 / spc+6 | Previous / next character |
+| spc+k / spc+46 | Previous / next paragraph |
+| spc+l / spc+456 | Beginning / end of buffer |
+| Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line |
+| spc+e | New line (in lists: act on the item; in Janet buffers: evaluate and insert) |
+| spc+d | Delete at the cursor |
+| spc+the (spc+2346) / spc+23467 | Undo / redo |
+| spc+357 | Join this line to the one before (with spc+u: the next line to this one) |
+| spc+12356 | Put ( ) around the cursor (with a number: around that many expressions) |
+| spc+23456 | Move past the next closing bracket and start a new, indented line |
+| spc+sh (spc+146) | Run a shell command and wait for it |
+| spc+and (spc+12346) | Run a shell command in the background |
+| spc+123467 | Show *Async Shell Output* |
+| spc+12367 / spc+12368 | Previous / next Linux console |
+| Routing key / spc+routing key | Move the cursor / set the mark there |
+| spc+36 | Set the mark at the cursor. With a mark already set, twice in a row swaps the cursor and the mark, leaving the region as it was |
+| spc+3678 | Mark the whole buffer: cursor at its start, mark at its end |
+| spc+1457 / spc+1458 | Cut this line and go to the one before / after it; repeated, the lines join one cut |
+| spc+c, spc+x | Copy, cut the region |
+| spc+p | Paste the copy ring entry at the pointer |
+| spc+12347 / spc+12348 | Move the pointer to an older / newer entry and paste it |
+| spc+s / spc+r | Incremental search forward / backward |
+| spc+z | Cancel one level; at top level, clear the mark |
+| spc+123456 | Run a command by name |
+| spc+u | Numeric argument: 4, 16 with a second spc+u, or typed digits |
+| spc+q | Quit (asks yes or no if files are unsaved) |
+| spc+2356 | Evaluate the Janet form before the cursor, show the result |
+| spc+23568 | Evaluate it and insert the result |
+| spc+i | Where you are: name, line, column, state, modes, and what the modes add |
+| spc+23 / spc+56 | The buffer you looked at before this (again: further back) / forward again |
+| spc+25 | Toggle routing: park on a contraction or expand the word |
+| spc+m | Application menu |
+| spc+45 | Complete (at prompts; in Janet buffers, the name before the cursor) |
+| Outer thumb keys | The same as spc+2 / spc+5, on displays that have them |
+| Inner thumb keys | Previous / next line (see Wrapping) |
+
+Straight after a paste, spc+12347 and spc+12348 replace what was just
+pasted; otherwise they insert.
+
+Prefix keys show their name on the line. The next key can be typed with
+or without space.
+
+| Keys | Command |
+| --- | --- |
+| spc+b r / d | Toggle routing style / dots 7-8 behaviour |
+| spc+b m | Region display: the whole region in dots 7-8, or only the mark |
+| spc+b s | Status cells on or off |
+| spc+b v | View: the braille, or the print in computer braille |
+| spc+b w | Wrap: reflow paragraphs, or keep lines of text |
+| spc+b t b | Translate the buffer: print to a braille copy, or braille to print |
+| spc+b t m / i / o / s | Set the message table / this buffer's input, output, search table |
+| spc+b t a | Add a translation rule (asks: output or input table) |
+| spc+b t r / d / j | Save, discard, or merge (join) this mode's added rules |
+| spc+f o / i | Open a file / insert a file here |
+| spc+f c | Create a buffer |
+| spc+f s / a | Save / save as |
+| spc+f b / k | Switch to a buffer by name / close this buffer |
+| spc+f q | Leave this buffer without closing it (in a read-only buffer, just q) |
+| spc+f r | Recent files, with how far through each you were |
+| spc+f w | Count words (the region, or the whole buffer) |
+| spc+f g | Find text in the files of this folder |
+| spc+f e | Export to Word and other formats |
+| spc+ch (spc+16) | Check spelling from the cursor on |
+| spc+j a / b | Add a bookmark / this file's bookmarks |
+| spc+f m f / b / m | File manager / buffer manager / mail |
+| spc+j l / p / m | Jump to a line / character position / the mark |
+| spc+h a | Apropos: commands matching a word |
+| spc+h b | Keys that work in this buffer |
+| spc+h c / f / k / m | Describe a command, Janet function, key, or this mode |
+| spc+h v | Describe a setting |
+| spc+h w | Where is: which keys run a command |
+
+spc+j l and spc+j p use the numeric argument if there is one, so spc+u 12
+spc+j l goes to line 12; otherwise they ask.
+
+In list buffers (menus, managers, help lists) return acts on the line:
+open the file, show the buffer, run the command.
+
+Closing a buffer (spc+f k) goes back to the one you were looking at
+before it. Leaving one (spc+f q, or q where nothing can be typed: a
+document, the file manager, a list) does the same but keeps it, at the
+back of the queue. A list that took you somewhere goes to the back by
+itself. spc+23 walks back through buffers in the order you last looked
+at them, and spc+56 walks forward again.
+
+The display keys 1 to 6, and thumb keys pressed with dots, are free for
+your own commands.
+
+In incremental search: typed cells extend the search, spc+s and spc+r
+find the next match forward or backward, return accepts (mark left at the
+start), spc+z goes back to the start, and spc+q shows the search string.
+The left cell shows s or r while searching, and all six dots when the
+search fails.
+
+# Source formats and views
+
+Every buffer keeps one canonical text, the one you visit, edit and save,
+in a source format (the `source-format` setting):
+
+- `:text`: print text. Shown in braille through the output table.
+- `:braille`: Unicode braille. Shown as it is.
+
+The format is chosen from what the file looks like (braille characters,
+or `.brf`), unless folder or file settings choose it.
+
+A buffer can be shown in more than one view; spc+b v switches.
+
+| Format | braille view | print view |
+| --- | --- | --- |
+| `:text` | the text translated (UEB grade 2 by default); typing is contracted | the exact text in computer braille; typing is a character per cell |
+| `:braille` | the braille itself; typing inserts cells | print back-translated from the braille, in computer braille; read and search only |
+
+The cursor is always kept in the canonical text, so it stays put when you
+switch views, and routing keys work in either. Incremental search
+searches what the view shows: in a braille buffer's print view, you
+search the print and land on the braille it came from.
+
+New formats are defined in Janet with `formats/define`: a canonical side,
+and views that each render a line to cells with maps back to canonical
+columns (see `dot/formats.janet`). Markup formats (HTML, Pandoc JSON)
+will add a layout step, so one source block can become several lines.
+
+## Braille mode
+
+Braille mode is braille only. The buffer holds braille cells (Unicode
+braille), shows them exactly as they are, and takes what you type as
+the cells you typed. No translation table has any part in it, so a
+contraction stays the cells you brailled. Dots 7 and 8 are typed like
+any other dot; spc+7 deletes and spc+8 starts a line. Lines are kept as
+they are.
+
+`.brf` files and files of Unicode braille open in it, and a braille copy
+made with spc+b t b is in it. `braille-mode` (by name) switches an empty
+buffer, or one already in braille, to it; a buffer of print is refused,
+since calling print braille would not make it so. It has no print view;
+`text-mode` on the same buffer keeps the braille and allows spc+b v.
+
+# Wrapping
+
+How text fills the display is the `wrap` setting (spc+b w switches):
+
+- `:reflow` joins each paragraph (lines up to a blank line), translates
+  it as one, and wraps it so every display line is as full as the words
+  allow. Print line breaks inside a paragraph don't show. No more long,
+  short, long, short.
+- `:lines` keeps each line of text on display lines of its own, wrapped
+  at word boundaries when it's longer than the display. For code and
+  preformatted text, where line breaks matter.
+- `:auto` (the default) reflows print and keeps braille's lines. Janet
+  and list buffers keep lines.
+
+The outer thumb keys always move by display line. spc+1 and spc+4 move by
+display line when reflowing and by line of text when lines are kept.
+Very long paragraphs are laid out 24 lines of text at a time, so a book
+with no blank lines stays quick.
+
+Some braille runs words together with no space between them: grade 3's
+sequencing, or "to" and "by" joined to the next word in older English
+braille. Such a run may be split between its words at the end of a
+display line, so the line is filled; the next line then starts with the
+rest of the run. This works in text you are editing and in documents
+being viewed, but not in a braille file, which no longer has the print
+to say where its words begin. With the `split-sequences` setting off, a run is only
+split when it is longer than the display, and otherwise moves whole to
+the next line, which can leave the line before it short.
+
+# Customise
+
+Customise (spc+m, then customise) shows Dot's settings by group, one per
+line as `name: value`, each group as `name: group`. Return (dot 8, spc+8
+or spc+e) on a line:
+
+| Setting's type | Return |
+| --- | --- |
+| group | opens it |
+| on or off | toggles |
+| one of a few (up to four) | cycles to the next: `salad preference: crisp`, `tired`, `glutinous` |
+| one of many | opens a menu, one choice per line |
+| some of several | opens a menu: dot 8 ticks a line, spc+8 finishes |
+| number, text, table, Janet data | opens an edit field after the colon, starting from the value; spc+45 completes, spc+1 and spc+4 step through earlier answers |
+
+spc+z goes up a group, and from the top leaves Customise, asking
+whether to save. spc+i describes the setting on the line. Changes apply
+at once to every buffer; the top line saves them to `custom.janet` for
+future sessions, and says how many are unsaved.
+
+Settings are found by their group: `defsetting` takes `:group`, and
+`defgroup` makes groups, nested with `:parent`:
+
+```janet
+(defgroup kitchen "Food." :parent :dot)
+(defsetting salad-preference :crisp "How you like your salad."
+  :type :choice :choices [:crisp :tired :glutinous] :group :kitchen)
+```
+
+A setting's `:type` decides how it is shown and changed: `:boolean`,
+`:choice` and `:set` (with `:choices`, a list or a function returning
+one), `:number`, `:string`, `:keyword`, `:table` or `:data`.
+`:nullable true` allows nil, shown as "none".
+
+# Settings
+
+Dot's variables are settings, declared with a default and a description.
+A setting's value for a buffer comes from the first of these that sets
+it:
+
+1. the buffer itself
+2. its minor modes, in order
+3. the file's own settings
+4. folder settings, nearest folder first
+5. its major mode
+6. global
+7. the default
+
+| Keys or command | Does |
+| --- | --- |
+| spc+h v | Describe a setting: value here, where it comes from, default, what it does |
+| set-setting | Set one for this buffer (spc+u first: for every buffer) |
+| kill-local-setting | Drop this buffer's own value |
+| list-settings | All settings with their values here; return describes one |
+| reload-file-settings | Read the folder and file settings again |
+
+The toggles (spc+25, spc+b r, d, m) change this buffer only, or every
+buffer with spc+u first. Values are typed as Janet data in computer
+braille: `:expand`, `5`, `[:modified :time]`, `nil`.
+
+**Folder settings** go in a file called `.dot`, in the folder or any
+folder above it:
+
+```janet
+{:route-style :expand
+ :status-cells [:modified :time]
+ :modes {:janet {:output-table "en-us-comp8.ctb"}}}
+```
+
+**File settings** go on one of a file's first three lines after `dot:`,
+inside whatever comment the format uses, or, for braille and other files
+that shouldn't carry them, in a sidecar file named after the file plus
+`.dot` (`song.brl.dot`):
+
+```
+# dot: {:route-style :park}
+<!-- dot: {:mode :janet} -->
+```
+
+`:mode` chooses the buffer's major mode. Settings files are read as data
+and never run, and only settings declared safe may be set in them;
+anything else is ignored and reported when the file opens.
+
+From Janet:
+
+```janet
+(setting (current editor) :route-style)
+(set-global :status-side :left)
+(set-for-mode :janet :route-style :expand)
+(defsetting tab-width 4 "Spaces per tab." :type :number :group :display :safe true)
+```
+
+# Region display and status cells
+
+The region shows in one of two ways, the `region-style` setting (spc+b m
+switches it):
+
+- `:block`: every cell of the region carries steady dots 7-8.
+- `:mark`: only the mark's cell carries dots 7-8. It's steady unless
+  `mark-blink` is set to a number of half-second ticks, such as 2.
+
+Status cells (spc+b s) sit at one end of the line, with a blank cell
+between them and the text: m when the buffer is modified, r when a mark
+is set, and the time. The settings are `status-fields` (what spc+b s
+turns on), `status-cells` (what shows now) and `status-side`. To add a
+field of your own, give it a function returning cells, then name it in
+`status-fields`:
+
+```janet
+(put status-field-functions :lines (fn [ed] ...))
+```
+
+# How things are named
+
+A name says where it lives. What belongs to Dot's core has a plain
+name: `next-line`, `cut`, `save`, the `wrap` setting. Everything else
+is its module's name, a slash, and a name that doesn't repeat the
+module: the commands `mail/compose`, `files/rename`, `fiction/play`,
+`document/outline`; the settings `mail/account`, `document/table`,
+`places/limit`. The module is the file in `dot/` that defines it, and
+the same prefix is what `init.janet` uses for its functions.
+
+- At spc+123456, typing a module's name and completing steps through
+  what it offers: `mail/` then spc+45. A slash at the prompt is the UEB
+  one, ⠸⠌.
+- A module's name on its own runs its `open` command where it has one:
+  `mail`, `files`, `customise`.
+- In a settings file, `{:mail/account "work" :document/table "g3m.janet"}`.
+  A `custom.janet` saved under the old hyphenated names (`mail-account`,
+  `document-table`) is still read, and saved again with the new ones.
+
+# Completion
+
+spc+45 completes wherever Dot asks for a name: commands, buffers, files
+and folders, table names, and Janet functions. The first press completes
+as far as all the matches agree; pressing again cycles through them.
+spc+48 and spc+17 step forward and back through the matches for what's
+there, with or without spc+45 first. In a Janet buffer, spc+45 completes
+the name before the cursor, and straight after it spc+48 and spc+17 step
+through the matches.
+
+What keys do at a prompt and in a menu is in keymaps too, so they can
+be changed and so they follow your display:
+
+- `prompt-keymap` maps keys to `:cancel` (spc+z), `:delete` (dot 7),
+  `:accept` (dot 8), `:complete` (spc+45), `:previous-history` and
+  `:next-history` (spc+1, spc+4).
+  `(bind (chord "13") :cancel prompt-keymap)` adds a key.
+- `menu-keymap` maps keys to `:next`, `:previous`, `:accept`, `:finish`
+  and `:cancel`. Whatever keys move by line or pan on your display step
+  through a menu as well, with no table needed.
+
+Prompt labels, menus and the time in the status cells are shown in your
+`message-table`, and a letter typed to jump in a menu is read with your
+`prompt-table`.
+
+Those two keys are in a keymap of their own, `completion-keymap`, that
+is in force only at a prompt that completes and straight after
+completing a name. The rest of the time spc+17 and spc+48 are free to
+bind to anything. To step with other keys:
+`(bind (chord "5") :next-completion completion-keymap)`.
+
+A prompt's label ends in a colon. A prompt for a file starts with the
+current buffer's folder already typed (your home folder written `~`), so
+a name in it is all you add. To go somewhere else, there's no need to
+delete it: carry on with a path from the root or from `~`, as in
+`~/notes//etc/hosts` or `~/notes/~/letters/a.txt`, and the path starts
+again from there. Return on the folder alone opens it in the file
+manager. spc+1 and spc+4 step through the files you've given before.
+
+# Changing what keys do
+
+Two commands, run by name (spc+123456) so they can't be pressed by
+accident:
+
+- `bind-key-globally` changes what a key does everywhere.
+- `bind-key-locally` changes it in the current buffer's mode, and the
+  modes built on that one.
+
+Each asks you to press the key on the display. A key can be several
+presses: after a prefix such as spc+f, Dot waits for the next, which can
+be any control on the display. spc+f f, spc+f spc+f and spc+f thumb-left
+are three different keys, and none stands in for another: spc+f s saves,
+and spc+f spc+s does nothing unless you bind it. Then it
+asks for the command, with completion, naming what the key does now. An
+empty answer takes the binding away; locally, that gives the key back
+what it does everywhere. spc+z cancels at either step, so spc+z itself
+can't be rebound this way.
+
+A local binding after a prefix hides nothing else: bind spc+f s in
+Janet mode and the rest of spc+f still works there.
+
+These changes last until Dot quits. To keep one, put it in
+`~/.dot.d/init.janet`:
+
+```janet
+(bind (chord "156") :end-of-buffer)                        # everywhere
+(bind (chord "156") :end-of-buffer (mode-keymaps :janet))  # in Janet mode
+(bind (letter "1346") :writing/count-words (global-keymap (chord "124")))   # spc+f x
+```
+
+# Modes
+
+A buffer has one major mode (text, program, Janet, list) and any number
+of minor modes. Modes are defined in Janet:
+
+```janet
+(defmode salad "Salad notes."
+  :parent :text                 # inherits its keys and settings
+  :files [".salad"]             # files that open in it
+  :title "Salad"                # its name in spc+i
+  :bindings {(chord "1256") :end-of-buffer}
+  :settings {:route-style :expand}
+  :info (fn [ed buf] "3 leaves"))   # added to spc+i
+
+(defminor croutons "Crunchy." :title "crunchy" :settings {:status-side :left})
+```
+
+Each defines a command: `salad-mode` switches the buffer to it,
+`croutons-mode` switches the minor mode on and off. Changing major mode
+clears the buffer's own setting values (except permanent ones, such as
+its source format) and its minor modes, then runs the hooks of the
+mode's ancestors and the mode, oldest first. spc+h m describes the
+modes and lists the keys the major mode adds.
+
+Hooks are lists of functions: `(add-hook :salad-mode (fn [ed buf] ...))`.
+Dot runs `:<mode>-mode`, `:after-major-mode`, `:<minor>-mode` (with
+on or off), `:after-visit`, `:before-save`, `:after-save`,
+`:leave-buffer` (a buffer stopped being the one showing, was closed, or
+Dot is quitting) and `:setting-declared`. `dot/hooks.janet` lists them
+with their arguments, and the top of `dot/buffer.janet` lists every
+field a buffer may carry and which of them a mode or app may set.
+
+| Mode | Parent | For |
+| --- | --- | --- |
+| text | | prose and notes; paragraphs reflow |
+| braille | text | braille and nothing else: cells in, cells out, no translation table |
+| program | text | source code, build files, scripts, configuration: lines kept, computer braille |
+| Janet | program | `.janet` and `.jdn` files |
+| list | text | menus, file and buffer lists, help |
+| files | list | the file manager |
+| archive | list | the inside of a tar archive |
+| fiction | text | interactive fiction stories |
+| document | text | documents shown as braille |
+
+## Which mode a file opens in
+
+When Dot opens a file it picks the mode by, in order:
+
+1. The file's own setting: a `dot: {:mode :janet}` line in its first
+   three lines, or a `<file>.dot` beside it.
+2. The nearest folder's `.dot` mapping names to modes:
+   `{:file-modes {"*.log" :list "notes-*" :text}}`.
+3. A `#!` line: the mode that claims its interpreter
+   (`#!/usr/bin/env janet` opens in Janet mode), or program mode for any
+   other script, even if the name says otherwise.
+4. What the file starts with, for modes with `:content`.
+5. Its name, in the `auto-modes` table: file name pattern to mode.
+   The patterns are globs: `".janet"` is short for `"*.janet"`, and `*`,
+   `?` work as usual. A whole name ("Makefile") beats a pattern, and a
+   longer pattern beats a shorter one.
+6. Otherwise text mode.
+
+`auto-modes` is the one place file names are tied to modes. A mode's
+`:files` puts its patterns there, and `init.janet` can put more:
+
+```janet
+(put auto-modes ".log" :list)
+(put auto-modes "TODO" :markdown)
+```
+
+A mode with `:open` (a function of the editor and the path) isn't for
+text read into a buffer: files `auto-modes` gives it are shown by that
+function instead. That is how documents (`.docx`, `.epub`, `.pdf`),
+tar archives and stories open.
+
+Program mode claims the names where every line and character matters:
+`Makefile`, `*.mk`, `Dockerfile`, source files (`.c`, `.py`, `.sh`, `.rs`
+and so on), and configuration and data (`.json`, `.toml`, `.yaml`,
+`.ini`, `.csv`, `.html` and the like). A file in the wrong mode can be
+switched by name: `program-mode` or `text-mode`.
+
+Markdown mode (`markdown-mode`) claims `.md` and `.markdown` files. It is
+text mode, contracted braille and all, except that every line stays a
+line of its own, so list items, table rows and code keep their shape
+instead of being run together as a paragraph. spc+35 and spc+26 move to
+the next and previous heading. `document/view` shows the finished document.
+
+`:interpreters ["janet"]` and `:content ["<!doctype html" (fn [text] ...)]`
+go in `defmode` beside `:files`. A mode defined later (in init.janet,
+say) takes over a pattern an earlier one claimed.
+
+A mode's own translation tables and what it knows of its text's
+structure go in `defmode` too:
+`:tables {:in "..." :out "..." :isearch "..."}` and `:syntax {...}`
+(indenting, brackets, headings; `dot/modes.janet` lists the entries). A
+mode without tables uses its parent's.
+
+# File manager
+
+spc+f m f, or file manager on the spc+m menu, lists the current
+buffer's folder (or its file's folder), one entry a line:
+
+```
+../
+notes/, 12 entries
+budget.txt, 3 k, today 14:02
+letter.brf, 812 bytes, 3 nov
+old.txt, 2 k, 14 may 2025
+```
+
+Folders come first. Marked entries start with `* `. Typed letters act;
+there's nothing to type into, so they need no space.
+
+| Key | Action |
+| --- | --- |
+| return | Open the file (in the mode its name chooses), or go into the folder |
+| c | Copy to a folder or a new name (completes on spc+45) |
+| m | Move |
+| r | Rename |
+| d | Delete: moves to the trash, after asking |
+| n | New folder |
+| x | Mark or unmark, and move to the next entry |
+| u | Unmark all |
+| s | Sort by name, size (largest first) or date (newest first), in turn |
+| h | Show or hide hidden files |
+| g | List again |
+| z | Compress or decompress (below) |
+| spc+s | Find a name |
+| spc+i | Where you are: folder, counts, marked, sort |
+
+c, m and d act on the marked entries, or else the one under the
+cursor. Copying or moving onto an existing name asks first. Going up
+with `../` puts the cursor on the folder you came from.
+
+The trash is `~/.dot.d/trash`. `files/restore-from-trash` (run by name, spc+123456) lists what's
+in it, with where it came from; return puts one back.
+`files/empty-trash` deletes it all, after you type yes.
+
+## Archives and compressed files
+
+z is one command for both directions. On a `.zip`, `.gz`, `.bz2`, `.xz`
+or tar archive (`.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tar.xz`) it
+unpacks here; on anything else, or the marked entries, it packs.
+
+Unpacking never replaces anything: if what would appear is already
+there, it says so and stops. An archive holding one thing puts it in
+this folder; one holding several gets a folder of its own, named after
+the archive. `notes.txt.gz` becomes `notes.txt` beside it. An archive
+whose contents would land outside the folder is refused. The packed
+file is kept.
+
+Packing makes a `.zip` by default: `notes.txt` becomes `notes.zip`, a
+folder `notes` becomes `notes.zip`, and several marked entries ask for a
+name. The `archives/format` setting chooses gz, bz2 or xz instead, where
+one file becomes `notes.txt.gz` and a folder or several entries become
+a `.tar.gz`. The originals are kept.
+
+Return on a tar archive looks inside it, like a folder: return goes
+into a folder or opens a file as a copy to read, `../` goes up and, at
+the top, back to the file manager; z unpacks the whole archive; spc+i
+says where you are in it.
+
+This uses `tar`, `zip`, `unzip`, `gzip`, `bzip2` and `xz` from your
+system.
+
+Settings, in the files group of Customise: `files/fields` (size, date),
+`files/sort`, `files/hidden` and `archives/format`. Like any setting they can be set for a
+folder in its `.dot`.
+
+# Mail
+
+Your mail lives on this computer, in a store kept in step with your mail
+server whenever there's a connection. Reading, searching, filing,
+deleting and writing all work without one: what you did is passed on at
+the next sync, and what you wrote leaves then. A sync cut off part-way
+is picked up by the next.
+
+Two programs do the work: [Neverest](https://github.com/pimalaya/neverest)
+syncs the store, [Himalaya](https://github.com/pimalaya/himalaya) reads
+and changes it. Neverest has no released version yet, so both are built
+from source, at the exact versions Dot was written against:
+
+```
+make mail       # needs Rust 1.89 or later; ten minutes or more each
+```
+
+## Setting up
+
+Each program has a file in `~/.dot.d/mail`. For Gmail, turn on 2-step
+verification and make an app password (Google account, Security, App
+passwords); your ordinary password won't work. This Gmail example has
+not been tried against Gmail itself yet, only the general shape against
+a test server.
+
+`~/.dot.d/mail/neverest.toml`:
+
+```toml
+[accounts.gmail]
+imap.server = "imaps://imap.gmail.com:993"
+imap.sasl.plain.username = "you@gmail.com"
+imap.sasl.plain.password.command = ["security", "find-generic-password", "-s", "dot-mail", "-w"]
+imap.collection.filter.exclude = ["[Gmail]/All Mail", "[Gmail]/Important", "[Gmail]/Starred"]
+imap.collection.create = true
+imap.collection.delete = false
+imap.item.create = true
+imap.item.delete = true
+item.filter.since = "1y"                  # only the last year's mail
+store.root = "~/.dot.d/mail/store"        # where the mail is kept
+
+smtp.server = "smtps://smtp.gmail.com:465"
+smtp.sasl.plain.username = "you@gmail.com"
+smtp.sasl.plain.password.command = ["security", "find-generic-password", "-s", "dot-mail", "-w"]
+```
+
+`~/.dot.d/mail/himalaya.toml`:
+
+```toml
+[accounts.gmail]
+email = "you@gmail.com"
+display-name = "Your Name"
+pimdir.root = "~/.dot.d/mail/store"       # the same place as above
+pimdir.account = "gmail"
+mailbox.alias.trash = "gmail/imap/[Gmail]/Trash"
+mailbox.alias.sent = "gmail/imap/[Gmail]/Sent Mail"
+```
+
+The password command above reads the macOS keychain; store the app
+password there once with `security add-generic-password -s dot-mail -a
+you@gmail.com -w`. Elsewhere use `pass` or the like. `password.raw =
+"..."` in place of `password.command` also works, but leaves the
+password readable in the file.
+
+Then open mail. The first time, Dot sets the store up and fetches your
+mail, and opens it when it has come. `neverest -c
+~/.dot.d/mail/neverest.toml check` tests the connection by hand.
+
+## Using it
+
+spc+f m m, or mail on the spc+m menu. The list is a mailbox, newest
+first: who, the subject, when. Unread messages start with `* `, flagged
+ones with `! `.
+
+| Key | In the list | 
+| --- | --- |
+| return | Read the message ("more", at the end, fetches older ones) |
+| c | Write a new message |
+| r / a / f | Reply / reply to everyone / forward |
+| d | Delete: move to the trash |
+| m | Move to another mailbox |
+| b | Show another mailbox |
+| u / t | Mark unread or read / flag or unflag |
+| / | Find messages by words in them, their subject or their people |
+| g | List the mailbox again (leaving a search) |
+| s | Sync now |
+| spc+i | The mailbox, how many unread, when it last synced, how many are waiting to go |
+
+A message opens on its words, with From, To, Date, Subject and any
+attachments on the lines above. A message written as a web page is
+shown as text. The same letters act on it, and:
+
+| Key | In a message |
+| --- | --- |
+| n / p | Read the next / previous message |
+| v | Save its attachments, in `~/Downloads` (`mail/attachments-folder`) |
+| q | Back to the list |
+
+A message you're writing is an ordinary buffer: `To:`, `Cc:` and
+`Subject:` lines (add `Bcc:` if you want one), a blank line, then your
+words. Several addresses are separated by commas. A reply comes with
+the message quoted, the cursor above it, and a `Source:` line that ties
+it to the message it answers; leave that line as it is.
+
+| Keys | Writing |
+| --- | --- |
+| spc+t | Send. It asks first, then queues the message; it leaves at the next sync |
+| spc+345 | Attach a file (it adds an `Attach:` line; delete the line to take it off) |
+| spc+f s | Save as a draft, in `~/.dot.d/mail/drafts`; open it from there to carry on |
+
+Mail syncs when you open it, every ten minutes after that
+(`mail/sync-minutes`; 0 for never), after you send, and on s. A sync
+tells you only when there's news: "mail: 2 new, 1 sent". Without a
+connection it says so and keeps what's waiting.
+
+Not yet: setting up from inside Dot, several accounts at once, links in
+web-page messages, threads, address completion, signatures.
+
+# Shell commands
+
+Both kinds run with your shell (`$SHELL`, or `sh`) in the folder of the
+current buffer: its file's folder, or the folder the file manager is
+showing. They have nothing to read from, so a command that waits for
+typing gets end of input. Output and errors come together, without
+colour codes.
+
+**spc+sh** runs a command and waits. The display says "running" until
+it's done; spc+z stops it, along with anything it started. Then:
+
+- one line of output shows as a message, in computer braille;
+- more goes to `*Shell Output*`, which is shown (q leaves it);
+- no output says "done";
+- a failure adds the exit code;
+- with spc+u first, the output is inserted at the cursor.
+
+**spc+and** runs a command in the background and leaves you where you
+are. Its output goes to `*Async Shell Output*`, which stays at the back
+of the queue until you ask for it with spc+123467. Each command's output
+starts with a line `$ ` and the command. A message says when it's done,
+with the exit code if it failed. In that buffer, k stops the commands
+still running; closing the buffer stops them too.
+
+The prompts keep a history (spc+1, spc+4) and complete file names
+(spc+45).
+
+# Places, bookmarks and recent files
+
+Dot remembers where you were in every file. When you leave a file's
+buffer, by switching away, closing it or quitting, the cursor's place is
+saved, and the file opens there next time. That goes for documents in
+the viewer as much as files you edit; a long document goes to your place
+as soon as that part has loaded. If a document is shown with different
+styles, so that its lines have changed, you land the same way through.
+
+| Keys | Action |
+| --- | --- |
+| spc+j a | Bookmark this line |
+| spc+j b | This file's bookmarks, each shown as its line (in braille, for a document); return goes to one, d removes it |
+| spc+f r | Recent files, newest first: name, how far through, when. Return opens one where you left it. Also "recent files" on the spc+m menu |
+
+It's all kept in `~/.dot.d/places.jdn`, as data. `places/remember`
+turns it off; `places/limit` (300) is how many files are remembered.
+Bookmarks in a file you go on editing stay on their line numbers, not
+with their text.
+
+# Writing tools
+
+| Keys | Action |
+| --- | --- |
+| spc+f w | Count words, characters and lines: in the region if there's a mark, else the buffer |
+| spc+ch (spc+16) | Check spelling from the cursor to the end |
+| spc+f g | Find text in the files of this buffer's folder and the folders inside it; return on a line opens the file there |
+| spc+f e | Export this buffer to another format |
+
+**Spelling** uses aspell (`brew install aspell`) or hunspell; the
+`writing/spell-program` and `writing/spell-language` settings (aspell, en_AU) choose. At
+each word the checker doesn't know, a menu opens on its suggestions,
+followed by skip, skip everywhere, add to dictionary and type a
+correction. The line above the suggestions gives the word and the text
+around it. spc+z stops. Print buffers only.
+
+**Export** runs pandoc the other way. The name you give decides the
+format: `.docx` (offered by default), `.odt`, `.html`, `.epub`, `.rtf`
+and the rest of what pandoc writes; PDF needs a LaTeX installation.
+Markdown, HTML, Org, LaTeX and reStructuredText files are read as what
+they are. Anything else is plain text: each paragraph (lines up to a
+blank line, or every line where lines are kept) becomes a paragraph,
+and asterisks and the like are left as they are. Braille buffers aren't
+exported; they save as they are, `.brf` for braille ASCII.
+
+# Viewing documents
+
+`document/view` (run by name, spc+123456) shows a document as braille to
+read: Word, EPUB, HTML, Markdown, OpenDocument, RTF and whatever else
+[pandoc](https://pandoc.org) reads. Pandoc must be installed (`brew
+install pandoc`). `.docx`, `.odt`, `.epub`, `.rtf`, `.fb2` and `.pdf` files open
+this way from the file manager and spc+f o too.
+
+PDFs open too, through poppler (`brew install poppler`). A tagged PDF,
+one made with accessibility in mind, as Word and LibreOffice can
+export, carries its structure, and Dot reads it (`pdfinfo
+-struct-text`): headings, paragraphs, lists and tables work as in any
+other document, though emphasis and link targets don't come through. An
+untagged PDF, or one whose tags hold less than half its text, is shown
+as plain paragraphs from `pdftotext`.
+
+The result is a read-only braille buffer, translated once when it's
+shown. The table is the `document/table` setting if you've set it, else
+your output table (`output-table`), else text mode's own. t in a
+document shows it with another table, for that document; with spc+u
+first, for every document from then on. A janet-braille table (a name
+ending `.janet`) works, but italics, bold and uncontracted code aren't
+marked with it yet: emphasis is only passed to liblouis. A long book appears at once
+and fills in behind you; spc+i says how far it has got.
+
+| Keys | Action |
+| --- | --- |
+| spc+35 / spc+26 | Next / previous heading |
+| return, or f | Fold the section you're in: folded, then its sub-headings only, then all of it |
+| c | Fold the whole document: top headings only, then every heading, then everything |
+| u | Up to the heading this section is under |
+| o | The outline: every heading, in the document's braille; return goes to one |
+| l | The links; return goes to one |
+| t | Show it with another translation table (spc+b t o does the same here); empty for the usual one |
+| g | Show it again from its file, as the settings are now |
+| routing | On a link: where it goes, or go there if it's inside the document. On a note's number: read the note |
+| spc+i | The heading you're under, which of how many, and what this line is |
+| spc+f a | Save as Unicode braille (`.brf` for braille ASCII); the buffer becomes that file, editable |
+
+Folding works as Org's does. A heading's section runs to the next
+heading of its level or higher; folding hides lines and changes
+nothing. A heading with something folded away under it ends in ⠲⠲⠲
+(the `:folded` style's `:after`, to change with `document/define-style`), and
+spc+i says how many lines are out of sight. spc+35 and spc+26 move
+among the headings on show. The outline, the links, links inside the
+document and bookmarks still reach everything, and unfold what they
+need to get there; your place and bookmarks are kept in the document's
+own lines, so they hold however it's folded. Saving saves the whole
+document. Search only finds what's on show, and a document can't be
+folded until it has finished loading.
+
+How elements look by default. Everything starts in cell 1:
+
+| Element | Shown as |
+| --- | --- |
+| Paragraph | One line, wrapped at words; a blank line between blocks |
+| Heading, levels 1 to 3 | A line of its own, a blank line before, its text straight after |
+| Heading, level 4 and deeper | Runs into its text after two blank cells |
+| Bullet list | ⠸⠲ before each item; a list inside a list is indented 2 cells |
+| Numbered list | The number as written (1. a. iv.) |
+| Quotation | Indented 2 cells |
+| Code block | Lines kept, computer braille |
+| Italic, bold, underline | UEB indicators |
+| Inline code, maths | Uncontracted (maths as its TeX) |
+| Link | Its text; the routing key says where it goes |
+| Picture | Its description between transcriber's note indicators |
+| Note | ⠰⠔ and its number in the text; the notes themselves at the end |
+| Table | A row a line, cells separated by ⠸ |
+| Rule | ⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒ |
+
+## Changing how elements look
+
+The common choices are settings, in the documents group of Customise:
+
+| Setting | Choices |
+| --- | --- |
+| `document/paragraphs` | `blank-line`, `indent` (two cells, no blank line), `plain` |
+| `document/run-in-headings` | The level from which headings run in (4); 7 for none |
+| `document/emphasis` | Indicators on or off |
+| `document/tables` | `rows`, or `cells`: a cell a line, after its column's heading |
+| `document/table` | The translation table, if not your output table |
+| `document/styles` | Your own changes, as data (below) |
+
+Every element has a style, a struct of fields: `:gap` (blank lines
+before), `:indent`, `:prefix`, `:before` and `:after` (around inline
+elements), `:typeform` (liblouis emphasis), `:separator`, `:layout`,
+`:text`. Text in a style is translated like the document unless it is
+already braille. The elements are `:paragraph`, `:heading-1` to
+`:heading-6`, `:title`, `:list`, `:bullet-item`, `:numbered-item`,
+`:quote`, `:code-block`, `:line-block`, `:rule`, `:table`,
+`:definition-term`, `:definition`, `:figure`, `:notes`, `:emphasis`,
+`:strong`, `:underline`, `:code`, `:math`, `:link`, `:image`, `:note-ref`.
+
+As data, in Customise, a folder's `.dot`, or anywhere a setting goes:
+
+```janet
+{:document/styles {:heading-1 {:prefix "⠿⠀"} :quote {:indent 0 :prefix "⠦⠀"}}}
+```
+
+From Janet, in init.janet (the viewer's functions are there as `document/...`):
+
+```janet
+(document/define-style :link {:before "⠸⠣" :after "⠸⠜"})      # mark links
+
+# Anything a style can't say: replace how an element is rendered.
+(document/define-renderer "HorizontalRule"
+  (fn [ctx c] (document/emit ctx (document/braille ctx "* * *") {:kind :rule})))
+```
+
+A renderer gets the rendering context and the element's pandoc content;
+`document/emit` adds a line, `document/gap` asks for blank lines, `document/inline-cells`
+turns inline content into braille, `document/render-blocks` renders nested
+blocks. The built-in renderers in `dot/document.janet` are the examples.
+
+Not yet: maths as braille, table cells that span, superscripts and
+subscripts (shown as plain text), structure in untagged PDFs.
+
+# Interactive fiction
+
+Dot plays Z-machine stories (`.z3`, `.z5`, `.z8`, `.zblorb`...) and Glulx
+stories (`.ulx`, `.gblorb`...) with real interpreters: bocfel and glulxe,
+built with RemGlk so they talk to Dot in JSON instead of drawing a
+screen. Build them once:
+
+```
+make interpreters
+```
+
+That fetches RemGlk, glulxe and bocfel from GitHub and builds them into
+`build/bin` (a C and a C++17 compiler are needed: Xcode's command line
+tools on a Mac, build-essential on a Pi). Dot also looks in `~/.dot.d/bin`
+and on your PATH, and the `fiction/interpreters` setting can name others.
+
+To play, open a story from the file manager or with spc+f o, or choose
+games on the spc+m menu: it lists the stories in `~/.dot.d/games` (the
+`fiction/folder` setting), the ones you're part way through first.
+
+The story is a buffer you read with every usual key. Each paragraph is a
+line, wrapped at words. After each command the cursor goes to the start
+of the reply. Type your command (contracted is fine) and press return;
+typing anywhere goes to the command line at the end, and anything you
+type while the story is still thinking is kept.
+
+| Keys | Action |
+| --- | --- |
+| return | Send the command |
+| spc+1 / spc+4 | On the command line: earlier / later commands. Elsewhere: lines |
+| spc+26 / spc+35 | Back / forward a reply |
+| spc+t | The start of the last reply |
+| spc+i | The status line (room, score, moves) and what the story is waiting for |
+| spc+w | The story's other windows: quotations, boxes, menus |
+| spc+n | Send a key you can't type: up, down, escape, function keys |
+| routing | On a link, follow it; elsewhere, move the cursor |
+
+When the story wants a single key ("press any key"), typing a letter,
+space, return (dot 8) or backspace (dot 7) sends it. A quotation or box
+the story shows appears as a message (the `fiction/show-windows` setting
+can turn that off); spc+w shows it again.
+
+Saving and restoring ask for a file name, starting in
+`~/.dot.d/games/saves/<story>/`. Stories are also saved every turn, so
+closing one (or Dot) and opening it again carries on where you were.
+`fiction/restart` starts from the beginning; `quit` in the story ends it.
+
+To see everything Dot and an interpreter say to each other, start Dot
+with `DOT_FICTION_LOG=/tmp/fiction.log`.
+
+Not yet: text styles (emphasis isn't shown), pictures and sound (ignored),
+timed input is supported but untested with a real game.
+
+# Janet mode
+
+For reading and writing Janet, Dot's own source included:
+
+| Keys | Action |
+| --- | --- |
+| spc+k / spc+46 | Previous / next top-level form (a definition) |
+| spc+26 / spc+35 | Back / forward a form |
+| spc+236 | Up to the start of the form holding the cursor |
+| spc+e | Evaluate the form before the cursor, insert the result |
+| spc+2356 | Evaluate it, show the result |
+| spc+45 | Complete the name before the cursor |
+| spc+h f | Describe a function, starting from the name under the cursor |
+
+Three keys for brackets and lines work in any print buffer, and know
+Janet's structure here:
+
+- **spc+357** joins this line to the one before. The line break and the
+  blanks around it become one space, or none after an opening bracket or
+  before a closing one. With spc+u first, it joins the next line to this
+  one.
+- **spc+12356** inserts `()` with the cursor between. With a number, it
+  wraps that many expressions after the cursor (words, in text). It adds
+  a space where the brackets would otherwise run into a word.
+- **spc+23456** moves past the bracket closing the form you're in. If
+  that bracket was alone on a line it is brought up to the text before
+  it (never into a comment). Then it starts a new line, indented.
+
+Indentation follows `janet-format`: two cells in for control forms such
+as `defn`, `let` and `when`, under the first argument for calls, and
+under the first element in square and curly brackets. `indent-line`
+(by name) indents the current line. In other modes a new line starts
+under the one above.
+
+spc+i adds the definition holding the cursor and how deeply nested it
+is: "Janet, in defn render-buffer, depth 3". Strings, long strings and
+comments are skipped when moving by form, so a bracket inside them never
+misleads it.
+
+# Translation engines
+
+Dot translates with liblouis, and with janet-braille when it's
+installed. Which one runs is decided by the table's name: a name ending
+in `.janet` is a janet-braille table, anything else is liblouis's. Set
+it like any table, per buffer, mode, folder or file:
+
+```janet
+{:output-table "g3m.janet"}            # in a .dot file
+```
+
+or spc+b t o, completing with spc+45. Names are looked for as given,
+then in Dot's tables folder (`~/.dot.d/tables`), then among the
+tables installed with janet-braille.
+
+To install janet-braille, in its folder:
+
+```
+jpm install
+```
+
+Without it, Dot works as before with liblouis; only `.janet` tables
+report that janet-braille isn't installed.
+
+With either engine, the expand routing style shows the word under the
+cursor uncontracted. liblouis's own mode for this gives computer braille,
+so Dot translates that word again without contractions and splices it in.
+
+Reflowed paragraphs are translated a sentence at a time, so an edit
+retranslates only its sentence: about 7 ms with janet-braille's UEB,
+15 ms with G3M. Sentences split only after a word ending in lower case,
+so capitals passages stay whole; the output is the same as translating
+whole paragraphs.
+
+Adding rules from Dot (spc+b t a) is liblouis's: janet-braille tables
+are Janet, and their rules go in the table file.
+
+# Translation rules
+
+spc+b t a adds a liblouis rule, typed in computer braille, to the current
+mode's output or input table, e.g. `word knowledge 1-2-3`. It takes
+effect at once. If liblouis rejects it, you get liblouis's reason and the
+table carries on as before.
+
+Rules live in `~/.dot.d/tables` (or `$DOT_HOME/tables`):
+
+- `text-out.new.cti`: rules added since the last save (spc+b t r saves,
+  spc+b t d discards).
+- `text-out.cti`: saved rules.
+- `text-out.ctb`: a merged table (spc+b t j): the saved rules followed by
+  a full copy of the mode's base table, with every table it includes
+  copied in, so it stands alone. Once it exists it becomes the mode's
+  base, and new rules fork it again.
+
+Both rule files come before the base table in the table list, so they
+override it: in liblouis the first rule for a string wins. Newer rules
+go before older ones.

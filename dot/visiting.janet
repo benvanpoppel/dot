@@ -295,14 +295,21 @@
       (open ed path)
       (visit-text ed path))))
 
+(defn- read-doc [ed name missing]
+  (def file (string dot-root "/doc/" name))
+  (unless (os/stat file) (error missing))
+  (ensure-mode :document)
+  ((get-in modes [:document :open]) ed file)
+  (message ed "c folds it to sections, return opens one, o lists every heading"))
+
+(defcommand dot-manual
+  "Read Dot's manual: its keys, its settings, and each thing it does." [ed]
+  (read-doc ed "manual.md" "the manual isn't here"))
+
 (defcommand dot-reference
   "Read Dot's reference: every command, setting, mode and function,
   from the descriptions in its source." [ed]
-  (def file (string dot-root "/doc/reference.md"))
-  (unless (os/stat file) (error "no reference here; make reference writes it"))
-  (ensure-mode :document)
-  ((get-in modes [:document :open]) ed file)
-  (message ed "c folds it to sections, return opens one, o lists every entry"))
+  (read-doc ed "reference.md" "no reference here; make reference writes it"))
 
 (defcommand open-file "Open a file." [ed (path :file "file")]
   (visit ed path))
@@ -379,4 +386,6 @@
 (register-application "buffer manager" :buffer-manager)
 (register-application "janet" :janet)
 (register-application "messages" :view-messages)
+(register-application "manual" :dot-manual)
+(register-application "reference" :dot-reference)
 

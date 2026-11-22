@@ -302,6 +302,10 @@ Show a document (Word, EPUB, HTML, Markdown...) as braille to read.
 
 Asks for: path (file).
 
+## `dot-manual`
+
+Read Dot's manual: its keys, its settings, and each thing it does.
+
 ## `dot-reference`
 
 Read Dot's reference: every command, setting, mode and function, from the descriptions in its source.

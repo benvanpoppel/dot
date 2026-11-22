@@ -376,7 +376,7 @@
   (def prog (and prog-name (find-program prog-name)))
   (unless prog
     (error (string "no " (if (= kind :zcode) "Z-machine" "Glulx") " interpreter (" prog-name
-                   "); see Interactive fiction in the README")))
+                   "); see Interactive fiction in the manual (dot-manual)")))
   (def saves (save-dir path))
   (def auto (auto-dir path))
   (sh/create-dirs auto)

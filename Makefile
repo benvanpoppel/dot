@@ -50,7 +50,7 @@ install: build/dotnative.so
 	mkdir -p $(BINDIR) $(SHAREDIR)/dot $(LIBDIR)
 	cp dot.janet keylog.janet $(SHAREDIR)/
 	mkdir -p $(SHAREDIR)/doc
-	cp doc/reference.md $(SHAREDIR)/doc/
+	cp doc/reference.md doc/manual.md doc/hacking.md $(SHAREDIR)/doc/
 	rm -f $(SHAREDIR)/dot/*.janet
 	cp dot/*.janet $(SHAREDIR)/dot/
 	cp build/dotnative.so $(LIBDIR)/

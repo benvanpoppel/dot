@@ -31,7 +31,7 @@
 #   spc+345    attach a file
 #   spc+f s    save it as a draft, in ~/.dot.d/mail/drafts
 #
-# Setting up is in the README: two files in ~/.dot.d/mail, one for
+# Setting up is in the manual: two files in ~/.dot.d/mail, one for
 # each program.
 
 (import spork/path)
@@ -94,7 +94,7 @@
 (defn- config-file [name]
   (def p (path/join (mail-dir) name))
   (unless (os/stat p)
-    (error (string "mail isn't set up: there's no " p " (see Mail in the README)")))
+    (error (string "mail isn't set up: there's no " p " (see Mail in the manual: dot-manual)")))
   p)
 
 (defn account
@@ -111,7 +111,7 @@
 (defn- program [which]
   (def name (setting nil which))
   (or (find-program name)
-      (error (string "can't find " name "; see Mail in the README"))))
+      (error (string "can't find " name "; see Mail in the manual (dot-manual)"))))
 
 (defn- run
   "Run a program with nothing to read from (Himalaya reads a message's

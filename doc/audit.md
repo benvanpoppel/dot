@@ -75,7 +75,11 @@ of section 8:
   failures and any file that stopped early. The same 703 checks, in
   half the time.
 
-Still open: the README (3.4) and speed (section 6). Names in
+- **README** (3.4): the manual is `doc/manual.md` (`dot-manual` opens
+  it) and the developer notes `doc/hacking.md`; the README keeps
+  building, running and the layout.
+
+Still open: speed (section 6), which needs nothing yet. Names in
 the findings below are as they were when the audit was written.
 
 # Summary

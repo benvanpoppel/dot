@@ -261,4 +261,14 @@
   (check "a bookmark made while folded goes to the right line, revealing it"
          (and (= buf (e/current ed)) (= (true-line-of buf) storage))))
 
+# The manual opens in the viewer and folds to its sections.
+(let [ed (editor-with "")]
+  (e/call-command ed :dot-manual)
+  (settle ed)
+  (def buf (e/current ed))
+  (send ed (typed "14"))
+  (check "dot-manual opens the manual, which folds to its sections"
+         (and (= :document (buf :mode)) (< (b/line-count buf) 40)
+              (some |(string/has-prefix? "⠠⠙⠑⠋⠁⠥⠇⠞⠀⠅⠑⠽⠎" (n/utf8-encode $)) (buf :lines)))))
+
 (finish)
