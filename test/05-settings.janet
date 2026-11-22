@@ -425,7 +425,7 @@
 
 # Dot itself starts without mail or fiction, and loads each when asked.
 (let [script (string "(import ./dot/startup) (import ./dot/commands :as e)"
-                     "(assert (deep= @[\"fiction\" \"mail\"] (map |($ :name) (e/lazy-modules))))"
+                     "(assert (deep= @[\"claude\" \"fiction\" \"mail\"] (map |($ :name) (e/lazy-modules))))"
                      "(assert (empty? (e/index-modules)))"
                      "(assert (nil? (e/modes :fiction))) (assert (nil? (e/modes :mail)))"
                      "(assert (get-in e/commands [:fiction/stories :autoload]))"
@@ -434,7 +434,7 @@
                      "(e/command-entry :fiction/stories) (e/ensure-mode :mail-compose)"
                      "(assert (e/modes :fiction)) (assert (e/modes :mail))"
                      "(assert (nil? (get-in e/commands [:mail/open :autoload])))"
-                     "(assert (empty? (e/lazy-modules)))"
+                     "(assert (deep= @[\"claude\"] (map |($ :name) (e/lazy-modules))))"
                      "(print \"lazy ok\")")
       out (sh/exec-slurp "janet" "-e" script)]
   (check "mail and fiction are found, and load when first used, into the same Dot" (string/find "lazy ok" out))

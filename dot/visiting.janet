@@ -181,7 +181,7 @@
                  (folder-of (absolute f)))))
   (if (and dir (= :directory (os/stat dir :mode))) dir (os/cwd)))
 
-(defn- short-home
+(defn short-home
   "A path with the home folder written ~."
   [p]
   (def home (os/getenv "HOME" ""))

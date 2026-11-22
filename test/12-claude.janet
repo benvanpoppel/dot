@@ -1,0 +1,136 @@
+# Tests: talking with Claude, against a stand-in for Claude Code.
+
+(import spork/sh)
+(import ../dot/cells)
+(import ../dot/keys)
+(import ../dot/display)
+(import ../dot/buffer :as b)
+(import ../dot/render :as r)
+(import ../dot/commands :as e)
+(import ../dot/tables)
+(import ../dot/formats :as f)
+(import ../dot/customise)
+(import ../dot/janet :as jm)
+(import ../dot/files :as fm)
+(import ../dot/archives :as ar)
+(import ../dot/fiction :as fic)
+(import ../dot/document :as doc)
+(import ../dot/places :as pl)
+(import ../dot/writing :as w)
+(import ../dot/shell)
+(import ../dot/mail)
+(import ../dot/json)
+(import ../dot/settings :as s)
+(import ../dot/config)
+(import ../dot/native :as n)
+(use ./helpers)
+(import ../dot/claude)
+
+(print "-- claude")
+
+(def fake (string (os/cwd) "/test/claude/fake_claude.py"))
+(def fake-log (string (os/getenv "TMPDIR" "/tmp") "/dot-fake-claude.log"))
+(when (os/stat fake-log) (os/rm fake-log))
+(os/setenv "FAKE_CLAUDE_LOG" fake-log)
+(def work (string (os/getenv "TMPDIR" "/tmp") "/dot-claude-work"))
+(sh/rm work)
+(os/mkdir work)
+
+(defn logged [] (map |(json/decode $) (filter |(not (empty? $)) (string/split "\n" (string (slurp fake-log))))))
+(defn lines-of [buf] (map |(n/utf8-encode $) (buf :lines)))
+(defn say [ed braille] (send ed ;(type-braille braille) (typed "8")) (settle ed))
+(defn until-idle [ed buf]
+  (var t 0)
+  (while (and (get-in buf [:claude :busy]) (< t 600)) (ev/sleep 0.01) (e/run-posted ed) (++ t))
+  (settle ed))
+
+(let [ed (editor-with "notes")]
+  (s/set-global :claude/program fake)
+  (s/set-global :claude/folder work)
+  (e/call-command ed :claude/open)
+  (def buf (e/current ed))
+  (check "claude/open with nothing kept starts a conversation, in a braille buffer"
+         (and (= :claude (buf :mode)) (= :braille (b/source-format buf))
+              (string/find "a new conversation, working in" (get-in ed [:message :text]))))
+  (say ed "⠓⠑⠇⠇⠕")
+  (until-idle ed buf)
+  (def ls (lines-of buf))
+  (when (os/getenv "DOT_SHOW") (each l ls (print l)))
+  (check "what you said is shown, marked as yours" (= "⠶⠀⠓⠑⠇⠇⠕" (in ls 0)))
+  (check "the answer is shown as a document: heading, text, list"
+         (and (index-of "⠠⠏⠇⠁⠝" ls)
+              (some |(string/has-prefix? "⠠⠓⠑⠇⠇⠕⠀⠘⠂⠐⠮" $) ls)
+              (index-of "⠸⠲⠀⠐⠕" ls) (index-of "⠸⠲⠀⠞⠺⠕" ls)))
+  (check "code in it is uncontracted" (some |(string/find "⠃⠥⠋⠋⠑⠗⠸⠌⠛⠕⠞⠕" $) ls))
+  (check "what Claude did is noted on a line of its own"
+         (some |(and (string/has-prefix? "⠒⠀" $) (string/find "⠍⠁⠅⠑⠀⠞⠑⠌" $)) ls))
+  (check "its helpers' words are left out" (not (some |(string/find "⠓⠑⠇⠏⠻" $) ls)))
+  (check "the cursor is at the start of the answer"
+         (= "⠠⠏⠇⠁⠝" (in ls (buf :line))))
+  (check "what you were typing is still at the end, empty" (= "" (last ls)))
+  (def first-call (first (logged)))
+  (check "Claude Code is run in the folder, with your words on its input"
+         (and (= "hello" (first-call :said)) (= (os/realpath work) (os/realpath (first-call :cwd)))
+              (index-of "-p" (first-call :args)) (index-of "stream-json" (first-call :args))
+              (index-of "acceptEdits" (first-call :args)) (nil? (index-of "--resume" (first-call :args)))))
+  (check "spc+i says where it is working and that it waits for you"
+         (and (string/find "working in" (e/mode-line ed buf)) (string/find "waiting for you, 1 answer" (e/mode-line ed buf))))
+  # A second turn carries the conversation on.
+  (s/set-global :claude/allowed-tools "Bash(git *)")
+  (say ed "⠁⠛")
+  (until-idle ed buf)
+  (def second-call (last (logged)))
+  (check "the next turn resumes the same conversation"
+         (and (= "again" (second-call :said))
+              (= "sess-1" (get (second-call :args) (inc (index-of "--resume" (second-call :args)))))
+              (= "Bash(git *)" (get (second-call :args) (inc (index-of "--allowedTools" (second-call :args)))))))
+  (s/set-global :claude/allowed-tools "")
+  (def second-start (buf :line))
+  (send ed (chord "26"))
+  (check "spc+26 goes to the answer before" (< (buf :line) second-start))
+  (send ed (chord "35"))
+  (check "spc+35 to the next" (= second-start (buf :line)))
+  # Things that go wrong are said in the conversation.
+  (say ed "⠙⠑⠝⠽")
+  (until-idle ed buf)
+  (check "something it wasn't allowed to do is noted"
+         (some |(and (string/has-prefix? "⠒⠀" $) (string/find "⠛⠊⠞⠀⠏⠥⠩" $)) (lines-of buf)))
+  (say ed "⠉⠗⠁⠩")
+  (until-idle ed buf)
+  (check "a program that fails says why, in the conversation"
+         (some |(and (string/has-prefix? "⠒⠀" $) (string/find "⠠⠔⠧⠁⠇⠊⠙" $)) (lines-of buf)))
+  # Stopping.
+  (send ed ;(type-braille "⠎⠇⠪") (typed "8"))
+  (settle ed)
+  (check "while it answers, spc+i says so" (string/find "answering" (e/mode-line ed buf)))
+  (send ed ;(type-braille "⠍⠕⠗⠑") (typed "8"))
+  (check "and nothing more can be sent" (string/find "still answering" (get-in ed [:message :text])))
+  (send ed (chord "134") (typed "234"))
+  (until-idle ed buf)
+  (check "spc+m s stops it"
+         (and (nil? (get-in buf [:claude :busy])) (some |(string/find "⠌⠕⠏⠏⠫" $) (lines-of buf))))
+  (check "what you were typing is kept" (= "⠍⠕⠗⠑" (last (lines-of buf))))
+  # Kept, and opened again.
+  (def before (length (get-in buf [:claude :entries])))
+  (e/remove-buffer ed buf)
+  (e/call-command ed :claude/open)
+  (def again (e/current ed))
+  (check "claude/open brings back the last conversation, with what was said"
+         (and (not= again buf) (= "sess-1" (get-in again [:claude :id]))
+              (= before (length (get-in again [:claude :entries])))
+              (= "⠶⠀⠓⠑⠇⠇⠕" (first (lines-of again)))
+              (index-of "⠠⠏⠇⠁⠝" (lines-of again))))
+  (e/call-command ed :claude/conversations)
+  (check "claude/conversations lists them by what you first said"
+         (and (= "conversations" ((e/current ed) :name)) (string/has-prefix? "hello, " (text-of ed))))
+  (send ed (typed "8"))
+  (check "return opens one" (= "sess-1" (get-in (e/current ed) [:claude :id])))
+  (send ed (chord "134") (typed "1345"))
+  (check "spc+m n starts a new conversation" (nil? (get-in (e/current ed) [:claude :id])))
+  (s/set-global :claude/program "claude-that-isnt-there")
+  (send ed ;(type-braille "⠓⠊") (typed "8"))
+  (check "without Claude Code, sending says what's missing"
+         (string/find "Claude Code needs installing" (get-in ed [:message :text])))
+  (sh/rm work))
+
+(finish)

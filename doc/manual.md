@@ -673,6 +673,83 @@ connection it says so and keeps what's waiting.
 Not yet: setting up from inside Dot, several accounts at once, links in
 web-page messages, threads, address completion, signatures.
 
+# Claude
+
+`claude` on the spc+13478 menu (or `claude/open` by name) opens a
+conversation with a Claude agent. The agent is
+[Claude Code](https://code.claude.com), running on this machine: it
+works in a folder of yours, where it can read and change files and run
+commands, so it can be asked to do things and not only to explain them.
+
+The buffer is like a story's. Above is the conversation so far, which
+can only be read; at the end is what you are typing.
+
+| Keys | Action |
+| --- | --- |
+| return (dot 8 or spc+8) | Send what you've typed |
+| spc+e | A new line in what you're typing |
+| spc+35 / spc+26 | The next / previous answer |
+| spc+m s | Stop Claude answering |
+| spc+m n | A new conversation, working in the folder of the buffer you were in |
+| spc+m c | Your conversations, newest first; return opens one |
+| spc+i | The folder it is working in, and whether it is answering |
+
+What you type is braille, read with your input table when you send it.
+Claude answers in Markdown, and each answer is shown as a document is,
+in your table for documents: headings, lists, emphasis, and code
+uncontracted so that names can be read exactly. What you said starts
+with ⠶. While Claude works, each thing it does is noted on a line
+starting ⠒ (the command it ran, the file it changed), and what it says
+arrives a message at a time, not letter by letter. When it starts to
+answer, the cursor goes to the start of the answer, unless you are
+typing or reading elsewhere. A message says when it has finished, in
+whatever buffer you are.
+
+`claude/open` goes back to the conversation that is open, else the last
+one you had, else starts one. Claude Code keeps each conversation, so
+it remembers what was said; Dot keeps its own copy of the words in
+`~/.dot.d/claude` to show them again.
+
+## What it may do
+
+Claude can't stop to ask your permission from inside Dot, so what it
+may do is decided beforehand:
+
+| Setting | What it does |
+| --- | --- |
+| `claude/permission-mode` | `acceptEdits` (the default) lets it change files in its folder. `plan` lets it look and propose, and change nothing. `dontAsk` refuses anything that would need asking. `auto` has a classifier judge each action. `bypassPermissions` allows everything |
+| `claude/allowed-tools` | More it may do without asking, as Claude Code's rules, separated by commas: `Bash(git *),Bash(make *)` lets it run git and make |
+| `claude/folder` | The folder a new conversation works in; unset, the folder of the buffer you start from |
+| `claude/model` | The model to ask for; unset, Claude Code's own choice |
+| `claude/program` | The Claude Code program, `claude` |
+
+With the default, Claude can read, search and edit, but a command such
+as `make test` is refused unless `claude/allowed-tools` covers it.
+Anything refused is noted in the conversation (`not allowed: Bash: git
+push`), so you can widen the setting and ask again.
+
+## Setting up
+
+Claude Code needs installing and signing in once, from a terminal:
+
+```
+curl -fsSL https://claude.ai/install.sh | bash
+claude
+```
+
+The first run asks you to sign in with your Claude account. On a
+machine with no browser it gives a link to open on another machine and
+asks for the code that page shows. After that, Dot can run it.
+
+## Carrying on a conversation from elsewhere
+
+A conversation begun outside Dot can be carried on by its id with
+`claude/resume`: one from Claude Code in a terminal, or a cloud session
+brought to this machine with `claude --teleport <session-id>`, run in a
+checkout of the same repository. What was said before isn't shown in
+Dot, but Claude has it. A teleported session is a copy: what you do
+with it here doesn't appear in the cloud session.
+
 # Shell commands
 
 Both kinds run with your shell (`$SHELL`, or `sh`) in the folder of the

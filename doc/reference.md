@@ -114,6 +114,60 @@ Back out one level: pending input, then the mark.
 
 Keys: spc+z.
 
+## `claude-mode`
+
+Switch this buffer to Claude mode: A conversation with Claude: what was said, and what you're typing at the end.
+
+## `claude/conversations`
+
+List your conversations with Claude, newest first; return opens one.
+
+Keys: spc+m c in Claude mode.
+
+## `claude/new`
+
+Start a new conversation with Claude, working in this buffer's folder (or the claude/folder setting's).
+
+Keys: spc+m n in Claude mode.
+
+## `claude/next-reply`
+
+Move to the start of Claude's next answer.
+
+Keys: spc+35 in Claude mode.
+
+A number given first with spc+u repeats it.
+
+## `claude/open`
+
+Talk with Claude: the conversation that is open, else the last one you had, else a new one.
+
+## `claude/previous-reply`
+
+Move to the start of this answer, or the one before.
+
+Keys: spc+26 in Claude mode.
+
+A number given first with spc+u repeats it.
+
+## `claude/resume`
+
+Carry on a Claude Code conversation by its id: one begun outside Dot, or brought from the cloud with claude --teleport. What was said before isn't shown, but Claude has it.
+
+Asks for: id (code).
+
+## `claude/send`
+
+Send Claude what you've typed.
+
+Keys: 8, spc+8 in Claude mode.
+
+## `claude/stop`
+
+Stop Claude answering.
+
+Keys: spc+m s in Claude mode.
+
 ## `complete-symbol`
 
 Complete the Janet name before the cursor; again to cycle. Straight after, spc+48 and spc+17 step forward and back through the candidates.
@@ -1262,6 +1316,52 @@ Table for names and numbers typed at prompts.
 
 Type: table. Default: `"en-ueb-g1.ctb"`. Safe in files.
 
+## Claude
+
+Talking with Claude.
+
+#### `claude/allowed-tools`
+
+Tools Claude may use without asking, beyond what the permission mode allows, in Claude Code's rule syntax, separated by commas: Bash(git \*),Bash(make \*). Empty for none.
+
+Type: string. Default: `""`.
+
+#### `claude/folder`
+
+The folder a new conversation works in; none uses the folder of the buffer you start it from.
+
+Type: string, or nothing. Default: `nil`.
+
+#### `claude/model`
+
+The model to ask for (sonnet, opus...); none uses Claude Code's own choice.
+
+Type: string, or nothing. Default: `nil`.
+
+#### `claude/note-prefix`
+
+Braille put before a note of something Claude did or couldn't do.
+
+Type: string. Default: `"\xE2\xA0\x92\xE2\xA0\x80"`.
+
+#### `claude/permission-mode`
+
+What Claude may do without asking, since from here it can't ask: acceptEdits lets it change files in its folder; plan lets it look and propose but change nothing; dontAsk refuses whatever would need asking; auto has a classifier judge each action; bypassPermissions allows everything. See Claude Code's permission modes.
+
+Type: string. Default: `"acceptEdits"`.
+
+#### `claude/program`
+
+The Claude Code program: a name on your PATH, or a full path.
+
+Type: string. Default: `"claude"`.
+
+#### `claude/your-prefix`
+
+Braille put before what you said, to tell it from what Claude said.
+
+Type: string. Default: `"\xE2\xA0\xB6\xE2\xA0\x80"`.
+
 ## Display
 
 How things show on the line.
@@ -1515,6 +1615,22 @@ Keys:
 Braille and nothing else: the buffer holds braille cells, shows them as they are, and takes what you type as the cells you typed. No translation table has any part in it. Dots 7 and 8 are typed like any other dot; spc+7 and spc+8 delete and start a line.
 
 Parent: `text`. Files: `.brf`. Settings: `:source-format :braille`.
+
+### `claude`
+
+A conversation with Claude: what was said, and what you're typing at the end.
+
+Parent: `text`. Loaded when first used, from `claude`. Settings: `:dots78-keys true`, `:wrap :lines`.
+
+Keys:
+
+- 8: `claude/send`
+- spc+26: `claude/previous-reply`
+- spc+35: `claude/next-reply`
+- spc+8: `claude/send`
+- spc+m c: `claude/conversations`
+- spc+m n: `claude/new`
+- spc+m s: `claude/stop`
 
 ### `customise`
 
@@ -2063,6 +2179,14 @@ Dots 7 and 8 together, as a dot pattern: the cursor and region mark.
 Function: `(cells/dots->string m)`.
 
 Dot numbers for a pattern: 0x19 -> "145"; 0 -> "0".
+
+## `dot/claude.janet`
+
+#### `claude/conversations`
+
+Function: `(claude/conversations)`.
+
+The conversations Dot knows of: id -> {:title :folder :time}.
 
 ## `dot/config.janet`
 
@@ -3843,6 +3967,12 @@ Take the item at `index` out of list buffer `buf`, leaving the cursor on the one
 Function: `(run-program args needed-for)`.
 
 Run a program (args: its name, then its arguments) and return what it printed; an error if it failed. `needed-for` finishes the message when the program isn't there: "to view documents".
+
+#### `short-home`
+
+Function: `(short-home p)`.
+
+A path with the home folder written ~.
 
 #### `spawn-program`
 

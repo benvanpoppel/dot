@@ -207,6 +207,8 @@ them by heading.
 | `dot/places.janet` | Remembered places, bookmarks, recent files |
 | `dot/writing.janet` | Word count, spelling, search across files, export |
 | `dot/shell.janet` | Shell commands, waited for and in the background |
+| `dot/claude.janet` | Talking with a Claude Code agent |
+| `test/claude/` | A stand-in for Claude Code, for the tests |
 | `dot/mail.janet` | Mail, through Himalaya and Neverest |
 | `tools/build-mail.sh` | Builds Himalaya and Neverest at pinned versions |
 | `test/mail/` | A test mail server's helpers |
