@@ -266,11 +266,14 @@
   "What `ev` is bound to in the current state, or nil."
   [ed ev]
   (def buf (current ed))
+  # What the buffer's own handler, or a keymap in force for now, says:
+  # asked once each.
+  (var mine nil)
   (cond
     (ed :prefix) (lookup-in (ed :prefix) ev)
     # A buffer can take keys itself first (a game waiting for a key).
-    (and (buf :key-handler) ((buf :key-handler) ed ev)) ((buf :key-handler) ed ev)
-    (transient-binding ed ev) (transient-binding ed ev)
+    (set mine (and (buf :key-handler) ((buf :key-handler) ed ev))) mine
+    (set mine (transient-binding ed ev)) mine
     # Typed cells reach the keymaps only as dots 7 and 8 alone, and only
     # when the buffer uses them as editing keys - except in read-only
     # buffers, where nothing is typed and letters can be keys.

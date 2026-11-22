@@ -1150,7 +1150,6 @@
   (run-hooks :after-visit ed buf)
   buf)
 
-(put openers "view" view)
 
 (defcommand view-file
   "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [ed (path :file "view file")]

@@ -138,13 +138,8 @@
 
 (defn- line-end [buf] [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
 
-(defn- forget-undo
-  "The story isn't undone with spc+the; only what you type is."
-  [buf]
-  (put buf :undo @[])
-  (put buf :redo @[])
-  (put buf :undo-open false)
-  (put buf :modified false))
+# The story isn't undone with spc+the; only what you type is.
+(def- forget-undo b/forget-undo)
 
 (defn- with-story-writable
   "Run f with the buffer open to writing, keeping what you were typing

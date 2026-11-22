@@ -147,8 +147,8 @@
 (defn- syntax-fn [buf key]
   (some |(get-in mode-syntax [$ key]) (mode-chain (buf :mode))))
 
-(def- openers {40 41 91 93 123 125})        # ( ) [ ] { }
-(def- closers {41 true 93 true 125 true})
+(def- open-brackets {40 41 91 93 123 125})   # ( ) [ ] { }
+(def- close-brackets {41 true 93 true 125 true})
 (def- quote-marks {39 true 126 true 44 true 59 true 64 true 124 true})   # ' ~ , ; @ |
 
 (defn- first-text-col
@@ -178,7 +178,7 @@
   (def col (last at))
   (def before (when (> col 0) (in line (dec col))))
   (def after (get line col))
-  (unless (or (nil? before) (nil? after) (closers after) (openers before)
+  (unless (or (nil? before) (nil? after) (close-brackets after) (open-brackets before)
               (and (quote-marks before) (index-of :prog (mode-chain (buf :mode)))))
     (b/goto buf at)
     (b/insert-string buf (f/separator buf)))
@@ -240,8 +240,8 @@
         (def line (b/line-at buf l))
         (while (and (nil? found) (< c (length line)))
           (def ch (in line c))
-          (cond (openers ch) (++ depth)
-                (closers ch) (if (= depth 0) (set found [l c]) (-- depth)))
+          (cond (open-brackets ch) (++ depth)
+                (close-brackets ch) (if (= depth 0) (set found [l c]) (-- depth)))
           (++ c))
         (++ l)
         (set c 0))
@@ -275,9 +275,9 @@
   (def after (get (b/line-at buf (first end)) (last end)))
   (def before (when (> (last start) 0) (in (b/line-at buf (first start)) (dec (last start)))))
   (b/goto buf end)
-  (b/insert-string buf (string ")" (if (and after (not (cells/blank? after)) (not (closers after))) space "")))
+  (b/insert-string buf (string ")" (if (and after (not (cells/blank? after)) (not (close-brackets after))) space "")))
   (b/goto buf start)
-  (b/insert-string buf (string (if (and before (not (cells/blank? before)) (not (openers before))
+  (b/insert-string buf (string (if (and before (not (cells/blank? before)) (not (open-brackets before))
                                         (not (quote-marks before)))
                                  space "")
                                "(")))
@@ -1012,12 +1012,6 @@
           (array/concat @[(string dot-root "/build/bin") (string (tables/config-dir) "/bin")]
                         (string/split ":" (or (os/getenv "PATH") ""))))))
 
-(def openers
-  "Named ways of opening a file other than as text, for reopening it
-  the same way later: name -> (fn [ed path]). The document viewer is
-  \"view\"."
-  @{})
-
 (defn- opener-for
   "How a file called `name` is shown, if not as text: the :open of the
   mode auto-modes gives it (loading the mode's module if need be)."
@@ -1033,7 +1027,8 @@
   (def name (path/basename path))
   (cond
     # A folder opens in the file manager.
-    (and (= :directory (os/stat path :mode)) (openers "folder")) ((openers "folder") ed path)
+    (and (= :directory (os/stat path :mode)) (get-in modes [:files :open]))
+    ((get-in modes [:files :open]) ed path)
     (if-let [open (opener-for name)]
       (open ed path)
       (visit-text ed path))))

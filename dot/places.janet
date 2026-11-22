@@ -242,7 +242,7 @@
                    (find |(= (place-key $) p) (ed :buffers))
                    (put ed :buffer (find |(= (place-key $) p) (ed :buffers)))
                    # A document opens in the viewer again.
-                   (string/has-prefix? "view:" p) ((openers "view") ed (key-path p))
+                   (string/has-prefix? "view:" p) (do (ensure-mode :document) ((get-in modes [:document :open]) ed (key-path p)))
                    (visit ed p)))))
 
 (register-application "recent files" :recent-files)

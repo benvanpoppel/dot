@@ -1573,7 +1573,7 @@ Keys:
 
 The file manager: a folder, one entry a line.
 
-Parent: `list`.
+Parent: `list`. Shows its files its own way.
 
 Keys:
 
@@ -1786,6 +1786,12 @@ Delete one code point after the cursor (joining lines at the end).
 Function: `(buffer/delete-range buf a b)`.
 
 Delete between two positions; returns the deleted code points and leaves the cursor at the start of the range.
+
+#### `buffer/forget-undo`
+
+Function: `(buffer/forget-undo buf)`.
+
+Drop the buffer's undo history and count it unmodified: for buffers whose text comes from elsewhere (a story, a program's output).
 
 #### `buffer/insert`
 
@@ -2036,12 +2042,6 @@ Show `items` in a read-only buffer called `name`, replacing any old one. `line-o
 Table or value.
 
 Structure functions by major mode: mode -> table (see above).
-
-#### `openers`
-
-Table or value.
-
-Named ways of opening a file other than as text, for reopening it the same way later: name -> (fn \[ed path]). The document viewer is "view".
 
 #### `path-typed`
 

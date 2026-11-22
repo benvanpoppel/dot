@@ -204,7 +204,6 @@
   (list-folder buf dir)
   buf)
 
-(put openers "folder" open-folder)
 
 (defcommand file-manager "List the files in the current buffer's folder." [ed]
   (commit-composition ed)
@@ -346,6 +345,7 @@
 
 (defmode files "The file manager: a folder, one entry a line."
   :parent :list :title "Files"
+  :open open-folder
   :info where
   :bindings {(letter "14") :file-copy           # c
              (letter "134") :file-move          # m

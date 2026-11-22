@@ -124,6 +124,15 @@
 
 (defn undo-boundary [buf] (put buf :undo-open false))
 
+(defn forget-undo
+  "Drop the buffer's undo history and count it unmodified: for buffers
+  whose text comes from elsewhere (a story, a program's output)."
+  [buf]
+  (put buf :undo @[])
+  (put buf :redo @[])
+  (put buf :undo-open false)
+  (put buf :modified false))
+
 (defn- record-change [buf entry]
   (if-let [rec (buf :recording)]
     (array/push rec entry)
