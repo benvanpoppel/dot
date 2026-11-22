@@ -35,7 +35,7 @@
 # ------------------------------------------------------------------
 # The store
 
-(defn file "The file remembered places are kept in." [] (string (tables/dot-folder) "/places.jdn"))
+(defn file "The file remembered places are kept in." [] (string (dot-home) "/places.jdn"))
 
 (def- state @{:file nil :places nil})
 
@@ -61,7 +61,7 @@
     (def old (sort-by |(get-in all [$ :time] 0)
                       (filter |(empty? (get-in all [$ :bookmarks] [])) (keys all))))
     (each k (take (- (length all) limit) old) (put all k nil)))
-  (def dir (tables/dot-folder))
+  (def dir (dot-home))
   (unless (os/stat dir) (os/mkdir dir))
   (def out @"{\n")
   (each k (sort (keys all))

@@ -172,7 +172,8 @@
 # ------------------------------------------------------------------
 # Braille
 
-(defn- braille-text? [s] (some cells/braille-cp? (n/utf8-decode s)))
+# Unlike buffer/braille-text?, which wants nothing but braille.
+(defn- has-braille? [s] (some cells/braille-cp? (n/utf8-decode s)))
 
 (defn braille
   "Braille code points for `text` in a rendering context: translated
@@ -180,7 +181,7 @@
   [ctx text]
   (cond
     (or (nil? text) (empty? text)) @[]
-    (braille-text? text) (n/utf8-decode text)
+    (has-braille? text) (n/utf8-decode text)
     (n/utf8-decode ((n/louis-translate (ctx :table) text) :braille))))
 
 (defn- blanks [k] (array/new-filled k 0x2800))
@@ -1271,8 +1272,6 @@
   (when (ed :arg) (set-global :document/table table-name))
   (def shown (view ed (get-in buf [:document :source]) table-name))
   (message ed (string "shown with " (table-for shown))))
-
-(defn- letter [s] [:dots (cells/dots s)])
 
 (defmode document "A document shown as braille to read."
   :parent :text :title "Document"

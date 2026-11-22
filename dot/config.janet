@@ -17,11 +17,10 @@
 (import ./tables)
 (import ./commands :prefix "")
 
-(defn folder "Where your Dot files are: $DOT_HOME, else ~/.dot.d." [] (tables/dot-folder))
 
-(defn custom-file "The file Customise saves to." [] (string (folder) "/custom.janet"))
-(defn init-file "Your init.janet." [] (string (folder) "/init.janet"))
-(defn apps-dir "Where your apps are: apps/ in your Dot folder." [] (string (folder) "/apps"))
+(defn custom-file "The file Customise saves to." [] (string (dot-home) "/custom.janet"))
+(defn init-file "Your init.janet." [] (string (dot-home) "/init.janet"))
+(defn apps-dir "Where your apps are: apps/ in your Dot folder." [] (string (dot-home) "/apps"))
 
 # ------------------------------------------------------------------
 # Customised values
@@ -115,7 +114,7 @@
   "Write the customised values to custom.janet. Returns its path."
   []
   (def path (custom-file))
-  (def dir (folder))
+  (def dir (dot-home))
   (unless (os/stat dir) (os/mkdir dir))
   (def all (merge waiting customised))
   (def body (string/join (seq [k :in (sort (keys all))]

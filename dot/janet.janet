@@ -45,8 +45,8 @@
   (while (and (< (inc l) (length starts)) (<= (in starts (inc l)) off)) (++ l))
   [l (- off (in starts l))])
 
-(def- openers {40 41 91 93 123 125})        # ( ) [ ] { }
-(def- closers {41 true 93 true 125 true})
+(def- openers open-brackets)
+(def- closers close-brackets)
 (def- prefixes {64 true 39 true 126 true 44 true 59 true 124 true})   # @ ' ~ , ; |
 (defn- space? [c] (or (= c 32) (= c 9) (= c 10) (= c 13)))
 (defn- atom-end? [c] (or (space? c) (openers c) (closers c) (= c 34)))

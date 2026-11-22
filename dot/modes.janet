@@ -31,6 +31,7 @@
 # first: (add-hook :janet-mode (fn [ed buf] ...)).
 
 (import spork/sh)
+(import ./paths)
 (import ./buffer :as b)
 (import ./editor :prefix "")
 (import ./formats :as f)
@@ -87,11 +88,9 @@
 (def- this-file (dyn :current-file))
 
 (defn- module-file [name]
-  (def home (or (os/getenv "DOT_HOME") (string (os/getenv "HOME") "/.dot.d")))
-  (cond
-    (or (string/find "/" name) (string/has-prefix? "~" name))
-    (if (string/has-prefix? "~" name) (string (os/getenv "HOME") (string/slice name 1)) name)
-    (string home "/autoload/" name ".janet")))
+  (if (or (string/find "/" name) (string/has-prefix? "~" name))
+    (paths/expand-home name)
+    (string (paths/dot-home) "/autoload/" name ".janet")))
 
 (defn load-module
   "Load an autoloaded module now, if it hasn't been."
@@ -161,8 +160,6 @@
   (let [here (os/realpath (or this-file "dot/modes.janet"))]
     (string/slice here 0 (- (length here) (length "modes.janet")))))
 
-(defn- dot-home [] (or (os/getenv "DOT_HOME") (string (os/getenv "HOME") "/.dot.d")))
-
 (defn- loaded?
   "Whether Dot's own module `name` is loaded."
   [name]
@@ -182,12 +179,12 @@
           (when (and (keep? name) (not (find |(= ($ :name) name) found)))
             (array/push found {:name name :file (string dir f)}))))))
   (scan own-folder |(and (not (index-of $ ["indexer" "startup"])) (not (loaded? $))))
-  (scan (string (dot-home) "/autoload/") (fn [_] true))
+  (scan (string (paths/dot-home) "/autoload/") (fn [_] true))
   found)
 
 (defn- stamp [file] (let [st (os/stat file)] [(st :modified) (st :size)]))
 
-(defn- cache-file [] (string (dot-home) "/cache/lazy.jdn"))
+(defn- cache-file [] (string (paths/dot-home) "/cache/lazy.jdn"))
 
 (defn- read-cache []
   (def [ok v] (protect (parse (slurp (cache-file)))))
@@ -195,7 +192,7 @@
 
 (defn- write-cache [cache]
   (protect
-    (each d [(dot-home) (string (dot-home) "/cache")] (unless (os/stat d) (os/mkdir d)))
+    (each d [(paths/dot-home) (string (paths/dot-home) "/cache")] (unless (os/stat d) (os/mkdir d)))
     (spit (cache-file) (string "# What Dot found in its lazy modules. Safe to delete.\n"
                                (string/format "%j" cache) "\n"))))
 

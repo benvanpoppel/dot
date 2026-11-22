@@ -25,14 +25,8 @@
     :janet @{:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}
     :list @{:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}})
 
-(defn dot-folder
-  "Where Dot keeps its files: $DOT_HOME, else ~/.dot.d."
-  []
-  (or (os/getenv "DOT_HOME")
-      (string (os/getenv "HOME" ".") "/.dot.d")))
 
-
-(defn folder "Where your own tables are: tables/ in your Dot folder." [] (string (dot-folder) "/tables"))
+(defn folder "Where your own tables are: tables/ in your Dot folder." [] (string (paths/dot-home) "/tables"))
 
 (defn- rule-file
   "Path of a user rule file. which is :saved or :pending."

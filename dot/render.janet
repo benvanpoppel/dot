@@ -60,7 +60,7 @@
   (def v (s/setting buf :wrap))
   (if (= v :auto) (if (f/braille-canonical? buf) :lines :reflow) v))
 
-(defn- blank-line? [buf l] (all cells/blank? (b/line-at buf l)))
+(def- blank-line? b/blank-line?)
 
 (def- max-block-lines
   "The most lines of text reflowed as one block. A longer paragraph is

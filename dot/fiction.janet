@@ -86,7 +86,7 @@
             g :glulx))
     (<= 1 (in data 0) 8) :zcode))
 
-(defn- games-dir [] (string (tables/dot-folder) "/games"))
+(defn- games-dir [] (string (dot-home) "/games"))
 
 (defn- story-id
   "A story's name for its saves: its file name without the extension."

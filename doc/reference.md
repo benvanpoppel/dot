@@ -1725,6 +1725,12 @@ Table or value.
 
 Which major mode a file opens in, by its name: glob -> mode. ".janet" is short for "\*.janet"; "Makefile" is a whole name; `\*` and `?` work as usual. The most specific matching glob wins. defmode's :files fills it in, autoload's :modes too, and init.janet may simply put more: (put auto-modes ".log" :list).
 
+#### `buffer/blank-line?`
+
+Function: `(buffer/blank-line? buf l)`.
+
+Whether line `l` is empty or only spaces.
+
 #### `buffer/braille-text?`
 
 Function: `(buffer/braille-text? s)`.
@@ -2065,6 +2071,12 @@ Function: `(change-setting ed name value)`.
 
 Set a setting from a command: for this buffer, or for every buffer if a numeric argument (spc+u) was given. Returns the value.
 
+#### `close-brackets`
+
+Table or value.
+
+Closing brackets, as code points.
+
 #### `command-completer`
 
 Function: `(command-completer _)`.
@@ -2148,6 +2160,12 @@ Show `items` in a read-only buffer called `name`, replacing any old one. `line-o
 Table or value.
 
 Structure functions by major mode: mode -> table (see above).
+
+#### `open-brackets`
+
+Table or value.
+
+Opening brackets and what closes each, as code points.
 
 #### `path-typed`
 
@@ -2240,12 +2258,6 @@ Set a setting for every buffer, as Customise does: for this session, and to be s
 Table or value.
 
 Setting values set through Customise or loaded from custom.janet: name -> value. These are what saving writes.
-
-#### `config/folder`
-
-Function: `(config/folder)`.
-
-Where your Dot files are: $DOT\_HOME, else ~/.dot.d.
 
 #### `config/init-file`
 
@@ -2879,7 +2891,7 @@ List the folder again, keeping the cursor on entry `on` if given.
 
 Function: `(files/size-text n)`.
 
-A size in bytes, as people say it: 3 KB, 1.2 MB.
+A size in bytes, said briefly: 300 bytes, 3 k, 2 m.
 
 #### `files/targets`
 
@@ -3293,6 +3305,12 @@ Switch minor mode `name` on or off in `buf`, running its hook.
 
 ## `dot/native.janet`
 
+#### `native/cells->braille`
+
+Function: `(native/cells->braille cells)`.
+
+Dot patterns as a string of Unicode braille.
+
 #### `native/engine`
 
 Table or value.
@@ -3366,6 +3384,12 @@ The path of a janet-braille table named `name`: as given if that exists, else fo
 Function: `(absolute p)`.
 
 A path as an absolute one: ~ expanded, the current folder put before a relative one, and . and .. worked out.
+
+#### `dot-home`
+
+Function: `(dot-home)`.
+
+Where your Dot files are: $DOT\_HOME, else ~/.dot.d.
 
 #### `expand-home`
 
@@ -3724,12 +3748,6 @@ Add a liblouis rule to a mode's pending rules. Returns \[true nil] or \[false me
 Function: `(tables/discard-rules mode dir)`.
 
 Drop pending rules.
-
-#### `tables/dot-folder`
-
-Function: `(tables/dot-folder)`.
-
-Where Dot keeps its files: $DOT\_HOME, else ~/.dot.d.
 
 #### `tables/folder`
 

@@ -9,6 +9,7 @@
 
 (import ../build/dotnative :prefix "" :export true)
 (import ../build/dotnative :as raw)
+(import ./paths)
 
 # janet-braille is optional: without it, liblouis tables still work and
 # only .janet tables fail, with a message saying why.
@@ -21,20 +22,22 @@
     (error "janet-braille isn't installed: run jpm install in its folder"))
   (get-in engine [(symbol name) :value]))
 
+(defn cells->braille
+  "Dot patterns as a string of Unicode braille."
+  [cells]
+  (utf8-encode (map |(+ 0x2800 (band $ 0xFF)) cells)))
+
 (defn janet-table?
   "True if a table name is a janet-braille table (one file ending .janet)."
   [name]
   (and (string/has-suffix? ".janet" name) (not (string/find "," name))))
-
-(defn- dot-home []
-  (or (os/getenv "DOT_HOME") (string (os/getenv "HOME" ".") "/.dot.d")))
 
 (defn janet-table-dirs
   "Where janet-braille tables are looked for by name: Dot's own tables
   folder, then the tables installed with janet-braille."
   []
   (def sys (dyn :syspath))
-  [(string (dot-home) "/tables") (string sys "/braille/tables") (string sys "/tables")])
+  [(string (paths/dot-home) "/tables") (string sys "/braille/tables") (string sys "/tables")])
 
 (defn resolve-janet-table
   "The path of a janet-braille table named `name`: as given if that

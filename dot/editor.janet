@@ -428,7 +428,7 @@
   (seq [d :in (get (n/louis-translate tables text) :dots)] d))
 
 (defn- cells->text [tables cells]
-  (get (n/louis-back-translate tables (n/utf8-encode (map cells/cell->cp cells))) :text))
+  (get (n/louis-back-translate tables (n/cells->braille cells)) :text))
 
 (defn read-cells
   "Read cells typed after a print label until return. Dot 7 deletes,
@@ -637,7 +637,7 @@
   [ed lbl]
   (or (when-let [a (ed :arg)] (put ed :arg nil) a)
       (let [cells (read-cells ed lbl)
-            braille (n/utf8-encode (map cells/cell->cp cells))
+            braille (n/cells->braille cells)
             try-table |(scan-number (string/trim (get (n/louis-back-translate $ braille) :text)))]
         (or (try-table (ed-setting ed :prompt-table))
             (try-table (ed-setting ed :code-table))
@@ -674,7 +674,7 @@
   (def buf (current ed))
   (def comp (buf :composition))
   (unless (empty? comp)
-    (def braille (n/utf8-encode (map cells/cell->cp comp)))
+    (def braille (n/cells->braille comp))
     (def res (n/louis-back-translate (b/table-for buf :in) braille))
     (array/clear comp)
     (b/insert-string buf (res :text))))

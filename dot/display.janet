@@ -156,7 +156,7 @@
   @{:width width
     :blink false
     :write (fn [self dots]
-             (def s (n/utf8-encode (map cells/cell->cp dots)))
+             (def s (n/cells->braille dots))
              (unless (= s last)
                (set last s)
                # Always to this process's stdout, even when called from a

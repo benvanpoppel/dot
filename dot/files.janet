@@ -58,7 +58,7 @@
 # ------------------------------------------------------------------
 # The trash
 
-(defn trash-dir "Where deleted files go: trash/ in your Dot folder." [] (string (tables/dot-folder) "/trash"))
+(defn trash-dir "Where deleted files go: trash/ in your Dot folder." [] (string (dot-home) "/trash"))
 (defn- trash-index-file [] (string (trash-dir) "/index.jdn"))
 
 (defn trash-index
@@ -103,7 +103,7 @@
 # ------------------------------------------------------------------
 # Lines
 
-(defn size-text "A size in bytes, as people say it: 3 KB, 1.2 MB." [n]
+(defn size-text "A size in bytes, said briefly: 300 bytes, 3 k, 2 m." [n]
   (cond (< n 1024) (string n " bytes")
         (< n 1048576) (string (math/round (/ n 1024)) " k")
         (string (math/round (/ n 1048576)) " m")))
@@ -340,8 +340,6 @@
              (when (> marked 0) (string marked " marked"))
              (string "sorted by " (setting buf :files/sort))])
     ", "))
-
-(defn- letter [s] [:dots (cells/dots s)])
 
 (defmode files "The file manager: a folder, one entry a line."
   :parent :list :title "Files"

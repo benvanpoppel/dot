@@ -157,8 +157,8 @@
 (defcommand next-heading "Move to the next heading." :repeat [ed] (move-heading ed 1))
 (defcommand previous-heading "Move to this heading, or the one before." :repeat [ed] (move-heading ed -1))
 
-(def- open-brackets {40 41 91 93 123 125})   # ( ) [ ] { }
-(def- close-brackets {41 true 93 true 125 true})
+(def open-brackets "Opening brackets and what closes each, as code points." {40 41 91 93 123 125})   # ( ) [ ] { }
+(def close-brackets "Closing brackets, as code points." {41 true 93 true 125 true})
 (def- quote-marks {39 true 126 true 44 true 59 true 64 true 124 true})   # ' ~ , ; @ |
 
 (defn- first-text-col
@@ -610,7 +610,7 @@
 # Incremental search
 
 (defn- isearch-query [buf qcells]
-  (def braille (n/utf8-encode (map cells/cell->cp qcells)))
+  (def braille (n/cells->braille qcells))
   (if (= :braille ((f/view-of buf) :search))
     (n/utf8-decode braille)
     (n/utf8-decode (get (n/louis-back-translate (b/table-for buf :isearch) braille) :text))))
@@ -1016,7 +1016,7 @@
   (if (string/find "/" name)
     (when (os/stat name) name)
     (some |(let [p (string $ "/" name)] (when (= :file (os/stat p :mode)) p))
-          (array/concat @[(string dot-root "/build/bin") (string (tables/dot-folder) "/bin")]
+          (array/concat @[(string dot-root "/build/bin") (string (dot-home) "/bin")]
                         (string/split ":" (or (os/getenv "PATH") ""))))))
 
 (defn- opener-for

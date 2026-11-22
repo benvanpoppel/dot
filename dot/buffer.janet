@@ -422,7 +422,7 @@
   (when (> (buf :line) 0)
     (goto buf [(dec (buf :line)) 0])))
 
-(defn- blank-line? [buf l] (all cells/blank? (line-at buf l)))
+(defn blank-line? "Whether line `l` is empty or only spaces." [buf l] (all cells/blank? (line-at buf l)))
 
 (defn paragraph-forward
   "Move to the start of the next paragraph (lines separated by blank

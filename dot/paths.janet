@@ -3,6 +3,11 @@
 
 (import spork/path)
 
+(defn dot-home
+  "Where your Dot files are: $DOT_HOME, else ~/.dot.d."
+  []
+  (or (os/getenv "DOT_HOME") (string (os/getenv "HOME" ".") "/.dot.d")))
+
 (defn expand-home
   "Turn a leading ~ into the home folder."
   [p]

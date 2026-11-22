@@ -89,7 +89,7 @@
 # ------------------------------------------------------------------
 # The two programs
 
-(defn- mail-dir [] (path/join (tables/dot-folder) "mail"))
+(defn- mail-dir [] (path/join (dot-home) "mail"))
 (defn- drafts-dir [] (path/join (mail-dir) "drafts"))
 
 (defn- config-file [name]
@@ -349,11 +349,6 @@
     (run-program [(setting nil :pandoc-program) "-f" "html" "-t" "plain" "--wrap=none" tmp]
                  "to read mail written as a web page")))
 
-(defn- size-text [k]
-  (cond (< k 1024) (string k " bytes")
-        (< k 1048576) (string (math/round (/ k 1024)) " k")
-        (string (math/round (/ k 1048576)) " m")))
-
 (defn message-text
   "A message (as Himalaya gives it) as text to read: its headers, a
   blank line, its words."
@@ -371,7 +366,7 @@
   (def files (filter |(= ($ :role) "attachment") (get msg :parts [])))
   (unless (empty? files)
     (array/push lines (string "Attachments: "
-                              (string/join (map |(string (or ($ :filename) "unnamed") " (" (size-text (get $ :size 0)) ")") files) ", "))))
+                              (string/join (map |(string (or ($ :filename) "unnamed") " (" (fm/size-text (get $ :size 0)) ")") files) ", "))))
   (def body (cond (and (msg :text) (not (empty? (string/trim (msg :text))))) (msg :text)
                   (msg :html) (html->text (msg :html))
                   ""))
