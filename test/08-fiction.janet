@@ -72,8 +72,8 @@
     (play-command ed "⠰⠭⠀⠚⠜")
     (check (string "a quotation shows as a message" what)
            (= "CROUTONS / Crunchy since 1923" (get-in ed [:message :text])))
-    (send ed (chord "2456"))
-    (check (string "spc+w shows the other windows" what) (string/find "CROUTONS" (text-of ed)))
+    (send ed (chord "134") (typed "2456"))
+    (check (string "spc+m w shows the other windows" what) (string/find "CROUTONS" (text-of ed)))
     (send ed (chord "23"))
     (check (string "and spc+23 comes back" what) (= buf (e/current ed)))
     # A key.
@@ -90,8 +90,8 @@
     (check (string "and again" what) (= "Pantry" (line-at-cursor ed)))
     (send ed (chord "35"))
     (check (string "spc+35 goes forward" what) (= ">waitkey" (line-at-cursor ed)))
-    (send ed (chord "2345"))
-    (check (string "spc+t goes to the last reply" what) (= "You pressed 97." (line-at-cursor ed)))
+    (send ed (chord "134") (typed "2345"))
+    (check (string "spc+m t goes to the last reply" what) (= "You pressed 97." (line-at-cursor ed)))
     # Saving and restoring.
     (play-command ed "⠎⠁⠧⠑")
     (check (string "saving asks where, starting in the story's save folder" what)

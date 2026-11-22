@@ -194,7 +194,12 @@ Other conventions:
 - `(list-buffer ed name items line-of activate)` shows a menu.
 - `(register-application "name" :command)` adds to spc+13478.
 - spc+m is kept for a mode's own commands, as Emacs keeps C-c; nothing
-  global is bound to it. A mode that edits text has few keys to spare,
+  global is bound to it. The rule for what goes there: a chord that
+  does a general thing, which a mode only specialises, stays where it
+  is in every mode (spc+35 and spc+26 move by the mode's unit, be it a
+  heading, a form or a reply; spc+e and spc+8 accept; spc+45
+  completes). A command that only makes sense in the mode goes after
+  spc+m (sending a message, a story's other windows). A mode that edits text has few keys to spare,
   so it puts its commands after spc+m with `defmode`'s `:mode-keys`:
   `:mode-keys {"234" :mail/send "1" :mail/attach}` makes spc+m s and
   spc+m a. A mode inherits its parent's, and spc+m spc+h lists them.

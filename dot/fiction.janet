@@ -14,9 +14,9 @@
 #   spc+1 / spc+4    on the command line: earlier / later commands;
 #                    elsewhere: lines, as usual
 #   spc+26 / spc+35  back / forward a reply (the story's answer to a command)
-#   spc+t            the start of the last reply
-#   spc+w            the story's other windows: quotations, menus, maps
-#   spc+n            send a named key: up, down, escape...
+#   spc+m t          the start of the last reply
+#   spc+m w          the story's other windows: quotations, menus, maps
+#   spc+m n          send a named key: up, down, escape...
 #   spc+i            the status line, and what the story is waiting for
 #   routing          on a link, follow it; elsewhere, move the cursor
 #
@@ -60,7 +60,7 @@
 
 (defsetting fiction/show-windows :changes
   "Whether text in the story's other windows (quotations, boxes) is shown
-  as a message when it appears: changes, or never (spc+w shows it)."
+  as a message when it appears: changes, or never (spc+m w shows it)."
   :type :choice :choices [:changes :never] :group :fiction :safe true)
 
 # ------------------------------------------------------------------
@@ -632,10 +632,11 @@
              (chord "4") :fiction/next-line
              (chord "26") :fiction/previous-reply
              (chord "35") :fiction/next-reply
-             (chord "2345") :fiction/last-reply           # t
-             (chord "2456") :fiction/windows        # w
-             (chord "1345") :fiction/send-key             # n
-             [:route] :fiction/route})
+             [:route] :fiction/route}
+  # The story's own commands, after spc+m.
+  :mode-keys {"2345" :fiction/last-reply      # t
+              "2456" :fiction/windows         # w
+              "1345" :fiction/send-key})      # n
 
 
 # ------------------------------------------------------------------

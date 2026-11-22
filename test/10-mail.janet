@@ -125,12 +125,12 @@
       (b/insert-string draft "Yes, see you there.")
       (def attachment (string home "/notes.txt"))
       (spit attachment "the notes\n")
-      (send ed (chord "345") ;(comp attachment) (typed "8"))
-      (check "spc+345 attaches a file, as a header line"
+      (send ed (chord "134") (typed "1") ;(comp attachment) (typed "8"))
+      (check "spc+m a attaches a file, as a header line"
              (and (string/find (string "\nAttach: " attachment "\n\nYes, see you there.") (text-of ed))
                   (= "Yes, see you there." (line-at-cursor ed))))
-      (send ed (chord "2345"))
-      (check "spc+t asks before sending" (ed :waiting))
+      (send ed (chord "134") (typed "234"))
+      (check "spc+m s asks before sending" (ed :waiting))
       (send ed (typed "13456"))
       (check "then queues it, with no connection needed"
              (and (= "queued; it goes at the next sync" (get-in ed [:message :text]))
@@ -184,7 +184,7 @@
       (send ed (typed "14"))
       (def fresh (e/current ed))
       (check "c starts a new message on its To line" (and (= "To: \nCc: \nSubject: \n\n" (text-of ed)) (deep= [0 4] (b/point fresh))))
-      (send ed (chord "2345"))
+      (send ed (chord "134") (typed "234"))
       (check "it won't send to nobody" (string/has-prefix? "nobody to send it to" (get-in ed [:message :text])))
       (b/insert-string fresh "grace@example.com")
       (b/goto fresh [2 9]) (b/insert-string fresh "Thanks")
@@ -194,7 +194,7 @@
       (e/remove-buffer ed fresh)
       (e/visit ed (fresh :file))
       (check "a draft opens ready to carry on" (= :mail-compose ((e/current ed) :mode)))
-      (send ed (chord "2345") (typed "13456"))
+      (send ed (chord "134") (typed "234") (typed "13456"))
       (check "sending removes the draft" (not (os/stat (fresh :file))))
       # No connection.
       (def cfg (string home "/mail/neverest.toml"))

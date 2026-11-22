@@ -660,8 +660,8 @@ it to the message it answers; leave that line as it is.
 
 | Keys | Writing |
 | --- | --- |
-| spc+t | Send. It asks first, then queues the message; it leaves at the next sync |
-| spc+345 | Attach a file (it adds an `Attach:` line; delete the line to take it off) |
+| spc+m s | Send. It asks first, then queues the message; it leaves at the next sync |
+| spc+m a | Attach a file (it adds an `Attach:` line; delete the line to take it off) |
 | spc+f s | Save as a draft, in `~/.dot.d/mail/drafts`; open it from there to carry on |
 
 Mail syncs when you open it, every ten minutes after that
@@ -892,16 +892,16 @@ type while the story is still thinking is kept.
 | return | Send the command |
 | spc+1 / spc+4 | On the command line: earlier / later commands. Elsewhere: lines |
 | spc+26 / spc+35 | Back / forward a reply |
-| spc+t | The start of the last reply |
+| spc+m t | The start of the last reply |
 | spc+i | The status line (room, score, moves) and what the story is waiting for |
-| spc+w | The story's other windows: quotations, boxes, menus |
-| spc+n | Send a key you can't type: up, down, escape, function keys |
+| spc+m w | The story's other windows: quotations, boxes, menus |
+| spc+m n | Send a key you can't type: up, down, escape, function keys |
 | routing | On a link, follow it; elsewhere, move the cursor |
 
 When the story wants a single key ("press any key"), typing a letter,
 space, return (dot 8) or backspace (dot 7) sends it. A quotation or box
 the story shows appears as a message (the `fiction/show-windows` setting
-can turn that off); spc+w shows it again.
+can turn that off); spc+m w shows it again.
 
 Saving and restoring ask for a file name, starting in
 `~/.dot.d/games/saves/<story>/`. Stories are also saved every turn, so

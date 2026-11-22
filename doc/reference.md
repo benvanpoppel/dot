@@ -342,7 +342,7 @@ Switch this buffer to Story mode: Interactive fiction: a story, and your command
 
 Move to the start of the story's last reply.
 
-Keys: spc+t in Story mode.
+Keys: spc+m t in Story mode.
 
 ## `fiction/next-line`
 
@@ -402,7 +402,7 @@ Keys: routing in Story mode.
 
 Send the story a key you can't type: up, down, escape...
 
-Keys: spc+n in Story mode.
+Keys: spc+m n in Story mode.
 
 ## `fiction/stories`
 
@@ -412,7 +412,7 @@ List your stories; return plays one.
 
 Show what's in the story's other windows: quotations, boxes, menus.
 
-Keys: spc+w in Story mode.
+Keys: spc+m w in Story mode.
 
 ## `files-mode`
 
@@ -624,7 +624,7 @@ Switch this buffer to Mail mode: A mailbox: one message a line, newest first.
 
 Attach a file to the message you're writing.
 
-Keys: spc+345 in Writing mail mode.
+Keys: spc+m a in Writing mail mode.
 
 Asks for: file (file).
 
@@ -716,7 +716,7 @@ Asks for: words (string).
 
 Send the message you're writing.
 
-Keys: spc+t in Writing mail mode.
+Keys: spc+m s in Writing mail mode.
 
 ## `mail/sync`
 
@@ -1370,7 +1370,7 @@ Type: data. Default: `{:zcode "bocfel" :glulx "glulxe"}`.
 
 #### `fiction/show-windows`
 
-Whether text in the story's other windows (quotations, boxes) is shown as a message when it appears: changes, or never (spc+w shows it).
+Whether text in the story's other windows (quotations, boxes) is shown as a message when it appears: changes, or never (spc+m w shows it).
 
 Type: choice (changes, never). Default: `:changes`. Safe in files.
 
@@ -1558,9 +1558,9 @@ Keys:
 - spc+4: `fiction/next-line`
 - spc+8: `fiction/return`
 - spc+a: `fiction/previous-line`
-- spc+n: `fiction/send-key`
-- spc+t: `fiction/last-reply`
-- spc+w: `fiction/windows`
+- spc+m n: `fiction/send-key`
+- spc+m t: `fiction/last-reply`
+- spc+m w: `fiction/windows`
 
 ### `files`
 
@@ -1639,8 +1639,8 @@ Parent: `text`. Files: `.draft`. Loaded when first used, from `mail`.
 
 Keys:
 
-- spc+345: `mail/attach`
-- spc+t: `mail/send`
+- spc+m a: `mail/attach`
+- spc+m s: `mail/send`
 
 ### `mail-message`
 

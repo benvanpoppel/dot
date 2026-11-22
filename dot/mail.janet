@@ -27,8 +27,8 @@
 # A message you're writing is an ordinary buffer: To, Cc, Subject and
 # Attach lines, a blank line, then what you have to say.
 #
-#   spc+t      send it (it asks first)
-#   spc+345    attach a file
+#   spc+m s    send it (it asks first)
+#   spc+m a    attach a file
 #   spc+f s    save it as a draft, in ~/.dot.d/mail/drafts
 #
 # Setting up is in the manual: two files in ~/.dot.d/mail, one for
@@ -737,7 +737,7 @@
 (defmode mail-compose "A message being written: To, Cc, Subject, a blank line, your words."
   :parent :text :title "Writing mail"
   :files [".draft"]
-  :bindings {(chord "2345") :mail/send            # spc+t
-             (chord "345") :mail/attach})         # spc+ar
+  :mode-keys {"234" :mail/send                    # spc+m s
+              "1" :mail/attach})                  # spc+m a
 
 (register-application "mail" :mail/open)
