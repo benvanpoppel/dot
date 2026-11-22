@@ -10,7 +10,7 @@
 (import ../dot/tables)
 (import ../dot/formats :as f)
 (import ../dot/customise)
-(import ../dot/janet-mode :as jm)
+(import ../dot/janet :as jm)
 (import ../dot/files :as fm)
 (import ../dot/archives :as ar)
 (import ../dot/fiction :as fic)
@@ -346,11 +346,11 @@
   (send ed (chord "245") (chord "125"))
   (check "spc+h after a prefix lists the keys under it"
          (and (= "keys" ((e/current ed) :name))
-              (= "spc+j a add-bookmark\nspc+j b bookmarks\nspc+j l jump-to-line\nspc+j m jump-to-mark\nspc+j p jump-to-position"
+              (= "spc+j a places/add-bookmark\nspc+j b places/bookmarks\nspc+j l jump-to-line\nspc+j m jump-to-mark\nspc+j p jump-to-position"
                  (text-of ed))))
   (send ed (typed "12345") (chord "124") (typed "134") (chord "125"))
   (check "after several prefixes, those under the last"
-         (= "spc+f m b buffer-manager\nspc+f m f file-manager\nspc+f m m mail" (text-of ed)))
+         (= "spc+f m b buffer-manager\nspc+f m f files/open\nspc+f m m mail/open" (text-of ed)))
   (send ed (typed "12345") (chord "124") (chord "125"))
   (check "a prefix inside a prefix is listed with its own keys"
          (and (string/find "\nspc+f m manager prefix\nspc+f m b buffer-manager\n" (text-of ed))
@@ -731,13 +731,13 @@
          (and (not (os/stat (string dir "/sub/a.txt")))
               (= 1 (length (fm/trash-index)))
               (= "hello file" (string (slurp (string (fm/trash-dir) "/" (first (keys (fm/trash-index)))))))))
-  (e/start-command ed |(e/run-command ed :restore-from-trash))
+  (e/start-command ed |(e/run-command ed :files/restore-from-trash))
   (check "restore-from-trash lists it" (string/has-prefix? "a.txt, from " (text-of ed)))
   (send ed (typed "8"))
   (check "return puts it back" (and (= "hello file" (string (slurp (string dir "/sub/a.txt"))))
                                     (empty? (fm/trash-index))))
   (fm/trash (string dir "/sub/c.txt"))
-  (e/start-command ed |(e/run-command ed :empty-trash))
+  (e/start-command ed |(e/run-command ed :files/empty-trash))
   (send ed ;(type-braille "⠽⠑⠎") (typed "8"))
   (check "empty-trash deletes for good"
          (and (empty? (fm/trash-index)) (deep= @["index.jdn"] (os/dir (fm/trash-dir)))))
@@ -755,7 +755,7 @@
   (os/setenv "DOT_HOME" home)
   (fm/trash (string root "/here/link"))
   (def ed (editor-with ""))
-  (e/start-command ed |(e/run-command ed :empty-trash))
+  (e/start-command ed |(e/run-command ed :files/empty-trash))
   (send ed ;(type-braille "⠽⠑⠎") (typed "8"))
   (check "deleting a link to a folder leaves the folder alone"
          (and (empty? (fm/trash-index)) (= "keep me" (string (slurp (string root "/kept/precious.txt"))))))
@@ -821,7 +821,7 @@
          (and (= "beta\n" (string (slurp (string dir "/both/b.txt")))) (= "both" (get-in files [:items (files :line) :name]))))
   # Other formats.
   (each [fmt one many] [[:gz "b.txt.gz" "notes.tar.gz"] [:bz2 "b.txt.bz2" "notes.tar.bz2"] [:xz "b.txt.xz" "notes.tar.xz"]]
-    (s/set-global :compress-format fmt)
+    (s/set-global :archives/format fmt)
     (on "b.txt") (send ed (typed "1356"))
     (on "notes") (send ed (typed "1356"))
     (check (string fmt ": a file becomes " one ", a folder " many) (and (index-of one (names)) (index-of many (names))))
@@ -833,7 +833,7 @@
     (check (string fmt ": and both come back")
            (and (= "beta\n" (string (slurp (string dir "/b.txt"))))
                 (= "a note\n" (string (slurp (string dir "/notes/n.txt")))))))
-  (s/set-global :compress-format :zip)
+  (s/set-global :archives/format :zip)
   # Looking inside a tar archive.
   (on "notes.tar.gz")
   (send ed (typed "8"))
@@ -872,10 +872,10 @@
   (check "by extension" (= :janet (b/mode-for-file "x/y.janet")))
   (check "unknown names are text" (= :text (b/mode-for-file "notes")))
   (check "build files, source and configuration keep their lines"
-         (deep= @[:prog :prog :prog :prog :prog :prog :prog :md :text]
+         (deep= @[:program :program :program :program :program :program :program :markdown :text]
                 (map b/mode-for-file ["/x/Makefile" "makefile" "rules.mk" "a.c" "conf.toml" "data.csv" "Makefile.in"
                                       "notes.md" "Makefiles and me.txt"])))
-  (check "a script with no mode of its own is a program" (= :prog (b/mode-for-file "run" "#!/bin/sh\necho hi")))
+  (check "a script with no mode of its own is a program" (= :program (b/mode-for-file "run" "#!/bin/sh\necho hi")))
   (check "by #! line" (= :janet (b/mode-for-file "tool" "#!/usr/bin/env janet\n(print 1)")))
   (check "#! with a path" (= :janet (b/mode-for-file "tool" "#!/usr/local/bin/janet -s\n")))
   (check "#! beats the name" (= :janet (b/mode-for-file "tool.txt" "#!/usr/bin/env janet\n")))
@@ -889,7 +889,7 @@
   (check "content can decide" (= :list (b/mode-for-file "x" "LIST:\na")))
   (array/pop b/content-modes)
   # Folder settings map names to modes; the file's own setting wins.
-  (spit (string root "/.dot") "{:file-modes {\"*.log\" :list \"*.txt\" :prog}}")
+  (spit (string root "/.dot") "{:file-modes {\"*.log\" :list \"*.txt\" :program}}")
   (spit (string root "/src/run.log") "a\nb")
   (spit (string root "/src/own.txt") "dot: {:mode :text}\nhi")
   (def ed (editor-with ""))
@@ -1428,6 +1428,16 @@
   (put e/registry :not-a-setting nil)
   (put config/customised :not-a-setting nil))
 
+# Settings saved under their names from before they were named by module.
+(spit (config/custom-file) "{:document-table \"en-us-g2.ctb\" :places-kept 50}")
+(config/load-custom)
+(check "a custom.janet with the old setting names is read as the new"
+       (and (= "en-us-g2.ctb" (e/setting nil :document/table)) (= 50 (e/setting nil :places/limit))))
+(config/save-custom)
+(check "and saved with the new" (string/find ":document/table" (slurp (config/custom-file))))
+(each k [:document/table :places/limit] (put e/global k nil) (put config/customised k nil))
+(os/rm (config/custom-file))
+
 # Modules that load when first used.
 (let [dir (string custom-home "/autoload")
       ed (editor-with "")]
@@ -1478,8 +1488,8 @@
 # Dot itself starts without mail or fiction, and loads each when asked.
 (let [script (string "(import ./dot/commands :as e) (import ./dot/document) (import ./dot/autoloads)"
                      "(assert (nil? (e/modes :fiction))) (assert (nil? (e/modes :mail)))"
-                     "(assert (get-in e/commands [:games :autoload]))"
-                     "(e/command-entry :games) (e/ensure-mode :mail-compose)"
+                     "(assert (get-in e/commands [:fiction/stories :autoload]))"
+                     "(e/command-entry :fiction/stories) (e/ensure-mode :mail-compose)"
                      "(assert (e/modes :fiction)) (assert (e/modes :mail))"
                      "(assert (nil? (get-in e/commands [:mail :autoload])))"
                      "(assert (= :document (e/auto-modes \".docx\")))"
@@ -1832,11 +1842,11 @@ Table (block):
 
 # Styles.
 (let [ed (editor-with "")]
-  (s/set-global :document-paragraphs :indent)
-  (s/set-global :document-run-in-headings 7)
-  (s/set-global :document-emphasis false)
-  (s/set-global :document-tables :cells)
-  (s/set-global :document-styles {:heading-2 {:prefix "⠿⠀"} :quote {:indent 4}})
+  (s/set-global :document/paragraphs :indent)
+  (s/set-global :document/run-in-headings 7)
+  (s/set-global :document/emphasis false)
+  (s/set-global :document/tables :cells)
+  (s/set-global :document/styles {:heading-2 {:prefix "⠿⠀"} :quote {:indent 4}})
   (doc/view ed sample)
   (def ls (doc-lines ed))
   (check "paragraphs can be marked by two cells instead of a blank line"
@@ -1847,7 +1857,7 @@ Table (block):
   (check "headings needn't run in" (find |(= "⠠⠌⠕⠗⠁⠛⠑" $) ls))
   (check "a table can be a cell a line, after its column's heading"
          (and (find |(= "⠠⠇⠂⠋⠒⠀⠠⠉⠕⠎" $) ls) (find |(= "⠠⠌⠁⠞⠑⠒⠀⠞⠊⠗⠫" $) ls)))
-  (each k [:document-paragraphs :document-run-in-headings :document-emphasis :document-tables :document-styles]
+  (each k [:document/paragraphs :document/run-in-headings :document/emphasis :document/tables :document/styles]
     (s/set-global k ((s/registry k) :default)))
   (def old-rule (doc/renderers "HorizontalRule"))
   (doc/defstyle :bullet-item {:prefix "⠤⠀"})
@@ -1887,9 +1897,9 @@ Table (block):
          (= 3 (get-in (pl/places) [(os/realpath file) :line])))
   (def again (e/visit ed file))
   (check "opening it again goes back there" (deep= [3 2] (b/point again)))
-  (s/set-global :remember-places false)
+  (s/set-global :places/remember false)
   (check "unless you'd rather it didn't" (deep= [0 0] (b/point (e/visit ed file))))
-  (s/set-global :remember-places true)
+  (s/set-global :places/remember true)
   (e/remove-buffer ed (e/current ed))
   # Bookmarks.
   (put ed :buffer again)
@@ -1919,11 +1929,11 @@ Table (block):
          (string/has-prefix? "⠠⠌⠕⠗⠁⠛⠑⠀⠀⠠⠅⠑⠑⠏" (text-of ed)))
   (send ed (typed "12345"))
   (e/remove-buffer ed d2)
-  (s/set-global :document-tables :cells)
+  (s/set-global :document/tables :cells)
   (def d3 (doc/view ed sample))
   (check "shown differently, it's as far through"
          (and (not= (b/line-count d3) 39) (= (d3 :line) (math/floor (* (b/line-count d3) (/ 14 39))))))
-  (s/set-global :document-tables :rows)
+  (s/set-global :document/tables :rows)
   (e/remove-buffer ed d3)
   (send ed (chord "124") (typed "1235"))
   (check "spc+f r lists recent files, newest first, with how far through"
@@ -1947,8 +1957,8 @@ Table (block):
 (if (not (os/stat "/usr/local/bin/hunspell"))
   (print "skipped: no hunspell to test spelling with")
   (let [ed (editor-with "teh quick\nthsi fox")]
-    (s/set-global :spell-program "hunspell")
-    (s/set-global :spell-language "en_US")
+    (s/set-global :writing/spell-program "hunspell")
+    (s/set-global :writing/spell-language "en_US")
     (def sp (w/start-speller (e/current ed)))
     (check "the checker names the words it doesn't know, with suggestions"
            (let [ms (w/misspellings sp "A colour wors than thsi, naive")]
@@ -1966,8 +1976,8 @@ Table (block):
                 (deep= [1 0] (b/point (e/current ed)))))
     (send ed (chord "1356"))
     (check "spc+z stops" (and (nil? (ed :waiting)) (= "the quick\nthsi fox" (text-of ed))))
-    (s/set-global :spell-program "aspell")
-    (s/set-global :spell-language "en_AU")))
+    (s/set-global :writing/spell-program "aspell")
+    (s/set-global :writing/spell-language "en_AU")))
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-search")]
   (sh/rm dir)
@@ -2133,11 +2143,11 @@ Table (block):
     (sh/rm home)))
 
 (let [ed (editor-with "")]
-  (s/set-global :fiction-folder stories)
-  (e/run-command ed :games)
+  (s/set-global :fiction/folder stories)
+  (e/run-command ed :fiction/stories)
   (check "the games menu lists stories"
          (= "cloak, Z-machine\ncloak, Glulx" (text-of ed)))
-  (s/set-global :fiction-folder "~/.dot.d/games"))
+  (s/set-global :fiction/folder "~/.dot.d/games"))
 
 
 (print "-- joining lines, brackets, indentation")
@@ -2458,7 +2468,7 @@ Table (block):
   (check "spc+12367 goes back" (= 1 (shell/current-console)))
   (send ed (chord "12367"))
   (check "and stops at the first" (and (= 1 (shell/current-console)) (= "this is the first console" (get-in ed [:message :text]))))
-  (send ed (chord "136") (typed "24") (chord "123456") ;(comp "goto-console") (typed "8"))
+  (send ed (chord "136") (typed "24") (chord "123456") ;(type-braille "⠎⠓⠑⠇⠇⠸⠌⠛⠕⠞⠕⠤⠉⠕⠝⠎⠕⠇⠑") (typed "8"))
   (check "a refusal says why" (= "can't change console: chvt: not allowed" (get-in ed [:message :text])))
   (put shell/console :active (string dir "/nothing"))
   (send ed (chord "12368"))
@@ -2528,11 +2538,11 @@ Table (block):
             (string "[accounts.test]\nemail = \"demouser@example.com\"\ndisplay-name = \"Demo User\"\n"
                     "pimdir.root = \"" home "/store\"\npimdir.account = \"test\"\n"
                     "mailbox.alias.trash = \"test/imap/Trash\"\nmailbox.alias.sent = \"test/imap/Sent\"\n"))
-      (s/set-global :mail-attachments-folder saved)
+      (s/set-global :mail/attachments-folder saved)
       (sh/exec-slurp (e/find-program "neverest") "-c" (string home "/mail/neverest.toml") "init")
       (def ed (editor-with ""))
       (check "the account is the first in himalaya.toml" (= "test" (mail/account)))
-      (e/run-command ed :mail-sync)
+      (e/run-command ed :mail/sync)
       (synced ed)
       (check "the first sync fetches what's on the server"
              (string/has-prefix? "mail: 6 new" (get-in ed [:message :text])))
@@ -2662,7 +2672,7 @@ Table (block):
       (send ed (typed "234"))
       (synced ed)
       (check "back on line, it goes" (and (= 2 (length (sent-mail))) (string/find "Got it." (last (sent-mail))))))
-    (s/set-global :mail-attachments-folder "~/Downloads")
+    (s/set-global :mail/attachments-folder "~/Downloads")
     (sh/rm home)))
 
 (defn true-line-of [buf]
@@ -2671,7 +2681,7 @@ Table (block):
 # Markdown mode: lines are kept, headings can be stepped through.
 (let [ed (editor-with "# One\n\n- a\n- b\n\n```\n# not a heading\n```\n\n## Two\ntext\n")]
   (def buf (e/current ed))
-  (e/set-major-mode ed buf :md)
+  (e/set-major-mode ed buf :markdown)
   (check "markdown mode keeps lines" (= :lines (r/wrap-mode buf)))
   (send ed (chord "35"))
   (check "spc+35 goes to the next heading, not into fenced code" (= 9 (buf :line)))
@@ -2740,7 +2750,7 @@ Table (block):
 (let [ed (editor-with "" :width 20)
       file (string (os/getenv "TMPDIR" "/tmp") "/dot-sequence.md")]
   (spit file "# Joined\n\nIt is up to go by the way to go and by the river to go on by the sea.\n")
-  (e/set-global :document-table "en-us-g2.ctb")
+  (e/set-global :document/table "en-us-g2.ctb")
   (def buf (doc/view ed file))
   (def l (find-index |(> (length $) 30) (buf :lines)))
   (def split (r/layout-block buf [l l] 20))
@@ -2750,7 +2760,7 @@ Table (block):
          (not (empty? (get-in buf [:document :breaks l] []))))
   (check "and its display lines split there"
          (not (deep= (map |(length ($ :cells)) split) (map |(length ($ :cells)) whole))))
-  (e/set-global :document-table nil)
+  (e/set-global :document/table nil)
   (os/rm file))
 
 # Cutting lines, marking the buffer, swapping cursor and mark.
@@ -2854,12 +2864,12 @@ Table (block):
          (and (= buf (e/current ed)) (= (true-line-of buf) storage)
               (index-of kinds (shown :visible)) (index-of leaves (shown :visible))))
   # Places are kept in the document's own lines.
-  (e/run-command ed :add-bookmark)
+  (e/run-command ed :places/add-bookmark)
   (send ed (typed "14") (typed "14"))
   (check "unfolding keeps the cursor on its line" (and (nil? (shown :visible)) (= storage (buf :line))))
   (b/goto buf [0 0])
   (send ed (typed "14"))
-  (e/run-command ed :bookmarks)
+  (e/run-command ed :places/bookmarks)
   (send ed (typed "8"))
   (check "a bookmark made while folded goes to the right line, revealing it"
          (and (= buf (e/current ed)) (= (true-line-of buf) storage))))

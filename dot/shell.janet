@@ -32,7 +32,7 @@
 
 (defmode shell-output
   "What shell commands printed. Lines are kept, in computer braille."
-  :parent :prog :title "Shell")
+  :parent :program :title "Shell")
 
 # ------------------------------------------------------------------
 # Running
@@ -119,7 +119,7 @@
   (def short (if (> (length command) 40) (string (string/slice command 0 40) "...") command))
   (if (= status 0) (string "done: " short) (string short " failed, exit code " status)))
 
-(defcommand shell-command
+(defcommand shell/command
   "Run a shell command and wait for it. Its output is shown: one line
   as a message, more in *Shell Output*. With a numeric argument, the
   output is inserted at the cursor." [ed]
@@ -190,7 +190,7 @@
                (when (empty? (out :running)) (put out :stopping nil)))))
   proc)
 
-(defcommand async-shell-command
+(defcommand shell/async-command
   "Run a shell command in the background. Its output goes to *Async
   Shell Output*; a message says when it's done." [ed]
   (commit-composition ed)
@@ -200,7 +200,7 @@
   (start-async ed command (folder-for (current ed)))
   (message ed (string "started " command)))
 
-(defcommand switch-to-async-shell-output "Show *Async Shell Output*, if there is one." [ed]
+(defcommand shell/show-async-output "Show *Async Shell Output*, if there is one." [ed]
   (commit-composition ed)
   (def out (find |(= ($ :name) async-buffer-name) (ed :buffers)))
   (unless out (error "no background commands have run"))
@@ -208,7 +208,7 @@
   (message ed (let [k (length (get out :running []))]
                 (if (= k 0) "nothing running" (string k " running")))))
 
-(defcommand stop-shell-commands "Stop the background commands still running." [ed]
+(defcommand shell/stop "Stop the background commands still running." [ed]
   (def out (find |(= ($ :name) async-buffer-name) (ed :buffers)))
   (def running (if out (get out :running []) []))
   (when (empty? running) (error "nothing is running"))
@@ -254,17 +254,17 @@
   (when (< to 1) (error "this is the first console"))
   (switch-console to))
 
-(defcommand next-console "Show the next Linux console." [ed] (step-console ed 1))
-(defcommand previous-console "Show the previous Linux console." [ed] (step-console ed -1))
+(defcommand shell/next-console "Show the next Linux console." [ed] (step-console ed 1))
+(defcommand shell/previous-console "Show the previous Linux console." [ed] (step-console ed -1))
 
-(defcommand goto-console "Show a Linux console by number." [ed (k :number "console")]
+(defcommand shell/goto-console "Show a Linux console by number." [ed (k :number "console")]
   (commit-composition ed)
   (switch-console k))
 
-(bind (chord "12367") :previous-console)
-(bind (chord "12368") :next-console)
+(bind (chord "12367") :shell/previous-console)
+(bind (chord "12368") :shell/next-console)
 
-(bind (chord "146") :shell-command)                     # sh
-(bind (chord "12346") :async-shell-command)             # and
-(bind (chord "123467") :switch-to-async-shell-output)
-(bind (letter "13") :stop-shell-commands (mode-keymaps :shell-output))   # k
+(bind (chord "146") :shell/command)                     # sh
+(bind (chord "12346") :shell/async-command)             # and
+(bind (chord "123467") :shell/show-async-output)
+(bind (letter "13") :shell/stop (mode-keymaps :shell-output))   # k

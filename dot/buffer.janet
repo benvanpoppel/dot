@@ -70,7 +70,7 @@
       # janet1.43 is janet too. A script in a language with no mode of
       # its own is still a program: its lines are kept.
       (or (some (fn [[p m]] (when (string/has-prefix? p prog) m)) interpreter-modes)
-          :prog))
+          :program))
     (let [head (string/ascii-lower (string/triml (string/slice text 0 (min 512 (length text)))))]
       (some (fn [[t m]] (when (if (function? t) (t text)
                                  (string/has-prefix? (string/ascii-lower t) head))

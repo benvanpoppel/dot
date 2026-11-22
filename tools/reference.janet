@@ -14,7 +14,7 @@
 (import ../dot/commands :as e)
 (import ../dot/buffer :as b)
 (import ../dot/customise)
-(import ../dot/janet-mode)
+(import ../dot/janet)
 (import ../dot/files)
 (import ../dot/archives)
 (import ../dot/document)

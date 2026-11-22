@@ -14,12 +14,6 @@ Act on the list item under the cursor.
 
 Keys: 8, spc+8, spc+e in List mode.
 
-## `add-bookmark`
-
-Bookmark this place in the file.
-
-Keys: spc+j a.
-
 ## `add-translation-rule`
 
 Add a liblouis rule to this mode's output or input table. It takes effect at once and is kept until saved or discarded.
@@ -46,21 +40,21 @@ Asks for: word (string).
 
 Switch this buffer to Archive mode: A tar archive, looked through like a folder.
 
-## `archive-open`
+## `archives/compress`
+
+Compress or decompress: unpack the packed file under the cursor here, or pack the marked entries (or this one).
+
+Keys: z in Files mode.
+
+## `archives/open`
 
 Go into the folder, or open the file, under the cursor.
 
-## `archive-unpack`
+## `archives/unpack`
 
 Unpack the whole archive into the folder it's in.
 
 Keys: z in Archive mode.
-
-## `async-shell-command`
-
-Run a shell command in the background. Its output goes to \*Async Shell Output\*; a message says when it's done.
-
-Keys: spc+and.
 
 ## `backspace`
 
@@ -92,12 +86,6 @@ Change what a key does everywhere: press the key, then name the command. An empt
 
 Change what a key does in this buffer's mode: press the key, then name the command. An empty answer gives the key back what it does everywhere.
 
-## `bookmarks`
-
-List this file's bookmarks; return goes to one, d removes it.
-
-Keys: spc+j b.
-
 ## `braille-mode`
 
 Switch this buffer to braille mode: braille cells in, braille cells out, no translation. For an empty buffer or one already in braille; a print buffer has spc+b t b to make a braille copy.
@@ -126,12 +114,6 @@ Back out one level: pending input, then the mark.
 
 Keys: spc+z.
 
-## `check-spelling`
-
-Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know: choose a suggestion, skip it, skip it everywhere, add it to your dictionary, or type a correction.
-
-Keys: spc+16.
-
 ## `complete-symbol`
 
 Complete the Janet name before the cursor; again to cycle. Straight after, spc+48 and spc+17 step forward and back through the candidates.
@@ -144,12 +126,6 @@ Copy the region to the copy ring.
 
 Keys: spc+c.
 
-## `count-words`
-
-Count the words, characters and lines in the region, or in the whole buffer if there is no mark.
-
-Keys: spc+f w.
-
 ## `create-buffer`
 
 Make a new empty buffer.
@@ -158,25 +134,25 @@ Keys: spc+f c.
 
 Asks for: name (string).
 
-## `customise`
-
-Browse and change Dot's settings.
-
-## `customise-activate`
+## `customise/activate`
 
 Open the group, or change the setting, on this line of Customise.
 
-## `customise-describe`
+## `customise/describe`
 
 Describe the setting on this line of Customise.
 
 Keys: spc+i in customise (minor mode).
 
-## `customise-save`
+## `customise/open`
+
+Browse and change Dot's settings.
+
+## `customise/save`
 
 Save Customise's changes for future sessions.
 
-## `customise-up`
+## `customise/up`
 
 Go up a group in Customise; from the top, leave it.
 
@@ -260,35 +236,71 @@ Drop this mode's rules added since the last save.
 
 Keys: spc+b t d.
 
-## `document-links`
+## `document-mode`
+
+Switch this buffer to Document mode: A document shown as braille to read.
+
+## `document/fold-all`
+
+Fold the whole document: top headings only, then every heading, then everything.
+
+Keys: c in Document mode.
+
+## `document/fold-section`
+
+Fold or unfold the section the cursor is in: folded, then its sub-headings only, then all of it.
+
+Keys: 8, f, spc+8 in Document mode.
+
+## `document/links`
 
 List the document's links; return goes to one.
 
 Keys: l in Document mode.
 
-## `document-mode`
-
-Switch this buffer to Document mode: A document shown as braille to read.
-
-## `document-outline`
+## `document/outline`
 
 List the document's headings; return goes to one.
 
 Keys: o in Document mode.
 
-## `document-route`
+## `document/redisplay`
+
+Show this document again from its file, as the settings are now: after changing how elements look, or if the file has changed.
+
+Keys: g in Document mode.
+
+## `document/route`
 
 On a link, say where it goes (or go there, inside the document); on a note's number, read the note; elsewhere, move the cursor.
 
 Keys: routing in Document mode.
 
+## `document/set-table`
+
+Show this document with another translation table (spc+u first: use it for every document from now on); empty for the usual one.
+
+Keys: spc+b t o, t in Document mode.
+
+Asks for: table-name (table).
+
+## `document/up-heading`
+
+Move to the heading this section is under.
+
+Keys: u in Document mode.
+
+A number given first with spc+u repeats it.
+
+## `document/view`
+
+Show a document (Word, EPUB, HTML, Markdown...) as braille to read.
+
+Asks for: path (file).
+
 ## `dot-reference`
 
 Read Dot's reference: every command, setting, mode and function, from the descriptions in its source.
-
-## `empty-trash`
-
-Delete everything in the trash, for good.
 
 ## `end-of-buffer`
 
@@ -314,107 +326,167 @@ Run a command by name.
 
 Keys: spc+123456.
 
-## `export-file`
-
-Export this buffer to another format: the name you give decides which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...).
-
-Keys: spc+f e.
-
 ## `fiction-mode`
 
 Switch this buffer to Story mode: Interactive fiction: a story, and your commands at the end.
 
-## `file-compress`
+## `fiction/last-reply`
 
-Compress or decompress: unpack the packed file under the cursor here, or pack the marked entries (or this one).
+Move to the start of the story's last reply.
 
-Keys: z in Files mode.
+Keys: spc+t in Story mode.
 
-## `file-copy`
+## `fiction/next-line`
 
-Copy the marked entries, or this one, to a folder or a new name.
+On the command line, the command after; elsewhere, the next line.
 
-Keys: c in Files mode.
+Keys: spc+4 in Story mode.
 
-## `file-delete`
+A number given first with spc+u repeats it.
 
-Move the marked entries, or this one, to the trash.
+## `fiction/next-reply`
 
-Keys: d in Files mode.
+Move to the start of the next reply.
 
-## `file-hidden`
+Keys: spc+35 in Story mode.
 
-Show or hide hidden files.
+A number given first with spc+u repeats it.
 
-Keys: h in Files mode.
+## `fiction/play`
 
-## `file-manager`
+Play an interactive fiction story.
 
-List the files in the current buffer's folder.
+Asks for: path (file).
 
-Keys: spc+f m f.
+## `fiction/previous-line`
 
-## `file-mark`
+On the command line, the command before; elsewhere, the line before.
 
-Mark or unmark the entry under the cursor, and move on.
+Keys: spc+a in Story mode.
 
-Keys: x in Files mode.
+A number given first with spc+u repeats it.
 
-## `file-move`
+## `fiction/previous-reply`
 
-Move the marked entries, or this one, to a folder or a new name.
+Move to the start of this reply, or the one before.
 
-Keys: m in Files mode.
+Keys: spc+26 in Story mode.
 
-## `file-new-folder`
+A number given first with spc+u repeats it.
 
-Make a new folder here.
+## `fiction/restart`
 
-Keys: n in Files mode.
+Start this story again from the beginning.
 
-## `file-open`
+## `fiction/return`
 
-Open the file, or go into the folder, under the cursor.
+Send the command you've typed, or return when the story wants a key.
 
-## `file-refresh`
+Keys: 8, spc+8 in Story mode.
 
-List the folder again.
+## `fiction/route`
 
-Keys: g in Files mode.
+Follow the link under the routing key, or move the cursor there.
 
-## `file-rename`
+Keys: routing in Story mode.
 
-Rename the entry under the cursor.
+## `fiction/send-key`
 
-Keys: r in Files mode.
+Send the story a key you can't type: up, down, escape...
 
-## `file-sort`
+Keys: spc+n in Story mode.
 
-Sort by name, size or date, in turn.
+## `fiction/stories`
 
-Keys: s in Files mode.
+List your stories; return plays one.
 
-## `file-unmark-all`
+## `fiction/windows`
 
-Unmark every entry.
+Show what's in the story's other windows: quotations, boxes, menus.
 
-Keys: u in Files mode.
+Keys: spc+w in Story mode.
 
 ## `files-mode`
 
 Switch this buffer to Files mode: The file manager: a folder, one entry a line.
 
-## `fold-document`
+## `files/copy`
 
-Fold the whole document: top headings only, then every heading, then everything.
+Copy the marked entries, or this one, to a folder or a new name.
 
-Keys: c in Document mode.
+Keys: c in Files mode.
 
-## `fold-section`
+## `files/delete`
 
-Fold or unfold the section the cursor is in: folded, then its sub-headings only, then all of it.
+Move the marked entries, or this one, to the trash.
 
-Keys: 8, f, spc+8 in Document mode.
+Keys: d in Files mode.
+
+## `files/empty-trash`
+
+Delete everything in the trash, for good.
+
+## `files/mark`
+
+Mark or unmark the entry under the cursor, and move on.
+
+Keys: x in Files mode.
+
+## `files/move`
+
+Move the marked entries, or this one, to a folder or a new name.
+
+Keys: m in Files mode.
+
+## `files/new-folder`
+
+Make a new folder here.
+
+Keys: n in Files mode.
+
+## `files/open`
+
+List the files in the current buffer's folder.
+
+Keys: spc+f m f.
+
+## `files/refresh`
+
+List the folder again.
+
+Keys: g in Files mode.
+
+## `files/rename`
+
+Rename the entry under the cursor.
+
+Keys: r in Files mode.
+
+## `files/restore-from-trash`
+
+List the trash; return puts an entry back where it was.
+
+## `files/set-sort`
+
+Sort by name, size or date, in turn.
+
+Keys: s in Files mode.
+
+## `files/toggle-hidden`
+
+Show or hide hidden files.
+
+Keys: h in Files mode.
+
+## `files/unmark-all`
+
+Unmark every entry.
+
+Keys: u in Files mode.
+
+## `files/visit`
+
+Open the file, or go into the folder, under the cursor.
 
 ## `forward-form`
 
@@ -423,16 +495,6 @@ Move past the next form.
 Keys: spc+35 in Janet mode.
 
 A number given first with spc+u repeats it.
-
-## `games`
-
-List your stories; return plays one.
-
-## `goto-console`
-
-Show a Linux console by number.
-
-Asks for: k (number).
 
 ## `indent-line`
 
@@ -465,6 +527,30 @@ Show the Janet interaction buffer.
 ## `janet-mode`
 
 Switch this buffer to Janet mode: Janet source code.
+
+## `janet/next-definition`
+
+Move to the start of the next top-level form.
+
+Keys: spc+46 in Janet mode.
+
+A number given first with spc+u repeats it.
+
+## `janet/previous-definition`
+
+Move to the start of this top-level form, or the one before.
+
+Keys: spc+k in Janet mode.
+
+A number given first with spc+u repeats it.
+
+## `janet/up-form`
+
+Move to the start of the form holding the cursor.
+
+Keys: spc+236 in Janet mode.
+
+A number given first with spc+u repeats it.
 
 ## `jump-to-line`
 
@@ -500,12 +586,6 @@ Drop this buffer's own value of a setting, so it inherits again.
 
 Asks for: name (setting).
 
-## `last-reply`
-
-Move to the start of the story's last reply.
-
-Keys: spc+t in Story mode.
-
 ## `list-local-key-bindings`
 
 List the keys that work in this buffer.
@@ -520,47 +600,9 @@ Switch this buffer to List mode: A read-only list, one item a line: menus, file 
 
 List every setting with its value here; return describes one.
 
-## `mail`
-
-Read and write mail.
-
-Keys: spc+f m m.
-
-## `mail-attach`
-
-Attach a file to the message you're writing.
-
-Keys: spc+345 in Writing mail mode.
-
-Asks for: file (file).
-
-## `mail-compose`
-
-Write a new message.
-
-Keys: c in Mail mode; c in Message mode.
-
 ## `mail-compose-mode`
 
 Switch this buffer to Writing mail mode: A message being written: To, Cc, Subject, a blank line, your words.
-
-## `mail-delete`
-
-Move this message to the trash.
-
-Keys: d in Mail mode; d in Message mode.
-
-## `mail-forward`
-
-Forward this message.
-
-Keys: f in Mail mode; f in Message mode.
-
-## `mail-mailboxes`
-
-Show another mailbox.
-
-Keys: b in Mail mode.
 
 ## `mail-message-mode`
 
@@ -570,53 +612,91 @@ Switch this buffer to Message mode: A message being read.
 
 Switch this buffer to Mail mode: A mailbox: one message a line, newest first.
 
-## `mail-move`
+## `mail/attach`
+
+Attach a file to the message you're writing.
+
+Keys: spc+345 in Writing mail mode.
+
+Asks for: file (file).
+
+## `mail/compose`
+
+Write a new message.
+
+Keys: c in Mail mode; c in Message mode.
+
+## `mail/delete`
+
+Move this message to the trash.
+
+Keys: d in Mail mode; d in Message mode.
+
+## `mail/forward`
+
+Forward this message.
+
+Keys: f in Mail mode; f in Message mode.
+
+## `mail/mailboxes`
+
+Show another mailbox.
+
+Keys: b in Mail mode.
+
+## `mail/move`
 
 Move this message to another mailbox.
 
 Keys: m in Mail mode; m in Message mode.
 
-## `mail-next`
+## `mail/next`
 
 Read the next message in the list.
 
 Keys: n in Message mode.
 
-## `mail-open`
+## `mail/open`
 
-Read the message under the cursor.
+Read and write mail.
 
-## `mail-previous`
+Keys: spc+f m m.
+
+## `mail/previous`
 
 Read the previous message in the list.
 
 Keys: p in Message mode.
 
-## `mail-refresh`
+## `mail/read`
+
+Read the message under the cursor.
+
+## `mail/refresh`
 
 List the mailbox again, leaving any search.
 
 Keys: g in Mail mode.
 
-## `mail-reply`
+## `mail/reply`
 
 Reply to the sender of this message.
 
 Keys: r in Mail mode; r in Message mode.
 
-## `mail-reply-all`
+## `mail/reply-all`
 
 Reply to everyone on this message.
 
 Keys: a in Mail mode; a in Message mode.
 
-## `mail-save-attachments`
+## `mail/save-attachments`
 
 Save this message's attachments.
 
 Keys: v in Message mode.
 
-## `mail-search`
+## `mail/search`
 
 Find messages in this mailbox by words in them, their subject or their people.
 
@@ -624,25 +704,25 @@ Keys: 34 in Mail mode.
 
 Asks for: words (string).
 
-## `mail-send`
+## `mail/send`
 
 Send the message you're writing.
 
 Keys: spc+t in Writing mail mode.
 
-## `mail-sync`
+## `mail/sync`
 
 Sync mail with the server now.
 
 Keys: s in Mail mode; s in Message mode.
 
-## `mail-toggle-flag`
+## `mail/toggle-flag`
 
 Flag this message, or take its flag off.
 
 Keys: t in Mail mode; t in Message mode.
 
-## `mail-toggle-unread`
+## `mail/toggle-unread`
 
 Mark this message unread, or read.
 
@@ -654,25 +734,9 @@ Make the whole buffer the region: the cursor at its start, the mark at its end.
 
 Keys: spc+3678.
 
-## `md-mode`
+## `markdown-mode`
 
 Switch this buffer to Markdown mode: Markdown, to write. Contracted like text, but every line stays a line of its own, so lists, tables and code keep their shape. view-file shows the finished document.
-
-## `md-next-heading`
-
-Move to the next Markdown heading.
-
-Keys: spc+35 in Markdown mode.
-
-A number given first with spc+u repeats it.
-
-## `md-previous-heading`
-
-Move to this heading, or the one before.
-
-Keys: spc+26 in Markdown mode.
-
-A number given first with spc+u repeats it.
 
 ## `merge-translation-rules`
 
@@ -714,25 +778,11 @@ A number given first with spc+u repeats it.
 
 Show the next completion of the name before the cursor.
 
-## `next-console`
-
-Show the next Linux console.
-
-Keys: spc+12368.
-
-## `next-definition`
-
-Move to the start of the next top-level form.
-
-Keys: spc+46 in Janet mode.
-
-A number given first with spc+u repeats it.
-
 ## `next-heading`
 
-Move to the next heading on show.
+Move to the next heading.
 
-Keys: spc+35 in Document mode.
+Keys: spc+35 in Document mode; spc+35 in Markdown mode.
 
 A number given first with spc+u repeats it.
 
@@ -749,14 +799,6 @@ A number given first with spc+u repeats it.
 Move to the start of the next paragraph.
 
 Keys: spc+46.
-
-A number given first with spc+u repeats it.
-
-## `next-reply`
-
-Move to the start of the next reply.
-
-Keys: spc+35 in Story mode.
 
 A number given first with spc+u repeats it.
 
@@ -808,11 +850,23 @@ Move the ring pointer to an older entry and paste it.
 
 Keys: spc+12347.
 
-## `play-story`
+## `places/add-bookmark`
 
-Play an interactive fiction story.
+Bookmark this place in the file.
 
-Asks for: path (file).
+Keys: spc+j a.
+
+## `places/bookmarks`
+
+List this file's bookmarks; return goes to one, d removes it.
+
+Keys: spc+j b.
+
+## `places/recent-files`
+
+List the files you've had open lately, newest first, with how far through each you were; return opens one where you left it.
+
+Keys: spc+f r.
 
 ## `previous-buffer`
 
@@ -834,25 +888,11 @@ A number given first with spc+u repeats it.
 
 Show the previous completion of the name before the cursor.
 
-## `previous-console`
-
-Show the previous Linux console.
-
-Keys: spc+12367.
-
-## `previous-definition`
-
-Move to the start of this top-level form, or the one before.
-
-Keys: spc+k in Janet mode.
-
-A number given first with spc+u repeats it.
-
 ## `previous-heading`
 
-Move to this heading, or the one on show before.
+Move to this heading, or the one before.
 
-Keys: spc+26 in Document mode.
+Keys: spc+26 in Document mode; spc+26 in Markdown mode.
 
 A number given first with spc+u repeats it.
 
@@ -872,21 +912,13 @@ Keys: spc+k.
 
 A number given first with spc+u repeats it.
 
-## `previous-reply`
-
-Move to the start of this reply, or the one before.
-
-Keys: spc+26 in Story mode.
-
-A number given first with spc+u repeats it.
-
 ## `previous-word`
 
 Move to the previous word.
 
 A number given first with spc+u repeats it.
 
-## `prog-mode`
+## `program-mode`
 
 Switch this buffer to Program mode: Program source. Lines are kept as they are, in computer braille, so every character shows exactly. The parent of the modes for particular languages.
 
@@ -895,18 +927,6 @@ Switch this buffer to Program mode: Program source. Lines are kept as they are, 
 Leave Dot, asking first if files are unsaved.
 
 Keys: spc+q.
-
-## `recent-files`
-
-List the files you've had open lately, newest first, with how far through each you were; return opens one where you left it.
-
-Keys: spc+f r.
-
-## `redisplay-document`
-
-Show this document again from its file, as the settings are now: after changing how elements look, or if the file has changed.
-
-Keys: g in Document mode.
 
 ## `redo`
 
@@ -919,14 +939,6 @@ A number given first with spc+u repeats it.
 ## `reload-file-settings`
 
 Read this buffer's folder and file settings again.
-
-## `restart-story`
-
-Start this story again from the beginning.
-
-## `restore-from-trash`
-
-List the trash; return puts an entry back where it was.
 
 ## `reverse-isearch`
 
@@ -959,28 +971,6 @@ Asks for: path (file).
 Keep this mode's added rules for later sessions.
 
 Keys: spc+b t r.
-
-## `search-files`
-
-Find text in the files of this buffer's folder and the folders inside it; return on a line opens the file there.
-
-Keys: spc+f g.
-
-Asks for: text (string).
-
-## `send-key`
-
-Send the story a key you can't type: up, down, escape...
-
-Keys: spc+n in Story mode.
-
-## `set-document-table`
-
-Show this document with another translation table (spc+u first: use it for every document from now on); empty for the usual one.
-
-Keys: spc+b t o, t in Document mode.
-
-Asks for: table-name (table).
 
 ## `set-input-table`
 
@@ -1032,61 +1022,51 @@ Set a setting for this buffer (spc+u first: for every buffer). The value is type
 
 Asks for: name (setting), value (data).
 
-## `shell-command`
+## `shell-output-mode`
+
+Switch this buffer to Shell mode: What shell commands printed. Lines are kept, in computer braille.
+
+## `shell/async-command`
+
+Run a shell command in the background. Its output goes to \*Async Shell Output\*; a message says when it's done.
+
+Keys: spc+and.
+
+## `shell/command`
 
 Run a shell command and wait for it. Its output is shown: one line as a message, more in \*Shell Output\*. With a numeric argument, the output is inserted at the cursor.
 
 Keys: spc+146.
 
-## `shell-output-mode`
+## `shell/goto-console`
 
-Switch this buffer to Shell mode: What shell commands printed. Lines are kept, in computer braille.
+Show a Linux console by number.
 
-## `stop-shell-commands`
+Asks for: k (number).
 
-Stop the background commands still running.
+## `shell/next-console`
 
-Keys: k in Shell mode.
+Show the next Linux console.
 
-## `story-next-line`
+Keys: spc+12368.
 
-On the command line, the command after; elsewhere, the next line.
+## `shell/previous-console`
 
-Keys: spc+4 in Story mode.
+Show the previous Linux console.
 
-A number given first with spc+u repeats it.
+Keys: spc+12367.
 
-## `story-previous-line`
-
-On the command line, the command before; elsewhere, the line before.
-
-Keys: spc+a in Story mode.
-
-A number given first with spc+u repeats it.
-
-## `story-return`
-
-Send the command you've typed, or return when the story wants a key.
-
-Keys: 8, spc+8 in Story mode.
-
-## `story-route`
-
-Follow the link under the routing key, or move the cursor there.
-
-Keys: routing in Story mode.
-
-## `story-windows`
-
-Show what's in the story's other windows: quotations, boxes, menus.
-
-Keys: spc+w in Story mode.
-
-## `switch-to-async-shell-output`
+## `shell/show-async-output`
 
 Show \*Async Shell Output\*, if there is one.
 
 Keys: spc+123467.
+
+## `shell/stop`
+
+Stop the background commands still running.
+
+Keys: k in Shell mode.
 
 ## `switch-to-buffer`
 
@@ -1156,28 +1136,6 @@ Give the next command a number: 4, or 16 if pressed twice, or type digits (with 
 
 Keys: spc+u.
 
-## `up-form`
-
-Move to the start of the form holding the cursor.
-
-Keys: spc+236 in Janet mode.
-
-A number given first with spc+u repeats it.
-
-## `up-heading`
-
-Move to the heading this section is under.
-
-Keys: u in Document mode.
-
-A number given first with spc+u repeats it.
-
-## `view-file`
-
-Show a document (Word, EPUB, HTML, Markdown...) as braille to read.
-
-Asks for: path (file).
-
 ## `view-messages`
 
 Show recent messages in a buffer.
@@ -1190,9 +1148,43 @@ Keys: spc+h w.
 
 Asks for: cmd (command).
 
+## `writing/check-spelling`
+
+Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know: choose a suggestion, skip it, skip it everywhere, add it to your dictionary, or type a correction.
+
+Keys: spc+16.
+
+## `writing/count-words`
+
+Count the words, characters and lines in the region, or in the whole buffer if there is no mark.
+
+Keys: spc+f w.
+
+## `writing/export`
+
+Export this buffer to another format: the name you give decides which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...).
+
+Keys: spc+f e.
+
+## `writing/search-files`
+
+Find text in the files of this buffer's folder and the folders inside it; return on a line opens the file there.
+
+Keys: spc+f g.
+
+Asks for: text (string).
+
 # Settings
 
 Change them in Customise, or from code with `(set-global :name value)`. Those marked safe may also be set in a file's `dot:` line or a folder's `.dot`.
+
+## General
+
+#### `pandoc-program`
+
+The pandoc program, which reads and writes documents for the viewer, for export and for mail: a name on your PATH, or a full path.
+
+Type: string. Default: `"pandoc"`.
 
 ## Braille
 
@@ -1310,49 +1302,43 @@ Type: choice (left, right). Default: `:right`. Safe in files.
 
 Viewing documents.
 
-#### `document-emphasis`
+#### `document/emphasis`
 
 Whether italics, bold and underlining are shown with braille indicators.
 
 Type: boolean. Default: `true`. Safe in files.
 
-#### `document-pandoc`
-
-The pandoc program: a name on your PATH, or a full path.
-
-Type: string. Default: `"pandoc"`.
-
-#### `document-paragraphs`
+#### `document/paragraphs`
 
 How paragraphs are told apart: a blank line between them, two blank cells at the start of each, or nothing.
 
 Type: choice (blank-line, indent, plain). Default: `:blank-line`. Safe in files.
 
-#### `document-pdftotext`
+#### `document/pdftotext-program`
 
 The pdftotext program (part of poppler), for PDFs: a name on your PATH, or a full path.
 
 Type: string. Default: `"pdftotext"`.
 
-#### `document-run-in-headings`
+#### `document/run-in-headings`
 
 Headings of this level and deeper run into their text instead of standing on a line of their own. 7 means none do.
 
 Type: number. Default: `4`. Safe in files.
 
-#### `document-styles`
+#### `document/styles`
 
 Your changes to how elements look: {element {field value}}, e.g. {:heading-1 {:prefix "⠿⠀"} :quote {:indent 4}}. See document.janet.
 
 Type: data. Default: `{}`. Safe in files.
 
-#### `document-table`
+#### `document/table`
 
 Table for translating documents; none uses your output table, or failing that text mode's (with your rules). A .janet table works, but without emphasis indicators for now.
 
 Type: table, or nothing. Default: `nil`. Safe in files.
 
-#### `document-tables`
+#### `document/tables`
 
 How tables read: rows puts a row on a line, its cells separated; cells puts each cell on a line after its column's heading.
 
@@ -1362,25 +1348,25 @@ Type: choice (rows, cells). Default: `:rows`. Safe in files.
 
 Interactive fiction.
 
-#### `fiction-folder`
+#### `fiction/folder`
 
 Where the games menu looks for stories (and the folders inside it).
 
 Type: string. Default: `"~/.dot.d/games"`.
 
-#### `fiction-interpreters`
+#### `fiction/interpreters`
 
 The interpreters for each kind of story, built with RemGlk: a program name (looked for in Dot's build/bin, ~/.dot.d/bin, then your PATH) or a full path.
 
 Type: data. Default: `{:zcode "bocfel" :glulx "glulxe"}`.
 
-#### `fiction-show-windows`
+#### `fiction/show-windows`
 
 Whether text in the story's other windows (quotations, boxes) is shown as a message when it appears: changes, or never (spc+w shows it).
 
 Type: choice (changes, never). Default: `:changes`. Safe in files.
 
-#### `fiction-width`
+#### `fiction/width`
 
 How wide the story thinks its screen is, in characters. It matters for status lines and anything the story lays out itself.
 
@@ -1390,25 +1376,25 @@ Type: number. Default: `80`.
 
 The file manager.
 
-#### `compress-format`
+#### `archives/format`
 
 What z in the file manager packs into: zip, or gz, bz2 or xz (a .tar of that kind for a folder or several entries).
 
 Type: choice (zip, gz, bz2, xz). Default: `:zip`. Safe in files.
 
-#### `file-fields`
+#### `files/fields`
 
 What each line shows after the name: size, date changed.
 
 Type: set (size, date). Default: `(:size :date)`. Safe in files.
 
-#### `file-hidden`
+#### `files/hidden`
 
 Whether the file manager shows hidden files (names starting with a dot).
 
 Type: boolean. Default: `false`. Safe in files.
 
-#### `file-sort`
+#### `files/sort`
 
 How the file manager sorts: by name, size (largest first) or date (newest first). Folders always come first.
 
@@ -1418,43 +1404,43 @@ Type: choice (name, size, date). Default: `:name`. Safe in files.
 
 Mail.
 
-#### `mail-account`
+#### `mail/account`
 
 The account to use, as named in ~/.dot.d/mail/himalaya.toml; none uses the first one there.
 
 Type: string, or nothing. Default: `nil`.
 
-#### `mail-attachments-folder`
+#### `mail/attachments-folder`
 
 Where v in a message saves its attachments.
 
 Type: string. Default: `"~/Downloads"`.
 
-#### `mail-himalaya`
+#### `mail/himalaya-program`
 
 The Himalaya program, which reads and changes the mail store: a name (looked for in Dot's build/bin, ~/.dot.d/bin, then your PATH) or a full path.
 
 Type: string. Default: `"himalaya"`.
 
-#### `mail-list-size`
+#### `mail/list-limit`
 
 How many messages the list shows at a time; "more" at the end fetches the next lot.
 
 Type: number. Default: `50`.
 
-#### `mail-neverest`
+#### `mail/neverest-program`
 
 The Neverest program, which syncs the mail store with your server.
 
 Type: string. Default: `"neverest"`.
 
-#### `mail-sync-minutes`
+#### `mail/sync-minutes`
 
 How often mail syncs by itself once you've opened it, in minutes; 0 for only when you ask.
 
 Type: number. Default: `10`.
 
-#### `mail-sync-timeout`
+#### `mail/sync-timeout`
 
 The longest a sync may take, in seconds, before it's stopped (to be picked up by the next one).
 
@@ -1464,13 +1450,13 @@ Type: number. Default: `300`.
 
 Remembering where you were.
 
-#### `places-kept`
+#### `places/limit`
 
 How many files' places are kept; the oldest are forgotten first (never ones with bookmarks).
 
 Type: number. Default: `300`.
 
-#### `remember-places`
+#### `places/remember`
 
 Whether Dot remembers where you were in each file and goes back there.
 
@@ -1490,19 +1476,19 @@ Type: number, or nothing. Default: `3`. Safe in files.
 
 Tools for writing.
 
-#### `search-file-limit`
+#### `writing/search-limit`
 
 Files bigger than this many bytes are skipped when searching a folder.
 
 Type: number. Default: `2000000`.
 
-#### `spell-language`
+#### `writing/spell-language`
 
 The dictionary the spelling checker uses: en\_AU, en\_GB, en\_US...
 
 Type: string. Default: `"en_AU"`. Safe in files.
 
-#### `spell-program`
+#### `writing/spell-program`
 
 The spelling checker: aspell or hunspell, a name on your PATH or a full path.
 
@@ -1520,7 +1506,7 @@ Parent: `list`. Files: `.tar` `.tar.bz2` `.tar.gz` `.tar.xz` `.tbz` `.tbz2` `.tg
 
 Keys:
 
-- z: `archive-unpack`
+- z: `archives/unpack`
 
 ### `braille`
 
@@ -1536,19 +1522,19 @@ Parent: `text`. Files: `.docx` `.epub` `.fb2` `.odt` `.pdf` `.rtf`. Shows its fi
 
 Keys:
 
-- 8: `fold-section`
-- c: `fold-document`
-- f: `fold-section`
-- g: `redisplay-document`
-- l: `document-links`
-- o: `document-outline`
-- routing: `document-route`
+- 8: `document/fold-section`
+- c: `document/fold-all`
+- f: `document/fold-section`
+- g: `document/redisplay`
+- l: `document/links`
+- o: `document/outline`
+- routing: `document/route`
 - spc+26: `previous-heading`
 - spc+35: `next-heading`
-- spc+8: `fold-section`
-- spc+b t o: `set-document-table`
-- t: `set-document-table`
-- u: `up-heading`
+- spc+8: `document/fold-section`
+- spc+b t o: `document/set-table`
+- t: `document/set-table`
+- u: `document/up-heading`
 
 ### `fiction`
 
@@ -1558,16 +1544,16 @@ Parent: `text`. Files: `.blb` `.blorb` `.gblorb` `.glb` `.ulx` `.z1` `.z2` `.z3`
 
 Keys:
 
-- 8: `story-return`
-- routing: `story-route`
-- spc+26: `previous-reply`
-- spc+35: `next-reply`
-- spc+4: `story-next-line`
-- spc+8: `story-return`
-- spc+a: `story-previous-line`
-- spc+n: `send-key`
-- spc+t: `last-reply`
-- spc+w: `story-windows`
+- 8: `fiction/return`
+- routing: `fiction/route`
+- spc+26: `fiction/previous-reply`
+- spc+35: `fiction/next-reply`
+- spc+4: `fiction/next-line`
+- spc+8: `fiction/return`
+- spc+a: `fiction/previous-line`
+- spc+n: `fiction/send-key`
+- spc+t: `fiction/last-reply`
+- spc+w: `fiction/windows`
 
 ### `files`
 
@@ -1577,33 +1563,33 @@ Parent: `list`. Shows its files its own way.
 
 Keys:
 
-- c: `file-copy`
-- d: `file-delete`
-- g: `file-refresh`
-- h: `file-hidden`
-- m: `file-move`
-- n: `file-new-folder`
-- r: `file-rename`
-- s: `file-sort`
-- u: `file-unmark-all`
-- x: `file-mark`
-- z: `file-compress`
+- c: `files/copy`
+- d: `files/delete`
+- g: `files/refresh`
+- h: `files/toggle-hidden`
+- m: `files/move`
+- n: `files/new-folder`
+- r: `files/rename`
+- s: `files/set-sort`
+- u: `files/unmark-all`
+- x: `files/mark`
+- z: `archives/compress`
 
 ### `janet`
 
 Janet source code.
 
-Parent: `prog`. Files: `.janet` `.jdn`.
+Parent: `program`. Files: `.janet` `.jdn`.
 
 Keys:
 
-- spc+236: `up-form`
+- spc+236: `janet/up-form`
 - spc+26: `backward-form`
 - spc+35: `forward-form`
 - spc+45: `complete-symbol`
-- spc+46: `next-definition`
+- spc+46: `janet/next-definition`
 - spc+e: `eval-print-last-form`
-- spc+k: `previous-definition`
+- spc+k: `janet/previous-definition`
 
 ### `list`
 
@@ -1625,18 +1611,18 @@ Parent: `list`.
 
 Keys:
 
-- 34: `mail-search`
-- a: `mail-reply-all`
-- b: `mail-mailboxes`
-- c: `mail-compose`
-- d: `mail-delete`
-- f: `mail-forward`
-- g: `mail-refresh`
-- m: `mail-move`
-- r: `mail-reply`
-- s: `mail-sync`
-- t: `mail-toggle-flag`
-- u: `mail-toggle-unread`
+- 34: `mail/search`
+- a: `mail/reply-all`
+- b: `mail/mailboxes`
+- c: `mail/compose`
+- d: `mail/delete`
+- f: `mail/forward`
+- g: `mail/refresh`
+- m: `mail/move`
+- r: `mail/reply`
+- s: `mail/sync`
+- t: `mail/toggle-flag`
+- u: `mail/toggle-unread`
 
 ### `mail-compose`
 
@@ -1646,8 +1632,8 @@ Parent: `text`. Files: `.draft`. Loaded when first used, from `mail`.
 
 Keys:
 
-- spc+345: `mail-attach`
-- spc+t: `mail-send`
+- spc+345: `mail/attach`
+- spc+t: `mail/send`
 
 ### `mail-message`
 
@@ -1657,20 +1643,20 @@ Parent: `text`.
 
 Keys:
 
-- a: `mail-reply-all`
-- c: `mail-compose`
-- d: `mail-delete`
-- f: `mail-forward`
-- m: `mail-move`
-- n: `mail-next`
-- p: `mail-previous`
-- r: `mail-reply`
-- s: `mail-sync`
-- t: `mail-toggle-flag`
-- u: `mail-toggle-unread`
-- v: `mail-save-attachments`
+- a: `mail/reply-all`
+- c: `mail/compose`
+- d: `mail/delete`
+- f: `mail/forward`
+- m: `mail/move`
+- n: `mail/next`
+- p: `mail/previous`
+- r: `mail/reply`
+- s: `mail/sync`
+- t: `mail/toggle-flag`
+- u: `mail/toggle-unread`
+- v: `mail/save-attachments`
 
-### `md`
+### `markdown`
 
 Markdown, to write. Contracted like text, but every line stays a line of its own, so lists, tables and code keep their shape. view-file shows the finished document.
 
@@ -1678,10 +1664,10 @@ Parent: `text`. Files: `.markdown` `.md` `.mdown` `.mkd`. Settings: `:wrap :line
 
 Keys:
 
-- spc+26: `md-previous-heading`
-- spc+35: `md-next-heading`
+- spc+26: `previous-heading`
+- spc+35: `next-heading`
 
-### `prog`
+### `program`
 
 Program source. Lines are kept as they are, in computer braille, so every character shows exactly. The parent of the modes for particular languages.
 
@@ -1691,11 +1677,11 @@ Parent: `text`. Files: `*.mak` `*.mk` `.awk` `.bash` `.c` `.cc` `.cfg` `.clj` `.
 
 What shell commands printed. Lines are kept, in computer braille.
 
-Parent: `prog`.
+Parent: `program`.
 
 Keys:
 
-- k: `stop-shell-commands`
+- k: `shell/stop`
 
 ### `text`
 
@@ -2089,7 +2075,7 @@ Completer: every command's name.
 
 Function: `(complete-command name)`.
 
-The command name `name` is short for, if exactly one starts with it; else `name`.
+The commands a typed `name` could mean: the command of that name; or, for the name of a module, its open command (mail is mail/open); or every command starting with it.
 
 #### `dot-root`
 
@@ -3011,23 +2997,23 @@ Function: `(formats/view-of buf)`.
 
 The buffer's current view of its format.
 
-## `dot/janet-mode.janet`
+## `dot/janet.janet`
 
-#### `janet-mode/indent-for`
+#### `janet/indent-for`
 
-Function: `(janet-mode/indent-for buf l)`.
+Function: `(janet/indent-for buf l)`.
 
 The column line `l` of Janet source should start in, or nil if it starts inside a string.
 
-#### `janet-mode/scan`
+#### `janet/scan`
 
-Function: `(janet-mode/scan cps)`.
+Function: `(janet/scan cps)`.
 
 The forms in a run of code points: an array of {:start :end :depth :list bool}, in order of their starts. :depth is how many lists hold the form; :end is just past it.
 
-#### `janet-mode/where`
+#### `janet/where`
 
-Function: `(janet-mode/where ed buf)`.
+Function: `(janet/where ed buf)`.
 
 Where the cursor is in Janet source, as text for spc+i.
 

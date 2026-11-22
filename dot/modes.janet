@@ -6,7 +6,7 @@
 # off.
 #
 #   (defmode janet "Janet source code."
-#     :parent :prog                      # inherits keys and settings
+#     :parent :program                      # inherits keys and settings
 #     :files [".janet" ".jdn"]           # file names that open in it (globs:
 #                                        #   "Makefile", "README*", "*.txt")
 #     :interpreters ["janet"]            # #! lines that open in it
@@ -86,10 +86,10 @@
 # An app needn't be loaded until someone uses it. Say what it provides:
 #
 #   (autoload "fiction"
-#     :commands {:play-story "Play an interactive fiction story."
-#                :games "List your stories; return plays one."}
+#     :commands {:fiction/play "Play an interactive fiction story."
+#                :fiction/stories "List your stories; return plays one."}
 #     :modes {:fiction [".z5" ".z8" ".ulx"]}
-#     :applications {"games" :games})
+#     :applications {"games" :fiction/stories})
 #
 # The commands can be run by name, bound to keys and described straight
 # away; the first to be run loads the module, which defines them

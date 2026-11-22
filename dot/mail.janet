@@ -52,37 +52,37 @@
 
 (defgroup mail "Mail." :parent :dot)
 
-(defsetting mail-himalaya "himalaya"
+(defsetting mail/himalaya-program "himalaya"
   "The Himalaya program, which reads and changes the mail store: a name
   (looked for in Dot's build/bin, ~/.dot.d/bin, then your PATH) or a
   full path."
   :type :string :group :mail)
 
-(defsetting mail-neverest "neverest"
+(defsetting mail/neverest-program "neverest"
   "The Neverest program, which syncs the mail store with your server."
   :type :string :group :mail)
 
-(defsetting mail-account nil
+(defsetting mail/account nil
   "The account to use, as named in ~/.dot.d/mail/himalaya.toml; none
   uses the first one there."
   :type :string :nullable true :group :mail)
 
-(defsetting mail-sync-minutes 10
+(defsetting mail/sync-minutes 10
   "How often mail syncs by itself once you've opened it, in minutes; 0
   for only when you ask."
   :type :number :group :mail :check |(<= 0 $ 1440))
 
-(defsetting mail-sync-timeout 300
+(defsetting mail/sync-timeout 300
   "The longest a sync may take, in seconds, before it's stopped (to be
   picked up by the next one)."
   :type :number :group :mail :check |(<= 10 $ 86400))
 
-(defsetting mail-list-size 50
+(defsetting mail/list-limit 50
   "How many messages the list shows at a time; \"more\" at the end
   fetches the next lot."
   :type :number :group :mail :check |(<= 5 $ 1000))
 
-(defsetting mail-attachments-folder "~/Downloads"
+(defsetting mail/attachments-folder "~/Downloads"
   "Where v in a message saves its attachments."
   :type :string :group :mail)
 
@@ -102,7 +102,7 @@
   "The account Dot uses: the mail-account setting, else the first
   [accounts.NAME] in himalaya.toml."
   []
-  (or (setting nil :mail-account)
+  (or (setting nil :mail/account)
       (first (peg/match ~(any (+ (* (? "\n") (any (set " \t")) "[accounts." (<- (some (if-not (set ".]\n") 1))) "]")
                                  (thru "\n")
                                  (some 1)))
@@ -137,14 +137,14 @@
   "Run Himalaya on the account with `args`, and return what it said, as
   data (it is always asked for JSON)."
   [& args]
-  (def res (run (program :mail-himalaya) "-c" (config-file "himalaya.toml")
+  (def res (run (program :mail/himalaya-program) "-c" (config-file "himalaya.toml")
                               "-a" (account) "--json" ;args))
   (unless (= 0 (res :status)) (error (string "mail: " (error-text res))))
   (if (empty? (res :out)) nil
     (let [[ok data] (protect (json/decode (res :out)))] (if ok data (res :out)))))
 
 (defn- neverest-args [& args]
-  [(program :mail-neverest) "-c" (config-file "neverest.toml") "-a" (account) "--json" ;args])
+  [(program :mail/neverest-program) "-c" (config-file "neverest.toml") "-a" (account) "--json" ;args])
 
 (def status
   "Where mail stands: :last-sync (a time), :waiting (messages queued to
@@ -221,7 +221,7 @@
   the cursor on message `on` if it's there."
   [buf &opt on]
   (def box (buf :mailbox))
-  (def size (string (* (setting buf :mail-list-size) (get buf :pages 1))))
+  (def size (string (* (setting buf :mail/list-limit) (get buf :pages 1))))
   (def data (if-let [q (buf :search)]
               (himalaya "envelope" "search" "-m" (box :id) "-s" size ;(if (buf :show-recipients) ["-r"] []) q)
               (himalaya "envelope" "list" "-m" (box :id) "-s" size ;(if (buf :show-recipients) ["-r"] []))))
@@ -251,7 +251,7 @@
   (def buf (or (list-buffer-of ed)
                (let [nb (add-buffer ed (b/new-buffer :name "mail" :read-only true))]
                  (set-major-mode ed nb :mail)
-                 (put nb :activate (fn [ed item] (call-command ed :mail-open)))
+                 (put nb :activate (fn [ed item] (call-command ed :mail/read)))
                  nb)))
   (put buf :mailbox box)
   (put buf :show-recipients (sent-box? box))
@@ -272,12 +272,12 @@
     (put status :timer true)
     (ev/spawn
       (forever
-        (def minutes (setting nil :mail-sync-minutes))
+        (def minutes (setting nil :mail/sync-minutes))
         (ev/sleep (if (> minutes 0) (* 60 minutes) 60))
         (when (and (> minutes 0) (not (status :syncing)))
           (post ed (fn [ed] (protect (sync ed true)))))))))
 
-(defcommand mail "Read and write mail." [ed]
+(defcommand mail/open "Read and write mail." [ed]
   (commit-composition ed)
   (if-let [buf (list-buffer-of ed)]
     (do (put ed :buffer buf) (protect (fill buf)))
@@ -301,19 +301,19 @@
           (message ed "fetching your mail for the first time; it opens when it's here")))))
   (start-timer ed))
 
-(defcommand mail-mailboxes "Show another mailbox." [ed]
+(defcommand mail/mailboxes "Show another mailbox." [ed]
   (def boxes (mailboxes))
   (def now (get-in (list-buffer-of ed) [:mailbox :id]))
   (def box (choose ed "mailbox" (map |{:text ($ :name) :value $} boxes)
                    :initial (find |(= ($ :id) now) boxes)))
   (when box (show-mailbox ed box)))
 
-(defcommand mail-refresh "List the mailbox again, leaving any search." [ed]
+(defcommand mail/refresh "List the mailbox again, leaving any search." [ed]
   (def buf (or (list-buffer-of ed) (error "mail isn't open")))
   (put buf :search nil)
   (fill buf))
 
-(defcommand mail-search "Find messages in this mailbox by words in them, their subject or their people."
+(defcommand mail/search "Find messages in this mailbox by words in them, their subject or their people."
   [ed (words :string "find mail")]
   (def buf (or (list-buffer-of ed) (error "mail isn't open")))
   (def q (string/replace-all "\"" "" (string/trim words)))
@@ -346,7 +346,7 @@
   (def tmp (path/join (os/getenv "TMPDIR" "/tmp") (string "dot-mail-" (os/time) "-" (math/floor (* 1e6 (math/random))) ".html")))
   (spit tmp html)
   (defer (os/rm tmp)
-    (run-program [(setting nil :document-pandoc) "-f" "html" "-t" "plain" "--wrap=none" tmp]
+    (run-program [(setting nil :pandoc-program) "-f" "html" "-t" "plain" "--wrap=none" tmp]
                  "to read mail written as a web page")))
 
 (defn- size-text [k]
@@ -387,7 +387,7 @@
   (add-buffer ed buf)
   (set-major-mode ed buf :mail-message)
   (put buf :mail (merge target {:headers (msg :headers) :parts (get msg :parts [])}))
-  (set-local buf :remember-places false)
+  (set-local buf :places/remember false)
   # Start on what it says, the headers above.
   (b/goto buf [(inc (or (find-index empty? (buf :lines)) -1)) 0])
   # Reading it marks it read.
@@ -396,7 +396,7 @@
     (refresh-list ed (target :id)))
   buf)
 
-(defcommand mail-open "Read the message under the cursor." [ed]
+(defcommand mail/read "Read the message under the cursor." [ed]
   (def buf (current ed))
   (def item (get-in buf [:items (buf :line)]))
   (cond
@@ -418,8 +418,8 @@
   (b/goto lb [(find-index |(= $ env) (lb :items)) 0])
   (show-message ed {:id (env :id) :mailbox (get-in lb [:mailbox :id]) :envelope env}))
 
-(defcommand mail-next "Read the next message in the list." [ed] (step-message ed 1))
-(defcommand mail-previous "Read the previous message in the list." [ed] (step-message ed -1))
+(defcommand mail/next "Read the next message in the list." [ed] (step-message ed 1))
+(defcommand mail/previous "Read the previous message in the list." [ed] (step-message ed -1))
 
 (defn- after-change
   "A message was changed: show it in the store and the list, and leave
@@ -429,13 +429,13 @@
   (when (and gone (get (current ed) :mail)) (remove-buffer ed (current ed)))
   (refresh-list ed (unless gone (target :id))))
 
-(defcommand mail-delete "Move this message to the trash." [ed]
+(defcommand mail/delete "Move this message to the trash." [ed]
   (def target (current-message ed))
   (himalaya "message" "delete" "-m" (target :mailbox) (target :id))
   (after-change ed target true)
   (message ed "moved to the trash"))
 
-(defcommand mail-move "Move this message to another mailbox." [ed]
+(defcommand mail/move "Move this message to another mailbox." [ed]
   (def target (current-message ed))
   (def boxes (filter |(not= ($ :id) (target :mailbox)) (mailboxes)))
   (def box (choose ed "move to" (map |{:text ($ :name) :value $} boxes)))
@@ -453,15 +453,15 @@
   (after-change ed target false)
   (message ed (if has off-text on-text)))
 
-(defcommand mail-toggle-unread "Mark this message unread, or read." [ed]
+(defcommand mail/toggle-unread "Mark this message unread, or read." [ed]
   (toggle-flag ed "seen" "marked read" "marked unread"))
 
-(defcommand mail-toggle-flag "Flag this message, or take its flag off." [ed]
+(defcommand mail/toggle-flag "Flag this message, or take its flag off." [ed]
   (toggle-flag ed "flagged" "flagged" "flag removed"))
 
-(defcommand mail-save-attachments "Save this message's attachments." [ed]
+(defcommand mail/save-attachments "Save this message's attachments." [ed]
   (def target (current-message ed))
-  (def dir (absolute (setting nil :mail-attachments-folder)))
+  (def dir (absolute (setting nil :mail/attachments-folder)))
   (sh/create-dirs dir)
   (def res (himalaya "attachment" "download" "-m" (target :mailbox) "-d" dir (target :id)))
   (def saved (get res :attachments (get res :downloaded [])))
@@ -487,12 +487,12 @@
                          :text (string (string/join head "\n") "\n\n" (if (empty? body) "" (string "\n\n" body)))))
   (add-buffer ed buf)
   (set-major-mode ed buf :mail-compose)
-  (set-local buf :remember-places false)
+  (set-local buf :places/remember false)
   # On the To line if it's empty, else where the words go.
   (b/goto buf (if (empty? (get fields :to [])) [0 4] [(inc (length head)) 0]))
   buf)
 
-(defcommand mail-compose "Write a new message." [ed]
+(defcommand mail/compose "Write a new message." [ed]
   (commit-composition ed)
   (compose-buffer ed {}))
 
@@ -501,9 +501,9 @@
   (def fields (himalaya "message" kind "-m" (target :mailbox) ;flags (target :id)))
   (compose-buffer ed fields {:kind (if (index-of "-A" flags) "reply-all" kind) :id (target :id) :mailbox (target :mailbox)}))
 
-(defcommand mail-reply "Reply to the sender of this message." [ed] (answer ed "reply"))
-(defcommand mail-reply-all "Reply to everyone on this message." [ed] (answer ed "reply" "-A"))
-(defcommand mail-forward "Forward this message." [ed] (answer ed "forward"))
+(defcommand mail/reply "Reply to the sender of this message." [ed] (answer ed "reply"))
+(defcommand mail/reply-all "Reply to everyone on this message." [ed] (answer ed "reply" "-A"))
+(defcommand mail/forward "Forward this message." [ed] (answer ed "forward"))
 
 (defn parse-draft
   "A draft's text as {:to :cc :bcc :subject :attach :source :body}:
@@ -531,7 +531,7 @@
   (put out :body (string/trim (string/join (slice lines (min (length lines) (inc i))) "\n")))
   out)
 
-(defcommand mail-attach "Attach a file to the message you're writing." [ed (file :file "attach")]
+(defcommand mail/attach "Attach a file to the message you're writing." [ed (file :file "attach")]
   (def buf (current ed))
   (def file (absolute file))
   (unless (= :file (os/stat file :mode)) (error (string "no file " file)))
@@ -543,7 +543,7 @@
   (b/goto buf (if (>= (first point) end) [(inc (first point)) (last point)] point))
   (message ed (string "attached " (path/basename file))))
 
-(defcommand mail-send "Send the message you're writing." [ed]
+(defcommand mail/send "Send the message you're writing." [ed]
   (commit-composition ed)
   (def buf (current ed))
   (def draft (parse-draft (b/text buf)))
@@ -619,7 +619,7 @@
     (def proc (with [null (file/open "/dev/null" :r)]
                 (os/spawn (neverest-args "sync") :p {:in null :out :pipe :err :pipe})))
     (put status :syncing true)
-    (def limit (setting nil :mail-sync-timeout))
+    (def limit (setting nil :mail/sync-timeout))
     # A sync that hangs on a dying connection is stopped; the next one
     # carries on from where it got to.
     (put status :proc proc)
@@ -652,7 +652,7 @@
               (when (status :open-after)
                 (put status :open-after nil)
                 (unless (or (s :offline) (s :error))
-                  (protect (call-command ed :mail))))
+                  (protect (call-command ed :mail/open))))
               (def waiting (status :waiting))
               (def parts (filter truthy?
                                  [(cond (s :offline) "no connection" (s :error) (s :error))
@@ -668,7 +668,7 @@
                 (message ed (string "mail: " (if (empty? parts) "nothing new" (string/join parts ", "))))))))
     proc))
 
-(defcommand mail-sync "Sync mail with the server now." [ed]
+(defcommand mail/sync "Sync mail with the server now." [ed]
   (sync ed)
   (message ed "syncing mail"))
 
@@ -713,39 +713,39 @@
 (defmode mail "A mailbox: one message a line, newest first."
   :parent :list :title "Mail"
   :info list-info
-  :bindings {(letter "14") :mail-compose          # c
-             (letter "1235") :mail-reply          # r
-             (letter "1") :mail-reply-all         # a
-             (letter "124") :mail-forward         # f
-             (letter "145") :mail-delete          # d
-             (letter "134") :mail-move            # m
-             (letter "12") :mail-mailboxes        # b
-             (letter "136") :mail-toggle-unread   # u
-             (letter "2345") :mail-toggle-flag    # t
-             (letter "34") :mail-search           # /
-             (letter "1245") :mail-refresh        # g
-             (letter "234") :mail-sync})          # s
+  :bindings {(letter "14") :mail/compose          # c
+             (letter "1235") :mail/reply          # r
+             (letter "1") :mail/reply-all         # a
+             (letter "124") :mail/forward         # f
+             (letter "145") :mail/delete          # d
+             (letter "134") :mail/move            # m
+             (letter "12") :mail/mailboxes        # b
+             (letter "136") :mail/toggle-unread   # u
+             (letter "2345") :mail/toggle-flag    # t
+             (letter "34") :mail/search           # /
+             (letter "1245") :mail/refresh        # g
+             (letter "234") :mail/sync})          # s
 
 (defmode mail-message "A message being read."
   :parent :text :title "Message"
   :info message-info
-  :bindings {(letter "14") :mail-compose
-             (letter "1235") :mail-reply
-             (letter "1") :mail-reply-all
-             (letter "124") :mail-forward
-             (letter "145") :mail-delete
-             (letter "134") :mail-move
-             (letter "136") :mail-toggle-unread
-             (letter "2345") :mail-toggle-flag
-             (letter "1345") :mail-next           # n
-             (letter "1234") :mail-previous       # p
-             (letter "1236") :mail-save-attachments   # v
-             (letter "234") :mail-sync})
+  :bindings {(letter "14") :mail/compose
+             (letter "1235") :mail/reply
+             (letter "1") :mail/reply-all
+             (letter "124") :mail/forward
+             (letter "145") :mail/delete
+             (letter "134") :mail/move
+             (letter "136") :mail/toggle-unread
+             (letter "2345") :mail/toggle-flag
+             (letter "1345") :mail/next           # n
+             (letter "1234") :mail/previous       # p
+             (letter "1236") :mail/save-attachments   # v
+             (letter "234") :mail/sync})
 
 (defmode mail-compose "A message being written: To, Cc, Subject, a blank line, your words."
   :parent :text :title "Writing mail"
   :files [".draft"]
-  :bindings {(chord "2345") :mail-send            # spc+t
-             (chord "345") :mail-attach})         # spc+ar
+  :bindings {(chord "2345") :mail/send            # spc+t
+             (chord "345") :mail/attach})         # spc+ar
 
-(register-application "mail" :mail)
+(register-application "mail" :mail/open)

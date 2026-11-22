@@ -23,11 +23,11 @@
 
 (defgroup places "Remembering where you were." :parent :dot)
 
-(defsetting remember-places true
+(defsetting places/remember true
   "Whether Dot remembers where you were in each file and goes back there."
   :type :boolean :group :places)
 
-(defsetting places-kept 300
+(defsetting places/limit 300
   "How many files' places are kept; the oldest are forgotten first
   (never ones with bookmarks)."
   :type :number :group :places :check |(<= 10 $ 100000))
@@ -56,7 +56,7 @@
 (defn- save-places []
   (def all (places))
   # Forget the oldest beyond the limit.
-  (def limit (setting nil :places-kept))
+  (def limit (setting nil :places/limit))
   (when (> (length all) limit)
     (def old (sort-by |(get-in all [$ :time] 0)
                       (filter |(empty? (get-in all [$ :bookmarks] [])) (keys all))))
@@ -113,7 +113,7 @@
   [ed buf]
   (when-let [key (place-key buf)]
     # Not a document still on its way to the place it was left at.
-    (when (and (setting buf :remember-places) (not (buf :place-pending)) (os/stat (key-path key)))
+    (when (and (setting buf :places/remember) (not (buf :place-pending)) (os/stat (key-path key)))
       (def all (places))
       (unless (all key) (put all key @{:bookmarks @[]}))
       (def p (all key))
@@ -127,7 +127,7 @@
   [ed buf]
   (when-let [key (place-key buf)
              place (get (places) key)]
-    (when (setting buf :remember-places)
+    (when (setting buf :places/remember)
       (defn there? [] (< (place :line) (length (all-lines buf))))
       (defn go [] (goto-place buf (resolve buf place)))
       (if (get-in buf [:document :loading])
@@ -173,7 +173,7 @@
             items))
   list)
 
-(defcommand add-bookmark "Bookmark this place in the file." [ed]
+(defcommand places/add-bookmark "Bookmark this place in the file." [ed]
   (commit-composition ed)
   (def buf (current ed))
   (def key (place-key buf))
@@ -188,7 +188,7 @@
         (save-places)
         (message ed (string "bookmark " (length marks) " added")))))
 
-(defcommand bookmarks "List this file's bookmarks; return goes to one, d removes it." [ed]
+(defcommand places/bookmarks "List this file's bookmarks; return goes to one, d removes it." [ed]
   (commit-composition ed)
   (def buf (current ed))
   (def key (place-key buf))
@@ -219,7 +219,7 @@
 # ------------------------------------------------------------------
 # Recent files
 
-(defcommand recent-files
+(defcommand places/recent-files
   "List the files you've had open lately, newest first, with how far
   through each you were; return opens one where you left it." [ed]
   (commit-composition ed)
@@ -245,8 +245,8 @@
                    (string/has-prefix? "view:" p) (do (ensure-mode :document) ((get-in modes [:document :open]) ed (key-path p)))
                    (visit ed p)))))
 
-(register-application "recent files" :recent-files)
+(register-application "recent files" :places/recent-files)
 
-(bind (letter "1") :add-bookmark (global-keymap (chord "245")))        # spc+j a
-(bind (letter "12") :bookmarks (global-keymap (chord "245")))          # spc+j b
-(bind (letter "1235") :recent-files (global-keymap (chord "124")))     # spc+f r
+(bind (letter "1") :places/add-bookmark (global-keymap (chord "245")))        # spc+j a
+(bind (letter "12") :places/bookmarks (global-keymap (chord "245")))          # spc+j b
+(bind (letter "1235") :places/recent-files (global-keymap (chord "124")))     # spc+f r

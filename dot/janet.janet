@@ -172,14 +172,14 @@
 (defmove backward-form "Move back to the start of the form before the cursor." form-backward
          "no forms before this one here")
 
-(defcommand up-form "Move to the start of the form holding the cursor." :repeat [ed]
+(defcommand janet/up-form "Move to the start of the form holding the cursor." :repeat [ed]
   (commit-composition ed)
   (def buf (current ed))
   (if-let [p (enclosing (forms-of buf) (offset-of buf (b/point buf)))]
     (goto-offset buf (p :start))
     (error "at the top level")))
 
-(defcommand next-definition "Move to the start of the next top-level form." :repeat [ed]
+(defcommand janet/next-definition "Move to the start of the next top-level form." :repeat [ed]
   (commit-composition ed)
   (def buf (current ed))
   (def off (offset-of buf (b/point buf)))
@@ -187,7 +187,7 @@
     (goto-offset buf (f :start))
     (error "no more top-level forms")))
 
-(defcommand previous-definition
+(defcommand janet/previous-definition
   "Move to the start of this top-level form, or the one before." :repeat [ed]
   (commit-composition ed)
   (def buf (current ed))
@@ -320,15 +320,15 @@
 # The mode
 
 (defmode janet "Janet source code."
-  :parent :prog
+  :parent :program
   :files [".janet" ".jdn"]
   :interpreters ["janet"]
   :title "Janet"
   :info where
   :bindings {(chord "45") :complete-symbol        # complete the name
              (chord "15") :eval-print-last-form    # spc+e: evaluate, insert
-             (chord "13") :previous-definition     # spc+k
-             (chord "46") :next-definition
+             (chord "13") :janet/previous-definition     # spc+k
+             (chord "46") :janet/next-definition
              (chord "26") :backward-form
              (chord "35") :forward-form
-             (chord "236") :up-form})
+             (chord "236") :janet/up-form})

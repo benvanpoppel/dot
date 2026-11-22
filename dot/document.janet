@@ -73,43 +73,39 @@
 
 (defgroup documents "Viewing documents." :parent :dot)
 
-(defsetting document-paragraphs :blank-line
+(defsetting document/paragraphs :blank-line
   "How paragraphs are told apart: a blank line between them, two blank
   cells at the start of each, or nothing."
   :type :choice :choices [:blank-line :indent :plain] :group :documents :safe true)
 
-(defsetting document-run-in-headings 4
+(defsetting document/run-in-headings 4
   "Headings of this level and deeper run into their text instead of
   standing on a line of their own. 7 means none do."
   :type :number :group :documents :safe true :check |(<= 1 $ 7))
 
-(defsetting document-emphasis true
+(defsetting document/emphasis true
   "Whether italics, bold and underlining are shown with braille indicators."
   :type :boolean :group :documents :safe true)
 
-(defsetting document-tables :rows
+(defsetting document/tables :rows
   "How tables read: rows puts a row on a line, its cells separated;
   cells puts each cell on a line after its column's heading."
   :type :choice :choices [:rows :cells] :group :documents :safe true)
 
-(defsetting document-table nil
+(defsetting document/table nil
   "Table for translating documents; none uses your output table, or
   failing that text mode's (with your rules). A .janet table works, but
   without emphasis indicators for now."
   :type :table :nullable true :group :documents :safe true)
 
-(defsetting document-styles {}
+(defsetting document/styles {}
   "Your changes to how elements look: {element {field value}}, e.g.
   {:heading-1 {:prefix \"⠿⠀\"} :quote {:indent 4}}. See document.janet."
   :type :data :group :documents :safe true)
 
-(defsetting document-pdftotext "pdftotext"
+(defsetting document/pdftotext-program "pdftotext"
   "The pdftotext program (part of poppler), for PDFs: a name on your
   PATH, or a full path."
-  :type :string :group :documents)
-
-(defsetting document-pandoc "pandoc"
-  "The pandoc program: a name on your PATH, or a full path."
   :type :string :group :documents)
 
 # ------------------------------------------------------------------
@@ -162,16 +158,16 @@
   (def base (get styles element {}))
   (def from-settings
     (case element
-      :paragraph (case (setting buf :document-paragraphs)
+      :paragraph (case (setting buf :document/paragraphs)
                    :blank-line {:gap 1 :indent 0}
                    :indent {:gap 0 :indent 2}
                    {:gap 0 :indent 0})
-      :table {:layout (setting buf :document-tables)}
+      :table {:layout (setting buf :document/tables)}
       (if (and (index-of element [:emphasis :strong :underline])
-               (not (setting buf :document-emphasis)))
+               (not (setting buf :document/emphasis)))
         {:typeform 0}
         {})))
-  (merge base from-settings (get (setting buf :document-styles) element {})))
+  (merge base from-settings (get (setting buf :document/styles) element {})))
 
 # ------------------------------------------------------------------
 # Braille
@@ -412,7 +408,7 @@
   (def spans (map |(merge $ {:from (+ ($ :from) shift) :to (+ ($ :to) shift)}) spans))
   (def meta {:kind :heading :level level :id id :title (plain-text inlines) :cells cells})
   (unless (empty? cells)
-    (if (and (>= level (setting (ctx :buf) :document-run-in-headings)) (not= el :title))
+    (if (and (>= level (setting (ctx :buf) :document/run-in-headings)) (not= el :title))
       (put ctx :run-in {:cells cells :meta meta :spans spans :gap (st :gap)
                         :separator (get st :separator "⠀⠀")})
       (do (gap ctx (st :gap))
@@ -622,7 +618,7 @@
   setting, else your output table, else text mode's own (with your
   rules)."
   [buf]
-  (or (setting buf :document-table) (setting buf :output-table) (tables/table-list :text :out)))
+  (or (setting buf :document/table) (setting buf :output-table) (tables/table-list :text :out)))
 
 (defn- start-render [buf tree]
   (def ctx @{:buf buf
@@ -876,7 +872,7 @@
   "The tree of a PDF: from its structure if it's tagged and the tags
   hold most of its text; otherwise its text as plain paragraphs."
   [buf path]
-  (def pdftotext (setting buf :document-pdftotext))
+  (def pdftotext (setting buf :document/pdftotext-program))
   (def plain (run-program [pdftotext "-enc" "UTF-8" path "-"] "to view PDFs"))
   (def [ok structure] (protect (run-program [(program-beside "pdfinfo" pdftotext) "-struct-text" path] "")))
   (def tagged (when ok (structure-tree structure)))
@@ -892,7 +888,7 @@
   [buf path]
   (if (string/has-suffix? ".pdf" (string/ascii-lower path))
     (read-pdf buf path)
-    (json/decode (run-program [(setting buf :document-pandoc) "-t" "json" path] "to view documents"))))
+    (json/decode (run-program [(setting buf :pandoc-program) "-t" "json" path] "to view documents"))))
 
 # ------------------------------------------------------------------
 # Lines shown and lines there
@@ -1032,7 +1028,7 @@
   (def here (cursor-line buf))
   (last (filter |(<= ((in outline $) :line) here) (range (length outline)))))
 
-(defcommand fold-section
+(defcommand document/fold-section
   "Fold or unfold the section the cursor is in: folded, then its
   sub-headings only, then all of it." [ed]
   (def buf (doc-buffer ed))
@@ -1055,7 +1051,7 @@
   (refresh-view buf (h :line))
   (message ed said))
 
-(defcommand fold-document
+(defcommand document/fold-all
   "Fold the whole document: top headings only, then every heading, then
   everything." [ed]
   (def buf (doc-buffer ed))
@@ -1090,7 +1086,7 @@
   (def name (path/basename path))
   (def buf (b/new-buffer :name name :format :braille :mode :document :read-only true))
   (set-major-mode ed buf :document)
-  (when table (set-local buf :document-table table))
+  (when table (set-local buf :document/table table))
   # A book is a big tree; collecting garbage less often while it's
   # read and rendered makes that several times quicker.
   (def gc (gcinterval))
@@ -1151,7 +1147,7 @@
   buf)
 
 
-(defcommand view-file
+(defcommand document/view
   "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [ed (path :file "view file")]
   (view ed path))
 
@@ -1159,21 +1155,21 @@
 # ------------------------------------------------------------------
 # Getting about
 
-(defcommand next-heading "Move to the next heading on show." :repeat [ed]
-  (def buf (doc-buffer ed))
-  (def here (cursor-line buf))
-  (if-let [[l _] (find |(and (> (first $) here) (shown-line buf (first $))) (headings buf))]
-    (goto-line buf l)
-    (error "no more headings")))
+# next-heading and previous-heading (in commands.janet) ask the mode:
+# here, among the headings on show.
+(put mode-syntax :document
+     {:move-heading
+      (fn [ed dir]
+        (def buf (doc-buffer ed))
+        (def here [(cursor-line buf) (buf :col)])
+        (def on-show (filter |(shown-line buf (first $)) (headings buf)))
+        (if-let [[l _] (if (> dir 0)
+                         (find |(> (first $) (first here)) on-show)
+                         (last (filter |(b/pos< [(first $) 0] here) on-show)))]
+          (goto-line buf l)
+          (error (if (> dir 0) "no more headings" "no heading before this"))))})
 
-(defcommand previous-heading "Move to this heading, or the one on show before." :repeat [ed]
-  (def buf (doc-buffer ed))
-  (def here [(cursor-line buf) (buf :col)])
-  (if-let [[l _] (last (filter |(and (b/pos< [(first $) 0] here) (shown-line buf (first $))) (headings buf)))]
-    (goto-line buf l)
-    (error "no heading before this")))
-
-(defcommand up-heading "Move to the heading this section is under." :repeat [ed]
+(defcommand document/up-heading "Move to the heading this section is under." :repeat [ed]
   (def buf (doc-buffer ed))
   (def outline (outline-of buf))
   (def i (or (heading-here buf outline) (error "no heading above here")))
@@ -1183,7 +1179,7 @@
         (h :parent) (goto-line buf ((in outline (h :parent)) :line))
         (error "this is a top heading")))
 
-(defcommand document-outline "List the document's headings; return goes to one." [ed]
+(defcommand document/outline "List the document's headings; return goes to one." [ed]
   (def buf (doc-buffer ed))
   (def hs (headings buf))
   (when (empty? hs) (error "no headings"))
@@ -1203,7 +1199,7 @@
   # Start on the heading you were under.
   (when at (b/goto list [(index-of at hs) 0])))
 
-(defcommand document-links "List the document's links; return goes to one." [ed]
+(defcommand document/links "List the document's links; return goes to one." [ed]
   (def buf (doc-buffer ed))
   (def links (filter |($ :link) (get-in buf [:document :spans])))
   (when (empty? links) (error "no links"))
@@ -1213,7 +1209,7 @@
                  (put ed :buffer buf)
                  (goto-line buf (s :line) (s :from)))))
 
-(defcommand document-route
+(defcommand document/route
   "On a link, say where it goes (or go there, inside the document); on a
   note's number, read the note; elsewhere, move the cursor." [ed]
   (def buf (current ed))
@@ -1259,28 +1255,20 @@
                  (string "still loading, " (math/floor (* 100 (get shown :progress 0))) " percent"))])
       ", ")))
 
-(defcommand redisplay-document
+(defcommand document/redisplay
   "Show this document again from its file, as the settings are now:
   after changing how elements look, or if the file has changed." [ed]
   (def buf (doc-buffer ed))
-  (view ed (get-in buf [:document :source]) (get-in buf [:locals :document-table])))
+  (view ed (get-in buf [:document :source]) (get-in buf [:locals :document/table])))
 
-(defcommand set-document-table
+(defcommand document/set-table
   "Show this document with another translation table (spc+u first: use
   it for every document from now on); empty for the usual one."
   [ed (table-name :table "document table")]
   (def buf (doc-buffer ed))
-  (when (ed :arg) (set-global :document-table table-name))
+  (when (ed :arg) (set-global :document/table table-name))
   (def shown (view ed (get-in buf [:document :source]) table-name))
   (message ed (string "shown with " (document-table shown))))
-
-(defcommand dot-reference
-  "Read Dot's reference: every command, setting, mode and function,
-  from the descriptions in its source." [ed]
-  (def file (string dot-root "/doc/reference.md"))
-  (unless (os/stat file) (error "no reference here; make reference writes it"))
-  (view ed file)
-  (message ed "c folds it to sections, return opens one, o lists every entry"))
 
 (defn- letter [s] [:dots (cells/dots s)])
 
@@ -1292,22 +1280,22 @@
   :settings {:wrap :lines}
   :bindings {(chord "35") :next-heading
              (chord "26") :previous-heading
-             [:dots (cells/dots "8")] :fold-section    # return
-             (chord "8") :fold-section
-             (letter "124") :fold-section          # f
-             (letter "14") :fold-document          # c
-             (letter "136") :up-heading            # u
-             (letter "135") :document-outline      # o
-             (letter "123") :document-links        # l
-             (letter "2345") :set-document-table   # t
-             (letter "1245") :redisplay-document   # g
-             [:route] :document-route})
+             [:dots (cells/dots "8")] :document/fold-section    # return
+             (chord "8") :document/fold-section
+             (letter "124") :document/fold-section          # f
+             (letter "14") :document/fold-all          # c
+             (letter "136") :document/up-heading            # u
+             (letter "135") :document/outline      # o
+             (letter "123") :document/links        # l
+             (letter "2345") :document/set-table   # t
+             (letter "1245") :document/redisplay   # g
+             [:route] :document/route})
 
 # spc+b t o sets the output table everywhere else; in a document it
 # sets the document's table, and shows the document again with it.
 (bind-sequence (mode-keymaps :document)
                [(chord "12") (letter "2345") (letter "135")]
-               :set-document-table)
+               :document/set-table)
 
 # What's saved is the whole document, whatever is folded away.
 (add-hook :before-save

@@ -43,22 +43,22 @@
 
 (defgroup fiction "Interactive fiction." :parent :dot)
 
-(defsetting fiction-interpreters {:zcode "bocfel" :glulx "glulxe"}
+(defsetting fiction/interpreters {:zcode "bocfel" :glulx "glulxe"}
   "The interpreters for each kind of story, built with RemGlk: a program
   name (looked for in Dot's build/bin, ~/.dot.d/bin, then your PATH) or
   a full path."
   :type :data :group :fiction)
 
-(defsetting fiction-folder "~/.dot.d/games"
+(defsetting fiction/folder "~/.dot.d/games"
   "Where the games menu looks for stories (and the folders inside it)."
   :type :string :group :fiction)
 
-(defsetting fiction-width 80
+(defsetting fiction/width 80
   "How wide the story thinks its screen is, in characters. It matters
   for status lines and anything the story lays out itself."
   :type :number :group :fiction :check |(<= 20 $ 400))
 
-(defsetting fiction-show-windows :changes
+(defsetting fiction/show-windows :changes
   "Whether text in the story's other windows (quotations, boxes) is shown
   as a message when it appears: changes, or never (spc+w shows it)."
   :type :choice :choices [:changes :never] :group :fiction :safe true)
@@ -321,7 +321,7 @@
       # Quotations and boxes.
       (def now (other-text game))
       (when (and (not (empty? (string/trim now))) (not= now before-other)
-                 (= :changes (setting buf :fiction-show-windows)))
+                 (= :changes (setting buf :fiction/show-windows)))
         (message ed (tidy now)))
       # Saving and restoring ask for a file.
       (when-let [s (u :specialinput) _ (dictionary? s)]
@@ -372,7 +372,7 @@
   (def game (buf :game))
   (def path (game :path))
   (def kind (game :format))
-  (def prog-name (get (setting buf :fiction-interpreters) kind))
+  (def prog-name (get (setting buf :fiction/interpreters) kind))
   (def prog (and prog-name (find-program prog-name)))
   (unless prog
     (error (string "no " (if (= kind :zcode) "Z-machine" "Glulx") " interpreter (" prog-name
@@ -418,7 +418,7 @@
         (def [ok u] (protect (json/decode text :null)))
         (when ok (post ed (fn [ed] (apply-update ed buf u)))))))
   (send game {:type "init" :gen 0
-              :metrics {:width (setting buf :fiction-width) :height 24}
+              :metrics {:width (setting buf :fiction/width) :height 24}
               :support ["timer" "hyperlinks"]})
   # A story restored from its autosave says nothing until asked to
   # show where it was.
@@ -482,7 +482,7 @@
       (add-buffer ed buf)
       buf)))
 
-(defcommand play-story "Play an interactive fiction story." [ed (path :file "story")]
+(defcommand fiction/play "Play an interactive fiction story." [ed (path :file "story")]
   (play ed path))
 
 (defn- story-buffer [ed]
@@ -490,7 +490,7 @@
   (unless (buf :game) (error "this isn't a story"))
   buf)
 
-(defcommand restart-story "Start this story again from the beginning." [ed]
+(defcommand fiction/restart "Start this story again from the beginning." [ed]
   (def buf (story-buffer ed))
   (def path (get-in buf [:game :path]))
   (when (y-or-n? ed "start again from the beginning?")
@@ -500,7 +500,7 @@
     (remove-buffer ed buf)
     (play ed path)))
 
-(defcommand story-return "Send the command you've typed, or return when the story wants a key." [ed]
+(defcommand fiction/return "Send the command you've typed, or return when the story wants a key." [ed]
   (def buf (story-buffer ed))
   (def game (buf :game))
   (cond
@@ -544,11 +544,11 @@
         (b/insert-string buf (in h at))))
   (forget-undo buf))
 
-(defcommand story-previous-line
+(defcommand fiction/previous-line
   "On the command line, the command before; elsewhere, the line before." :repeat [ed]
   (if (on-command-line? (current ed)) (recall ed -1) (call-command ed :previous-line)))
 
-(defcommand story-next-line
+(defcommand fiction/next-line
   "On the command line, the command after; elsewhere, the next line." :repeat [ed]
   (if (on-command-line? (current ed)) (recall ed 1) (call-command ed :next-line)))
 
@@ -559,18 +559,18 @@
     (b/goto buf [l 0])
     (error none)))
 
-(defcommand previous-reply "Move to the start of this reply, or the one before." :repeat [ed]
+(defcommand fiction/previous-reply "Move to the start of this reply, or the one before." :repeat [ed]
   (def buf (story-buffer ed))
   (def here (b/point buf))
   (goto-reply ed (fn [rs l] (last (filter |(b/pos< [$ 0] here) rs))) "this is the first reply"))
 
-(defcommand next-reply "Move to the start of the next reply." :repeat [ed]
+(defcommand fiction/next-reply "Move to the start of the next reply." :repeat [ed]
   (goto-reply ed (fn [rs l] (find |(> $ l) rs)) "no more replies; this is the last"))
 
-(defcommand last-reply "Move to the start of the story's last reply." [ed]
+(defcommand fiction/last-reply "Move to the start of the story's last reply." [ed]
   (goto-reply ed (fn [rs l] (last rs)) "no replies yet"))
 
-(defcommand story-windows "Show what's in the story's other windows: quotations, boxes, menus." [ed]
+(defcommand fiction/windows "Show what's in the story's other windows: quotations, boxes, menus." [ed]
   (def game ((story-buffer ed) :game))
   (def text (other-text game))
   (if (empty? (string/trim text))
@@ -582,7 +582,7 @@
                   "func1" "func2" "func3" "func4" "func5" "func6"
                   "func7" "func8" "func9" "func10" "func11" "func12"])
 
-(defcommand send-key "Send the story a key you can't type: up, down, escape..." [ed]
+(defcommand fiction/send-key "Send the story a key you can't type: up, down, escape..." [ed]
   (def buf (story-buffer ed))
   (def game (buf :game))
   (unless (game :char-input) (error "the story isn't waiting for a key"))
@@ -592,7 +592,7 @@
     (put game :turn-line (dec (b/line-count buf)))
     (send game {:type "char" :gen (game :gen) :window ((game :char-input) :id) :value (string k)})))
 
-(defcommand story-route "Follow the link under the routing key, or move the cursor there." [ed]
+(defcommand fiction/route "Follow the link under the routing key, or move the cursor there." [ed]
   (commit-composition ed)
   (def buf (current ed))
   (def game (buf :game))
@@ -626,16 +626,16 @@
   :open (fn [ed path] (play ed path))
   :info where
   :settings {:wrap :lines}
-  :bindings {[:dots (cells/dots "8")] :story-return
-             (chord "8") :story-return
-             (chord "1") :story-previous-line
-             (chord "4") :story-next-line
-             (chord "26") :previous-reply
-             (chord "35") :next-reply
-             (chord "2345") :last-reply           # t
-             (chord "2456") :story-windows        # w
-             (chord "1345") :send-key             # n
-             [:route] :story-route})
+  :bindings {[:dots (cells/dots "8")] :fiction/return
+             (chord "8") :fiction/return
+             (chord "1") :fiction/previous-line
+             (chord "4") :fiction/next-line
+             (chord "26") :fiction/previous-reply
+             (chord "35") :fiction/next-reply
+             (chord "2345") :fiction/last-reply           # t
+             (chord "2456") :fiction/windows        # w
+             (chord "1345") :fiction/send-key             # n
+             [:route] :fiction/route})
 
 
 # ------------------------------------------------------------------
@@ -656,8 +656,8 @@
   (when (has-autosave? path)
     (max ;(map |(os/stat (string dir "/" $) :modified) (os/dir dir)))))
 
-(defcommand games "List your stories; return plays one." [ed]
-  (def folder (expand-home (ed-setting ed :fiction-folder)))
+(defcommand fiction/stories "List your stories; return plays one." [ed]
+  (def folder (expand-home (ed-setting ed :fiction/folder)))
   (def found (find-stories folder @[] 0))
   (when (empty? found)
     (error (string "no stories in " folder "; put .z5, .z8, .ulx or .gblorb files there, "
@@ -671,4 +671,4 @@
                          (if t (string ", playing, last " (fm/date-text t)) "")))
                (fn [ed p] (play ed p))))
 
-(register-application "games" :games)
+(register-application "games" :fiction/stories)

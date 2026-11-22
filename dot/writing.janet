@@ -35,7 +35,7 @@
       (do (++ chars) (unless in-word (++ words) (set in-word true)))))
   {:words words :characters chars :lines lines})
 
-(defcommand count-words
+(defcommand writing/count-words
   "Count the words, characters and lines in the region, or in the whole
   buffer if there is no mark." [ed]
   (commit-composition ed)
@@ -54,12 +54,12 @@
 # The checker is aspell or hunspell, run with -a: Dot sends a line, it
 # answers with the words it doesn't know and what it would suggest.
 
-(defsetting spell-program "aspell"
+(defsetting writing/spell-program "aspell"
   "The spelling checker: aspell or hunspell, a name on your PATH or a
   full path."
   :type :string :group :writing)
 
-(defsetting spell-language "en_AU"
+(defsetting writing/spell-language "en_AU"
   "The dictionary the spelling checker uses: en_AU, en_GB, en_US..."
   :type :string :group :writing :safe true)
 
@@ -77,8 +77,8 @@
   "Start the spelling checker for a buffer's settings. Returns a table
   to pass to misspellings, learn and stop-speller."
   [buf]
-  (def prog (setting buf :spell-program))
-  (def lang (setting buf :spell-language))
+  (def prog (setting buf :writing/spell-program))
+  (def lang (setting buf :writing/spell-language))
   (def hunspell (string/find "hunspell" (path/basename prog)))
   (def [ok proc] (protect (os/spawn [prog "-a" (if hunspell "-d" "-l") lang] :p
                                     {:in :pipe :out :pipe :err :pipe})))
@@ -127,7 +127,7 @@
   [text at]
   (length (n/utf8-decode (string/slice text 0 at))))
 
-(defcommand check-spelling
+(defcommand writing/check-spelling
   "Check spelling from the cursor to the end of the buffer. At each
   word the checker doesn't know: choose a suggestion, skip it, skip it
   everywhere, add it to your dictionary, or type a correction." [ed]
@@ -191,7 +191,7 @@
 # ------------------------------------------------------------------
 # Finding text across files
 
-(defsetting search-file-limit 2000000
+(defsetting writing/search-limit 2000000
   "Files bigger than this many bytes are skipped when searching a folder."
   :type :number :group :writing)
 
@@ -220,7 +220,7 @@
   (walk dir 0)
   out)
 
-(defcommand search-files
+(defcommand writing/search-files
   "Find text in the files of this buffer's folder and the folders
   inside it; return on a line opens the file there."
   [ed (text :string "find in files")]
@@ -231,7 +231,7 @@
                (when-let [f (or (buf :file) (get-in buf [:document :source]))]
                  (folder-of (os/realpath f)))
                (os/cwd)))
-  (def found (search-folder dir text (setting buf :search-file-limit)))
+  (def found (search-folder dir text (setting buf :writing/search-limit)))
   (when (empty? found) (error (string "no " text " in " dir)))
   (list-buffer ed "found" found
                (fn [m] (string (string/slice (m :path) (inc (length dir))) ", line " (inc (m :line)) ": " (m :text)))
@@ -280,7 +280,7 @@
   [buf path]
   (when (= :braille (b/source-format buf))
     (error "exporting is for print buffers; a braille buffer saves as it is (.brf for braille ASCII)"))
-  (def pandoc (setting buf :document-pandoc))
+  (def pandoc (setting buf :pandoc-program))
   (def from (get source-formats (extension (or (buf :file) ""))))
   (def tmp (string path ".dot-export"))
   (defer (when (os/stat tmp) (os/rm tmp))
@@ -295,7 +295,7 @@
         (run-program [pandoc "-f" "json" "-s" "-o" path tmp] "to export"))))
   path)
 
-(defcommand export-file
+(defcommand writing/export
   "Export this buffer to another format: the name you give decides
   which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...)." [ed]
   (commit-composition ed)
@@ -312,7 +312,7 @@
   (export buf path)
   (message ed (string "exported to " path)))
 
-(bind (letter "2456") :count-words (global-keymap (chord "124")))      # spc+f w
-(bind (letter "1245") :search-files (global-keymap (chord "124")))     # spc+f g
-(bind (letter "15") :export-file (global-keymap (chord "124")))        # spc+f e
-(bind (chord "16") :check-spelling)                                    # spc+ch
+(bind (letter "2456") :writing/count-words (global-keymap (chord "124")))      # spc+f w
+(bind (letter "1245") :writing/search-files (global-keymap (chord "124")))     # spc+f g
+(bind (letter "15") :writing/export (global-keymap (chord "124")))        # spc+f e
+(bind (chord "16") :writing/check-spelling)                                    # spc+ch

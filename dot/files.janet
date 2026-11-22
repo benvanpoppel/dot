@@ -27,16 +27,16 @@
 
 (defgroup files "The file manager." :parent :dot)
 
-(defsetting file-fields [:size :date]
+(defsetting files/fields [:size :date]
   "What each line shows after the name: size, date changed."
   :type :set :choices [:size :date] :group :files :safe true)
 
-(defsetting file-sort :name
+(defsetting files/sort :name
   "How the file manager sorts: by name, size (largest first) or date
   (newest first). Folders always come first."
   :type :choice :choices [:name :size :date] :group :files :safe true)
 
-(defsetting file-hidden false
+(defsetting files/hidden false
   "Whether the file manager shows hidden files (names starting with a dot)."
   :type :boolean :group :files :safe true)
 
@@ -140,14 +140,14 @@
     (sort-by key all)))
 
 (defn- line-of [buf e]
-  (def fields (setting buf :file-fields))
+  (def fields (setting buf :files/fields))
   (string
     (if (get-in buf [:marks (e :path)]) "* " "")
     (e :name)
     (if (e :dir) "/" "")
     (cond
       (e :up) ""
-      (e :dir) (let [n (length (or (try (filter |(or (setting buf :file-hidden)
+      (e :dir) (let [n (length (or (try (filter |(or (setting buf :files/hidden)
                                                          (not (string/has-prefix? "." $)))
                                                    (os/dir (e :path)))
                                          ([_] nil))
@@ -160,7 +160,7 @@
   "Show folder `dir` in `buf`, with the cursor on `on` (a path) if it's
   there, else on line `line`."
   [buf dir &opt on line]
-  (def es (entries dir (setting buf :file-hidden) (setting buf :file-sort)))
+  (def es (entries dir (setting buf :files/hidden) (setting buf :files/sort)))
   (put buf :directory dir)
   (put buf :items es)
   (put buf :lines (map |(n/utf8-decode (line-of buf $)) es))
@@ -200,19 +200,19 @@
   (unless (= (buf :mode) :files)
     (set-major-mode ed buf :files)
     (put buf :marks @{})
-    (put buf :activate (fn [ed e] (call-command ed :file-open))))
+    (put buf :activate (fn [ed e] (call-command ed :files/visit))))
   (list-folder buf dir)
   buf)
 
 
-(defcommand file-manager "List the files in the current buffer's folder." [ed]
+(defcommand files/open "List the files in the current buffer's folder." [ed]
   (commit-composition ed)
   (def buf (current ed))
   (open-folder ed (or (buf :directory)
                       (when-let [f (buf :file)] (folder-of (absolute f)))
                       (os/cwd))))
 
-(defcommand file-open "Open the file, or go into the folder, under the cursor." [ed]
+(defcommand files/visit "Open the file, or go into the folder, under the cursor." [ed]
   (def e (entry-here ed))
   (cond
     (nil? e) nil
@@ -220,7 +220,7 @@
                (list-folder buf (e :path) (when (e :up) from)))
     (visit ed (e :path))))
 
-(defcommand file-mark "Mark or unmark the entry under the cursor, and move on." [ed]
+(defcommand files/mark "Mark or unmark the entry under the cursor, and move on." [ed]
   (def e (entry-here ed))
   (when (and e (not (e :up)))
     (def marks ((current ed) :marks))
@@ -228,7 +228,7 @@
     (relist ed)
     (b/line-forward (current ed))))
 
-(defcommand file-unmark-all "Unmark every entry." [ed]
+(defcommand files/unmark-all "Unmark every entry." [ed]
   (table/clear ((current ed) :marks))
   (relist ed))
 
@@ -256,13 +256,13 @@
   (relist ed)
   (message ed (string (if (= f sh/copy) "copied " "moved ") (what es))))
 
-(defcommand file-copy "Copy the marked entries, or this one, to a folder or a new name." [ed]
+(defcommand files/copy "Copy the marked entries, or this one, to a folder or a new name." [ed]
   (carry ed "copy" sh/copy))
 
-(defcommand file-move "Move the marked entries, or this one, to a folder or a new name." [ed]
+(defcommand files/move "Move the marked entries, or this one, to a folder or a new name." [ed]
   (carry ed "move" move-path))
 
-(defcommand file-rename "Rename the entry under the cursor." [ed]
+(defcommand files/rename "Rename the entry under the cursor." [ed]
   (def e (entry-here ed))
   (when (or (nil? e) (e :up)) (error "nothing to rename"))
   (def name (string/trim (read-field ed "rename to:" :tables (ed-setting ed :code-table)
@@ -273,7 +273,7 @@
   (move-path (e :path) to)
   (relist ed to))
 
-(defcommand file-delete "Move the marked entries, or this one, to the trash." [ed]
+(defcommand files/delete "Move the marked entries, or this one, to the trash." [ed]
   (def es (targets ed))
   (unless (y-or-n? ed (string "move " (what es) " to the trash?")) (cancelled))
   (each e es (trash (e :path)))
@@ -281,31 +281,31 @@
   (relist ed)
   (message ed (string "trashed " (what es) "; restore-from-trash puts it back")))
 
-(defcommand file-new-folder "Make a new folder here." [ed]
+(defcommand files/new-folder "Make a new folder here." [ed]
   (def name (string/trim (read-field ed "new folder:" :tables (ed-setting ed :code-table))))
   (when (or (empty? name) (string/find "/" name)) (error "a name, without slashes"))
   (def path (path/join ((current ed) :directory) name))
   (os/mkdir path)
   (relist ed path))
 
-(defcommand file-sort "Sort by name, size or date, in turn." [ed]
+(defcommand files/set-sort "Sort by name, size or date, in turn." [ed]
   (def buf (current ed))
   (def order [:name :size :date])
-  (def next (in order (% (inc (or (index-of (setting buf :file-sort) order) 0)) 3)))
-  (set-local buf :file-sort next)
+  (def next (in order (% (inc (or (index-of (setting buf :files/sort) order) 0)) 3)))
+  (set-local buf :files/sort next)
   (relist ed (get (entry-here ed) :path))
   (message ed (string "sorted by " next)))
 
-(defcommand file-hidden "Show or hide hidden files." [ed]
+(defcommand files/toggle-hidden "Show or hide hidden files." [ed]
   (def buf (current ed))
-  (set-local buf :file-hidden (not (setting buf :file-hidden)))
+  (set-local buf :files/hidden (not (setting buf :files/hidden)))
   (relist ed (get (entry-here ed) :path))
-  (message ed (if (setting buf :file-hidden) "hidden files shown" "hidden files hidden")))
+  (message ed (if (setting buf :files/hidden) "hidden files shown" "hidden files hidden")))
 
-(defcommand file-refresh "List the folder again." [ed]
+(defcommand files/refresh "List the folder again." [ed]
   (relist ed (get (entry-here ed) :path)))
 
-(defcommand restore-from-trash "List the trash; return puts an entry back where it was." [ed]
+(defcommand files/restore-from-trash "List the trash; return puts an entry back where it was." [ed]
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
   (def names (sort-by |(- (get-in idx [$ :time] 0)) (keys idx)))
@@ -314,10 +314,10 @@
                         ", " (date-text (get-in idx [$ :time])))
                (fn [ed name]
                  (def path (untrash name))
-                 (unless (empty? (trash-index)) (call-command ed :restore-from-trash))
+                 (unless (empty? (trash-index)) (call-command ed :files/restore-from-trash))
                  (message ed (string "restored " path)))))
 
-(defcommand empty-trash "Delete everything in the trash, for good." [ed]
+(defcommand files/empty-trash "Delete everything in the trash, for good." [ed]
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
   (when (yes-or-no? ed (string "delete " (length idx) " entries in the trash for good?"))
@@ -338,7 +338,7 @@
              (string folders (if (= folders 1) " folder, " " folders, ")
                      (- (length es) folders) (if (= 1 (- (length es) folders)) " file" " files"))
              (when (> marked 0) (string marked " marked"))
-             (string "sorted by " (setting buf :file-sort))])
+             (string "sorted by " (setting buf :files/sort))])
     ", "))
 
 (defn- letter [s] [:dots (cells/dots s)])
@@ -347,13 +347,13 @@
   :parent :list :title "Files"
   :open open-folder
   :info where
-  :bindings {(letter "14") :file-copy           # c
-             (letter "134") :file-move          # m
-             (letter "1235") :file-rename       # r
-             (letter "145") :file-delete        # d
-             (letter "1345") :file-new-folder   # n
-             (letter "1346") :file-mark         # x
-             (letter "136") :file-unmark-all    # u
-             (letter "234") :file-sort          # s
-             (letter "125") :file-hidden        # h
-             (letter "1245") :file-refresh})    # g
+  :bindings {(letter "14") :files/copy           # c
+             (letter "134") :files/move          # m
+             (letter "1235") :files/rename       # r
+             (letter "145") :files/delete        # d
+             (letter "1345") :files/new-folder   # n
+             (letter "1346") :files/mark         # x
+             (letter "136") :files/unmark-all    # u
+             (letter "234") :files/set-sort          # s
+             (letter "125") :files/toggle-hidden        # h
+             (letter "1245") :files/refresh})    # g

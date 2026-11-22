@@ -28,7 +28,7 @@
 (import ./commands :prefix "")
 (import ./files :as fm)
 
-(defsetting compress-format :zip
+(defsetting archives/format :zip
   "What z in the file manager packs into: zip, or gz, bz2 or xz (a
   .tar of that kind for a folder or several entries)."
   :type :choice :choices [:zip :gz :bz2 :xz] :group :files :safe true)
@@ -173,7 +173,7 @@
                  "to make tar archives"))
   out)
 
-(defcommand file-compress
+(defcommand archives/compress
   "Compress or decompress: unpack the packed file under the cursor
   here, or pack the marked entries (or this one)." [ed]
   (def buf (current ed))
@@ -182,7 +182,7 @@
   (def result
     (if (and (= 1 (length es)) (not ((first es) :dir)) (archive-kind ((first es) :name)))
       (unpack ((first es) :path) dir)
-      (let [fmt (setting buf :compress-format)
+      (let [fmt (setting buf :archives/format)
             names (map |($ :name) es)
             name (when (> (length es) 1)
                    (string/trim (read-field ed "archive name:" :tables (ed-setting ed :code-table)
@@ -193,7 +193,7 @@
   (fm/relist ed result)
   (message ed (string "made " (path/basename result))))
 
-(bind (letter "1356") :file-compress (mode-keymaps :files))           # z
+(bind (letter "1356") :archives/compress (mode-keymaps :files))           # z
 
 # ------------------------------------------------------------------
 # Browsing a tar archive
@@ -236,13 +236,13 @@
   (set-major-mode ed buf :archive)
   (put buf :archive @{:path archive :names names :inside ""})
   (put buf :directory (folder-of archive))
-  (put buf :activate (fn [ed e] (call-command ed :archive-open)))
+  (put buf :activate (fn [ed e] (call-command ed :archives/open)))
   # Files opened from it are copies; they go when the archive is closed.
   (put buf :on-close (fn [] (when-let [tmp (get-in buf [:archive :tmp])] (protect (sh/rm tmp)))))
   (show-level buf "")
   buf)
 
-(defcommand archive-open "Go into the folder, or open the file, under the cursor." [ed]
+(defcommand archives/open "Go into the folder, or open the file, under the cursor." [ed]
   (def buf (current ed))
   (def a (buf :archive))
   (def e (get-in buf [:items (buf :line)]))
@@ -268,12 +268,12 @@
       # A copy to read: not to be edited as if it were the real thing,
       # nor remembered as a place.
       (when (and opened (not= opened buf))
-        (set-local opened :remember-places false)
+        (set-local opened :places/remember false)
         (unless (or (opened :document) (opened :game))
           (put opened :file nil)
           (put opened :read-only true))))))
 
-(defcommand archive-unpack "Unpack the whole archive into the folder it's in." [ed]
+(defcommand archives/unpack "Unpack the whole archive into the folder it's in." [ed]
   (def a ((current ed) :archive))
   (def result (unpack (a :path) (folder-of (a :path))))
   (message ed (string "made " (path/basename result))))
@@ -293,5 +293,5 @@
   :files tar-endings
   :open open-archive
   :info where
-  :bindings {(letter "1356") :archive-unpack})                         # z
+  :bindings {(letter "1356") :archives/unpack})                         # z
 

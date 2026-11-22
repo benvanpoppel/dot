@@ -141,11 +141,21 @@
 #                                    `pos` is, or nil
 #   :expression-end (fn [buf pos])   where the expression after `pos` ends
 #   :comment-line? (fn [buf line])   whether a line ends in a comment
+#   :move-heading (fn [ed dir])      go to the next (dir 1) or previous
+#                                    (-1) heading
 
 (def mode-syntax "Structure functions by major mode: mode -> table (see above)." @{})
 
 (defn- syntax-fn [buf key]
   (some |(get-in mode-syntax [$ key]) (mode-chain (buf :mode))))
+
+(defn- move-heading [ed dir]
+  (def f (syntax-fn (current ed) :move-heading))
+  (unless f (error (string (mode-title ((current ed) :mode)) " mode has no headings")))
+  (f ed dir))
+
+(defcommand next-heading "Move to the next heading." :repeat [ed] (move-heading ed 1))
+(defcommand previous-heading "Move to this heading, or the one before." :repeat [ed] (move-heading ed -1))
 
 (def- open-brackets {40 41 91 93 123 125})   # ( ) [ ] { }
 (def- close-brackets {41 true 93 true 125 true})
@@ -179,7 +189,7 @@
   (def before (when (> col 0) (in line (dec col))))
   (def after (get line col))
   (unless (or (nil? before) (nil? after) (close-brackets after) (open-brackets before)
-              (and (quote-marks before) (index-of :prog (mode-chain (buf :mode)))))
+              (and (quote-marks before) (index-of :program (mode-chain (buf :mode)))))
     (b/goto buf at)
     (b/insert-string buf (f/separator buf)))
   (b/goto buf at))
@@ -564,9 +574,14 @@
 # ------------------------------------------------------------------
 # Running commands by name
 
-(defn complete-command "The command name `name` is short for, if exactly one starts with it; else `name`." [name]
-  (if (get commands (keyword name))
-    @[(keyword name)]
+(defn complete-command
+  "The commands a typed `name` could mean: the command of that name; or,
+  for the name of a module, its open command (mail is mail/open); or
+  every command starting with it."
+  [name]
+  (cond
+    (get commands (keyword name)) @[(keyword name)]
+    (get commands (keyword name "/open")) @[(keyword name "/open")]
     (map keyword (sort (filter |(string/has-prefix? name $) (map string (keys commands)))))))
 
 (defcommand execute-command "Run a command by name." [ed]
@@ -1033,6 +1048,15 @@
       (open ed path)
       (visit-text ed path))))
 
+(defcommand dot-reference
+  "Read Dot's reference: every command, setting, mode and function,
+  from the descriptions in its source." [ed]
+  (def file (string dot-root "/doc/reference.md"))
+  (unless (os/stat file) (error "no reference here; make reference writes it"))
+  (ensure-mode :document)
+  ((get-in modes [:document :open]) ed file)
+  (message ed "c folds it to sections, return opens one, o lists every entry"))
+
 (defcommand open-file "Open a file." [ed (path :file "file")]
   (visit ed path))
 
@@ -1104,7 +1128,7 @@
                  (remove-buffer ed (current ed))
                  (run-command ed (app :command)))))
 
-(register-application "file manager" :file-manager)
+(register-application "file manager" :files/open)
 (register-application "buffer manager" :buffer-manager)
 (register-application "janet" :janet)
 (register-application "messages" :view-messages)
@@ -1585,7 +1609,7 @@
         "13" :kill-buffer                      #   k
         "12345" :bury-buffer                   #   q
         "134" (prefix-keymap "manager"         #   m
-                "124" :file-manager            #     f
+                "124" :files/open            #     f
                 "12" :buffer-manager))         #     b
       (chord "245")                            # j
       (prefix-keymap "jump"
@@ -1643,7 +1667,7 @@
   (put buf :view nil)
   (message ed "braille mode"))
 
-(defmode prog
+(defmode program
   "Program source. Lines are kept as they are, in computer braille, so
   every character shows exactly. The parent of the modes for particular
   languages."
@@ -1687,30 +1711,27 @@
           (and (not fenced) (md-heading? line)) (array/push out i)))
   out)
 
-(defcommand md-next-heading "Move to the next Markdown heading." :repeat [ed]
-  (commit-composition ed)
-  (def buf (current ed))
-  (if-let [l (find |(> $ (buf :line)) (md-headings buf))]
-    (b/goto buf [l 0])
-    (error "no more headings")))
+(put mode-syntax :markdown
+     {:move-heading
+      (fn [ed dir]
+        (commit-composition ed)
+        (def buf (current ed))
+        (def here (b/point buf))
+        (if-let [l (if (> dir 0)
+                     (find |(> $ (buf :line)) (md-headings buf))
+                     (last (filter |(b/pos< [$ 0] here) (md-headings buf))))]
+          (b/goto buf [l 0])
+          (error (if (> dir 0) "no more headings" "no heading before this"))))})
 
-(defcommand md-previous-heading "Move to this heading, or the one before." :repeat [ed]
-  (commit-composition ed)
-  (def buf (current ed))
-  (def here (b/point buf))
-  (if-let [l (last (filter |(b/pos< [$ 0] here) (md-headings buf)))]
-    (b/goto buf [l 0])
-    (error "no heading before this")))
-
-(defmode md
+(defmode markdown
   "Markdown, to write. Contracted like text, but every line stays a line
   of its own, so lists, tables and code keep their shape. view-file
   shows the finished document."
   :parent :text :title "Markdown"
   :files [".md" ".markdown" ".mdown" ".mkd"]
   :settings {:wrap :lines}
-  :bindings {(chord "35") :md-next-heading
-             (chord "26") :md-previous-heading})
+  :bindings {(chord "35") :next-heading
+             (chord "26") :previous-heading})
 
 (defmode list
   "A read-only list, one item a line: menus, file and buffer lists, help.

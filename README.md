@@ -110,7 +110,7 @@ root`). Either can be asked for, and `--tty 2` names a console.
 While Dot has the display it has every key as well, so BRLTTY's own
 console keys don't reach BRLTTY. Dot does the same job on the same keys:
 spc+12367 shows the previous Linux console and spc+12368 the next
-(`goto-console` by name takes a number). Dot then gives up the display
+(`shell/goto-console` by name takes a number). Dot then gives up the display
 until you come back. This runs `chvt`, which works
 for a user logged in at the console, not over SSH.
 
@@ -556,6 +556,25 @@ field of your own, give it a function returning cells, then name it in
 (put status-field-functions :lines (fn [ed] ...))
 ```
 
+## How things are named
+
+A name says where it lives. What belongs to Dot's core has a plain
+name: `next-line`, `cut`, `save`, the `wrap` setting. Everything else
+is its module's name, a slash, and a name that doesn't repeat the
+module: the commands `mail/compose`, `files/rename`, `fiction/play`,
+`document/outline`; the settings `mail/account`, `document/table`,
+`places/limit`. The module is the file in `dot/` that defines it, and
+the same prefix is what `init.janet` uses for its functions.
+
+- At spc+123456, typing a module's name and completing steps through
+  what it offers: `mail/` then spc+45. A slash at the prompt is the UEB
+  one, ⠸⠌.
+- A module's name on its own runs its `open` command where it has one:
+  `mail`, `files`, `customise`.
+- In a settings file, `{:mail/account "work" :document/table "g3m.janet"}`.
+  A `custom.janet` saved under the old hyphenated names (`mail-account`,
+  `document-table`) is still read, and saved again with the new ones.
+
 ## Completion
 
 spc+45 completes wherever Dot asks for a name: commands, buffers, files
@@ -608,7 +627,7 @@ These changes last until Dot quits. To keep one, put it in
 ```janet
 (bind (chord "156") :end-of-buffer)                        # everywhere
 (bind (chord "156") :end-of-buffer (mode-keymaps :janet))  # in Janet mode
-(bind (letter "1346") :count-words (global-keymap (chord "124")))   # spc+f x
+(bind (letter "1346") :writing/count-words (global-keymap (chord "124")))   # spc+f x
 ```
 
 ## Modes
@@ -674,7 +693,7 @@ When Dot opens a file it picks the mode by, in order:
 
 ```janet
 (put auto-modes ".log" :list)
-(put auto-modes "TODO" :md)
+(put auto-modes "TODO" :markdown)
 ```
 
 A mode with `:open` (a function of the editor and the path) isn't for
@@ -686,13 +705,13 @@ Program mode claims the names where every line and character matters:
 `Makefile`, `*.mk`, `Dockerfile`, source files (`.c`, `.py`, `.sh`, `.rs`
 and so on), and configuration and data (`.json`, `.toml`, `.yaml`,
 `.ini`, `.csv`, `.html` and the like). A file in the wrong mode can be
-switched by name: `prog-mode` or `text-mode`.
+switched by name: `program-mode` or `text-mode`.
 
-Markdown mode (`md-mode`) claims `.md` and `.markdown` files. It is
+Markdown mode (`markdown-mode`) claims `.md` and `.markdown` files. It is
 text mode, contracted braille and all, except that every line stays a
 line of its own, so list items, table rows and code keep their shape
 instead of being run together as a paragraph. spc+35 and spc+26 move to
-the next and previous heading. `view-file` shows the finished document.
+the next and previous heading. `document/view` shows the finished document.
 
 `:interpreters ["janet"]` and `:content ["<!doctype html" (fn [text] ...)]`
 go in `defmode` beside `:files`. A mode defined later (in init.janet,
@@ -735,9 +754,9 @@ c, m and d act on the marked entries, or else the one under the
 cursor. Copying or moving onto an existing name asks first. Going up
 with `../` puts the cursor on the folder you came from.
 
-The trash is `~/.dot.d/trash`. `restore-from-trash` (run by name, spc+123456) lists what's
+The trash is `~/.dot.d/trash`. `files/restore-from-trash` (run by name, spc+123456) lists what's
 in it, with where it came from; return puts one back.
-`empty-trash` deletes it all, after you type yes.
+`files/empty-trash` deletes it all, after you type yes.
 
 ### Archives and compressed files
 
@@ -754,7 +773,7 @@ file is kept.
 
 Packing makes a `.zip` by default: `notes.txt` becomes `notes.zip`, a
 folder `notes` becomes `notes.zip`, and several marked entries ask for a
-name. The `compress-format` setting chooses gz, bz2 or xz instead, where
+name. The `archives/format` setting chooses gz, bz2 or xz instead, where
 one file becomes `notes.txt.gz` and a folder or several entries become
 a `.tar.gz`. The originals are kept.
 
@@ -766,8 +785,8 @@ says where you are in it.
 This uses `tar`, `zip`, `unzip`, `gzip`, `bzip2` and `xz` from your
 system.
 
-Settings, in the files group of Customise: `file-fields` (size, date),
-`file-sort`, `file-hidden` and `compress-format`. Like any setting they can be set for a
+Settings, in the files group of Customise: `files/fields` (size, date),
+`files/sort`, `files/hidden` and `archives/format`. Like any setting they can be set for a
 folder in its `.dot`.
 
 ## Mail
@@ -864,7 +883,7 @@ shown as text. The same letters act on it, and:
 | Key | In a message |
 | --- | --- |
 | n / p | Read the next / previous message |
-| v | Save its attachments, in `~/Downloads` (`mail-attachments-folder`) |
+| v | Save its attachments, in `~/Downloads` (`mail/attachments-folder`) |
 | q | Back to the list |
 
 A message you're writing is an ordinary buffer: `To:`, `Cc:` and
@@ -880,7 +899,7 @@ it to the message it answers; leave that line as it is.
 | spc+f s | Save as a draft, in `~/.dot.d/mail/drafts`; open it from there to carry on |
 
 Mail syncs when you open it, every ten minutes after that
-(`mail-sync-minutes`; 0 for never), after you send, and on s. A sync
+(`mail/sync-minutes`; 0 for never), after you send, and on s. A sync
 tells you only when there's news: "mail: 2 new, 1 sent". Without a
 connection it says so and keeps what's waiting.
 
@@ -929,8 +948,8 @@ styles, so that its lines have changed, you land the same way through.
 | spc+j b | This file's bookmarks, each shown as its line (in braille, for a document); return goes to one, d removes it |
 | spc+f r | Recent files, newest first: name, how far through, when. Return opens one where you left it. Also "recent files" on the spc+m menu |
 
-It's all kept in `~/.dot.d/places.jdn`, as data. `remember-places`
-turns it off; `places-kept` (300) is how many files are remembered.
+It's all kept in `~/.dot.d/places.jdn`, as data. `places/remember`
+turns it off; `places/limit` (300) is how many files are remembered.
 Bookmarks in a file you go on editing stay on their line numbers, not
 with their text.
 
@@ -944,7 +963,7 @@ with their text.
 | spc+f e | Export this buffer to another format |
 
 **Spelling** uses aspell (`brew install aspell`) or hunspell; the
-`spell-program` and `spell-language` settings (aspell, en_AU) choose. At
+`writing/spell-program` and `writing/spell-language` settings (aspell, en_AU) choose. At
 each word the checker doesn't know, a menu opens on its suggestions,
 followed by skip, skip everywhere, add to dictionary and type a
 correction. The line above the suggestions gives the word and the text
@@ -961,7 +980,7 @@ exported; they save as they are, `.brf` for braille ASCII.
 
 ## Viewing documents
 
-`view-file` (run by name, spc+123456) shows a document as braille to
+`document/view` (run by name, spc+123456) shows a document as braille to
 read: Word, EPUB, HTML, Markdown, OpenDocument, RTF and whatever else
 [pandoc](https://pandoc.org) reads. Pandoc must be installed (`brew
 install pandoc`). `.docx`, `.odt`, `.epub`, `.rtf`, `.fb2` and `.pdf` files open
@@ -976,7 +995,7 @@ untagged PDF, or one whose tags hold less than half its text, is shown
 as plain paragraphs from `pdftotext`.
 
 The result is a read-only braille buffer, translated once when it's
-shown. The table is the `document-table` setting if you've set it, else
+shown. The table is the `document/table` setting if you've set it, else
 your output table (`output-table`), else text mode's own. t in a
 document shows it with another table, for that document; with spc+u
 first, for every document from then on. A janet-braille table (a name
@@ -1035,12 +1054,12 @@ The common choices are settings, in the documents group of Customise:
 
 | Setting | Choices |
 | --- | --- |
-| `document-paragraphs` | `blank-line`, `indent` (two cells, no blank line), `plain` |
-| `document-run-in-headings` | The level from which headings run in (4); 7 for none |
-| `document-emphasis` | Indicators on or off |
-| `document-tables` | `rows`, or `cells`: a cell a line, after its column's heading |
-| `document-table` | The translation table, if not your output table |
-| `document-styles` | Your own changes, as data (below) |
+| `document/paragraphs` | `blank-line`, `indent` (two cells, no blank line), `plain` |
+| `document/run-in-headings` | The level from which headings run in (4); 7 for none |
+| `document/emphasis` | Indicators on or off |
+| `document/tables` | `rows`, or `cells`: a cell a line, after its column's heading |
+| `document/table` | The translation table, if not your output table |
+| `document/styles` | Your own changes, as data (below) |
 
 Every element has a style, a struct of fields: `:gap` (blank lines
 before), `:indent`, `:prefix`, `:before` and `:after` (around inline
@@ -1055,7 +1074,7 @@ already braille. The elements are `:paragraph`, `:heading-1` to
 As data, in Customise, a folder's `.dot`, or anywhere a setting goes:
 
 ```janet
-{:document-styles {:heading-1 {:prefix "⠿⠀"} :quote {:indent 0 :prefix "⠦⠀"}}}
+{:document/styles {:heading-1 {:prefix "⠿⠀"} :quote {:indent 0 :prefix "⠦⠀"}}}
 ```
 
 From Janet, in init.janet (the viewer's functions are there as `document/...`):
@@ -1090,11 +1109,11 @@ make interpreters
 That fetches RemGlk, glulxe and bocfel from GitHub and builds them into
 `build/bin` (a C and a C++17 compiler are needed: Xcode's command line
 tools on a Mac, build-essential on a Pi). Dot also looks in `~/.dot.d/bin`
-and on your PATH, and the `fiction-interpreters` setting can name others.
+and on your PATH, and the `fiction/interpreters` setting can name others.
 
 To play, open a story from the file manager or with spc+f o, or choose
 games on the spc+m menu: it lists the stories in `~/.dot.d/games` (the
-`fiction-folder` setting), the ones you're part way through first.
+`fiction/folder` setting), the ones you're part way through first.
 
 The story is a buffer you read with every usual key. Each paragraph is a
 line, wrapped at words. After each command the cursor goes to the start
@@ -1115,13 +1134,13 @@ type while the story is still thinking is kept.
 
 When the story wants a single key ("press any key"), typing a letter,
 space, return (dot 8) or backspace (dot 7) sends it. A quotation or box
-the story shows appears as a message (the `fiction-show-windows` setting
+the story shows appears as a message (the `fiction/show-windows` setting
 can turn that off); spc+w shows it again.
 
 Saving and restoring ask for a file name, starting in
 `~/.dot.d/games/saves/<story>/`. Stories are also saved every turn, so
 closing one (or Dot) and opening it again carries on where you were.
-`restart-story` starts from the beginning; `quit` in the story ends it.
+`fiction/restart` starts from the beginning; `quit` in the story ends it.
 
 To see everything Dot and an interpreter say to each other, start Dot
 with `DOT_FICTION_LOG=/tmp/fiction.log`.
@@ -1320,7 +1339,7 @@ the names that have no description yet.
 | `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
 | `dot/commands.janet` | Commands, default bindings, text, program and list modes |
 | `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line; autoload |
-| `dot/janet-mode.janet` | Janet mode |
+| `dot/janet.janet` | Janet mode |
 | `dot/files.janet` | The file manager and the trash |
 | `dot/archives.janet` | Packing, unpacking and looking inside tar archives |
 | `dot/document.janet` | Viewing documents through pandoc; element styles |

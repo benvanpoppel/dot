@@ -420,6 +420,11 @@
   preformatted text. auto reflows print and keeps braille's lines."
   :type :choice :choices [:auto :reflow :lines] :group :display :safe true)
 
+(defsetting pandoc-program "pandoc"
+  "The pandoc program, which reads and writes documents for the viewer,
+  for export and for mail: a name on your PATH, or a full path."
+  :type :string :group :dot)
+
 (defsetting split-sequences true
   "Whether words the braille runs together with no space between them
   (grade 3's sequencing) may be split between words at the end of a

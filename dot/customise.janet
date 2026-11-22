@@ -48,7 +48,7 @@
   (def old (find |(= ($ :name) "customise") (ed :buffers)))
   (when old (remove-buffer ed old))
   (def buf (list-buffer ed "customise" (items-for g) line-for
-                        (fn [ed item] (call-command ed :customise-activate))))
+                        (fn [ed item] (call-command ed :customise/activate))))
   (put buf :customise-group g)
   (array/push (buf :minor-modes) :customise)
   (b/goto buf [(or line 0) 0])
@@ -91,7 +91,7 @@
                   |(let [[ok x] (protect (parse $))]
                      (if ok x (error (string "can't read " $)))))))
 
-(defcommand customise-activate "Open the group, or change the setting, on this line of Customise." [ed]
+(defcommand customise/activate "Open the group, or change the setting, on this line of Customise." [ed]
   (def buf (current ed))
   (def item (get-in buf [:items (buf :line)]))
   (when item
@@ -102,7 +102,7 @@
                  (config/customise-setting name (check-value name (new-value ed name)))))
     (when (= buf (current ed)) (refresh buf))))
 
-(defcommand customise-up "Go up a group in Customise; from the top, leave it." [ed]
+(defcommand customise/up "Go up a group in Customise; from the top, leave it." [ed]
   (def buf (current ed))
   (def g (buf :customise-group))
   (def parent (get-in groups [g :parent]))
@@ -114,16 +114,16 @@
         (config/save-custom))
       (remove-buffer ed buf))))
 
-(defcommand customise-describe "Describe the setting on this line of Customise." [ed]
+(defcommand customise/describe "Describe the setting on this line of Customise." [ed]
   (def item (get-in (current ed) [:items ((current ed) :line)]))
   (if (= :setting (get item :kind))
     (call-command ed :describe-setting (item :name))
     (message ed (if item (get-in groups [(item :name) :doc] "") ""))))
 
-(defcommand customise-save "Save Customise's changes for future sessions." [ed]
+(defcommand customise/save "Save Customise's changes for future sessions." [ed]
   (message ed (string "saved in " (config/save-custom))))
 
-(defcommand customise "Browse and change Dot's settings." [ed]
+(defcommand customise/open "Browse and change Dot's settings." [ed]
   (commit-composition ed)
   # Every app's settings, whether or not it has been used yet.
   (each problem (load-all-modules) (message ed problem))
@@ -134,7 +134,7 @@
   (open-group ed :dot))
 
 (put minor-mode-keymaps :customise
-     @{(chord "1356") :customise-up          # spc+z
-       (chord "24") :customise-describe})    # spc+i
+     @{(chord "1356") :customise/up          # spc+z
+       (chord "24") :customise/describe})    # spc+i
 
-(register-application "customise" :customise)
+(register-application "customise" :customise/open)
