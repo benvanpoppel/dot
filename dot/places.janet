@@ -193,7 +193,7 @@
   (def items (map |(merge $ {:line (first (resolve buf $))}) marks))
   (excerpt-list ed "bookmarks" buf items
                 (fn [ed it]
-                  (put ed :buffer buf)
+                  (show-buffer ed buf)
                   (goto-place buf [(it :line) (min (get it :col 0) (length (in (all-lines buf) (it :line))))]))
                 # d removes the bookmark under the cursor.
                 {(letter "145")
@@ -230,7 +230,7 @@
                  # The buffer, if it's open; else open it.
                  (cond
                    (find |(= (key-for $) p) (ed :buffers))
-                   (put ed :buffer (find |(= (key-for $) p) (ed :buffers)))
+                   (show-buffer ed (find |(= (key-for $) p) (ed :buffers)))
                    # A document opens in the viewer again.
                    (string/has-prefix? "view:" p) (do (ensure-mode :document) ((get-in modes [:document :open]) ed (key-path p)))
                    (visit ed p)))))

@@ -258,7 +258,7 @@
   (put buf :line 0)
   (fill buf)
   (b/goto buf [0 0])
-  (put ed :buffer buf)
+  (show-buffer ed buf)
   buf)
 
 (var sync "(sync ed) starts a sync with the server in the background." nil)
@@ -278,7 +278,7 @@
 (defcommand mail/open "Read and write mail." [ed]
   (commit-composition ed)
   (if-let [buf (list-buffer-of ed)]
-    (do (put ed :buffer buf) (protect (fill buf)))
+    (do (show-buffer ed buf) (protect (fill buf)))
     (let [boxes (let [[ok v] (protect (mailboxes))] (if ok v []))
           inbox (or (find |(= ($ :role) "inbox") boxes)
                     (find |(= (string/ascii-lower ($ :name)) "inbox") boxes)
@@ -320,7 +320,7 @@
   (put buf :pages 1)
   (put buf :line 0)
   (fill buf)
-  (put ed :buffer buf)
+  (show-buffer ed buf)
   (def k (count |($ :id) (buf :items)))
   (message ed (string k (if (= k 1) " message" " messages") " found; g lists the mailbox again")))
 

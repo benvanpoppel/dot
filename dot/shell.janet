@@ -124,7 +124,7 @@
       (put o :lines (map n/utf8-decode (string/split "\n" text)))
       (put o :directory (folder-for buf))
       (b/goto o [0 0])
-      (put ed :buffer o)
+      (show-buffer ed o)
       (unless (= status 0) (message ed (status-text command status))))))
 
 # ------------------------------------------------------------------
@@ -183,7 +183,7 @@
   (commit-composition ed)
   (def out (find |(= ($ :name) async-buffer-name) (ed :buffers)))
   (unless out (error "no background commands have run"))
-  (put ed :buffer out)
+  (show-buffer ed out)
   (message ed (let [k (length (get out :running []))]
                 (if (= k 0) "nothing running" (string k " running")))))
 

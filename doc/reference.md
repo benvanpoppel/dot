@@ -134,6 +134,10 @@ Keys: spc+f c.
 
 Asks for: name (string).
 
+## `customise-mode`
+
+Switch this buffer to Customise mode: Customise: groups and settings, one a line; return opens or changes one.
+
 ## `customise/activate`
 
 Open the group, or change the setting, on this line of Customise.
@@ -142,7 +146,7 @@ Open the group, or change the setting, on this line of Customise.
 
 Describe the setting on this line of Customise.
 
-Keys: spc+i in customise (minor mode).
+Keys: spc+i in Customise mode.
 
 ## `customise/open`
 
@@ -156,7 +160,7 @@ Save Customise's changes for future sessions.
 
 Go up a group in Customise; from the top, leave it.
 
-Keys: spc+z in customise (minor mode).
+Keys: spc+z in Customise mode.
 
 ## `cut`
 
@@ -1502,6 +1506,17 @@ Braille and nothing else: the buffer holds braille cells, shows them as they are
 
 Parent: `text`. Files: `.brf`. Settings: `:source-format :braille`.
 
+### `customise`
+
+Customise: groups and settings, one a line; return opens or changes one.
+
+Parent: `list`.
+
+Keys:
+
+- spc+i: `customise/describe`
+- spc+z: `customise/up`
+
 ### `document`
 
 A document shown as braille to read.
@@ -2055,9 +2070,9 @@ Bind the key sequence `ks` to `binding` in `keymap` (nil unbinds). Prefix keymap
 
 #### `buffer-completer`
 
-Function: `(buffer-completer _)`.
+Function: `(buffer-completer ed)`.
 
-Completer: every buffer's name.
+A completer for `ed`'s buffers by name.
 
 #### `buffer-folder`
 
@@ -2769,12 +2784,6 @@ Function: `(run ed)`.
 
 Run the event loop until the quit command or end of input.
 
-#### `run-command`
-
-Function: `(run-command ed name)`.
-
-Run a command by name, reading its arguments. Inside a command, this runs another one.
-
 #### `run-posted`
 
 Function: `(run-posted ed)`.
@@ -2786,6 +2795,12 @@ Call what was posted without an event loop. Returns how many.
 Function: `(self-insert ed m)`.
 
 Type the cell `m` into the current buffer, as its view takes input.
+
+#### `show-buffer`
+
+Function: `(show-buffer ed buf)`.
+
+Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered).
 
 #### `show-text`
 

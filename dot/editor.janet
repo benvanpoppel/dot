@@ -63,6 +63,15 @@
     (array/insert recent 0 buf))
   recent)
 
+(defn show-buffer
+  "Make `buf` the buffer that is showing, and return it. The one that
+  was showing is left as leaving a buffer always is (its place
+  remembered)."
+  [ed buf]
+  (put ed :buffer buf)
+  (note-viewed ed)
+  buf)
+
 (defn add-buffer "Add `buf` to the editor and show it." [ed buf]
   (note-viewed ed)
   (array/push (ed :buffers) buf)
@@ -421,7 +430,7 @@
 
 (var- nested-runner
   "Runs a key pressed at a prompt that the prompt doesn't use (set once
-  run-command exists)."
+  call-command exists)."
   nil)
 
 (defn- text->cells [tables text]
@@ -743,12 +752,6 @@
   # A command run by name (execute-command) counts as itself.
   (put ed :last-command (ed :this-command)))
 
-(defn run-command
-  "Run a command by name, reading its arguments. Inside a command, this
-  runs another one."
-  [ed name]
-  (call-command ed name))
-
 (def dot-names
   "Letters and contractions for chords, used when describing keys."
   {"1" "a" "12" "b" "14" "c" "145" "d" "15" "e" "124" "f" "1245" "g" "125" "h"
@@ -779,7 +782,7 @@
   "List the bindings under prefix keymap `km`, reached by `names`."
   [ed km names]
   (put ed :help-prefix {:keymap km :names (array/slice names)})
-  (run-command ed :describe-prefix-bindings))
+  (call-command ed :describe-prefix-bindings))
 
 (defn- say-unbound
   "Tell the reader that the key just pressed (the last of `names`, after
@@ -815,7 +818,7 @@
                                   (show-text ed (string (km :name) " -") width))))
       (set v (prefix-step ed km next-ev names)))
     (try
-      (cond (keyword? v) (run-command ed v)
+      (cond (keyword? v) (call-command ed v)
             (function? v) (v ed)
             (not (empty? names)) (say-unbound ed names))
       ([err] (unless (= err :cancelled) (message ed (string err)))))))
@@ -873,7 +876,7 @@
             (cond
               (table? binding) (do (put ed :prefix binding) (put ed :prefix-keys names))
               (function? binding) (start-command ed |(binding ed))
-              (keyword? binding) (start-command ed |(run-command ed binding))
+              (keyword? binding) (start-command ed |(call-command ed binding))
               (nil? key) nil
               # A cell typed on its own is text, where text can go.
               (and (= (ev :kind) :dots) (not prefix) (not (buf :read-only)))

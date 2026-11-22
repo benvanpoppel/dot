@@ -1191,7 +1191,7 @@
   (list-buffer ed "outline" hs
                (fn [_] "")
                (fn [ed [l _]]
-                 (put ed :buffer buf)
+                 (show-buffer ed buf)
                  (goto-line buf l))
                # The headings in the document's own braille, deeper ones
                # indented.
@@ -1208,7 +1208,7 @@
   (list-buffer ed "links" links
                (fn [s] (string (get-in s [:link :text]) ": " (get-in s [:link :url])))
                (fn [ed s]
-                 (put ed :buffer buf)
+                 (show-buffer ed buf)
                  (goto-line buf (s :line) (s :from)))))
 
 (defcommand document/route

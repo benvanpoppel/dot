@@ -49,8 +49,8 @@
   (when old (remove-buffer ed old))
   (def buf (list-buffer ed "customise" (items-for g) line-for
                         (fn [ed item] (call-command ed :customise/activate))))
+  (set-major-mode ed buf :customise)
   (put buf :customise-group g)
-  (array/push (buf :minor-modes) :customise)
   (b/goto buf [(or line 0) 0])
   buf)
 
@@ -133,8 +133,9 @@
                         (string/join (map string (sort (keys config/waiting))) ", "))))
   (open-group ed :dot))
 
-(put minor-mode-keymaps :customise
-     @{(chord "1356") :customise/up          # spc+z
-       (chord "24") :customise/describe})    # spc+i
+(defmode customise "Customise: groups and settings, one a line; return opens or changes one."
+  :parent :list :title "Customise"
+  :bindings {(chord "1356") :customise/up          # spc+z
+             (chord "24") :customise/describe})    # spc+i
 
 (register-application "customise" :customise/open)

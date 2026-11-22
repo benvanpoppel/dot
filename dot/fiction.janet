@@ -473,7 +473,7 @@
   (def path (os/realpath (expand-home path)))
   (if-let [old (find |(and ($ :game) (= (get-in $ [:game :path]) path) (not (get-in $ [:game :ended])))
                      (ed :buffers))]
-    (do (put ed :buffer old) old)
+    (do (show-buffer ed old) old)
     (do
       (unless (story-format path) (error (string (path/basename path) " isn't a story Dot can play")))
       (def buf (new-story-buffer path))

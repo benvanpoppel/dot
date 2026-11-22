@@ -196,7 +196,7 @@
   (unless (dir? dir) (error (string dir " isn't a folder")))
   (def old (find |(= ($ :name) "files") (ed :buffers)))
   (def buf (or old (add-buffer ed (b/new :name "files" :read-only true))))
-  (put ed :buffer buf)
+  (show-buffer ed buf)
   (unless (= (buf :mode) :files)
     (set-major-mode ed buf :files)
     (put buf :marks @{})

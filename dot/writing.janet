@@ -237,7 +237,7 @@
                (fn [ed m]
                  (def open (find |(and ($ :file) (os/stat ($ :file)) (= (os/realpath ($ :file)) (os/realpath (m :path))))
                                  (ed :buffers)))
-                 (def target (if open (do (put ed :buffer open) open) (visit ed (m :path))))
+                 (def target (if open (do (show-buffer ed open) open) (visit ed (m :path))))
                  (when (and target (not (target :document)))
                    (b/goto target [(min (m :line) (dec (b/line-count target))) 0]))))
   (message ed (string (length found) (if (= 1 (length found)) " line" " lines") " found")))

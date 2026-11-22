@@ -533,7 +533,10 @@
 
 (defn command-completer "Completer: every command's name." [_] (map string (keys commands)))
 
-(defn buffer-completer "Completer: every buffer's name." [_] (map |($ :name) (editor :buffers)))
+(defn buffer-completer
+  "A completer for `ed`'s buffers by name."
+  [ed]
+  (fn [_] (map |($ :name) (ed :buffers))))
 
 (defn path-typed
   "The path meant by what was typed after a folder already there: a
@@ -598,7 +601,7 @@
     0 (message ed (string "no command " name))
     1 (let [cmd (first matches)
             before (ed :message)]
-        (run-command ed cmd)
+        (call-command ed cmd)
         # As Emacs does: if the command has a key, mention it, unless the
         # command said something itself.
         (def ks (keys-for ed cmd))
@@ -921,7 +924,7 @@
     (when (and (not= buf (current ed)) (index-of buf (ed :buffers)))
       (def now (current ed))
       (bury-buffer ed buf)
-      (put ed :buffer now))))
+      (show-buffer ed now))))
 
 (defn text-buffer
   "Show read-only text in a buffer called `name`, replacing any old one."
@@ -951,12 +954,12 @@
   (def recent (note-viewed ed))
   (def buf (last (filter |(and (not= $ (current ed)) (index-of $ (ed :buffers))) recent)))
   (unless buf (error "there's no other buffer"))
-  (put ed :buffer buf)
+  (show-buffer ed buf)
   (note-viewed ed)
   (message ed (buf :name)))
 
 (defcommand switch-to-buffer "Show a buffer by name." [ed (buf :buffer "buffer")]
-  (put ed :buffer buf))
+  (show-buffer ed buf))
 
 (defcommand create-buffer "Make a new empty buffer." [ed (name :string "name")]
   (def name (string/trim name))
@@ -1136,7 +1139,7 @@
         (def p (b/save-file buf))
         (message ed (string "saved " p))
         (run-hooks :after-save ed buf))
-    (run-command ed :save-as)))
+    (call-command ed :save-as)))
 
 (defcommand buffer-manager "List buffers; return shows one." [ed]
   (commit-composition ed)
@@ -1146,12 +1149,12 @@
                                                        (when (buf :modified) "modified")
                                                        (buf :file)])
                                       ", "))
-               (fn [ed buf] (put ed :buffer buf))))
+               (fn [ed buf] (show-buffer ed buf))))
 
 (defcommand janet "Show the Janet interaction buffer." [ed]
   (commit-composition ed)
   (if-let [buf (find |(= ($ :name) "janet") (ed :buffers))]
-    (put ed :buffer buf)
+    (show-buffer ed buf)
     (let [buf (add-buffer ed (b/new :name "janet"))]
       (set-major-mode ed buf :janet))))
 
@@ -1178,7 +1181,7 @@
                |($ :name)
                (fn [ed app]
                  (remove-buffer ed (current ed))
-                 (run-command ed (app :command)))))
+                 (call-command ed (app :command)))))
 
 (register-application "file manager" :files/open)
 (register-application "buffer manager" :buffer-manager)
@@ -1197,7 +1200,7 @@
     (binding-name v)))
 
 (defn- run-binding [ed v]
-  (cond (keyword? v) (run-command ed v)
+  (cond (keyword? v) (call-command ed v)
         (function? v) (v ed)))
 
 (defcommand describe-key "Say what the next key does." [ed]
@@ -1413,7 +1416,7 @@
   (list-buffer ed "settings" (sort (keys all-settings))
                (fn [k] (string k " " (show-value (setting buf k)) ", " (setting-source buf k)))
                (fn [ed k]
-                 (put ed :buffer buf)
+                 (show-buffer ed buf)
                  (call-command ed :describe-setting k))))
 
 (defcommand reload-file-settings "Read this buffer's folder and file settings again." [ed]
@@ -1818,6 +1821,6 @@
                  1 (first matches)
                  (error (string/join (map string (take 5 matches)) " "))))
     :buffer (fn [ed p]
-              (def name (string/ascii-lower (string/trim (read-string ed p nil buffer-completer))))
+              (def name (string/ascii-lower (string/trim (read-string ed p nil (buffer-completer ed)))))
               (or (find |(string/has-prefix? name (string/ascii-lower ($ :name))) (ed :buffers))
                   (error (string "no buffer " name))))})

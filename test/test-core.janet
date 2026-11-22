@@ -225,7 +225,7 @@
 # ------------------------------------------------------------------
 (print "-- region, copy ring, cancel")
 
-(defn words-forward [ed n] (repeat n (e/run-command ed :next-word)) (e/redraw ed) ed)
+(defn words-forward [ed n] (repeat n (e/call-command ed :next-word)) (e/redraw ed) ed)
 
 (let [ed (editor-with "one two three")]
   (send ed (route 0 true))
@@ -730,13 +730,13 @@
          (and (not (os/stat (string dir "/sub/a.txt")))
               (= 1 (length (fm/trash-index)))
               (= "hello file" (string (slurp (string (fm/trash-dir) "/" (first (keys (fm/trash-index)))))))))
-  (e/start-command ed |(e/run-command ed :files/restore-from-trash))
+  (e/start-command ed |(e/call-command ed :files/restore-from-trash))
   (check "restore-from-trash lists it" (string/has-prefix? "a.txt, from " (text-of ed)))
   (send ed (typed "8"))
   (check "return puts it back" (and (= "hello file" (string (slurp (string dir "/sub/a.txt"))))
                                     (empty? (fm/trash-index))))
   (fm/trash (string dir "/sub/c.txt"))
-  (e/start-command ed |(e/run-command ed :files/empty-trash))
+  (e/start-command ed |(e/call-command ed :files/empty-trash))
   (send ed ;(type-braille "⠽⠑⠎") (typed "8"))
   (check "empty-trash deletes for good"
          (and (empty? (fm/trash-index)) (deep= @["index.jdn"] (os/dir (fm/trash-dir)))))
@@ -754,7 +754,7 @@
   (os/setenv "DOT_HOME" home)
   (fm/trash (string root "/here/link"))
   (def ed (editor-with ""))
-  (e/start-command ed |(e/run-command ed :files/empty-trash))
+  (e/start-command ed |(e/call-command ed :files/empty-trash))
   (send ed ;(type-braille "⠽⠑⠎") (typed "8"))
   (check "deleting a link to a folder leaves the folder alone"
          (and (empty? (fm/trash-index)) (= "keep me" (string (slurp (string root "/kept/precious.txt"))))))
@@ -2157,7 +2157,7 @@ Table (block):
 
 (let [ed (editor-with "")]
   (s/set-global :fiction/folder stories)
-  (e/run-command ed :fiction/stories)
+  (e/call-command ed :fiction/stories)
   (check "the games menu lists stories"
          (= "cloak, Z-machine\ncloak, Glulx" (text-of ed)))
   (s/set-global :fiction/folder "~/.dot.d/games"))
@@ -2273,7 +2273,7 @@ Table (block):
          (nil? (jm/indent-for buf (find-index |(= "  lines\")" $) (map |(b/line-string buf $) (range (b/line-count buf)))))))
   (b/goto buf [5 4])
   (b/delete-range buf [5 0] [5 4])
-  (e/run-command ed :indent-line)
+  (e/call-command ed :indent-line)
   (check "indent-line puts a line where it belongs"
          (and (= "    bar" (b/line-string buf 5)) (deep= [5 4] (b/point buf)))))
 
@@ -2555,7 +2555,7 @@ Table (block):
       (sh/exec-slurp (e/find-program "neverest") "-c" (string home "/mail/neverest.toml") "init")
       (def ed (editor-with ""))
       (check "the account is the first in himalaya.toml" (= "test" (mail/account)))
-      (e/run-command ed :mail/sync)
+      (e/call-command ed :mail/sync)
       (synced ed)
       (check "the first sync fetches what's on the server"
              (string/has-prefix? "mail: 6 new" (get-in ed [:message :text])))
@@ -2915,12 +2915,12 @@ Table (block):
          (and (= buf (e/current ed)) (= (true-line-of buf) storage)
               (index-of kinds (shown :visible)) (index-of leaves (shown :visible))))
   # Places are kept in the document's own lines.
-  (e/run-command ed :places/add-bookmark)
+  (e/call-command ed :places/add-bookmark)
   (send ed (typed "14") (typed "14"))
   (check "unfolding keeps the cursor on its line" (and (nil? (shown :visible)) (= storage (buf :line))))
   (b/goto buf [0 0])
   (send ed (typed "14"))
-  (e/run-command ed :places/bookmarks)
+  (e/call-command ed :places/bookmarks)
   (send ed (typed "8"))
   (check "a bookmark made while folded goes to the right line, revealing it"
          (and (= buf (e/current ed)) (= (true-line-of buf) storage))))
