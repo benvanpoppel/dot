@@ -62,7 +62,15 @@ of section 8:
   program mode no longer sets its tables as settings and user rules
   apply to every mode alike.
 
-Still open: structure (3.2 to 3.4) and speed (section 6). Names in
+- **Structure, source** (3.2): `commands.janet` is split into
+  `editing`, `evaluation`, `visiting`, `help` and a `commands` that
+  gathers them; `editor.janet` into `session`, `prompts` and `editor`.
+  All still pass their names on, so nothing that imports `commands` or
+  `editor` changed. `document.janet` is left whole on purpose: its
+  commands and functions are named `document/...` after the file, and
+  splitting it would break that rule.
+
+Still open: the tests and the README (3.3, 3.4) and speed (section 6). Names in
 the findings below are as they were when the audit was written.
 
 # Summary

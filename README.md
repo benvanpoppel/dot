@@ -1387,8 +1387,14 @@ the names that have no description yet.
 | `dot/tables.janet` | Per-mode tables and user translation rules |
 | `dot/settings.janet` | Settings and their global, mode, folder, file and buffer values |
 | `dot/formats.janet` | Source formats and their views |
-| `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
-| `dot/commands.janet` | Commands, default bindings, text, program and list modes |
+| `dot/session.janet` | The editor's state, the command registry, keymaps |
+| `dot/prompts.janet` | Prompts, completion, menus |
+| `dot/editor.janet` | Command fibers, arguments, the event loop |
+| `dot/editing.janet` | Moving, typing, lines and brackets, mark and copy ring, search |
+| `dot/evaluation.janet` | Evaluating Janet; the environment of init.janet |
+| `dot/visiting.janet` | Completers, list buffers, files, running programs, the menu |
+| `dot/help.janet` | Commands by name, describing things, rebinding keys |
+| `dot/commands.janet` | Gathers the core; translation commands, default bindings, the basic modes |
 | `dot/hooks.janet` | Hooks, and the table Dot's lower modules reach its higher ones through |
 | `dot/modes.janet` | Defining modes and minor modes; the mode line; lazy modules |
 | `dot/janet.janet` | Janet mode |

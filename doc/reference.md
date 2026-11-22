@@ -2054,212 +2054,6 @@ Function: `(cells/dots->string m)`.
 
 Dot numbers for a pattern: 0x19 -> "145"; 0 -> "0".
 
-## `dot/commands.janet`
-
-#### `applications`
-
-Variable.
-
-Registered applications for the menu (spc+m): {:name :doc :command}.
-
-#### `bind-sequence`
-
-Function: `(bind-sequence keymap ks binding)`.
-
-Bind the key sequence `ks` to `binding` in `keymap` (nil unbinds). Prefix keymaps the keymap only inherits get a table of its own that still inherits the rest, so one new binding hides nothing else.
-
-#### `buffer-completer`
-
-Function: `(buffer-completer ed)`.
-
-A completer for `ed`'s buffers by name.
-
-#### `buffer-folder`
-
-Function: `(buffer-folder buf)`.
-
-The folder a buffer is about: the one it shows, or its file's, or the one Dot was started in.
-
-#### `change-setting`
-
-Function: `(change-setting ed name value)`.
-
-Set a setting from a command: for this buffer, or for every buffer if a numeric argument (spc+u) was given. Returns the value.
-
-#### `close-brackets`
-
-Table or value.
-
-Closing brackets, as code points.
-
-#### `command-completer`
-
-Function: `(command-completer _)`.
-
-Completer: every command's name.
-
-#### `complete-command`
-
-Function: `(complete-command name)`.
-
-The commands a typed `name` could mean: the command of that name; or, for the name of a module, its open command (mail is mail/open); or every command starting with it.
-
-#### `dot-root`
-
-Table or value.
-
-The folder Dot itself is in.
-
-#### `eval-env`
-
-Table or value.
-
-Environment for code evaluated from buffers.
-
-#### `expose-modules`
-
-Function: `(expose-modules)`.
-
-Give evaluated code and init.janet every public name of every Dot module that is loaded, as module/name: buffer/goto, files/open-folder, mail/account. Run again whenever a module loads.
-
-#### `file-completer`
-
-Function: `(file-completer text)`.
-
-Paths that extend `text`; folders end in /. A leading ~ is kept.
-
-#### `find-program`
-
-Function: `(find-program name)`.
-
-Where program `name` is: a path as given, else Dot's build/bin, ~/.dot.d/bin, then each folder on PATH. Nil if nowhere.
-
-#### `indent-line-to`
-
-Function: `(indent-line-to buf l col)`.
-
-Make line `l` start in column `col`, keeping the cursor on its text.
-
-#### `join-line`
-
-Function: `(join-line buf l)`.
-
-Join line `l` to the one before it, as delete-indentation does: the line break and the blanks around it become one space - or none at the start or end of a line, after an opening bracket or before a closing one. Leaves the cursor at the join.
-
-#### `keys-for`
-
-Function: `(keys-for ed command)`.
-
-Readable names of the keys that run `command` in the current buffer.
-
-#### `last-form-start`
-
-Function: `(last-form-start src)`.
-
-Byte index where the last complete top-level form in `src` starts, or nil.
-
-#### `line-indentation`
-
-Function: `(line-indentation buf l)`.
-
-The column line `l` should start in: what its mode says, else the same as the nearest line above with text.
-
-#### `list-buffer`
-
-Function: `(list-buffer ed name items line-of activate &named braille keys at)`.
-
-Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[ed item index]), as {(letter "145") (fn \[ed item i] ...)} :at the item to start on (its index)
-
-#### `open-brackets`
-
-Table or value.
-
-Opening brackets and what closes each, as code points.
-
-#### `path-typed`
-
-Function: `(path-typed text)`.
-
-The path meant by what was typed after a folder already there: a second start (// or /~/) begins again from the root or the home folder, so the folder needn't be deleted first.
-
-#### `read-key-sequence`
-
-Function: `(read-key-sequence ed top lbl)`.
-
-Read a key from the display, following prefix keymaps from `top` until a press that isn't a prefix. Returns \[keys names]: the keys as keymaps hold them, and their names ("spc+f x").
-
-#### `register-application`
-
-Function: `(register-application name command &opt docstring)`.
-
-Add an application to the menu, run by command `command`.
-
-#### `remove-list-item`
-
-Function: `(remove-list-item buf index)`.
-
-Take the item at `index` out of list buffer `buf`, leaving the cursor on the one that follows.
-
-#### `route-pos`
-
-Function: `(route-pos ed)`.
-
-The position of the text under the routing key just pressed, or nil.
-
-#### `run-program`
-
-Function: `(run-program args needed-for)`.
-
-Run a program (args: its name, then its arguments) and return what it printed; an error if it failed. `needed-for` finishes the message when the program isn't there: "to view documents".
-
-#### `spawn-program`
-
-Function: `(spawn-program args &named in out err dir env)`.
-
-Start a program (args: its name, then its arguments) without waiting for it, and return the process, as os/spawn does. It never shares Dot's own input: unless :in says otherwise it has nothing to read (a program that waits for input it will never get hangs). :out and :err are pipes unless given (:err :out sends errors down the same pipe). :dir is the folder to start it in; :env, extra environment (name -> value).
-
-#### `stop-program`
-
-Function: `(stop-program proc)`.
-
-Stop a process and everything it started: a shell command is often a shell with the real work running under it.
-
-#### `symbol-completer`
-
-Function: `(symbol-completer _)`.
-
-Names defined in the evaluation environment, Janet's core included.
-
-#### `table-completer`
-
-Function: `(table-completer text)`.
-
-liblouis table names, your merged tables, or paths.
-
-#### `text-buffer`
-
-Function: `(text-buffer ed name text &opt mode)`.
-
-Show read-only text in a buffer called `name`, replacing any old one.
-
-#### `use-module`
-
-Function: `(use-module name &opt prefix)`.
-
-Bring every public name of a Dot module in without its prefix, for init.janet: after (use-module "mail"), mail/account is also account. A module that loads when first used is loaded now. `prefix`, if given, goes before each name instead: (use-module "buffer" "b/").
-
-#### `visit`
-
-Function: `(visit ed path)`.
-
-Show a file: as text in a new buffer, or the way its mode's :open says.
-
-#### `visit-text`
-
-Function: `(visit-text ed path)`.
-
-Show a file as text in a new buffer, reporting any folder or file settings that were ignored.
-
 ## `dot/config.janet`
 
 #### `config/apps-dir`
@@ -2470,13 +2264,45 @@ Function: `(document/view ed path &opt table)`.
 
 Show the document in file `path` as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
 
+## `dot/editing.janet`
+
+#### `close-brackets`
+
+Table or value.
+
+Closing brackets, as code points.
+
+#### `indent-line-to`
+
+Function: `(indent-line-to buf l col)`.
+
+Make line `l` start in column `col`, keeping the cursor on its text.
+
+#### `join-line`
+
+Function: `(join-line buf l)`.
+
+Join line `l` to the one before it, as delete-indentation does: the line break and the blanks around it become one space - or none at the start or end of a line, after an opening bracket or before a closing one. Leaves the cursor at the join.
+
+#### `line-indentation`
+
+Function: `(line-indentation buf l)`.
+
+The column line `l` should start in: what its mode says, else the same as the nearest line above with text.
+
+#### `open-brackets`
+
+Table or value.
+
+Opening brackets and what closes each, as code points.
+
+#### `route-pos`
+
+Function: `(route-pos ed)`.
+
+The position of the text under the routing key just pressed, or nil.
+
 ## `dot/editor.janet`
-
-#### `add-buffer`
-
-Function: `(add-buffer ed buf)`.
-
-Add `buf` to the editor and show it.
 
 #### `arg-readers`
 
@@ -2484,107 +2310,17 @@ Table or value.
 
 How to read each kind of command argument: kind -> (fn \[ed prompt]). Add your own kinds here.
 
-#### `bind`
-
-Function: `(bind key binding &opt keymap)`.
-
-Bind `key` to `binding` in `keymap` (default: the global keymap).
-
-#### `bury-buffer`
-
-Function: `(bury-buffer ed buf)`.
-
-Leave a buffer without closing it: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
-
 #### `call-command`
 
 Function: `(call-command ed name & given)`.
 
 Run command `name` with the given arguments; any not given are read as when the command is run from a key.
 
-#### `cancel?`
-
-Function: `(cancel? ev)`.
-
-Whether `ev` is the key that cancels, as prompt-keymap has it.
-
-#### `cancelled`
-
-Function: `(cancelled)`.
-
-Abandon the current command quietly.
-
-#### `choose`
-
-Function: `(choose ed lbl choices &named initial)`.
-
-Ask for one of `choices` with a menu: values shown as their words, or {:text :value :selectable} tables. The first line is `lbl`. Starts on :initial (a value) if given. Returns the chosen value.
-
-#### `choose-many`
-
-Function: `(choose-many ed lbl choices &named chosen)`.
-
-Ask for some of `choices` with a menu: dot 8 ticks or unticks a line, spc+8 or spc+e finishes. `chosen` are those ticked to start with. Returns the ticked values in the order of `choices`.
-
-#### `chord`
-
-Function: `(chord s)`.
-
-Key for space + dots: (chord "14").
-
-#### `command-entry`
-
-Function: `(command-entry name)`.
-
-The command called `name`, its module loaded first if it is one that loads when first used. Nil if there's no such command.
-
-#### `commands`
-
-Table or value.
-
-Command name -> {:doc :fn :repeat}
-
 #### `commit-composition`
 
 Function: `(commit-composition ed)`.
 
 Back-translate pending cells with the buffer's input table and insert the result at the cursor.
-
-#### `common-prefix`
-
-Function: `(common-prefix strs)`.
-
-The longest string every one of `strs` starts with.
-
-#### `completion-keymap`
-
-Table or value.
-
-Keys while choosing among completions: at a prompt that completes, and in a buffer straight after completing a name. Bind others with (bind key :next-completion completion-keymap).
-
-#### `completions`
-
-Function: `(completions completer text)`.
-
-Sorted candidates from `completer` that extend `text`.
-
-#### `current`
-
-Function: `(current ed)`.
-
-The buffer that is showing.
-
-#### `defcommand`
-
-Macro: `(defcommand name docstring & more)`.
-
-Define a command: (defcommand name "doc" \[ed] body...) (defcommand name "doc" \[ed (line :number "line") (path :file "file")] body...) Arguments after `ed` are (name kind prompt). Run from a key or by name, each is read with its kind's reader in arg-readers (prompting where needed); called from code with call-command, given values are used instead. A plain symbol is an argument that is nil unless given. Put :repeat before the argument list to have a numeric argument run the command that many times.
-
-#### `define-command`
-
-Function: `(define-command name entry)`.
-
-Add or replace a command.
 
 #### `describe-key-name`
 
@@ -2598,101 +2334,11 @@ Table or value.
 
 Letters and contractions for chords, used when describing keys.
 
-#### `ed-setting`
-
-Function: `(ed-setting ed name)`.
-
-A setting's value for the current buffer.
-
-#### `editor`
-
-Variable.
-
-The running editor, for hacking.
-
-#### `event-key`
-
-Function: `(event-key ev)`.
-
-The key an event is, as keymaps name it: \[:chord m], \[:dots m], \[:key name]..., or nil.
-
-#### `global-keymap`
-
-Table or value.
-
-Bindings for every buffer; filled in by commands.janet.
-
 #### `handle-event`
 
 Function: `(handle-event ed ev)`.
 
 Act on one event from the display: run what its key is bound to, type it, or pass it to a prompt.
-
-#### `key-binding`
-
-Function: `(key-binding ed ev)`.
-
-What `ev` is bound to in the current state, or nil.
-
-#### `letter`
-
-Function: `(letter s)`.
-
-Key for a typed cell: (letter "14").
-
-#### `lookup-in`
-
-Function: `(lookup-in km ev)`.
-
-What `ev`'s key is bound to in keymap `km`, or nil.
-
-#### `major-keymap`
-
-Function: `(major-keymap buf)`.
-
-The keymap of `buf`'s major mode.
-
-#### `make-completion`
-
-Function: `(make-completion completer)`.
-
-Completion state for a prompt or a buffer: call the result with the current text; it returns the new text, or nil if nothing completes. Call (reset) on it via :reset when the reader types anything else.
-
-#### `menu-keymap`
-
-Table or value.
-
-What keys do in a menu: key -> :next, :previous, :accept, :finish (accept, or in a menu of ticks, done) or :cancel. Keys bound to moving by line or panning step through a menu too, whatever they are on this display.
-
-#### `message`
-
-Function: `(message ed text &opt tables)`.
-
-Flash `text` on the line, and keep it in the message log.
-
-#### `minor-mode-keymaps`
-
-Table or value.
-
-Minor mode keymaps by name. A buffer lists its minor modes in :minor-modes; their keymaps are searched before the major mode's.
-
-#### `mode-keymaps`
-
-Table or value.
-
-Major mode keymaps by mode. Each inherits from global-keymap.
-
-#### `new-editor`
-
-Function: `(new-editor display)`.
-
-A new editor on `display`, with no buffers yet.
-
-#### `note-viewed`
-
-Function: `(note-viewed ed)`.
-
-Keep the record of which buffers were looked at most recently (ed :recent, newest first) up to date with the one showing now.
 
 #### `post`
 
@@ -2706,71 +2352,17 @@ Table or value.
 
 The key that, after a prefix, lists what the prefix offers - unless the prefix binds it to something of its own.
 
-#### `prefix-keymap`
-
-Function: `(prefix-keymap name & pairs)`.
-
-A prefix keymap called `name`. Pairs are dot strings (typed letters) and bindings, which may be further prefix keymaps: (prefix-keymap "file" "135" :open-file "134" (prefix-keymap ...))
-
-#### `prompt-keymap`
-
-Table or value.
-
-What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (completion-keymap), pan, or run their usual command. (bind (chord "13") :cancel prompt-keymap) changes one.
-
-#### `prompt-label`
-
-Function: `(prompt-label lbl)`.
-
-A prompt's label as shown: ending in a colon, unless it's a question.
-
 #### `read-arg`
 
 Function: `(read-arg ed kind lbl)`.
 
 Read one command argument of `kind` with its reader in arg-readers, prompting with `lbl`.
 
-#### `read-cells`
-
-Function: `(read-cells ed lbl &opt tables completer initial history)`.
-
-Read cells typed after a print label until return. Dot 7 deletes, spc+z cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. The keys that pan show the earlier part of a line longer than the display. Returns the cells.
-
-#### `read-field`
-
-Function: `(read-field ed lbl &named tables completer initial history)`.
-
-An edit field: `lbl` (end it with a colon) and an answer typed after it, back-translated with :tables (default: the prompt table). Options: :initial, text to start from; :completer, for spc+45; :history, a name (keyword) whose earlier answers spc+1 and spc+4 step through.
-
-#### `read-key`
-
-Function: `(read-key ed render)`.
-
-Wait for the next key event, showing `render` (a function of \[ed width blink] returning dots) meanwhile.
-
-#### `read-number`
-
-Function: `(read-number ed lbl)`.
-
-A number: the numeric argument if one was given, else typed at a prompt (UEB with the number sign, or computer braille).
-
-#### `read-string`
-
-Function: `(read-string ed lbl &opt tables completer)`.
-
-Read braille at a prompt and back-translate it with `tables` (default: the prompt table). With a `completer`, spc+45 completes.
-
 #### `redraw`
 
 Function: `(redraw ed)`.
 
 Show the current state on the display.
-
-#### `remove-buffer`
-
-Function: `(remove-buffer ed buf)`.
-
-Close a buffer. If it was showing, show the one before it. A buffer's :on-close function, if it has one, runs first.
 
 #### `run`
 
@@ -2790,18 +2382,6 @@ Function: `(self-insert ed m)`.
 
 Type the cell `m` into the current buffer, as its view takes input.
 
-#### `show-buffer`
-
-Function: `(show-buffer ed buf)`.
-
-Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered).
-
-#### `show-text`
-
-Function: `(show-text ed text width &opt segment)`.
-
-A print string as a display line, in the table for messages: for what a command shows while it waits for a key.
-
 #### `start-command`
 
 Function: `(start-command ed thunk)`.
@@ -2820,23 +2400,37 @@ Table or value.
 
 Status cell fields: name -> function of ed returning dot patterns. Each field keeps its width, blank when it has nothing to say.
 
-#### `transient-keymaps`
+## `dot/evaluation.janet`
 
-Variable.
+#### `eval-env`
 
-Keymaps in force only while something is going on: \[active? keymap] pairs, where (active? ed) says whether it is. They come before a buffer's own keys, so their keys are free for anything else the rest of the time.
+Table or value.
 
-#### `y-or-n?`
+Environment for code evaluated from buffers and for init.janet. commands.janet puts everything the core defines within its reach.
 
-Function: `(y-or-n? ed question)`.
+#### `expose-modules`
 
-Ask a question answered with a single y or n (typed or with space).
+Function: `(expose-modules)`.
 
-#### `yes-or-no?`
+Give evaluated code and init.janet every public name of every Dot module that is loaded, as module/name: buffer/goto, files/open-folder, mail/account. Run again whenever a module loads.
 
-Function: `(yes-or-no? ed question)`.
+#### `last-form-start`
 
-Ask a question answered with the whole word yes or no, then return.
+Function: `(last-form-start src)`.
+
+Byte index where the last complete top-level form in `src` starts, or nil.
+
+#### `symbol-completer`
+
+Function: `(symbol-completer _)`.
+
+Names defined in the evaluation environment, Janet's core included.
+
+#### `use-module`
+
+Function: `(use-module name &opt prefix)`.
+
+Bring every public name of a Dot module in without its prefix, for init.janet: after (use-module "mail"), mail/account is also account. A module that loads when first used is loaded now. `prefix`, if given, goes before each name instead: (use-module "buffer" "b/").
 
 ## `dot/fiction.janet`
 
@@ -3029,6 +2623,38 @@ The view a buffer is shown in: its :view, if its format has it, else the format'
 Function: `(formats/view-of buf)`.
 
 The buffer's current view of its format.
+
+## `dot/help.janet`
+
+#### `bind-sequence`
+
+Function: `(bind-sequence keymap ks binding)`.
+
+Bind the key sequence `ks` to `binding` in `keymap` (nil unbinds). Prefix keymaps the keymap only inherits get a table of its own that still inherits the rest, so one new binding hides nothing else.
+
+#### `change-setting`
+
+Function: `(change-setting ed name value)`.
+
+Set a setting from a command: for this buffer, or for every buffer if a numeric argument (spc+u) was given. Returns the value.
+
+#### `complete-command`
+
+Function: `(complete-command name)`.
+
+The commands a typed `name` could mean: the command of that name; or, for the name of a module, its open command (mail is mail/open); or every command starting with it.
+
+#### `keys-for`
+
+Function: `(keys-for ed command)`.
+
+Readable names of the keys that run `command` in the current buffer.
+
+#### `read-key-sequence`
+
+Function: `(read-key-sequence ed top lbl)`.
+
+Read a key from the display, following prefix keymaps from `top` until a press that isn't a prefix. Returns \[keys names]: the keys as keymaps hold them, and their names ("spc+f x").
 
 ## `dot/hooks.janet`
 
@@ -3474,6 +3100,116 @@ Function: `(places/remember ed buf)`.
 
 Note where the cursor is in `buf`, if it shows a file.
 
+## `dot/prompts.janet`
+
+#### `cancel?`
+
+Function: `(cancel? ev)`.
+
+Whether `ev` is the key that cancels, as prompt-keymap has it.
+
+#### `cancelled`
+
+Function: `(cancelled)`.
+
+Abandon the current command quietly.
+
+#### `choose`
+
+Function: `(choose ed lbl choices &named initial)`.
+
+Ask for one of `choices` with a menu: values shown as their words, or {:text :value :selectable} tables. The first line is `lbl`. Starts on :initial (a value) if given. Returns the chosen value.
+
+#### `choose-many`
+
+Function: `(choose-many ed lbl choices &named chosen)`.
+
+Ask for some of `choices` with a menu: dot 8 ticks or unticks a line, spc+8 or spc+e finishes. `chosen` are those ticked to start with. Returns the ticked values in the order of `choices`.
+
+#### `common-prefix`
+
+Function: `(common-prefix strs)`.
+
+The longest string every one of `strs` starts with.
+
+#### `completions`
+
+Function: `(completions completer text)`.
+
+Sorted candidates from `completer` that extend `text`.
+
+#### `make-completion`
+
+Function: `(make-completion completer)`.
+
+Completion state for a prompt or a buffer: call the result with the current text; it returns the new text, or nil if nothing completes. Call (reset) on it via :reset when the reader types anything else.
+
+#### `menu-keymap`
+
+Table or value.
+
+What keys do in a menu: key -> :next, :previous, :accept, :finish (accept, or in a menu of ticks, done) or :cancel. Keys bound to moving by line or panning step through a menu too, whatever they are on this display.
+
+#### `prompt-keymap`
+
+Table or value.
+
+What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (completion-keymap), pan, or run their usual command. (bind (chord "13") :cancel prompt-keymap) changes one.
+
+#### `prompt-label`
+
+Function: `(prompt-label lbl)`.
+
+A prompt's label as shown: ending in a colon, unless it's a question.
+
+#### `read-cells`
+
+Function: `(read-cells ed lbl &opt tables completer initial history)`.
+
+Read cells typed after a print label until return. Dot 7 deletes, spc+z cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. The keys that pan show the earlier part of a line longer than the display. Returns the cells.
+
+#### `read-field`
+
+Function: `(read-field ed lbl &named tables completer initial history)`.
+
+An edit field: `lbl` (end it with a colon) and an answer typed after it, back-translated with :tables (default: the prompt table). Options: :initial, text to start from; :completer, for spc+45; :history, a name (keyword) whose earlier answers spc+1 and spc+4 step through.
+
+#### `read-key`
+
+Function: `(read-key ed render)`.
+
+Wait for the next key event, showing `render` (a function of \[ed width blink] returning dots) meanwhile.
+
+#### `read-number`
+
+Function: `(read-number ed lbl)`.
+
+A number: the numeric argument if one was given, else typed at a prompt (UEB with the number sign, or computer braille).
+
+#### `read-string`
+
+Function: `(read-string ed lbl &opt tables completer)`.
+
+Read braille at a prompt and back-translate it with `tables` (default: the prompt table). With a `completer`, spc+45 completes.
+
+#### `show-text`
+
+Function: `(show-text ed text width &opt segment)`.
+
+A print string as a display line, in the table for messages: for what a command shows while it waits for a key.
+
+#### `y-or-n?`
+
+Function: `(y-or-n? ed question)`.
+
+Ask a question answered with a single y or n (typed or with space).
+
+#### `yes-or-no?`
+
+Function: `(yes-or-no? ed question)`.
+
+Ask a question answered with the whole word yes or no, then return.
+
 ## `dot/render.janet`
 
 #### `render/block-of`
@@ -3553,6 +3289,170 @@ The display segments of a print string: \[start end] cell ranges, broken at word
 Function: `(render/wrap-mode buf)`.
 
 The buffer's wrapping: :lines or :reflow.
+
+## `dot/session.janet`
+
+#### `add-buffer`
+
+Function: `(add-buffer ed buf)`.
+
+Add `buf` to the editor and show it.
+
+#### `bind`
+
+Function: `(bind key binding &opt keymap)`.
+
+Bind `key` to `binding` in `keymap` (default: the global keymap).
+
+#### `bury-buffer`
+
+Function: `(bury-buffer ed buf)`.
+
+Leave a buffer without closing it: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
+
+#### `chord`
+
+Function: `(chord s)`.
+
+Key for space + dots: (chord "14").
+
+#### `command-entry`
+
+Function: `(command-entry name)`.
+
+The command called `name`, its module loaded first if it is one that loads when first used. Nil if there's no such command.
+
+#### `commands`
+
+Table or value.
+
+Command name -> {:doc :fn :repeat}
+
+#### `completion-keymap`
+
+Table or value.
+
+Keys while choosing among completions: at a prompt that completes, and in a buffer straight after completing a name. Bind others with (bind key :next-completion completion-keymap).
+
+#### `current`
+
+Function: `(current ed)`.
+
+The buffer that is showing.
+
+#### `defcommand`
+
+Macro: `(defcommand name docstring & more)`.
+
+Define a command: (defcommand name "doc" \[ed] body...) (defcommand name "doc" \[ed (line :number "line") (path :file "file")] body...) Arguments after `ed` are (name kind prompt). Run from a key or by name, each is read with its kind's reader in arg-readers (prompting where needed); called from code with call-command, given values are used instead. A plain symbol is an argument that is nil unless given. Put :repeat before the argument list to have a numeric argument run the command that many times.
+
+#### `define-command`
+
+Function: `(define-command name entry)`.
+
+Add or replace a command.
+
+#### `ed-setting`
+
+Function: `(ed-setting ed name)`.
+
+A setting's value for the current buffer.
+
+#### `editor`
+
+Variable.
+
+The running editor, for hacking.
+
+#### `event-key`
+
+Function: `(event-key ev)`.
+
+The key an event is, as keymaps name it: \[:chord m], \[:dots m], \[:key name]..., or nil.
+
+#### `global-keymap`
+
+Table or value.
+
+Bindings for every buffer; filled in by commands.janet.
+
+#### `key-binding`
+
+Function: `(key-binding ed ev)`.
+
+What `ev` is bound to in the current state, or nil.
+
+#### `letter`
+
+Function: `(letter s)`.
+
+Key for a typed cell: (letter "14").
+
+#### `lookup-in`
+
+Function: `(lookup-in km ev)`.
+
+What `ev`'s key is bound to in keymap `km`, or nil.
+
+#### `major-keymap`
+
+Function: `(major-keymap buf)`.
+
+The keymap of `buf`'s major mode.
+
+#### `message`
+
+Function: `(message ed text &opt tables)`.
+
+Flash `text` on the line, and keep it in the message log.
+
+#### `minor-mode-keymaps`
+
+Table or value.
+
+Minor mode keymaps by name. A buffer lists its minor modes in :minor-modes; their keymaps are searched before the major mode's.
+
+#### `mode-keymaps`
+
+Table or value.
+
+Major mode keymaps by mode. Each inherits from global-keymap.
+
+#### `new-editor`
+
+Function: `(new-editor display)`.
+
+A new editor on `display`, with no buffers yet.
+
+#### `note-viewed`
+
+Function: `(note-viewed ed)`.
+
+Keep the record of which buffers were looked at most recently (ed :recent, newest first) up to date with the one showing now.
+
+#### `prefix-keymap`
+
+Function: `(prefix-keymap name & pairs)`.
+
+A prefix keymap called `name`. Pairs are dot strings (typed letters) and bindings, which may be further prefix keymaps: (prefix-keymap "file" "135" :open-file "134" (prefix-keymap ...))
+
+#### `remove-buffer`
+
+Function: `(remove-buffer ed buf)`.
+
+Close a buffer. If it was showing, show the one before it. A buffer's :on-close function, if it has one, runs first.
+
+#### `show-buffer`
+
+Function: `(show-buffer ed buf)`.
+
+Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered).
+
+#### `transient-keymaps`
+
+Variable.
+
+Keymaps in force only while something is going on: \[active? keymap] pairs, where (active? ed) says whether it is. They come before a buffer's own keys, so their keys are free for anything else the rest of the time.
 
 ## `dot/settings.janet`
 
@@ -3841,6 +3741,122 @@ Bumped whenever tables reload, so caches can tell.
 Function: `(tables/table-list mode dir)`.
 
 The table list for a mode and direction (:in :out :isearch). A janet-braille table (a .janet file) is used alone: its rules are Janet, written in the table file itself.
+
+## `dot/visiting.janet`
+
+#### `applications`
+
+Variable.
+
+Registered applications for the menu (spc+m): {:name :doc :command}.
+
+#### `buffer-completer`
+
+Function: `(buffer-completer ed)`.
+
+A completer for `ed`'s buffers by name.
+
+#### `buffer-folder`
+
+Function: `(buffer-folder buf)`.
+
+The folder a buffer is about: the one it shows, or its file's, or the one Dot was started in.
+
+#### `command-completer`
+
+Function: `(command-completer _)`.
+
+Completer: every command's name.
+
+#### `dot-root`
+
+Table or value.
+
+The folder Dot itself is in.
+
+#### `file-completer`
+
+Function: `(file-completer text)`.
+
+Paths that extend `text`; folders end in /. A leading ~ is kept.
+
+#### `find-program`
+
+Function: `(find-program name)`.
+
+Where program `name` is: a path as given, else Dot's build/bin, ~/.dot.d/bin, then each folder on PATH. Nil if nowhere.
+
+#### `list-buffer`
+
+Function: `(list-buffer ed name items line-of activate &named braille keys at)`.
+
+Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[ed item index]), as {(letter "145") (fn \[ed item i] ...)} :at the item to start on (its index)
+
+#### `path-typed`
+
+Function: `(path-typed text)`.
+
+The path meant by what was typed after a folder already there: a second start (// or /~/) begins again from the root or the home folder, so the folder needn't be deleted first.
+
+#### `read-path`
+
+Function: `(read-path ed lbl &opt completer)`.
+
+Read a file path, starting from the current buffer's folder and completing with spc+45; ~ means the home folder.
+
+#### `register-application`
+
+Function: `(register-application name command &opt docstring)`.
+
+Add an application to the menu, run by command `command`.
+
+#### `remove-list-item`
+
+Function: `(remove-list-item buf index)`.
+
+Take the item at `index` out of list buffer `buf`, leaving the cursor on the one that follows.
+
+#### `run-program`
+
+Function: `(run-program args needed-for)`.
+
+Run a program (args: its name, then its arguments) and return what it printed; an error if it failed. `needed-for` finishes the message when the program isn't there: "to view documents".
+
+#### `spawn-program`
+
+Function: `(spawn-program args &named in out err dir env)`.
+
+Start a program (args: its name, then its arguments) without waiting for it, and return the process, as os/spawn does. It never shares Dot's own input: unless :in says otherwise it has nothing to read (a program that waits for input it will never get hangs). :out and :err are pipes unless given (:err :out sends errors down the same pipe). :dir is the folder to start it in; :env, extra environment (name -> value).
+
+#### `stop-program`
+
+Function: `(stop-program proc)`.
+
+Stop a process and everything it started: a shell command is often a shell with the real work running under it.
+
+#### `table-completer`
+
+Function: `(table-completer text)`.
+
+liblouis table names, your merged tables, or paths.
+
+#### `text-buffer`
+
+Function: `(text-buffer ed name text &opt mode)`.
+
+Show read-only text in a buffer called `name`, replacing any old one.
+
+#### `visit`
+
+Function: `(visit ed path)`.
+
+Show a file: as text in a new buffer, or the way its mode's :open says.
+
+#### `visit-text`
+
+Function: `(visit-text ed path)`.
+
+Show a file as text in a new buffer, reporting any folder or file settings that were ignored.
 
 ## `dot/writing.janet`
 

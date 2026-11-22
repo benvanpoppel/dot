@@ -1,0 +1,382 @@
+# Lists, buffers and files: completers, list buffers, opening and saving files,
+# running programs, the application menu.
+
+(import ./native :as n)
+(import spork/path)
+(import spork/sh)
+(import ./paths :prefix "" :export true)
+(import ./cells)
+(import ./buffer :as b)
+(import ./render :as r)
+(import ./tables)
+(import ./formats :as f)
+(import ./editor :prefix "" :export true)
+(import ./modes :prefix "" :export true)
+(import ./editing :prefix "" :export true)
+(import ./evaluation :prefix "" :export true)
+
+# ------------------------------------------------------------------
+# Completers (spc+45 at a prompt)
+
+(defn command-completer "Completer: every command's name." [_] (map string (keys commands)))
+
+(defn buffer-completer
+  "A completer for `ed`'s buffers by name."
+  [ed]
+  (fn [_] (map |($ :name) (ed :buffers))))
+
+(defn path-typed
+  "The path meant by what was typed after a folder already there: a
+  second start (// or /~/) begins again from the root or the home
+  folder, so the folder needn't be deleted first."
+  [text]
+  (var s (string/trim text))
+  (when-let [i (last (string/find-all "//" s))] (set s (string/slice s (inc i))))
+  (when-let [i (last (string/find-all "/~/" s))] (set s (string/slice s (inc i))))
+  (expand-home s))
+
+(defn file-completer
+  "Paths that extend `text`; folders end in /. A leading ~ is kept."
+  [text]
+  (def slash (last (string/find-all "/" text)))
+  (def dir-part (if slash (string/slice text 0 (inc slash)) ""))
+  # What was typed may start again part way (// or /~/): look where
+  # that leads, but offer the text as it was typed, carried on.
+  (def real (path-typed dir-part))
+  (def dir (if (empty? real) "." real))
+  (def entries (or (try (os/dir dir) ([_] nil)) @[]))
+  (def full |(string (if (= dir ".") "" real) $))
+  (map |(string dir-part $ (if (= :directory (os/stat (full $) :mode)) "/" ""))
+       (filter |(or (string/has-prefix? "." (string/slice text (length dir-part)))
+                    (not (string/has-prefix? "." $)))
+               entries)))
+
+(defn table-completer
+  "liblouis table names, your merged tables, or paths."
+  [text]
+  (if (string/find "/" text)
+    (file-completer text)
+    (let [base |(path/basename $)
+          user (try (filter |(string/has-suffix? ".ctb" $) (os/dir (tables/folder))) ([_] @[]))]
+      (array/concat (map base (n/louis-list-tables))
+                    (map |(string (tables/folder) "/" $) user)))))
+
+# ------------------------------------------------------------------
+# List buffers
+#
+# A list buffer is read-only, one item per line. Return (dot 8, spc+8 or
+# spc+e) acts on the item under the cursor.
+
+(defn list-buffer
+  "Show `items` in a read-only buffer called `name`, replacing any old
+  one. `line-of` makes an item's line; `activate` is called with ed and
+  the item when the reader presses return on it. Options:
+  :braille  (fn [item]) making an item's line as braille cells (code
+            points), to show as it is, in place of `line-of`
+  :keys     more keys for this list: key -> (fn [ed item index]), as
+            {(letter \"145\") (fn [ed item i] ...)}
+  :at       the item to start on (its index)"
+  [ed name items line-of activate &named braille keys at]
+  (def old (find |(= ($ :name) name) (ed :buffers)))
+  (when old (remove-buffer ed old))
+  (def buf (b/new :name name :mode :list :read-only true
+                  :text (if braille "" (string/join (map line-of items) "\n"))))
+  (when braille
+    (set-local buf :source-format :braille)
+    (put buf :lines (if (empty? items) @[@[]] (map |(array ;(braille $)) items))))
+  (put buf :items items)
+  (put buf :activate activate)
+  (when keys
+    (put buf :key-handler
+         (fn [ed ev]
+           (when-let [f (get keys (event-key ev))]
+             (fn [ed]
+               (def i (buf :line))
+               (when (< i (length (buf :items))) (f ed (in (buf :items) i) i)))))))
+  (add-buffer ed buf)
+  (when at (b/goto buf [(max 0 (min at (dec (b/line-count buf)))) 0]))
+  buf)
+
+(defn remove-list-item
+  "Take the item at `index` out of list buffer `buf`, leaving the cursor
+  on the one that follows."
+  [buf index]
+  (array/remove (buf :items) index)
+  (array/remove (buf :lines) index)
+  (when (empty? (buf :lines)) (array/push (buf :lines) @[]))
+  (b/goto buf [(max 0 (min index (dec (length (buf :items))))) 0]))
+
+(defcommand activate-item "Act on the list item under the cursor." [ed]
+  (def buf (current ed))
+  (def item (get-in buf [:items (buf :line)]))
+  (when (and item (buf :activate))
+    ((buf :activate) ed item)
+    # A list that led somewhere else has done its job: it goes to the
+    # back, so leaving where it led doesn't come back to it.
+    (when (and (not= buf (current ed)) (index-of buf (ed :buffers)))
+      (def now (current ed))
+      (bury-buffer ed buf)
+      (show-buffer ed now))))
+
+(defn text-buffer
+  "Show read-only text in a buffer called `name`, replacing any old one."
+  [ed name text &opt mode]
+  (def old (find |(= ($ :name) name) (ed :buffers)))
+  (when old (remove-buffer ed old))
+  (add-buffer ed (b/new :name name :mode (or mode :text) :read-only true :text text)))
+
+# ------------------------------------------------------------------
+# Buffers and files
+
+# spc+23 and spc+56 walk the buffers in the order you last looked at
+# them. Going back sends this buffer to the back of the queue, so
+# pressing again goes further back; going forward brings the one at the
+# back to the front, undoing it.
+(defcommand previous-buffer
+  "Show the buffer you were looking at before this one; again goes
+  further back." :repeat [ed]
+  (commit-composition ed)
+  (unless (bury-buffer ed (current ed)) (error "there's no other buffer"))
+  (message ed ((current ed) :name)))
+
+(defcommand next-buffer
+  "Show the buffer at the back of the queue: the one spc+23 last left,
+  or the one not looked at for longest." :repeat [ed]
+  (commit-composition ed)
+  (def recent (note-viewed ed))
+  (def buf (last (filter |(and (not= $ (current ed)) (index-of $ (ed :buffers))) recent)))
+  (unless buf (error "there's no other buffer"))
+  (show-buffer ed buf)
+  (note-viewed ed)
+  (message ed (buf :name)))
+
+(defcommand switch-to-buffer "Show a buffer by name." [ed (buf :buffer "buffer")]
+  (show-buffer ed buf))
+
+(defcommand create-buffer "Make a new empty buffer." [ed (name :string "name")]
+  (def name (string/trim name))
+  (add-buffer ed (b/new :name (if (empty? name) "untitled" name))))
+
+(defcommand kill-buffer "Close this buffer." [ed]
+  (def buf (current ed))
+  (when (and (buf :modified) (buf :file)
+             (not (y-or-n? ed (string (buf :name) " is modified; close anyway?"))))
+    (cancelled))
+  (remove-buffer ed buf)
+  (message ed (string "closed " (buf :name))))
+
+(defcommand bury-buffer
+  "Leave this buffer without closing it, and go back to the one you
+  were looking at before." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (unless (bury-buffer ed buf) (error "there's no other buffer")))
+
+(defn buffer-folder
+  "The folder a buffer is about: the one it shows, or its file's, or
+  the one Dot was started in."
+  [buf]
+  (def dir (or (buf :directory)
+               (when-let [f (or (buf :file) (get-in buf [:document :source]))]
+                 (folder-of (absolute f)))))
+  (if (and dir (= :directory (os/stat dir :mode))) dir (os/cwd)))
+
+(defn- short-home
+  "A path with the home folder written ~."
+  [p]
+  (def home (os/getenv "HOME" ""))
+  (cond (empty? home) p
+        (= p home) "~"
+        (string/has-prefix? (string home "/") p) (string "~" (string/slice p (length home)))
+        p))
+
+(defn read-path
+  "Read a file path, starting from the current buffer's folder and
+  completing with spc+45; ~ means the home folder."
+  [ed lbl &opt completer]
+  (def here (short-home (buffer-folder (current ed))))
+  (path-typed (read-field ed lbl :tables (ed-setting ed :code-table)
+                          :completer (or completer file-completer)
+                          :initial (if (string/has-suffix? "/" here) here (string here "/"))
+                          :history :file)))
+
+(defn visit-text
+  "Show a file as text in a new buffer, reporting any folder or file
+  settings that were ignored."
+  [ed path]
+  (def buf (add-buffer ed (b/load-file path)))
+  (run-mode-hooks ed buf)
+  (run-hooks :after-visit ed buf)
+  (def problems (get buf :settings-problems []))
+  (unless (empty? problems) (message ed (string/join problems "; ")))
+  buf)
+
+(defn run-program
+  "Run a program (args: its name, then its arguments) and return what
+  it printed; an error if it failed. `needed-for` finishes the message
+  when the program isn't there: \"to view documents\"."
+  [args needed-for]
+  (def [ok res] (protect (sh/exec-slurp-all ;args)))
+  (unless ok (error (string "can't run " (first args) "; Dot needs it " needed-for)))
+  (unless (= 0 (res :status))
+    (error (string (first args) ": "
+                   (or (first (filter |(not (empty? $)) (string/split "\n" (res :err))))
+                       (string "failed on " (last args))))))
+  (res :out))
+
+(defn spawn-program
+  "Start a program (args: its name, then its arguments) without waiting
+  for it, and return the process, as os/spawn does. It never shares
+  Dot's own input: unless :in says otherwise it has nothing to read (a
+  program that waits for input it will never get hangs). :out and :err
+  are pipes unless given (:err :out sends errors down the same pipe).
+  :dir is the folder to start it in; :env, extra environment (name ->
+  value)."
+  [args &named in out err dir env]
+  (def null (when (nil? in) (file/open "/dev/null" :r)))
+  (def was (os/cwd))
+  (def redirect {:in (or in null) :out (or out :pipe) :err (or err :pipe)})
+  (when dir (os/cd dir))
+  (defer (do (when dir (os/cd was)) (when null (:close null)))
+    (if env
+      (os/spawn args :pe (merge (os/environ) env redirect))
+      (os/spawn args :p redirect))))
+
+(defn stop-program
+  "Stop a process and everything it started: a shell command is often
+  a shell with the real work running under it."
+  [proc]
+  (def pid (proc :pid))
+  (def [ok listing] (protect (sh/exec-slurp "ps" "-A" "-o" "pid=,ppid=")))
+  (def kids @{})
+  (when ok
+    (each line (string/split "\n" listing)
+      (def [p pp] (map scan-number (filter |(not (empty? $)) (string/split " " line))))
+      (when (and p pp) (put kids pp (array/push (get kids pp @[]) p)))))
+  (def all @[])
+  (defn gather [p] (each k (get kids p []) (gather k)) (array/push all p))
+  (gather pid)
+  (protect (os/execute ["kill" ;(map string all)] :p)))
+
+(def dot-root
+  "The folder Dot itself is in."
+  (let [here (os/realpath (dyn :current-file))]
+    (folder-of (folder-of here))))
+
+(defn find-program
+  "Where program `name` is: a path as given, else Dot's build/bin,
+  ~/.dot.d/bin, then each folder on PATH. Nil if nowhere."
+  [name]
+  (def name (expand-home name))
+  (if (string/find "/" name)
+    (when (os/stat name) name)
+    (some |(let [p (string $ "/" name)] (when (= :file (os/stat p :mode)) p))
+          (array/concat @[(string dot-root "/build/bin") (string (dot-home) "/bin")]
+                        (string/split ":" (or (os/getenv "PATH") ""))))))
+
+(defn- opener-for
+  "How a file called `name` is shown, if not as text: the :open of the
+  mode auto-modes gives it (loading the mode's module if need be)."
+  [name]
+  (when-let [mode (b/auto-mode name)]
+    (ensure-mode mode)
+    (get-in modes [mode :open])))
+
+(defn visit
+  "Show a file: as text in a new buffer, or the way its mode's :open
+  says."
+  [ed path]
+  (def name (path/basename path))
+  (cond
+    # A folder opens in the file manager.
+    (and (= :directory (os/stat path :mode)) (get-in modes [:files :open]))
+    ((get-in modes [:files :open]) ed path)
+    (if-let [open (opener-for name)]
+      (open ed path)
+      (visit-text ed path))))
+
+(defcommand dot-reference
+  "Read Dot's reference: every command, setting, mode and function,
+  from the descriptions in its source." [ed]
+  (def file (string dot-root "/doc/reference.md"))
+  (unless (os/stat file) (error "no reference here; make reference writes it"))
+  (ensure-mode :document)
+  ((get-in modes [:document :open]) ed file)
+  (message ed "c folds it to sections, return opens one, o lists every entry"))
+
+(defcommand open-file "Open a file." [ed (path :file "file")]
+  (visit ed path))
+
+(defcommand insert-file "Insert a file's contents at the cursor." [ed (path :file "insert file")]
+  (unless (os/stat path) (error (string "no file " path)))
+  (def other (b/load-file path))
+  (def buf (current ed))
+  (def text (b/text other))
+  (if (= (b/source-format other) (b/source-format buf))
+    (b/insert-string buf text)
+    (error "can't mix braille and print files yet; translate first")))
+
+(defcommand save-as "Save the buffer to a new file." [ed (path :file "save as")]
+  (def buf (current ed))
+  (run-hooks :before-save ed buf)
+  (def p (b/save-file buf path))
+  (message ed (string "saved " p))
+  (run-hooks :after-save ed buf))
+
+(defcommand save "Save the buffer to its file." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (if (buf :file)
+    (do (run-hooks :before-save ed buf)
+        (def p (b/save-file buf))
+        (message ed (string "saved " p))
+        (run-hooks :after-save ed buf))
+    (call-command ed :save-as)))
+
+(defcommand buffer-manager "List buffers; return shows one." [ed]
+  (commit-composition ed)
+  (def bufs (filter |(not= ($ :name) "buffers") (ed :buffers)))
+  (list-buffer ed "buffers" bufs
+               (fn [buf] (string/join (filter truthy? [(buf :name)
+                                                       (when (buf :modified) "modified")
+                                                       (buf :file)])
+                                      ", "))
+               (fn [ed buf] (show-buffer ed buf))))
+
+(defcommand janet "Show the Janet interaction buffer." [ed]
+  (commit-composition ed)
+  (if-let [buf (find |(= ($ :name) "janet") (ed :buffers))]
+    (show-buffer ed buf)
+    (let [buf (add-buffer ed (b/new :name "janet"))]
+      (set-major-mode ed buf :janet))))
+
+# ------------------------------------------------------------------
+# Applications
+
+(def applications
+  "Registered applications for the menu (spc+m): {:name :doc :command}."
+  @[])
+
+(defn register-application
+  "Add an application to the menu, run by command `command`."
+  [name command &opt docstring]
+  (def old (find-index |(= ($ :name) name) applications))
+  (def entry {:name name :command command
+              :doc (or docstring (get-in commands [command :doc]) "")})
+  (if old (put applications old entry) (array/push applications entry)))
+
+(put wiring :add-application (fn [title command] (register-application title command)))
+
+(defcommand application-menu "Choose an application to run." [ed]
+  (commit-composition ed)
+  (list-buffer ed "applications" applications
+               |($ :name)
+               (fn [ed app]
+                 (remove-buffer ed (current ed))
+                 (call-command ed (app :command)))))
+
+(register-application "file manager" :files/open)
+(register-application "buffer manager" :buffer-manager)
+(register-application "janet" :janet)
+(register-application "messages" :view-messages)
+
