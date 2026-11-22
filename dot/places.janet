@@ -87,13 +87,11 @@
   (if (string/has-prefix? "view:" key) (string/slice key 5) key))
 
 # A buffer may be showing only some of its lines (a document with
-# sections folded). Places are kept in terms of all of them, through
-# three things such a buffer provides: :true-line, :true-lines, :goto-true.
+# sections folded). Places are kept in terms of all of them.
 
-(defn- all-lines [buf] (if-let [f (buf :true-lines)] (f buf) (buf :lines)))
-(defn- line-here [buf] (if-let [f (buf :true-line)] (f buf (buf :line)) (buf :line)))
-(defn- goto-place [buf [l c]]
-  (if-let [f (buf :goto-true)] (f buf l c) (b/goto buf [l c])))
+(def- all-lines b/whole-lines)
+(defn- line-here [buf] (b/whole-line buf))
+(def- goto-place b/goto-whole)
 
 (defn- resolve
   "Where a remembered [line col] is now. If the buffer has a different
@@ -120,7 +118,7 @@
       (merge-into p {:line (line-here buf) :col (buf :col) :total (length (all-lines buf)) :time (os/time)})
       (protect (save-places)))))
 
-(array/push leave-functions remember)
+(add-hook :leave-buffer remember)
 
 (defn- go-back
   "Put the cursor where it was left in this file."

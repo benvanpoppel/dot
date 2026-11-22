@@ -37,7 +37,7 @@
   is declared, and saved again meanwhile."
   @{})
 
-(array/push declared-hooks
+(add-hook :setting-declared
   (fn [name]
     (def v (waiting name))
     (unless (nil? v)

@@ -709,7 +709,7 @@
 (def eval-env "Environment for code evaluated from buffers." (make-env (curenv)))
 
 # A module of yours that loads when first used is run as init.janet is.
-(put loaders :file (fn [file] (dofile file :env eval-env)))
+(put wiring :load-file (fn [file] (dofile file :env eval-env)))
 
 (defn- public-bindings
   "A module's own public bindings (not what it passes on from others)."
@@ -745,7 +745,7 @@
       (unless (and (= name "native") (get eval-env full))
         (put eval-env full binding)))))
 
-(put loaders :loaded (fn [name] (expose-modules)))
+(put wiring :module-loaded (fn [name] (expose-modules)))
 
 (defn use-module
   "Bring every public name of a Dot module in without its prefix, for
@@ -1110,7 +1110,7 @@
               :doc (or docstring (get-in commands [command :doc]) "")})
   (if old (put applications old entry) (array/push applications entry)))
 
-(put loaders :application (fn [title command] (register-application title command)))
+(put wiring :add-application (fn [title command] (register-application title command)))
 
 (defcommand application-menu "Choose an application to run." [ed]
   (commit-composition ed)

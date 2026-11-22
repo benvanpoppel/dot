@@ -697,7 +697,11 @@ modes and lists the keys the major mode adds.
 
 Hooks are lists of functions: `(add-hook :salad-mode (fn [ed buf] ...))`.
 Dot runs `:<mode>-mode`, `:after-major-mode`, `:<minor>-mode` (with
-on or off), `:after-visit`, `:before-save` and `:after-save`.
+on or off), `:after-visit`, `:before-save`, `:after-save`,
+`:leave-buffer` (a buffer stopped being the one showing, was closed, or
+Dot is quitting) and `:setting-declared`. `dot/hooks.janet` lists them
+with their arguments, and the top of `dot/buffer.janet` lists every
+field a buffer may carry and which of them a mode or app may set.
 
 | Mode | Parent | For |
 | --- | --- | --- |
@@ -1379,7 +1383,8 @@ the names that have no description yet.
 | `dot/formats.janet` | Source formats and their views |
 | `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
 | `dot/commands.janet` | Commands, default bindings, text, program and list modes |
-| `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line; lazy modules |
+| `dot/hooks.janet` | Hooks, and the table Dot's lower modules reach its higher ones through |
+| `dot/modes.janet` | Defining modes and minor modes; the mode line; lazy modules |
 | `dot/janet.janet` | Janet mode |
 | `dot/files.janet` | The file manager and the trash |
 | `dot/archives.janet` | Packing, unpacking and looking inside tar archives |

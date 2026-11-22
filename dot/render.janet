@@ -184,8 +184,8 @@
                        (word-breaks cs (r :input-pos) (n/utf8-decode text))
                        # Braille made from print elsewhere (a document
                        # being viewed) says itself where words begin.
-                       (and (buf :cell-breaks) (= a z))
-                       (when-let [at ((buf :cell-breaks) buf a)]
+                       (and (get-in buf [:whole :breaks]) (= a z))
+                       (when-let [at ((get-in buf [:whole :breaks]) buf a)]
                          (def marks (array/new-filled (length cs) false))
                          (each i at (when (< 0 i (length cs)) (put marks i true)))
                          marks)))))))

@@ -21,6 +21,7 @@
 
 (import spork/path)
 (import ./paths)
+(import ./hooks :as h)
 
 (def all-settings "Declared settings: name -> {:default :doc :check :safe}." @{})
 
@@ -156,10 +157,6 @@
 # ------------------------------------------------------------------
 # Declaring settings
 
-(def declared-hooks
-  "Functions called with a setting's name when it is declared."
-  @[])
-
 (defn define-setting
   "Declare a setting. Options: :type (see Types; :data if not given),
   :choices, :nullable, :check, :group (:dot if not given), :safe, true
@@ -171,7 +168,7 @@
                       :nullable (truthy? nullable) :check check
                       :group (or group :dot) :safe (truthy? safe)
                       :permanent (truthy? permanent)})
-  (each f declared-hooks (f name))
+  (h/run-hooks :setting-declared name)
   name)
 
 (defmacro defsetting

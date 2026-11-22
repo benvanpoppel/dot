@@ -14,6 +14,7 @@
 (import ./render :as r)
 (import ./formats :as f)
 (import ./settings :prefix "" :export true)
+(import ./hooks :prefix "" :export true)
 
 (var editor "The running editor, for hacking." nil)
 
@@ -46,13 +47,7 @@
   [ed name]
   (setting (current ed) name))
 
-(def leave-functions
-  "Functions called with (ed buf) when a buffer stops being the one
-  showing, is closed, or Dot quits: for remembering where you were."
-  @[])
-
-(defn- run-leave [ed buf]
-  (each f leave-functions (protect (f ed buf))))
+(defn- run-leave [ed buf] (run-hooks-safely :leave-buffer ed buf))
 
 (defn note-viewed
   "Keep the record of which buffers were looked at most recently
@@ -134,11 +129,6 @@
   [name entry]
   (put commands name entry))
 
-(def loaders
-  "Set by the modes module: :module (fn [name]) loads an autoloaded
-  module."
-  @{})
-
 (defn command-entry
   "The command called `name`, its module loaded first if it is one
   that loads when first used. Nil if there's no such command."
@@ -146,11 +136,11 @@
   (var c (get commands name))
   # Not known, but named for a lazy module: loading it may define it.
   (when (nil? c)
-    (when-let [f (loaders :module-for) module (f (string name))]
-      ((loaders :module) module)
+    (when-let [f (wiring :module-for) module (f (string name))]
+      ((wiring :load-module) module)
       (set c (get commands name))))
   (if-let [module (and c (c :autoload))]
-    (do ((loaders :module) module)
+    (do ((wiring :load-module) module)
         (def now (get commands name))
         (when (get now :autoload)
           (error (string module " didn't define the command " name)))

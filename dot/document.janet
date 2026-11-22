@@ -1136,10 +1136,12 @@
     # however many are folded away at the moment.
     (put shown :breaks (ctx :breaks))
     # Where display lines may start inside a line's runs of joined words.
-    (put buf :cell-breaks (fn [buf l] (get-in buf [:document :breaks (true-line buf l)])))
-    (put buf :true-line (fn [buf l] (true-line buf l)))
-    (put buf :true-lines (fn [buf] (get-in buf [:document :lines])))
-    (put buf :goto-true (fn [buf l c] (goto-line buf l c))))
+    (put buf :whole
+         {:lines (fn [buf] (get-in buf [:document :lines]))
+          :line (fn [buf l] (true-line buf l))
+          :goto (fn [buf l c] (goto-line buf l c))
+          # Where display lines may start inside runs of joined words.
+          :breaks (fn [buf l] (get-in buf [:document :breaks (true-line buf l)]))}))
   (when-let [old (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (ed :buffers))]
     (remove-buffer ed old))
   (add-buffer ed buf)
@@ -1311,7 +1313,7 @@
   (fn [ed buf]
     (when (buf :document)
       (put buf :document nil)
-      (each k [:true-line :true-lines :goto-true :cell-breaks] (put buf k nil))
+      (put buf :whole nil)
       (put buf :read-only false)
       (put buf :name (path/basename (buf :file)))
       (set-major-mode ed buf :text)

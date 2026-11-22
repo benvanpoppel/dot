@@ -1785,6 +1785,12 @@ Function: `(buffer/goto buf [l c])`.
 
 Put the cursor at \[line col], kept within the text.
 
+#### `buffer/goto-whole`
+
+Function: `(buffer/goto-whole buf [l c])`.
+
+Go to \[line col] counted among all the lines, revealing it if it is out of sight.
+
 #### `buffer/insert`
 
 Function: `(buffer/insert buf cps)`.
@@ -1850,12 +1856,6 @@ Read a file into a new buffer. .brf files and files of Unicode braille become br
 Function: `(buffer/mode-for-file path &opt text)`.
 
 The major mode a file opens in, from what it says about itself: a \#! line (the mode for its interpreter, or program mode), then content a mode recognises, then its name; :text otherwise. (Its own dot: line and folder settings, which come first, are read with its settings.)
-
-#### `buffer/mode-hooks`
-
-Table or value.
-
-Set by the modes module. :wanted (fn \[mode]) hears that a file is about to open in `mode`, and returns the mode to use.
 
 #### `buffer/new`
 
@@ -1952,6 +1952,18 @@ Undo the last change group; false if there is none.
 Function: `(buffer/undo-boundary buf)`.
 
 End the current undo step: what is done next is undone separately.
+
+#### `buffer/whole-line`
+
+Function: `(buffer/whole-line buf &opt l)`.
+
+Which line, of all of them, buffer line `l` (default: the cursor's) is.
+
+#### `buffer/whole-lines`
+
+Function: `(buffer/whole-lines buf)`.
+
+Every line of what the buffer shows: its own lines, unless it is showing only some of them (a folded document).
 
 #### `buffer/word-backward`
 
@@ -2583,23 +2595,11 @@ Function: `(key-binding ed ev)`.
 
 What `ev` is bound to in the current state, or nil.
 
-#### `leave-functions`
-
-Variable.
-
-Functions called with (ed buf) when a buffer stops being the one showing, is closed, or Dot quits: for remembering where you were.
-
 #### `letter`
 
 Function: `(letter s)`.
 
 Key for a typed cell: (letter "14").
-
-#### `loaders`
-
-Table or value.
-
-Set by the modes module: :module (fn \[name]) loads an autoloaded module.
 
 #### `lookup-in`
 
@@ -2991,6 +2991,44 @@ Function: `(formats/view-of buf)`.
 
 The buffer's current view of its format.
 
+## `dot/hooks.janet`
+
+#### `add-hook`
+
+Function: `(add-hook name f)`.
+
+Run `f` whenever hook `name` runs. Adding the same function twice does nothing.
+
+#### `hooks`
+
+Table or value.
+
+Hooks: name -> array of functions. See the top of hooks.janet for those Dot runs.
+
+#### `remove-hook`
+
+Function: `(remove-hook name f)`.
+
+Take function `f` off hook `name`.
+
+#### `run-hooks`
+
+Function: `(run-hooks name & args)`.
+
+Run hook `name`'s functions with `args`, in the order they were added.
+
+#### `run-hooks-safely`
+
+Function: `(run-hooks-safely name & args)`.
+
+As run-hooks, but a function that fails doesn't stop the rest, or whatever ran the hook.
+
+#### `wiring`
+
+Table or value.
+
+Not for apps. Dot's lower modules reach its higher ones through this table, which the higher ones fill in as they load: :mode-wanted (fn \[mode]) modes, for buffer: a file is about to open in `mode`; returns the mode to use :load-module (fn \[name]) modes, for editor: load a lazy module :module-for (fn \[command]) modes, for editor: the lazy module a command name points to, if any :load-file (fn \[file]) commands, for modes: run a file as init.janet is run :module-loaded (fn \[name]) commands, for modes: a module loaded :add-application (fn \[title command]) commands, for modes
+
 ## `dot/janet.janet`
 
 #### `janet/indent-for`
@@ -3121,12 +3159,6 @@ Variable.
 
 ## `dot/modes.janet`
 
-#### `add-hook`
-
-Function: `(add-hook name f)`.
-
-Run `f` whenever hook `name` runs. Adding the same function twice does nothing.
-
 #### `auto-modes`
 
 Table or value.
@@ -3174,12 +3206,6 @@ Macro: `(defmode name docstring & opts)`.
 Function: `(ensure-mode name)`.
 
 Load the module that defines major mode `name`, if it isn't loaded.
-
-#### `hooks`
-
-Table or value.
-
-Hooks: name -> array of functions. Dot runs these: :\<mode>-mode (ed buf) a buffer entered the mode (or an heir of it) :after-major-mode (ed buf) a buffer changed major mode :\<minor>-mode (ed buf on?) a minor mode was switched on or off :after-visit (ed buf) a file was opened :before-save (ed buf) a buffer is about to be saved :after-save (ed buf) a buffer was saved
 
 #### `index-modules`
 
@@ -3246,18 +3272,6 @@ A major mode's name as spc+i says it.
 Table or value.
 
 Major modes: name -> description table.
-
-#### `remove-hook`
-
-Function: `(remove-hook name f)`.
-
-Take function `f` off hook `name`.
-
-#### `run-hooks`
-
-Function: `(run-hooks name & args)`.
-
-Run hook `name`'s functions with `args`, in the order they were added.
 
 #### `run-mode-hooks`
 
@@ -3508,12 +3522,6 @@ The choices of a :choice or :set setting.
 Table or value.
 
 A :choice with at most this many choices cycles; more get a menu.
-
-#### `declared-hooks`
-
-Variable.
-
-Functions called with a setting's name when it is declared.
 
 #### `defgroup`
 

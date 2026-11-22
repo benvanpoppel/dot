@@ -42,7 +42,14 @@ of section 8:
   menus and the time field use the message and prompt tables.
   `cancel-key` and `complete-key` are gone; `cancel?` asks.
 
-Still open: hooks (2.2), one record per mode (2.3), the small API
+- **Hooks** (2.2): `dot/hooks.janet` holds hooks; leaving a buffer and
+  declaring a setting are the named hooks `:leave-buffer` and
+  `:setting-declared`; `loaders` and `buffer/mode-hooks` are one
+  internal table, `wiring`; the buffer protocol is written out at the
+  top of `buffer.janet`; the folding fields are one, `:whole`. The mode
+  line counts all lines in a folded document (5.4).
+
+Still open: one record per mode (2.3), the small API
 points in 2.5, duplication (section 4), the mode line in folded documents
 (5.4), structure (3.2 to 3.4), and speed (section 6). Names in the
 findings below are as they were when the audit was written.

@@ -11,6 +11,7 @@
 (import ./cells)
 (import ./tables)
 (import ./settings :as s)
+(import ./hooks :as h)
 
 (def auto-modes
   "Which major mode a file opens in, by its name: glob -> mode.
@@ -18,11 +19,6 @@
   and `?` work as usual. The most specific matching glob wins. defmode's
   :files fills it in, autoload's :modes too, and init.janet may simply
   put more: (put auto-modes \".log\" :list)."
-  @{})
-
-(def mode-hooks
-  "Set by the modes module. :wanted (fn [mode]) hears that a file is
-  about to open in `mode`, and returns the mode to use."
   @{})
 
 (def interpreter-modes
@@ -78,6 +74,69 @@
             content-modes))
     (auto-mode name)
     :text))
+
+# ------------------------------------------------------------------
+# What a buffer is
+#
+# A buffer is a table. These are all the fields Dot's own code gives
+# one; an app may add its own under a name of its own.
+#
+# Always there (see `new`):
+#   :name :mode :file :view      what it is called, its major mode, its
+#                                file if any, its view (nil: the default)
+#   :lines :line :col            its text, an array of lines of code
+#                                points, and the cursor
+#   :mark                        the mark, [line col], or nil
+#   :modified :read-only
+#   :locals :minor-modes         its own setting values; its minor modes
+#   :undo :redo :undo-open :recording   undo history (use undo-boundary,
+#                                forget-undo)
+#   :composition                 cells typed and not yet back-translated
+#
+# Set by Dot as it goes:
+#   :file-settings :folder-settings :settings-problems   from its file
+#                                and folders (settings.janet)
+#   :completion :completion-point   a name being completed
+#   :mark-before :swapping       for set-mark pressed twice
+#
+# For a mode or app to set, and Dot to act on:
+#   :on-close (fn [])            called once when the buffer is closed
+#   :key-handler (fn [ed ev])    asked first what a key does: returns a
+#                                command name or function, or nil
+#   :input-start [line col]      typing before here goes to the end
+#                                (a story's or a shell's input line)
+#   :items :activate             a list buffer's items, one a line, and
+#                                (fn [ed item]) for return on one
+#   :directory                   the folder it is about, if not its file's
+#   :whole                       it shows only some lines of something
+#                                (a folded document): a table of
+#                                  :lines (fn [buf])       every line
+#                                  :line (fn [buf l])      which of them
+#                                                          buffer line l is
+#                                  :goto (fn [buf l c])    go to one,
+#                                                          revealing it
+#                                  :breaks (fn [buf l])    cells in buffer
+#                                                          line l where a
+#                                                          display line may
+#                                                          start
+#                                Use whole-lines, whole-line and
+#                                goto-whole below.
+#
+# Belonging to particular modes: :document and :on-progress (documents),
+# :game (stories), :mail :mailbox :search :pages (mail), :archive
+# (archives), :marks (file manager), :customise-group, :janet-scan.
+
+(defn whole-lines
+  "Every line of what the buffer shows: its own lines, unless it is
+  showing only some of them (a folded document)."
+  [buf]
+  (if-let [f (get-in buf [:whole :lines])] (f buf) (buf :lines)))
+
+(defn whole-line
+  "Which line, of all of them, buffer line `l` (default: the cursor's) is."
+  [buf &opt l]
+  (default l (buf :line))
+  (if-let [f (get-in buf [:whole :line])] (f buf l) l))
 
 (defn new
   "Make a buffer. :format, if given, sets its source format (:text,
@@ -225,6 +284,12 @@
     (record-change buf [:insert start [(buf :line) (buf :col)] (array/slice cps)]))
   (put buf :modified true)
   buf)
+
+(defn goto-whole
+  "Go to [line col] counted among all the lines, revealing it if it is
+  out of sight."
+  [buf [l c]]
+  (if-let [f (get-in buf [:whole :goto])] (f buf l c) (goto buf [l c])))
 
 (defn insert-string "Insert the string `s` at the cursor." [buf s] (insert buf (n/utf8-decode s)))
 
@@ -466,7 +531,7 @@
                      (string/split "\n" s))]
       [:braille (new :name name :mode :braille :file path :text (string/join lines "\n"))])
     (let [mode (mode-for-file path raw)
-          mode (if-let [f (mode-hooks :wanted)] (f mode) mode)]
+          mode (if-let [f (h/wiring :mode-wanted)] (f mode) mode)]
       [:text (new :name name :mode mode :file path :text raw)])))
 
 (defn load-file

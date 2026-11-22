@@ -2872,6 +2872,8 @@ Table (block):
   (check "a folded heading is marked" (string/has-suffix? "⠀⠲⠲⠲" (line-text (buf :line))))
   (check "the next line shown is the next heading at that level or above"
          (string/has-prefix? "⠠⠙⠗⠑⠎⠎" (line-text (inc (buf :line)))))
+  (check "spc+i gives the line among all of them"
+         (string/find (string "line " (inc kinds) " of " total) (e/mode-line ed buf)))
   (check "spc+i counts what's folded away"
          (string/find (string (- dressing kinds 1) " lines folded away") (e/mode-line ed buf)))
   (send ed (typed "124"))

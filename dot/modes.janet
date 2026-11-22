@@ -36,36 +36,6 @@
 (import ./formats :as f)
 
 # ------------------------------------------------------------------
-# Hooks
-
-(def hooks
-  "Hooks: name -> array of functions. Dot runs these:
-  :<mode>-mode (ed buf)       a buffer entered the mode (or an heir of it)
-  :after-major-mode (ed buf)  a buffer changed major mode
-  :<minor>-mode (ed buf on?)  a minor mode was switched on or off
-  :after-visit (ed buf)       a file was opened
-  :before-save (ed buf)       a buffer is about to be saved
-  :after-save (ed buf)        a buffer was saved"
-  @{})
-
-(defn add-hook
-  "Run `f` whenever hook `name` runs. Adding the same function twice
-  does nothing."
-  [name f]
-  (unless (hooks name) (put hooks name @[]))
-  (unless (index-of f (hooks name)) (array/push (hooks name) f))
-  f)
-
-(defn remove-hook "Take function `f` off hook `name`." [name f]
-  (when-let [h (hooks name)]
-    (when-let [i (index-of f h)] (array/remove h i))))
-
-(defn run-hooks
-  "Run hook `name`'s functions with `args`, in the order they were added."
-  [name & args]
-  (each f (array/slice (get hooks name @[])) (f ;args)))
-
-# ------------------------------------------------------------------
 # Major modes
 
 (def modes "Major modes: name -> description table." @{})
@@ -133,13 +103,13 @@
         (with-dyns [:current-file this-file] (require (string "./" name)))
         (let [file (module-file name)]
           (unless (os/stat file) (error (string "no file " file)))
-          ((or (loaders :file) dofile) file)))
+          ((or (wiring :load-file) dofile) file)))
       ([err] (error (string "couldn't load " name ": " err))))
     (put autoloads name true)
-    (when-let [f (loaders :loaded)] (f name)))
+    (when-let [f (wiring :module-loaded)] (f name)))
   name)
 
-(put loaders :module load-module)
+(put wiring :load-module load-module)
 
 (defn load-all-modules
   "Load every module that would load when first used. Returns problems."
@@ -167,7 +137,7 @@
       (put mode-autoloads m name)
       (each g globs (put b/auto-modes g m))))
   (eachp [title c] (or applications {})
-    (when-let [f (loaders :application)] (f title c)))
+    (when-let [f (wiring :add-application)] (f title c)))
   name)
 
 # ------------------------------------------------------------------
@@ -279,7 +249,7 @@
 
 # A command nobody has heard of, named module/something, may be in a
 # lazy module that couldn't be read: say which module to try.
-(put loaders :module-for
+(put wiring :module-for
      (fn [name]
        (when-let [i (string/find "/" name)]
          (def module (string/slice name 0 i))
@@ -295,7 +265,7 @@
 
 # A file about to open as text in a mode: load the mode. A mode that
 # opens files its own way isn't one for a buffer of text.
-(put b/mode-hooks :wanted
+(put wiring :mode-wanted
      (fn [mode]
        (def mode (try (ensure-mode mode) ([err] (eprint err) :text)))
        (if (and (modes mode) (not (get-in modes [mode :open]))) mode :text)))
@@ -405,7 +375,8 @@
   (string/join
     (filter truthy?
             [(buf :name)
-             (string "line " (inc (buf :line)) " of " (b/line-count buf))
+             # Counted among all its lines, whatever is folded away.
+             (string "line " (inc (b/whole-line buf)) " of " (length (b/whole-lines buf)))
              (string "column " (inc (buf :col)))
              (when (buf :modified) "modified")
              (when (buf :read-only) "read-only")
