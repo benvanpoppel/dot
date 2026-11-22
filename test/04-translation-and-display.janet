@@ -1,0 +1,172 @@
+# Tests: prompts from code, thumb keys, translation, region styles and status cells, argument specs and nested prompts, Janet keys, braille files, merging.
+
+(import spork/sh)
+(import ../dot/cells)
+(import ../dot/keys)
+(import ../dot/display)
+(import ../dot/buffer :as b)
+(import ../dot/render :as r)
+(import ../dot/commands :as e)
+(import ../dot/tables)
+(import ../dot/formats :as f)
+(import ../dot/customise)
+(import ../dot/janet :as jm)
+(import ../dot/files :as fm)
+(import ../dot/archives :as ar)
+(import ../dot/fiction :as fic)
+(import ../dot/document :as doc)
+(import ../dot/places :as pl)
+(import ../dot/writing :as w)
+(import ../dot/shell)
+(import ../dot/mail)
+(import ../dot/json)
+(import ../dot/settings :as s)
+(import ../dot/config)
+(import ../dot/native :as n)
+(use ./helpers)
+
+(print "-- prompts from code, thumb keys")
+
+(let [ed (editor-with "(if (y-or-n? editor \"sure?\") :yes :no)" :mode :janet)]
+  (send ed (chord "456") (chord "2356"))
+  (check "evaluated code can prompt" (not (nil? (ed :waiting))))
+  (send ed (typed "13456"))
+  (check "and gets the answer" (= ":yes" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "one\n\ntwo")]
+  (send ed {:kind :key :name :thumb-right :space false :dots 0})
+  (check "inner thumb keys move by line" (= 1 ((e/current ed) :line)))
+  (e/bind [:key :thumb-left (d "14")] :end-of-buffer)
+  (send ed {:kind :key :name :thumb-left :space false :dots (d "14")})
+  (check "a thumb key with dots is a key of its own" (deep= [2 3] (b/point (e/current ed))))
+  (put e/global-keymap [:key :thumb-left (d "14")] nil))
+
+(print "-- translation")
+
+(let [ed (editor-with "the knowledge")]
+  (send ed (chord "12") (typed "2345") (typed "12"))
+  (check "spc+b t b makes a braille copy" (and (= :braille (b/source-format (e/current ed)))
+                                               (= "⠮⠀⠅" (text-of ed))))
+  (send ed (chord "12") (typed "2345") (typed "12"))
+  (check "and back again" (= "the knowledge" (text-of ed))))
+
+(let [home (string (os/getenv "TMPDIR" "/tmp") "/dot-home")
+      ed (editor-with "knowledge")]
+  (os/setenv "DOT_HOME" home)
+  (send ed (chord "12") (typed "2345") (typed "1") (typed "13456")
+        ;(type-braille "⠺⠕⠗⠙⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑⠀⠂⠤⠆⠤⠒") (typed "8"))
+  (put ed :message nil)
+  (e/redraw ed)
+  (check "spc+b t a adds a rule that overrides UEB at once"
+         (string/has-prefix? "⠁⠂⠄" (line-shown ed)))
+  (send ed (chord "12") (typed "2345") (typed "1") (typed "13456")
+        ;(type-braille "⠝⠕⠝⠎⠑⠝⠎⠑") (typed "8"))
+  (check "a bad rule is refused with liblouis's reason"
+         (string/find "not defined" (get-in ed [:message :text])))
+  (put ed :message nil)
+  (e/redraw ed)
+  (check "and the good one still works" (string/has-prefix? "⠁⠂⠄" (line-shown ed)))
+  (send ed (chord "12") (typed "2345") (typed "1235"))
+  (check "spc+b t r saves it" (deep= @["word knowledge 1-2-3"] (tables/saved-rules :text :out)))
+  (os/setenv "DOT_HOME" test-home)
+  (tables/reload)
+  (each f (os/dir (string home "/tables")) (os/rm (string home "/tables/" f)))
+  (os/rmdir (string home "/tables")) (os/rmdir home))
+
+(print "-- region styles and status cells")
+
+
+(let [ed (editor-with "abcdef")]
+  (send ed (chord "6") (chord "36") (chord "6") (chord "6") (chord "6"))
+  (check "spc+36 sets the mark at the cursor" (deep= [0 1] ((e/current ed) :mark)))
+  (check "block style: the whole region has dots 7-8" (and (has78? ed 1) (has78? ed 2) (has78? ed 3)))
+  (send ed (chord "12") (typed "134"))
+  (put ed :message nil) (e/redraw ed)
+  (check "spc+b m: mark style marks only the mark's cell"
+         (and (has78? ed 1) (not (has78? ed 2)) (not (has78? ed 3))))
+  (e/set-local (e/current ed) :mark-blink 2)
+  (put ed :ticks 2) (e/redraw ed)
+  (check "the mark can blink at its own rate (off)" (not (has78? ed 1)))
+  (put ed :ticks 4) (e/redraw ed)
+  (check "(and on)" (has78? ed 1)))
+
+(let [ed (editor-with "abc")]
+  (send ed (chord "12") (typed "234"))
+  (put ed :message nil) (e/redraw ed)
+  (def f (frame-dots ed))
+  (check "spc+b s turns status cells on, at the right: m, r, time"
+         (and (= 0 (in f 30)) (= 0 (in f 31)) (= 0 (in f 33)) (= (d "3456") (in f 35))))
+  (send ed ;(type-braille "⠭⠀"))
+  (def f2 (frame-dots ed))
+  (check "the modified cell shows m" (= (d "134") (in f2 31)))
+  (e/set-local (e/current ed) :status-cells [:modified])
+  (e/set-local (e/current ed) :status-side :left)
+  (e/redraw ed)
+  (def f3 (frame-dots ed))
+  (check "status cells can go on the left"
+         (and (= (d "134") (in f3 0)) (= 0 (in f3 1)) (= (d "1346") (band 0x3F (in f3 2)))))
+  (send ed (route 2))
+  (check "routing keys allow for left status cells" (= 0 ((e/current ed) :col)))
+  (send ed (route 0))
+  (check "and do nothing over them" (= 0 ((e/current ed) :col)))
+  (put e/global :status-cells nil))
+
+(print "-- argument specs and nested prompts")
+
+(let [ed (editor-with "one\ntwo\nthree")]
+  (e/call-command ed :jump-to-line 3)
+  (check "call-command passes arguments without prompting"
+         (and (= 2 ((e/current ed) :line)) (nil? (ed :waiting))))
+  (put e/arg-readers :colour (fn [ed p] (e/read-string ed p nil (fn [_] ["red" "green"]))))
+  (e/defcommand pick "Pick a colour." [ed (c :colour "colour")] (e/message ed c))
+  (send ed (chord "123456") ;(type-braille "⠏⠊⠉⠅") (typed "8")
+        (typed "1245") (chord "45") (typed "8"))
+  (check "new argument kinds can be added" (= "green" (get-in ed [:message :text])))
+  (send ed (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
+  (check "help shows argument names" (string/has-prefix? "pick (c): Pick" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "abc")]
+  (send ed (chord "124") (typed "135") (chord "24"))
+  (check "a command runs on top of a prompt"
+         (string/has-prefix? "untitled, line 1" (get-in ed [:message :text])))
+  (check "and the prompt carries on" (not (nil? (ed :waiting))))
+  (send ed (chord "123456") ;(type-braille "⠃⠥⠋⠋⠑⠗⠤⠊⠝⠋⠕") (typed "8"))
+  (check "even one that prompts itself (recursive prompt)"
+         (and (string/has-prefix? "untitled" (get-in ed [:message :text])) (not (nil? (ed :waiting)))))
+  (send ed (chord "1356"))
+  (check "spc+z leaves the outer prompt" (nil? (ed :waiting))))
+
+(print "-- Janet keys, braille files, merging")
+
+(let [ed (editor-with "(+ 1 2)" :mode :janet)]
+  (send ed (chord "456") (chord "15"))
+  (check "spc+e in a Janet buffer evaluates and inserts" (= "(+ 1 2)\n3\n" (text-of ed)))
+  (send ed (typed "8"))
+  (check "dot 8 is a plain new line" (= "(+ 1 2)\n3\n\n" (text-of ed))))
+
+(let [path (string (os/getenv "TMPDIR" "/tmp") "/dot-braille.txt")]
+  (spit path "⠓⠑⠇⠇⠕\n⣿⠁")
+  (def buf (b/load-file path))
+  (check "Unicode braille files open as braille buffers" (= :braille (b/source-format buf)))
+  (b/insert-string buf "⠁")
+  (b/save-file buf)
+  (check "and save as Unicode braille" (= "⠁⠓⠑⠇⠇⠕\n⣿⠁" (string (slurp path))))
+  (os/rm path))
+
+(let [home (string (os/getenv "TMPDIR" "/tmp") "/dot-merge")
+      ed (editor-with "knowledge")]
+  (os/setenv "DOT_HOME" home)
+  (tables/add-rule :text :out "word knowledge 1-2-3")
+  (send ed (chord "12") (typed "2345") (typed "245") (typed "13456") ;(type-braille "⠽⠑⠎") (typed "8"))
+  (def merged (tables/merged-file :text :out))
+  (check "spc+b t j merges into a standalone table"
+         (and (os/stat merged)
+              (not (string/find "\ninclude" (slurp merged)))))
+  (put ed :message nil) (e/redraw ed)
+  (check "which keeps the rule" (string/has-prefix? "⠁⠂⠄" (line-shown ed)))
+  (os/setenv "DOT_HOME" test-home)
+  (tables/reload)
+  (each f (os/dir (string home "/tables")) (os/rm (string home "/tables/" f)))
+  (os/rmdir (string home "/tables")) (os/rmdir home))
+
+(finish)

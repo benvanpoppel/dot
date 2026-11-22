@@ -41,7 +41,7 @@ You need Janet with jpm, liblouis and BRLTTY's BRLAPI library and headers.
 ```
 jpm deps        # installs spork, Janet's library of extras (may need sudo)
 make            # builds build/dotnative.so
-make test       # runs the tests
+make test       # runs the tests (janet test/run.janet 07 runs one file)
 ```
 
 `janet dot.janet --help` lists the command-line options. Each has a short

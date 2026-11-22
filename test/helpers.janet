@@ -1,0 +1,191 @@
+# What every test file shares: the modules under their usual names,
+# a Dot folder of the tests' own, and helpers for driving an editor
+# through events on a recording display.
+
+(import spork/sh)
+(import ../dot/cells)
+(import ../dot/keys)
+(import ../dot/display)
+(import ../dot/buffer :as b)
+(import ../dot/render :as r)
+(import ../dot/commands :as e)
+(import ../dot/tables)
+(import ../dot/formats :as f)
+(import ../dot/customise)
+(import ../dot/janet :as jm)
+(import ../dot/files :as fm)
+(import ../dot/archives :as ar)
+(import ../dot/fiction :as fic)
+(import ../dot/document :as doc)
+(import ../dot/places :as pl)
+(import ../dot/writing :as w)
+(import ../dot/shell)
+(import ../dot/mail)
+(import ../dot/json)
+(import ../dot/settings :as s)
+(import ../dot/config)
+(import ../dot/native :as n)
+
+# Tests keep their Dot files out of your own ~/.dot.d.
+(def test-home (string (os/getenv "TMPDIR" "/tmp") "/dot-test-home"))
+(sh/rm test-home)
+(os/mkdir test-home)
+(os/setenv "DOT_HOME" test-home)
+
+(var failures 0)
+(defn check [what ok]
+  (unless ok (++ failures) (eprint "FAIL: " what))
+  (when ok (print "ok   " what)))
+
+(defn d [s] (cells/dots s))
+(defn braille-of [dots] (n/utf8-encode (map cells/cell->cp dots)))
+
+(defn editor-with [text &named kind mode width]
+  (def ed (e/new-editor (display/test :width (or width 40))))
+  (e/add-buffer ed (b/new :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
+  (e/redraw ed)
+  ed)
+
+(defn send [ed & evs]
+  (each ev evs (e/handle-event ed ev) (e/redraw ed))
+  ed)
+
+(defn typed [s] {:kind :dots :dots (d s)})
+(defn chord [s] {:kind :chord :dots (d s)})
+(def space {:kind :dots :dots 0})
+(defn route [c &opt sp] {:kind :route :cell c :space (truthy? sp)})
+
+(defn type-braille
+  "Events for typing a Unicode braille string."
+  [s]
+  (map |(if (= $ 0x2800) space {:kind :dots :dots (cells/cp->cell $)})
+       (n/utf8-decode s)))
+
+(defn label-braille [text] (get (n/louis-translate "en-ueb-g2.ctb" text) :braille))
+
+# Key events for typing `text` in computer braille (replaces Janet's comp).
+(defn comp [text] (type-braille (get (n/louis-translate "en-us-comp8-ext.utb" text) :braille)))
+
+(defn text-of [ed] (b/text (e/current ed)))
+(defn line-shown [ed] (braille-of (map |(band $ 0x3F) ((ed :frame) :dots))))
+
+
+(defn words-forward [ed n] (repeat n (e/call-command ed :next-word)) (e/redraw ed) ed)
+
+(defn prompt-text
+  "The last frame, without trailing blank cells (dots 7-8 kept)."
+  [ed]
+  (def cs (seq [x :in (last ((ed :display) :frames))] x))
+  (while (and (not (empty? cs)) (= 0 (last cs))) (array/pop cs))
+  (braille-of cs))
+
+(defn frame-dots [ed] (seq [x :in (last ((ed :display) :frames))] x))
+
+(defn has78? [ed k] (= cells/dots-7-8 (band 0xC0 (in (frame-dots ed) k))))
+
+(def setdir (string (os/getenv "TMPDIR" "/tmp") "/dot-settings"))
+
+(defn clean-setdir []
+  (when (os/stat setdir)
+    (each f (os/dir (string setdir "/sub")) (os/rm (string setdir "/sub/" f)))
+    (os/rmdir (string setdir "/sub"))
+    (each f (os/dir setdir) (os/rm (string setdir "/" f)))
+    (os/rmdir setdir)))
+
+(def word "qzx")
+
+(defn words [n] (string/join (seq [_ :range [0 n]] word) " "))
+
+(def prose (string/join [(words 13) (words 13) (words 13) (words 13)] "\n"))
+
+(defn display-widths [buf width]
+  (def out @[])
+  (var l 0)
+  (while (< l (b/line-count buf))
+    (def [a z] (r/block-of buf l))
+    (each dl (r/layout-block buf [a z] width) (array/push out (length (dl :cells))))
+    (set l (inc z)))
+  out)
+
+(defn run-in-command
+  "Start `f` as a command and return a function giving its result."
+  [ed f]
+  (def box @{})
+  (e/start-command ed (fn [] (put box :v (f))))
+  (fn [] (box :v)))
+
+(def custom-home (string (os/getenv "TMPDIR" "/tmp") "/dot-custom"))
+
+(defn clean-custom []
+  (when (os/stat custom-home)
+    (each d ["apps" ""]
+      (def dir (string custom-home "/" d))
+      (when (os/stat dir) (each f (os/dir dir) (unless (= :directory (os/stat (string dir "/" f) :mode)) (os/rm (string dir "/" f))))))
+    (when (os/stat (string custom-home "/apps")) (os/rmdir (string custom-home "/apps")))
+    (os/rmdir custom-home)))
+
+(def jsrc ``(def x "a ( string" # a comment (
+  `long ) string`)
+
+(defn render [buf width]
+  (let [a @[1 2]
+        b {:k 'q}]
+    (+ a b)))
+``)
+
+(def tmp (string (os/getenv "TMPDIR" "/tmp") "/dot-test.brf"))
+
+(defn doc-lines [ed] (string/split "\n" (text-of ed)))
+
+(defn route-at
+  "Press the routing key over buffer position `pos`."
+  [ed pos]
+  (b/goto (e/current ed) pos)
+  (e/redraw ed)
+  (def cell (find-index |(deep= $ pos) ((ed :frame) :positions)))
+  (send ed (route (+ cell (get ed :text-offset 0)))))
+
+(def sample (string (os/cwd) "/test/documents/sample.md"))
+
+(defn settle
+  "Let the story's interpreter answer, and show what it said."
+  [ed]
+  (var quiet 0)
+  (var t 0)
+  (while (and (< quiet 15) (< t 800))
+    (ev/sleep 0.01) (++ t)
+    (if (> (e/run-posted ed) 0) (set quiet 0) (++ quiet)))
+  (e/redraw ed))
+
+(defn line-at-cursor [ed]
+  (def buf (e/current ed))
+  (n/utf8-encode (b/line-at buf (buf :line))))
+
+(defn play-command [ed s] (send ed ;(type-braille s) (typed "8")) (settle ed))
+
+(def stories (string (os/cwd) "/test/stories"))
+
+(defn at [ed pos] (b/goto (e/current ed) pos) (e/redraw ed) ed)
+
+(defn name-command [ed name & keys]
+  (send ed (chord "123456") ;(type-braille name) (typed "8") ;keys))
+
+(defn synced
+  "Wait for a mail sync to finish and report."
+  [ed]
+  (var t 0)
+  (while (and (mail/status :syncing) (< t 3000))
+    (ev/sleep 0.01) (++ t)
+    (e/run-posted ed))
+  (settle ed))
+
+(defn true-line-of [buf]
+  (if-let [vis (get-in buf [:document :visible])] (in vis (buf :line)) (buf :line)))
+
+(defn finish
+  "Say how the file's tests went, and leave with 1 if any failed."
+  []
+  (if (> failures 0)
+    (do (eprint failures " failure(s)") (os/exit 1))
+    (print "all passed")))
+

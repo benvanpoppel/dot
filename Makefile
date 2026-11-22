@@ -22,7 +22,7 @@ build/dotnative.so: native/dotnative.c
 
 test: build/dotnative.so
 	janet test/test-native.janet
-	janet test/test-core.janet
+	janet test/run.janet
 
 # The interactive fiction interpreters (glulxe and bocfel, with RemGlk).
 interpreters:

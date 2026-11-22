@@ -1,0 +1,161 @@
+# Tests: modes, Janet mode, files, JSON.
+
+(import spork/sh)
+(import ../dot/cells)
+(import ../dot/keys)
+(import ../dot/display)
+(import ../dot/buffer :as b)
+(import ../dot/render :as r)
+(import ../dot/commands :as e)
+(import ../dot/tables)
+(import ../dot/formats :as f)
+(import ../dot/customise)
+(import ../dot/janet :as jm)
+(import ../dot/files :as fm)
+(import ../dot/archives :as ar)
+(import ../dot/fiction :as fic)
+(import ../dot/document :as doc)
+(import ../dot/places :as pl)
+(import ../dot/writing :as w)
+(import ../dot/shell)
+(import ../dot/mail)
+(import ../dot/json)
+(import ../dot/settings :as s)
+(import ../dot/config)
+(import ../dot/native :as n)
+(use ./helpers)
+
+(print "-- modes")
+
+(let [log @[]]
+  (e/defmode salad "Salad notes." :parent :text :files [".salad"] :title "Salad"
+    :bindings {(e/chord "1256") :end-of-buffer}
+    :settings {:route-style :expand}
+    :info (fn [ed buf] "fresh"))
+  (e/defmode caesar "Caesar salad notes." :parent :salad :files [".caesar.salad"]
+    :settings {:region-style :mark})
+  (e/add-hook :salad-mode (fn [ed buf] (array/push log :salad)))
+  (e/add-hook :caesar-mode (fn [ed buf] (array/push log :caesar)))
+  (def ed (editor-with "lettuce"))
+  (def buf (e/current ed))
+  (e/set-local buf :wrap :lines)
+  (e/set-local buf :source-format :text)
+  (array/push (buf :minor-modes) :customise)
+  (send ed (chord "123456") ;(type-braille "⠉⠁⠑⠎⠁⠗⠤⠍⠕⠙⠑") (typed "8"))
+  (check "a mode command switches the buffer's major mode" (= :caesar (buf :mode)))
+  (check "hooks run for the mode's ancestors, oldest first" (deep= @[:salad :caesar] log))
+  (check "changing mode clears the buffer's own settings"
+         (and (= "caesar mode" (e/setting-source buf :region-style)) (= :auto (e/setting buf :wrap))))
+  (check "but keeps permanent ones" (= "buffer" (e/setting-source buf :source-format)))
+  (check "and its minor modes" (empty? (buf :minor-modes)))
+  (check "settings are inherited from the parent mode" (= "salad mode" (e/setting-source buf :route-style)))
+  (send ed (chord "1256"))
+  (check "and keys" (= 7 (buf :col)))
+  (send ed (chord "24"))
+  (check "spc+i gives the mode line, with what the mode adds"
+         (string/find "Caesar, fresh" (get-in ed [:message :text])))
+  (check "files open in a mode by suffix, the longest suffix first"
+         (and (= :salad (b/mode-for-file "lunch.salad")) (= :caesar (b/mode-for-file "x.caesar.salad"))))
+  (e/defminor croutons "Crunchy." :title "crunchy" :settings {:status-side :left}
+    :info (fn [ed buf] "3 croutons"))
+  (send ed (chord "123456") ;(type-braille "⠉⠗⠕⠥⠞⠕⠝⠎⠤⠍⠕⠙⠑") (typed "8"))
+  (check "a minor mode switches on" (and (= "crunchy on" (get-in ed [:message :text]))
+                                        (= :left (e/setting buf :status-side))))
+  (send ed (chord "24"))
+  (check "and shows in the mode line" (string/find "Caesar crunchy, fresh, 3 croutons" (get-in ed [:message :text])))
+  (send ed (chord "125") (typed "134"))
+  (check "spc+h m describes the mode and its parents" (and (string/find "Caesar mode: Caesar salad notes." (text-of ed))
+                                                          (string/find "inherits from: Salad, Text" (text-of ed))))
+  (each m [:salad :caesar] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/mode-settings m nil) (put e/mode-parents m nil))
+  (put e/minor-modes :croutons nil)
+  (put e/hooks :salad-mode nil) (put e/hooks :caesar-mode nil)
+  (each sfx [".salad" ".caesar.salad"] (put b/auto-modes sfx nil)))
+
+(let [log @[] ed (editor-with "")]
+  (def path (string (os/getenv "TMPDIR" "/tmp") "/dot-hooks.txt"))
+  (spit path "soup")
+  (def f1 (fn [ed buf] (array/push log [:visit (buf :name)])))
+  (def f2 (fn [ed buf] (array/push log :before)))
+  (def f3 (fn [ed buf] (array/push log :after)))
+  (e/add-hook :after-visit f1) (e/add-hook :before-save f2) (e/add-hook :after-save f3)
+  (e/call-command ed :open-file path)
+  (send ed (chord "124") (typed "234"))
+  (check "hooks run on visiting and saving" (deep= @[[:visit "dot-hooks.txt"] :before :after] log))
+  (e/remove-hook :after-visit f1) (e/remove-hook :before-save f2) (e/remove-hook :after-save f3)
+  (os/rm path))
+
+(print "-- Janet mode")
+
+
+(let [forms (jm/scan (n/utf8-decode jsrc))]
+  (check "the scanner skips brackets in strings and comments"
+         (= 2 (length (filter |(and (= 0 ($ :depth)) ($ :list)) forms)))))
+
+(let [ed (editor-with jsrc :mode :janet)]
+  (def buf (e/current ed))
+  (check "Janet buffers use computer braille and keep lines"
+         (and (= "en-us-comp8-ext.utb" (b/table-for buf :out)) (= :lines (r/wrap-mode buf))))
+  (send ed (chord "46"))
+  (check "spc+46 goes to the next definition" (deep= [3 0] (b/point buf)))
+  (send ed (chord "4") (chord "4"))
+  (b/goto buf [5 4])
+  (send ed (chord "24"))
+  (check "spc+i says which definition and how deep"
+         (string/find "Janet, in defn render, depth 3" (get-in ed [:message :text])))
+  (send ed (chord "236"))
+  (check "spc+236 goes up to the enclosing form" (deep= [4 7] (b/point buf)))
+  (send ed (chord "35"))
+  (check "spc+35 moves past a form" (deep= [5 18] (b/point buf)))
+  (send ed (chord "26"))
+  (check "spc+26 moves back over one" (deep= [4 7] (b/point buf)))
+  (send ed (chord "13") (chord "13"))
+  (check "spc+k goes back a definition" (deep= [0 0] (b/point buf)))
+  (b/goto buf [6 6])
+  (send ed (chord "125") (typed "124"))
+  (send ed (typed "8"))
+  (check "spc+h f starts from the name under the cursor" (string/has-prefix? "+\n" (text-of ed))))
+
+(let [ed (editor-with "")]
+  (e/call-command ed :open-file "dot/render.janet")
+  (send ed (chord "46") (chord "46") (chord "46"))
+  (send ed (chord "24"))
+  (check "Dot's own source opens in Janet mode and reads by definition"
+         (and (= :janet ((e/current ed) :mode))
+              (string/find "in import" (get-in ed [:message :text])))))
+
+(let [ed (editor-with "abc" :width 20)]
+  (e/message ed "this message is rather longer than twenty cells")
+  (e/redraw ed)
+  (def first-part (braille-of (last ((ed :display) :frames))))
+  (send ed {:kind :key :name :thumb-next :space false :dots 0})
+  (check "the outer thumb key pans a long message"
+         (and (ed :message) (not= first-part (braille-of (last ((ed :display) :frames)))) (= 1 (get-in ed [:message :segment]))))
+  (send ed {:kind :key :name :thumb-previous :space false :dots 0})
+  (check "and back" (= first-part (braille-of (last ((ed :display) :frames)))))
+  (send ed (chord "6"))
+  (check "any other key dismisses it and does its own job" (and (nil? (ed :message)) (= 1 ((e/current ed) :col)))))
+
+(print "-- files")
+
+(spit tmp "HELLO ,WORLD\nABC")
+(let [buf (b/load-file tmp)]
+  (check "BRF loads as a braille buffer" (= :braille (b/source-format buf)))
+  (check "BRF text becomes Unicode braille" (= "⠓⠑⠇⠇⠕⠀⠠⠺⠕⠗⠇⠙\n⠁⠃⠉" (b/text buf)))
+  (b/save-file buf)
+  (check "and saves back as BRF" (= "HELLO ,WORLD\nABC" (string (slurp tmp)))))
+(os/rm tmp)
+
+(print "-- JSON")
+
+(check "JSON reads objects, arrays, escapes"
+       (deep= @{:a @[1 2.5 true "xé\n\xF0\x9F\x98\x80"] :b @{}}
+              (json/decode "{\"a\": [1, 2.5, true, \"x\\u00e9\\n\\ud83d\\ude00\"], \"b\": {}}")))
+(check "null can be kept" (= :null ((json/decode "{\"t\":null}" :null) :t)))
+(check "JSON writes" (deep= @{:type "line" :gen 3 :value "a \"b\""}
+                            (json/decode (json/encode {:type "line" :gen 3 :value "a \"b\""}))))
+(let [sp (json/splitter)]
+  (check "a stream splits into values"
+         (and (deep= @["{\"a\":\"}\"}"] (sp "{\"a\":\"}\"}\n\n{\"b\":"))
+              (deep= @["{\"b\":[1]}" "[2]"] (sp "[1]} [2]")))))
+
+(finish)

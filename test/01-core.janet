@@ -1,0 +1,283 @@
+# Tests: cells and keys, rendering, routing into contracted braille, typing, region, copy ring, cancel, incremental search, Janet evaluation, undo and redo.
+
+(import spork/sh)
+(import ../dot/cells)
+(import ../dot/keys)
+(import ../dot/display)
+(import ../dot/buffer :as b)
+(import ../dot/render :as r)
+(import ../dot/commands :as e)
+(import ../dot/tables)
+(import ../dot/formats :as f)
+(import ../dot/customise)
+(import ../dot/janet :as jm)
+(import ../dot/files :as fm)
+(import ../dot/archives :as ar)
+(import ../dot/fiction :as fic)
+(import ../dot/document :as doc)
+(import ../dot/places :as pl)
+(import ../dot/writing :as w)
+(import ../dot/shell)
+(import ../dot/mail)
+(import ../dot/json)
+(import ../dot/settings :as s)
+(import ../dot/config)
+(import ../dot/native :as n)
+(use ./helpers)
+
+(print "-- cells and keys")
+
+(check "dots from numbers" (= 0x19 (d "145")))
+(check "dots to numbers" (= "145" (cells/dots->string 0x19)))
+(check "BRF letters" (= (d "125") (cells/brf->cell (chr "H"))))
+
+# Which key is which, from BRLTTY's names for a display's keys.
+(let [emotion [[1 255 "RoutingKey"]
+               [0 0 "Dot1"] [0 1 "Dot2"] [0 2 "Dot3"] [0 3 "Dot4"] [0 4 "Dot5"] [0 5 "Dot6"] [0 6 "Dot7"] [0 7 "Dot8"]
+               [0 8 "Space"] [0 16 "LeftScrollUp"] [0 19 "LeftScrollDown"] [0 17 "RightScrollUp"] [0 18 "RightScrollDown"]
+               [0 11 "Control"] [0 12 "Alt"] [0 22 "F1"] [0 23 "F2"] [0 9 "F3"] [0 10 "F4"]]
+      [km how] (keys/keymap-for "HIMS" "emotion" emotion)
+      asm (keys/chord-assembler km)
+      press (fn [g n] (asm {:press true :group g :number n}))
+      release (fn [g n] (asm {:press false :group g :number n}))]
+  (check "key names become Dot's: capitals to hyphens"
+         (deep= @[:thumb-previous :left-scroll-up :f1 :display1 :action]
+                (map keys/name-for ["ThumbPrevious" "LeftScrollUp" "F1" "Display1" "Action"])))
+  (check "a display with no table of Dot's own is known by BRLTTY's names" (= how :names))
+  (check "and has a braille keyboard" (km :braille))
+  (press 0 8) (press 0 0) (press 0 3) (release 0 0) (release 0 3)
+  (check "its chords work" (deep= {:kind :chord :dots (cells/dots "14")} (release 0 8)))
+  (press 0 0)
+  (check "and its dots" (deep= {:kind :dots :dots 1} (release 0 0)))
+  (press 1 7)
+  (check "and its routing keys" (deep= {:kind :route :cell 7 :space false} (release 1 7)))
+  (press 0 16)
+  (check "its other keys have BRLTTY's names"
+         (deep= {:kind :key :name :left-scroll-up :space false :dots 0} (release 0 16)))
+  (press 0 22)
+  (check "numbers that mean something else on other models are this model's" (= :f1 ((release 0 22) :name)))
+  # A table of Dot's own gives keys the names the default bindings use.
+  (put keys/tables "HIMS/emotion" {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
+  (def [km2 how2] (keys/keymap-for "HIMS" "emotion" emotion))
+  (def asm2 (keys/chord-assembler km2))
+  (asm2 {:press true :group 0 :number 16})
+  (check "a table for the model renames keys"
+         (and (= how2 :table) (= :thumb-previous ((asm2 {:press false :group 0 :number 16}) :name))))
+  (put keys/tables "HIMS/emotion" nil)
+  (put keys/tables "HIMS" {:names {"F1" :display1}})
+  (check "a table for the driver serves its models"
+         (= [:key :display1] (get-in (first (keys/keymap-for "HIMS" "emotion" emotion)) [:groups 0 22])))
+  (put keys/tables "HIMS" nil)
+  (check "a BRLTTY that can't name keys falls back on a table's numbers"
+         (let [[km how] (keys/keymap-for "HumanWare" "BI40" nil)]
+           (and (= how :numbers) (= [:space] (get-in km [:groups 0 10])))))
+  (check "and with neither, BRLTTY's own table runs the display"
+         (deep= [nil :commands] (keys/keymap-for "Nobody" "x" nil)))
+  (def hw (first (keys/keymap-for "HumanWare" "BI40"
+                                  [[1 255 "RoutingKey"] [0 2 "Dot1"] [0 10 "Space"] [0 17 "ThumbPrevious"] [0 11 "Display1"]])))
+  (check "the Brailliant's names come out as they always were"
+         (and (= [:key :thumb-previous] (get-in hw [:groups 0 17])) (= [:key :display1] (get-in hw [:groups 0 11]))
+              (= 1 (hw :routing-group))))
+  (check "space keys by other names are space; backspace isn't"
+         (let [km (keys/keymap-from-names [[0 1 "LeftSpace"] [0 2 "SpaceRight"] [0 3 "Backspace"]])]
+           (and (= [:space] (get-in km [:groups 0 1])) (= [:space] (get-in km [:groups 0 2]))
+                (= [:key :backspace] (get-in km [:groups 0 3]))))))
+
+(let [ed (editor-with "one two three four five six seven eight nine ten eleven twelve")]
+  (send ed (chord "5"))
+  (check "spc+5 pans forward" (and (= :pan-forward (ed :last-command)) (> ((e/current ed) :col) 0)))
+  (send ed (chord "2"))
+  (check "spc+2 pans back" (deep= [0 0] (b/point (e/current ed))))
+  (e/message ed "one two three four five six seven eight nine ten eleven twelve thirteen")
+  (send ed (chord "5"))
+  (check "and they pan a long message" (= 1 (get-in ed [:message :segment]))))
+
+(let [asm (keys/chord-assembler (get-in keys/tables ["HumanWare" :numbers]))
+      press |{:press true :group 0 :number $}
+      release |{:press false :group 0 :number $}]
+  (check "keys pressed together give nothing until released"
+         (nil? (do (asm (press 10)) (asm (press 2)) (asm (release 2)))))
+  (check "space + dot 1 is a chord on the last release"
+         (deep= {:kind :chord :dots 1} (asm (release 10))))
+  (asm (press 2)) (asm (press 5))
+  (asm (release 2))
+  (check "dots 1-4 typed" (deep= {:kind :dots :dots (d "14")} (asm (release 5))))
+  (asm (press 10))
+  (asm {:press true :group 1 :number 7})
+  (asm (release 10))
+  (check "space + routing key"
+         (deep= {:kind :route :cell 7 :space true} (asm {:press false :group 1 :number 7})))
+  (asm (press 18))
+  (check "thumb key" (= :thumb-left ((asm (release 18)) :name))))
+
+(check "terminal tokens"
+       (deep= @[{:kind :dots :dots (d "145")} {:kind :chord :dots (d "14")}
+                {:kind :route :cell 3 :space false} space]
+              (display/parse-terminal-tokens "d145 c14 r3 _")))
+
+# ------------------------------------------------------------------
+(print "-- rendering")
+
+(check "segments break after a blank cell"
+       (deep= @[[0 4] [4 7]] (r/segments @[1 1 1 0 1 1 1] 5)))
+(check "segments hard-break a long word"
+       (deep= @[[0 3] [3 5]] (r/segments @[1 1 1 1 1] 3)))
+
+(let [ed (editor-with "the knowledge of the world")]
+  (check "line shown in contracted UEB" (string/has-prefix? "⠮⠀⠅⠀⠷⠀⠮⠀⠸⠺" (line-shown ed)))
+  (check "cursor blinks with dots 7-8 on cell 0"
+         (= cells/dots-7-8 (band 0xC0 (in ((ed :frame) :dots) 0)))))
+
+(let [ed (editor-with (string/repeat "word " 12) :width 12)]
+  (check "a long line shows only the segment with the cursor" (= "⠘⠺⠀⠘⠺⠀⠘⠺⠀⠘⠺⠀" (line-shown ed)))
+  (send ed {:kind :key :name :thumb-next :space false :dots 0})
+  (check "panning moves to the next segment" (= 20 ((e/current ed) :col))))
+
+# ------------------------------------------------------------------
+(print "-- routing into contracted braille")
+
+(let [ed (editor-with "the knowledge")]
+  (send ed (route 2))
+  (check "routing to the 'knowledge' wordsign parks on its first letter"
+         (= 4 ((e/current ed) :col)))
+  (send ed (route 0))
+  (check "routing to the 'the' sign parks on 't'" (= 0 ((e/current ed) :col))))
+
+(let [ed (editor-with "the knowledge")]
+  (e/set-local (e/current ed) :route-style :expand)
+  (send ed (route 2))
+  (e/redraw ed)
+  (check "expand mode shows the word under the cursor uncontracted"
+         (string/has-prefix? "⠮⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑" (line-shown ed))))
+
+# ------------------------------------------------------------------
+(print "-- typing")
+
+(let [ed (editor-with "")]
+  (send ed ;(type-braille "⠮⠀⠅"))
+  (check "contracted cells stay pending until the word ends" (= "the " (text-of ed)))
+  (check "pending cells are shown at the cursor" (string/has-prefix? "⠮⠀⠅" (line-shown ed)))
+  (send ed (chord "8"))
+  (check "return commits the word" (= "the knowledge\n" (text-of ed))))
+
+(let [ed (editor-with "")]
+  (send ed ;(type-braille "⠓⠑⠇⠏") (typed "7"))
+  (check "dot 7 deletes the last pending cell" (deep= @[(d "125") (d "15") (d "123")]
+                                                      ((e/current ed) :composition)))
+  (send ed (chord "1356"))
+  (check "Z chord discards pending input first" (empty? ((e/current ed) :composition))))
+
+(let [ed (editor-with "" :kind :braille)]
+  (send ed (typed "7") (typed "8") (typed "12378"))
+  (check "braille buffers type dots 7 and 8 as dots" (= "⡀⢀⣇" (text-of ed)))
+  (send ed (chord "7"))
+  (check "and use the dot 7 chord for backspace" (= "⡀⢀" (text-of ed))))
+
+(let [ed (editor-with "")]
+  (send ed (chord "123456") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠙⠕⠞⠎⠼⠛⠓") (typed "8"))
+  (send ed (typed "7"))
+  (check "spc+123456 runs a command by name (toggle-dots78)"
+         (deep= @[(d "7")] ((e/current ed) :composition))))
+
+# ------------------------------------------------------------------
+(print "-- region, copy ring, cancel")
+
+
+(let [ed (editor-with "one two three")]
+  (send ed (route 0 true))
+  (words-forward ed 2)
+  (check "space + routing key sets the mark" (deep= [0 0] ((e/current ed) :mark)))
+  (send ed (chord "1346"))
+  (check "X chord cuts the region" (= "three" (text-of ed)))
+  (send ed (chord "456") (chord "1234"))
+  (check "P chord pastes" (= "threeone two " (text-of ed)))
+  (send ed (route 0 true) (chord "1356"))
+  (check "Z chord clears the mark at top level" (nil? ((e/current ed) :mark))))
+
+(let [ed (editor-with "abc def")]
+  (send ed (route 0 true) (chord "6") (chord "6") (chord "6") (chord "14"))
+  (send ed (route 4 true) (chord "456") (chord "14"))
+  (send ed (chord "456") (chord "1234"))
+  (check "spc+p pastes the entry at the pointer" (= "abc defdef" (text-of ed)))
+  (send ed (chord "12347"))
+  (check "spc+12347 rotates to an older entry, replacing the paste" (= "abc defabc" (text-of ed)))
+  (send ed (chord "12348"))
+  (check "spc+12348 rotates back to a newer one" (= "abc defdef" (text-of ed)))
+  (send ed (chord "1234"))
+  (check "spc+p again pastes another copy" (= "abc defdefdef" (text-of ed)))
+  (send ed (chord "6") (chord "12347"))
+  (check "rotating after a move inserts instead of replacing" (= "abc defdefdefabc" (text-of ed))))
+
+# ------------------------------------------------------------------
+(print "-- incremental search")
+
+(let [ed (editor-with "alpha\nbeta\ngamma beta")]
+  (send ed (chord "234") ;(type-braille "⠃⠑"))
+  (check "isearch moves to the first match" (deep= [1 0] (b/point (e/current ed))))
+  (check "isearch shows a status cell" (= (d "234") (band 0x3F (in (last ((ed :display) :frames)) 0))))
+  (send ed (chord "234"))
+  (check "S chord again finds the next match" (deep= [2 6] (b/point (e/current ed))))
+  (send ed (typed "1"))
+  (check "a failing search stays on the last match" (deep= [2 6] (b/point (e/current ed))))
+  (check "and flags the failure" (= 0x3F (band 0x3F (in (last ((ed :display) :frames)) 0))))
+  (send ed (chord "1356"))
+  (check "Z chord returns to the start" (deep= [0 0] (b/point (e/current ed)))))
+
+(let [ed (editor-with "alpha\nbeta")]
+  (send ed (chord "234") ;(type-braille "⠃⠑") (typed "8"))
+  (check "return accepts and leaves the mark at the start"
+         (and (deep= [1 0] (b/point (e/current ed))) (deep= [0 0] ((e/current ed) :mark)))))
+
+(let [ed (editor-with "alpha\nbeta")]
+  (send ed (chord "234") ;(type-braille "⠃⠑") (chord "4"))
+  (check "another command ends the search and runs" (deep= [1 0] (b/point (e/current ed)))))
+
+# ------------------------------------------------------------------
+(print "-- Janet evaluation")
+
+(check "last form start" (= 8 (e/last-form-start "(+ 1 2) (* 3 4)")))
+(check "last form start, symbol at end" (= 8 (e/last-form-start "(foo) x yy")))
+(check "last form start, unfinished form" (nil? (e/last-form-start "(+ 1")))
+
+(let [ed (editor-with "(+ 1 2)\n(* 6 7)" :mode :janet)]
+  (send ed (chord "456") (chord "23568"))
+  (check "eval-print-last-form inserts the result" (string/has-suffix? "(* 6 7)\n42\n" (text-of ed))))
+
+(let [ed (editor-with "(defcommand hello \"Say hi.\" [ed] (message ed \"hi\"))" :mode :janet)]
+  (send ed (chord "456") (chord "2356"))
+  (check "a command defined from a Janet buffer exists" (not (nil? (e/commands :hello))))
+  (send ed (chord "123456") ;(type-braille "⠓⠑⠇⠇⠕") (typed "8"))
+  (check "and runs by name" (= "hi" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "(error \"boom\")" :mode :janet)]
+  (send ed (chord "456") (chord "2356"))
+  (check "errors become messages, not crashes" (= "boom" (get-in ed [:message :text]))))
+
+# ------------------------------------------------------------------
+(print "-- undo and redo")
+
+(let [ed (editor-with "")]
+  (send ed ;(type-braille "⠮⠀⠅⠀"))
+  (send ed ;(type-braille "⠷⠀"))
+  (check "typing" (= "the knowledge of " (text-of ed)))
+  (send ed (chord "2346"))
+  (check "spc+the undoes the last word" (= "the knowledge " (text-of ed)))
+  (send ed (chord "2346"))
+  (check "and the one before" (= "the " (text-of ed)))
+  (send ed (chord "23467"))
+  (check "spc+the with dot 7 redoes" (= "the knowledge " (text-of ed)))
+  (send ed (chord "7") (chord "7"))
+  (send ed (chord "2346") (chord "2346"))
+  (check "undo restores deleted text, a step at a time" (= "the knowledge " (text-of ed))))
+
+(let [ed (editor-with "one two three")]
+  (send ed (route 0 true))
+  (words-forward ed 1)
+  (send ed (chord "1346") (chord "2346"))
+  (check "undo restores a cut region" (= "one two three" (text-of ed))))
+
+(let [ed (editor-with "abc")]
+  (send ed (chord "145"))
+  (check "spc+d deletes at the cursor" (= "bc" (text-of ed))))
+
+(finish)

@@ -70,7 +70,12 @@ of section 8:
   commands and functions are named `document/...` after the file, and
   splitting it would break that rule.
 
-Still open: the tests and the README (3.3, 3.4) and speed (section 6). Names in
+- **Tests** (3.3): eleven files by area, each run in a janet of its
+  own with shared `test/helpers.janet`; `test/run.janet` reports
+  failures and any file that stopped early. The same 703 checks, in
+  half the time.
+
+Still open: the README (3.4) and speed (section 6). Names in
 the findings below are as they were when the audit was written.
 
 # Summary

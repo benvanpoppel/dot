@@ -1,0 +1,351 @@
+# Tests: joining lines, brackets, indentation, shell commands, braille mode, rebinding keys, consoles.
+
+(import spork/sh)
+(import ../dot/cells)
+(import ../dot/keys)
+(import ../dot/display)
+(import ../dot/buffer :as b)
+(import ../dot/render :as r)
+(import ../dot/commands :as e)
+(import ../dot/tables)
+(import ../dot/formats :as f)
+(import ../dot/customise)
+(import ../dot/janet :as jm)
+(import ../dot/files :as fm)
+(import ../dot/archives :as ar)
+(import ../dot/fiction :as fic)
+(import ../dot/document :as doc)
+(import ../dot/places :as pl)
+(import ../dot/writing :as w)
+(import ../dot/shell)
+(import ../dot/mail)
+(import ../dot/json)
+(import ../dot/settings :as s)
+(import ../dot/config)
+(import ../dot/native :as n)
+(use ./helpers)
+
+(print "-- joining lines, brackets, indentation")
+
+
+(let [ed (editor-with "one  \n   two\nthree")]
+  (send (at ed [1 4]) (chord "357"))
+  (check "spc+357 joins this line to the one before, with one space"
+         (and (= "one two\nthree" (text-of ed)) (deep= [0 3] (b/point (e/current ed)))))
+  (send ed (chord "136") (chord "357"))
+  (check "with spc+u it joins the next line to this one" (= "one two three" (text-of ed)))
+  (send ed (chord "357"))
+  (check "on the first line it says so" (= "this is the first line" (get-in ed [:message :text])))
+  (send ed (chord "2346") (chord "2346"))
+  (check "and it undoes" (= "one  \n   two\nthree" (text-of ed))))
+
+(let [ed (editor-with "(foo\n  )\n[a\n  b]\n\n  x" :mode :janet)]
+  (send (at ed [1 0]) (chord "357"))
+  (check "no space before a closing bracket" (= "(foo)\n[a\n  b]\n\n  x" (text-of ed)))
+  (send (at ed [2 0]) (chord "357"))
+  (check "one between words" (= "(foo)\n[a b]\n\n  x" (text-of ed)))
+  (send (at ed [3 0]) (chord "357"))
+  (check "none at the start of a line" (= "(foo)\n[a b]\nx" (text-of ed))))
+
+(let [ed (editor-with "⠁⠃⠉\n⠀⠀⠙⠑" :kind :braille)]
+  (send (at ed [1 0]) (chord "357"))
+  (check "braille lines join with a blank cell" (= "⠁⠃⠉⠀⠙⠑" (text-of ed)))
+  (send ed (chord "12356"))
+  (check "brackets are for print buffers" (= "insert-parentheses is for print buffers" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "(print  x)" :mode :janet)]
+  (send (at ed [0 7]) (chord "12356"))
+  (check "spc+12356 puts brackets round the cursor"
+         (and (= "(print () x)" (text-of ed)) (deep= [0 8] (b/point (e/current ed)))))
+  (send ed ;(type-braille "⠁") (chord "456") (chord "3") (chord "12356"))
+  (check "with a space before, after a word" (= "(print (a) x ())" (text-of ed)))
+  (send (at ed [0 7]) (chord "136") (typed "12") (chord "12356"))
+  (check "with a number, round that many expressions"
+         (and (= "(print ((a) x) ())" (text-of ed)) (deep= [0 8] (b/point (e/current ed)))))
+  (send (at ed [0 16]) (chord "136") (typed "12") (chord "12356"))
+  (check "more than there are says so" (= "not that many expressions after the cursor" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "see the cat sat")]
+  (send (at ed [0 4]) (chord "136") (typed "12") (chord "12356"))
+  (check "in text, round words" (= "see (the cat) sat" (text-of ed))))
+
+(let [ed (editor-with "(defn f [x]\n  (print x\n    )\n  )" :mode :janet)]
+  (send (at ed [1 9]) (chord "23456"))
+  (check "spc+23456 moves past the closing bracket, bringing it up, and starts an indented line"
+         (and (= "(defn f [x]\n  (print x)\n  \n  )" (text-of ed)) (deep= [2 2] (b/point (e/current ed)))))
+  (send ed ;(type-braille "⠭") (chord "23456"))
+  (check "again closes the next one" (and (= "(defn f [x]\n  (print x)\n  x)\n" (text-of ed))
+                                         (deep= [3 0] (b/point (e/current ed)))))
+  (send ed (chord "23456"))
+  (check "with none left it says so" (= "no closing bracket after the cursor" (get-in ed [:message :text]))))
+
+(let [ed (editor-with "(foo # note\n  )" :mode :janet)]
+  (send (at ed [0 4]) (chord "23456"))
+  (check "a bracket isn't pulled up into a comment" (= "(foo # note\n  )\n" (text-of ed))))
+
+(let [ed (editor-with "a list (of\n    things\n  ) here")]
+  (send (at ed [1 6]) (chord "23456"))
+  (check "in text, the new line starts under the one above"
+         (and (= "a list (of\n    things)\n    here" (text-of ed)) (deep= [2 4] (b/point (e/current ed))))))
+
+# Indentation agrees with spork's formatter on its own output.
+(let [source ``
+(defn f [a
+         b]
+  (print "a"
+         "b")
+  (foo
+    bar
+    baz)
+  (let [x 1
+        y 2]
+    (if x
+      y
+      z))
+  (-> x
+      (inc))
+  {:a 1
+   :b 2}
+  @[1
+    2]
+  ((fn [] 1)
+    2)
+  (try (foo)
+    ([err] bar))
+  ~(a
+     b)
+  (def s "two
+  lines")
+  # (a comment
+  (my-macro x
+            y))
+(next-one)
+``
+      ed (editor-with source :mode :janet)
+      buf (e/current ed)
+      wrong @[]]
+  (for l 0 (b/line-count buf)
+    (def want (jm/indent-for buf l))
+    (def line (b/line-string buf l))
+    (def have (- (length line) (length (string/triml line))))
+    (when (and want (not= want have)) (array/push wrong [l want have])))
+  (check "Janet indentation matches janet-format" (empty? wrong))
+  (check "lines inside a string are left alone"
+         (nil? (jm/indent-for buf (find-index |(= "  lines\")" $) (map |(b/line-string buf $) (range (b/line-count buf)))))))
+  (b/goto buf [5 4])
+  (b/delete-range buf [5 0] [5 4])
+  (e/call-command ed :indent-line)
+  (check "indent-line puts a line where it belongs"
+         (and (= "    bar" (b/line-string buf 5)) (deep= [5 4] (b/point buf)))))
+
+(print "-- shell commands")
+
+
+(let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-shell")]
+  (sh/rm dir)
+  (sh/create-dirs dir)
+  (spit (string dir "/f.txt") "x")
+  (def ed (editor-with "text"))
+  (def buf (e/current ed))
+  (put buf :directory dir)
+  (send ed (chord "146"))
+  (check "spc+sh asks for a command" (string/has-prefix? "⠩⠑⠇⠇⠒" (prompt-text ed)))
+  (send ed ;(comp "echo hi") (typed "8"))
+  (check "one line of output is a message" (= "hi" (get-in ed [:message :text])))
+  (send ed (chord "146") ;(comp "ls") (typed "8"))
+  (check "it runs in the buffer's folder" (= "f.txt" (get-in ed [:message :text])))
+  (send ed (chord "146") ;(comp "printf 'a\\nb\\n'") (typed "8"))
+  (check "more goes to *Shell Output*, which is shown"
+         (and (= "*Shell Output*" ((e/current ed) :name)) (= "a\nb" (text-of ed)) ((e/current ed) :read-only)))
+  (send ed (typed "12345"))
+  (check "q leaves it" (= buf (e/current ed)))
+  (send ed (chord "146") ;(comp "exit 3") (typed "8"))
+  (check "a failure gives the exit code" (= "exit 3 failed, exit code 3" (get-in ed [:message :text])))
+  (send ed (chord "146") ;(comp "ls nothere") (typed "8"))
+  (check "errors are output too" (string/find "nothere" (get-in ed [:message :text])))
+  (send ed (chord "146") ;(comp "true") (typed "8"))
+  (check "no output says it's done" (= "done: true" (get-in ed [:message :text])))
+  (send ed (chord "456") (chord "136") (chord "146") ;(comp "echo ' more'") (typed "8"))
+  (check "with spc+u the output is inserted" (= "text more" (text-of ed)))
+  (send ed (chord "2346"))
+  (check "spc+the undoes" (= "text" (text-of ed)))
+  (send ed (chord "23467"))
+  (check "spc+the with dot 7 redoes" (= "text more" (text-of ed)))
+  # In the background.
+  (send ed (chord "123467"))
+  (check "spc+123467 says when nothing has run" (= "no background commands have run" (get-in ed [:message :text])))
+  (send ed (chord "12346") ;(comp "echo one; sleep 0.05; echo two") (typed "8"))
+  (check "spc+and starts a command and stays where you are"
+         (and (= buf (e/current ed)) (string/has-prefix? "started echo one" (get-in ed [:message :text]))))
+  (settle ed)
+  (check "a message says when it's done" (string/has-prefix? "done: echo one" (get-in ed [:message :text])))
+  (send ed (chord "12346") ;(comp "echo three; exit 2") (typed "8"))
+  (settle ed)
+  (check "or that it failed, with the exit code" (= "echo three; exit 2 failed, exit code 2" (get-in ed [:message :text])))
+  (send ed (chord "123467"))
+  (check "spc+123467 shows the output, each command after its own line"
+         (and (= "*Async Shell Output*" ((e/current ed) :name))
+              (= "$ echo one; sleep 0.05; echo two\none\ntwo\n$ echo three; exit 2\nthree\n" (text-of ed))))
+  (send ed (typed "12345"))
+  (send ed (chord "12346") ;(comp "sleep 30") (typed "8") (chord "123467") (typed "13"))
+  (settle ed)
+  (check "k there stops what's running" (= "stopped: sleep 30" (get-in ed [:message :text])))
+  # Stopping a command you're waiting for, as the event loop would see it.
+  (put ed :channel (ev/chan 8))
+  (ev/spawn (ev/sleep 0.2) (ev/give (ed :channel) {:kind :chord :dots (d "1356")}))
+  (def started (os/clock))
+  (def stopped (protect (shell/run-and-wait ed "sleep 20; echo late" dir)))
+  (put ed :channel nil)
+  (check "spc+z stops a command you're waiting for, and what it started"
+         (and (deep= [false "stopped"] stopped) (< (- (os/clock) started) 5)))
+  (check "colour codes and carriage returns are dropped"
+         (= "red plain" (shell/tidy "\e[31mred\e[0m plain\r")))
+  (sh/rm dir))
+
+
+(print "-- braille mode")
+
+(let [ed (editor-with "")
+      buf (e/current ed)]
+  (name-command ed "⠃⠗⠁⠊⠇⠇⠑⠤⠍⠕⠙⠑")
+  (check "braille-mode switches an empty buffer" (and (= :braille (buf :mode)) (= :braille (b/source-format buf))
+                                                      (string/find "Braille" (e/mode-line ed buf))))
+  (send ed ;(type-braille "⠮⠀⠅⠝⠪") (typed "7") (typed "78"))
+  (check "what you type is what goes in: no contractions undone, dots 7 and 8 as dots"
+         (= "⠮⠀⠅⠝⠪⡀⣀" (text-of ed)))
+  (check "and what's shown is what's there" (string/has-prefix? "⠮⠀⠅⠝⠪⡀⣀" (braille-of ((ed :frame) :dots))))
+  (send ed (chord "7") (chord "8") ;(type-braille "⠁"))
+  (check "spc+7 deletes and spc+8 starts a line" (= "⠮⠀⠅⠝⠪⡀\n⠁" (text-of ed)))
+  (send ed (chord "12") (typed "1236"))
+  (check "there's no print view" (and (string/has-prefix? "braille mode is braille only" (get-in ed [:message :text]))
+                                     (= "braille" (string (f/view-name buf)))))
+  (name-command ed "⠞⠑⠭⠞⠤⠍⠕⠙⠑")
+  (send ed (chord "12") (typed "1236"))
+  (check "text-mode keeps the braille and allows one" (and (= :braille (b/source-format buf)) (= "print" (string (f/view-name buf)))))
+  (def print-buf (e/add-buffer ed (b/new :name "p" :text "some print")))
+  (e/redraw ed)
+  (name-command ed "⠃⠗⠁⠊⠇⠇⠑⠤⠍⠕⠙⠑")
+  (check "a buffer of print isn't called braille"
+         (and (= :text (print-buf :mode)) (string/has-prefix? "this buffer holds print" (get-in ed [:message :text]))))
+  (send ed (chord "12") (typed "2345") (typed "12"))
+  (check "its braille copy is in braille mode" (= :braille ((e/current ed) :mode)))
+  (def dir (string (os/getenv "TMPDIR" "/tmp") "/dot-braille-mode"))
+  (sh/rm dir) (sh/create-dirs dir)
+  (spit (string dir "/a.brf") "ABC\n")
+  (spit (string dir "/b.txt") "⠁⠃⠉\n")
+  (check "BRF files and files of braille open in braille mode"
+         (and (= :braille ((e/visit ed (string dir "/a.brf")) :mode))
+              (= :braille ((e/visit ed (string dir "/b.txt")) :mode))
+              (= :braille ((e/visit ed (string dir "/new.brf")) :mode))))
+  (sh/rm dir))
+
+(print "-- rebinding keys")
+
+
+
+(let [ed (editor-with "one\ntwo\nthree")
+      buf (e/current ed)
+      saved-global (table/clone e/global-keymap)
+      file-map (e/global-keymap (e/chord "124"))
+      saved-file (table/clone file-map)
+      janet-map (e/mode-keymaps :janet)
+      saved-janet (table/clone janet-map)]
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽")
+  (check "bind-key-globally asks for a key" (and (ed :waiting) (string/has-prefix? "⠃⠔⠙⠀⠅⠑⠽⠒" (prompt-text ed))))
+  (send ed (chord "156"))
+  (check "then for a command, naming the key" (= (string (label-braille "bind spc+156 to:") "⠀⣀") (prompt-text ed)))
+  (send ed ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
+  (check "and says what it did" (= "spc+156 now runs end-of-buffer" (get-in ed [:message :text])))
+  (send ed (chord "156"))
+  (check "the key runs the command" (deep= [2 5] (b/point buf)))
+  # A key after a prefix.
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124"))
+  (check "a prefix waits for the next press" (and (ed :waiting) (= (label-braille "bind key: spc+f -") (prompt-text ed))))
+  (send ed (typed "1346") ;(type-braille "⠃⠑⠛") (chord "45") (typed "8"))
+  (check "and the whole key is bound" (= "spc+f x now runs beginning-of-buffer" (get-in ed [:message :text])))
+  (send ed (chord "124") (typed "1346"))
+  (check "it works" (deep= [0 0] (b/point buf)))
+  (send ed (chord "156") (chord "124") (chord "1346"))
+  (check "the chord after the prefix is another key, and does nothing" (deep= [2 5] (b/point buf)))
+  # Any control can end a key: a chord and a thumb key as well as a letter.
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "124"))
+  (check "a chord after a prefix is a key of its own"
+         (= (string (label-braille "bind spc+f spc+f to:") "⠀⣀") (prompt-text ed)))
+  (send ed ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
+  (send ed (chord "124") (chord "124"))
+  (check "it runs its command" (deep= [2 5] (b/point buf)))
+  (send ed (chord "124") (typed "124"))
+  (check "and the letter after the prefix is left as it was" (deep= [2 5] (b/point buf)))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") {:kind :key :name :thumb-left})
+  (check "a thumb key after a prefix is a key too"
+         (= (string (label-braille "bind spc+f thumb-left to:") "⠀⣀") (prompt-text ed)))
+  (send ed ;(type-braille "⠃⠑⠛") (chord "45") (typed "8"))
+  (send ed (chord "124") {:kind :key :name :thumb-left})
+  (check "and runs its command" (deep= [0 0] (b/point buf)))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "234"))
+  (check "a chord takes nothing from its letter: spc+f spc+s isn't spc+f s"
+         (= (string (label-braille "bind spc+f spc+s to:") "⠀⣀") (prompt-text ed)))
+  (send ed (chord "1356"))
+  # The current binding is named; an unknown command changes nothing; spc+z cancels.
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156"))
+  (check "the prompt names what the key does now"
+         (= (string (label-braille "bind spc+156 (end-of-buffer) to:") "⠀⣀") (prompt-text ed)))
+  (send ed ;(type-braille "⠵⠵⠵") (typed "8"))
+  (check "an unknown command is refused" (and (= "no command zzz" (get-in ed [:message :text]))
+                                             (= :end-of-buffer (e/global-keymap (e/chord "156")))))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "1356"))
+  (check "spc+z cancels" (and (nil? (ed :waiting)) (= :cancel (e/global-keymap (e/chord "1356")))))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156") (typed "8"))
+  (check "an empty answer takes the binding away"
+         (and (= "spc+156 now does nothing" (get-in ed [:message :text])) (nil? (e/global-keymap (e/chord "156")))))
+  # Locally: in this buffer's mode only.
+  (def code (e/add-buffer ed (b/new :name "code" :mode :janet :text "(a)\n(b)\n(c)")))
+  (e/redraw ed)
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
+  (check "bind-key-locally binds in the buffer's mode"
+         (= "spc+f s now runs end-of-buffer in Janet mode" (get-in ed [:message :text])))
+  (send ed (chord "124") (typed "234"))
+  (check "there the key runs it" (deep= [2 3] (b/point code)))
+  (send ed (chord "124") (typed "12") ;(type-braille "⠥⠝⠞") (chord "45") (typed "8"))
+  (check "the rest of the prefix still works there" (= buf (e/current ed)))
+  (send ed (chord "124") (typed "234"))
+  (check "and elsewhere the key does what it did" (and (ed :waiting) (string/has-prefix? (label-braille "save as:") (prompt-text ed))))
+  (send ed (chord "1356"))
+  (put ed :buffer code) (e/redraw ed)
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") (typed "8"))
+  (check "an empty answer locally gives the key back" (= "spc+f s is back to save" (get-in ed [:message :text])))
+  # Put everything back for the tests that follow.
+  (table/clear e/global-keymap) (merge-into e/global-keymap saved-global)
+  (table/clear file-map) (merge-into file-map saved-file)
+  (table/clear janet-map) (merge-into janet-map saved-janet))
+
+(print "-- consoles")
+
+(let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-consoles")
+      active (string dir "/active")
+      fake (string dir "/chvt")
+      real (table/clone shell/console)]
+  (sh/rm dir)
+  (sh/create-dirs dir)
+  (spit active "tty3\n")
+  # A stand-in for chvt: it refuses console 9, and otherwise records where it went.
+  (spit fake (string "#!/bin/sh\nif [ \"$1\" = 9 ]; then echo 'chvt: not allowed' >&2; exit 1; fi\necho tty$1 > " active "\n"))
+  (os/chmod fake 8r755)
+  (merge-into shell/console {:active active :program fake})
+  (def ed (editor-with "x"))
+  (check "the console showing is read" (= 3 (shell/current-console)))
+  (send ed (chord "12368"))
+  (check "spc+12368 goes to the next console" (= 4 (shell/current-console)))
+  (send ed (chord "12367") (chord "12367") (chord "12367"))
+  (check "spc+12367 goes back" (= 1 (shell/current-console)))
+  (send ed (chord "12367"))
+  (check "and stops at the first" (and (= 1 (shell/current-console)) (= "this is the first console" (get-in ed [:message :text]))))
+  (send ed (chord "136") (typed "24") (chord "123456") ;(type-braille "⠎⠓⠑⠇⠇⠸⠌⠛⠕⠞⠕⠤⠉⠕⠝⠎⠕⠇⠑") (typed "8"))
+  (check "a refusal says why" (= "can't change console: chvt: not allowed" (get-in ed [:message :text])))
+  (put shell/console :active (string dir "/nothing"))
+  (send ed (chord "12368"))
+  (check "with no consoles it says so" (= "there are no consoles to change here" (get-in ed [:message :text])))
+  (merge-into shell/console real)
+  (sh/rm dir))
+
+(finish)
