@@ -1160,7 +1160,7 @@
 
 # next-heading and previous-heading (in commands.janet) ask the mode:
 # here, among the headings on show.
-(put mode-syntax :document
+(def- document-syntax
      {:move-heading
       (fn [ed dir]
         (def buf (doc-buffer ed))
@@ -1277,6 +1277,7 @@
   :files [".docx" ".odt" ".epub" ".rtf" ".fb2" ".pdf"]
   :open view
   :info where
+  :syntax document-syntax
   :settings {:wrap :lines}
   :bindings {(chord "35") :next-heading
              (chord "26") :previous-heading

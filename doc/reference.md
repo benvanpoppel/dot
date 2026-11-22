@@ -1674,7 +1674,7 @@ Keys:
 
 Program source. Lines are kept as they are, in computer braille, so every character shows exactly. The parent of the modes for particular languages.
 
-Parent: `text`. Files: `*.mak` `*.mk` `.awk` `.bash` `.c` `.cc` `.cfg` `.clj` `.conf` `.cpp` `.css` `.csv` `.diff` `.editorconfig` `.el` `.fish` `.gitattributes` `.gitignore` `.go` `.h` `.hpp` `.htm` `.html` `.inf` `.ini` `.java` `.js` `.json` `.lisp` `.lua` `.patch` `.pl` `.py` `.rb` `.rs` `.scm` `.sed` `.sh` `.sql` `.tex` `.toml` `.ts` `.tsv` `.xml` `.yaml` `.yml` `.zsh` `CMakeLists.txt` `Dockerfile` `GNUmakefile` `Makefile` `Makefile.*`. Settings: `:input-table "en-us-comp8-ext.utb"`, `:isearch-table "en-us-comp8-ext.utb"`, `:output-table "en-us-comp8-ext.utb"`, `:wrap :lines`.
+Parent: `text`. Files: `*.mak` `*.mk` `.awk` `.bash` `.c` `.cc` `.cfg` `.clj` `.conf` `.cpp` `.css` `.csv` `.diff` `.editorconfig` `.el` `.fish` `.gitattributes` `.gitignore` `.go` `.h` `.hpp` `.htm` `.html` `.inf` `.ini` `.java` `.js` `.json` `.lisp` `.lua` `.patch` `.pl` `.py` `.rb` `.rs` `.scm` `.sed` `.sh` `.sql` `.tex` `.toml` `.ts` `.tsv` `.xml` `.yaml` `.yml` `.zsh` `CMakeLists.txt` `Dockerfile` `GNUmakefile` `Makefile` `Makefile.*`. Settings: `:wrap :lines`.
 
 ### `shell-output`
 
@@ -2169,12 +2169,6 @@ The column line `l` should start in: what its mode says, else the same as the ne
 Function: `(list-buffer ed name items line-of activate &named braille keys at)`.
 
 Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[ed item index]), as {(letter "145") (fn \[ed item i] ...)} :at the item to start on (its index)
-
-#### `mode-syntax`
-
-Table or value.
-
-Structure functions by major mode: mode -> table (see above).
 
 #### `open-brackets`
 
@@ -3230,7 +3224,7 @@ Define a minor mode; see the top of modes.janet.
 
 #### `define-mode`
 
-Function: `(define-mode name docstring &named parent files interpreters content title bindings settings info open)`.
+Function: `(define-mode name docstring &named parent files interpreters content title bindings settings info open tables syntax)`.
 
 Define a major mode; see the top of modes.janet.
 
@@ -3305,6 +3299,12 @@ What the buffer's modes say about where you are: the major mode's :info (or its 
 Function: `(mode-line ed buf)`.
 
 A line about the buffer, like Emacs's mode line: name, position, state, modes, and what the modes add.
+
+#### `mode-syntax`
+
+Table or value.
+
+Structure functions by major mode: mode -> table, from defmode's :syntax (see above).
 
 #### `mode-title`
 
@@ -3769,6 +3769,12 @@ Output without colour codes and carriage returns.
 Function: `(tables/add-rule mode dir rule)`.
 
 Add a liblouis rule to a mode's pending rules. Returns \[true nil] or \[false message]; a rejected rule is not kept.
+
+#### `tables/base-tables`
+
+Table or value.
+
+Each mode's own tables: mode -> {:in :out :isearch}, from defmode's :tables. A mode without them uses its nearest ancestor's; text mode's are the last resort.
 
 #### `tables/discard-rules`
 

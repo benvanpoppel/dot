@@ -304,7 +304,7 @@
                               (not (find |(and (< ($ :start) (+ start c)) (< (+ start c) ($ :end))) strings))))
                  (range (length line)))))
 
-(put mode-syntax :janet
+(def- janet-syntax
      {:indent indent-for
       :close (fn [buf pos]
                (when-let [p (enclosing (forms-of buf) (offset-of buf pos))]
@@ -325,6 +325,7 @@
   :interpreters ["janet"]
   :title "Janet"
   :info where
+  :syntax janet-syntax
   :bindings {(chord "45") :complete-symbol        # complete the name
              (chord "15") :eval-print-last-form    # spc+e: evaluate, insert
              (chord "13") :janet/previous-definition     # spc+k

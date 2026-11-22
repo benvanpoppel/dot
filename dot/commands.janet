@@ -131,20 +131,8 @@
 # ------------------------------------------------------------------
 # Lines and brackets
 #
-# What a mode knows about its text's structure, for the commands
-# below. Each entry is optional; a mode's parents are asked next.
-#
-#   :indent (fn [buf line])          the column a line should start in,
-#                                    or nil to leave it
-#   :close (fn [buf pos])            where the bracket closing the
-#                                    innermost bracketed text around
-#                                    `pos` is, or nil
-#   :expression-end (fn [buf pos])   where the expression after `pos` ends
-#   :comment-line? (fn [buf line])   whether a line ends in a comment
-#   :move-heading (fn [ed dir])      go to the next (dir 1) or previous
-#                                    (-1) heading
-
-(def mode-syntax "Structure functions by major mode: mode -> table (see above)." @{})
+# What a mode knows of its text's structure is in mode-syntax (see
+# modes.janet), from defmode's :syntax.
 
 (defn- syntax-fn [buf key]
   (some |(get-in mode-syntax [$ key]) (mode-chain (buf :mode))))
@@ -1739,10 +1727,8 @@
           ".el" ".lisp" ".scm" ".clj" ".sql" ".inf" ".tex"
           ".html" ".htm" ".xml" ".json" ".yaml" ".yml" ".toml" ".ini" ".cfg" ".conf"
           ".csv" ".tsv" ".diff" ".patch"]
-  :settings {:wrap :lines
-             :input-table "en-us-comp8-ext.utb"
-             :output-table "en-us-comp8-ext.utb"
-             :isearch-table "en-us-comp8-ext.utb"})
+  :settings {:wrap :lines}
+  :tables {:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"})
 
 # Markdown: prose, so contracted like text, but a line break means
 # something (a list item, a table row, a line of code), so lines are kept.
@@ -1767,7 +1753,7 @@
           (and (not fenced) (md-heading? line)) (array/push out i)))
   out)
 
-(put mode-syntax :markdown
+(def- markdown-syntax
      {:move-heading
       (fn [ed dir]
         (commit-composition ed)
@@ -1786,6 +1772,7 @@
   :parent :text :title "Markdown"
   :files [".md" ".markdown" ".mdown" ".mkd"]
   :settings {:wrap :lines}
+  :syntax markdown-syntax
   :bindings {(chord "35") :next-heading
              (chord "26") :previous-heading})
 
@@ -1794,6 +1781,7 @@
   Return acts on the item."
   :parent :text :title "List"
   :settings {:wrap :lines}
+  :tables {:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}
   :bindings {[:dots (cells/dots "8")] :activate-item
              (chord "8") :activate-item
              (chord "15") :activate-item})

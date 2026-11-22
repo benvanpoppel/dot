@@ -15,6 +15,11 @@
 #     :title "Janet"                     # its name in spc+i
 #     :bindings {(chord "15") :eval-print-last-form}
 #     :settings {:route-style :expand}
+#     :tables {:in "en-us-comp8-ext.utb"  # its translation tables, for
+#              :out "en-us-comp8-ext.utb" #   typing, showing and search;
+#              :isearch "en-us-comp8-ext.utb"}  # its parent's if not given
+#     :syntax {:indent (fn [buf line] ...)}    # what it knows of its
+#                                        #   text's structure (mode-syntax)
 #     :info (fn [ed buf] "in defn main")   # added to spc+i
 #     :open (fn [ed path] ...))          # such files aren't read in as
 #                                        #   text: this shows them instead
@@ -32,6 +37,7 @@
 
 (import spork/sh)
 (import ./paths)
+(import ./tables)
 (import ./buffer :as b)
 (import ./editor :prefix "")
 (import ./formats :as f)
@@ -40,6 +46,25 @@
 # Major modes
 
 (def modes "Major modes: name -> description table." @{})
+
+# What a mode knows about its text's structure, for commands that
+# indent, match brackets and move by heading. Each entry is optional; a
+# mode's parents are asked next.
+#
+#   :indent (fn [buf line])          the column a line should start in,
+#                                    or nil to leave it
+#   :close (fn [buf pos])            where the bracket closing the
+#                                    innermost bracketed text around
+#                                    `pos` is, or nil
+#   :expression-end (fn [buf pos])   where the expression after `pos` ends
+#   :comment-line? (fn [buf line])   whether a line ends in a comment
+#   :move-heading (fn [ed dir])      go to the next (dir 1) or previous
+#                                    (-1) heading
+
+(def mode-syntax
+  "Structure functions by major mode: mode -> table, from defmode's
+  :syntax (see above)."
+  @{})
 (def minor-modes "Minor modes: name -> description table." @{})
 
 (defn mode-title "A major mode's name as spc+i says it." [m] (get-in modes [m :title] (string m)))
@@ -282,7 +307,7 @@
 
 (defn define-mode
   "Define a major mode; see the top of modes.janet."
-  [name docstring &named parent files interpreters content title bindings settings info open]
+  [name docstring &named parent files interpreters content title bindings settings info open tables syntax]
   (put modes name @{:doc docstring :parent parent :files (or files [])
                     :title (or title (capitalise (string name))) :info info :open open})
   (put mode-parents name parent)
@@ -293,6 +318,8 @@
   (put mode-keymaps name km)
   (eachp [k v] (or bindings {}) (put km k v))
   (eachp [k v] (or settings {}) (set-for-mode name k v))
+  (when tables (put tables/base-tables name (merge-into @{} tables)))
+  (when syntax (put mode-syntax name syntax))
   # Files that open in it: by name, by #! line, by content.
   (defn register [all-settings entries]
     (each e (or entries [])

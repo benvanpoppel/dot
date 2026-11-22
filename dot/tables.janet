@@ -19,11 +19,11 @@
 (import ./native :as n)
 (import ./settings :as s)
 
-(def- mode-tables
-  "Base tables by mode. Edit from Dot to change a mode's defaults."
-  @{:text @{:in "en-ueb-g2.ctb" :out "en-ueb-g2.ctb" :isearch "en-ueb-g1.ctb"}
-    :janet @{:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}
-    :list @{:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}})
+(def base-tables
+  "Each mode's own tables: mode -> {:in :out :isearch}, from defmode's
+  :tables. A mode without them uses its nearest ancestor's; text mode's
+  are the last resort."
+  @{:text @{:in "en-ueb-g2.ctb" :out "en-ueb-g2.ctb" :isearch "en-ueb-g1.ctb"}})
 
 
 (defn folder "Where your own tables are: tables/ in your Dot folder." [] (string (paths/dot-home) "/tables"))
@@ -47,8 +47,8 @@
   (if (and (index-of dir [:in :out]) (os/stat m))
     m
     # The mode's own, else the nearest ancestor's, else text mode's.
-    (or (some |(get-in mode-tables [$ dir]) (s/mode-chain mode))
-        (get-in mode-tables [:text dir]))))
+    (or (some |(get-in base-tables [$ dir]) (s/mode-chain mode))
+        (get-in base-tables [:text dir]))))
 
 (defn- has-user-rules?
   "True if a mode has user rule files for a direction."

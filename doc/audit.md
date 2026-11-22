@@ -55,10 +55,15 @@ of section 8:
   longer patch the buffer it makes. Programs that keep running are
   started with `spawn-program` and stopped with `stop-program` (4.5).
 
-Still open: one record per mode (2.3), the small API
-points in 2.5, duplication (section 4), the mode line in folded documents
-(5.4), structure (3.2 to 3.4), and speed (section 6). Names in the
-findings below are as they were when the audit was written.
+- **Small API points** (2.5): `show-buffer`; `run-command` removed;
+  `buffer-completer` takes the editor; Customise is a mode.
+- **One form per mode** (2.3): `defmode` takes `:tables` and `:syntax`;
+  `tables/mode-tables` is `tables/base-tables`, filled by `defmode`, so
+  program mode no longer sets its tables as settings and user rules
+  apply to every mode alike.
+
+Still open: structure (3.2 to 3.4) and speed (section 6). Names in
+the findings below are as they were when the audit was written.
 
 # Summary
 

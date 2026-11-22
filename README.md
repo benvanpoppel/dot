@@ -762,6 +762,12 @@ the next and previous heading. `document/view` shows the finished document.
 go in `defmode` beside `:files`. A mode defined later (in init.janet,
 say) takes over a pattern an earlier one claimed.
 
+A mode's own translation tables and what it knows of its text's
+structure go in `defmode` too:
+`:tables {:in "..." :out "..." :isearch "..."}` and `:syntax {...}`
+(indenting, brackets, headings; `dot/modes.janet` lists the entries). A
+mode without tables uses its parent's.
+
 ## File manager
 
 spc+f m f, or file manager on the spc+m menu, lists the current
