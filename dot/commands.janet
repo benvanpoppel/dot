@@ -875,15 +875,41 @@
 (defn list-buffer
   "Show `items` in a read-only buffer called `name`, replacing any old
   one. `line-of` makes an item's line; `activate` is called with ed and
-  the item when the reader presses return on it."
-  [ed name items line-of activate]
+  the item when the reader presses return on it. Options:
+  :braille  (fn [item]) making an item's line as braille cells (code
+            points), to show as it is, in place of `line-of`
+  :keys     more keys for this list: key -> (fn [ed item index]), as
+            {(letter \"145\") (fn [ed item i] ...)}
+  :at       the item to start on (its index)"
+  [ed name items line-of activate &named braille keys at]
   (def old (find |(= ($ :name) name) (ed :buffers)))
   (when old (remove-buffer ed old))
   (def buf (b/new :name name :mode :list :read-only true
-                         :text (string/join (map line-of items) "\n")))
+                  :text (if braille "" (string/join (map line-of items) "\n"))))
+  (when braille
+    (set-local buf :source-format :braille)
+    (put buf :lines (if (empty? items) @[@[]] (map |(array ;(braille $)) items))))
   (put buf :items items)
   (put buf :activate activate)
-  (add-buffer ed buf))
+  (when keys
+    (put buf :key-handler
+         (fn [ed ev]
+           (when-let [f (get keys (event-key ev))]
+             (fn [ed]
+               (def i (buf :line))
+               (when (< i (length (buf :items))) (f ed (in (buf :items) i) i)))))))
+  (add-buffer ed buf)
+  (when at (b/goto buf [(max 0 (min at (dec (b/line-count buf)))) 0]))
+  buf)
+
+(defn remove-list-item
+  "Take the item at `index` out of list buffer `buf`, leaving the cursor
+  on the one that follows."
+  [buf index]
+  (array/remove (buf :items) index)
+  (array/remove (buf :lines) index)
+  (when (empty? (buf :lines)) (array/push (buf :lines) @[]))
+  (b/goto buf [(max 0 (min index (dec (length (buf :items))))) 0]))
 
 (defcommand activate-item "Act on the list item under the cursor." [ed]
   (def buf (current ed))

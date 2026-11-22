@@ -787,6 +787,23 @@
   [ed names &opt why]
   (message ed (string (string/join names " ") " is not bound" (if why (string "; " why) ""))))
 
+# Following a key through prefix keymaps is done in two places, for
+# keys pressed in the ordinary way (handle-event, one event at a time)
+# and keys pressed during a prompt (nested-runner, which waits for the
+# rest itself). Both take each step with prefix-step.
+
+(defn- prefix-step
+  "What `ev` is bound to under prefix keymap `km`, reached by the keys
+  named in `names`: its binding (the key's name is then added to
+  `names`), or, for the help key where the prefix has no use for it, a
+  function listing what the prefix offers."
+  [ed km ev names]
+  (def v (lookup-in km ev))
+  (if (and (nil? v) (deep= (event-key ev) prefix-help-key))
+    (let [so-far (array/slice names)] (fn [ed] (prefix-help ed km so-far)))
+    (do (when-let [k (event-key ev)] (array/push names (describe-key-name k)))
+        v)))
+
 (set nested-runner
   (fn [ed ev]
     (def names @[])
@@ -796,11 +813,7 @@
       (def km v)
       (def next-ev (read-key ed (fn [ed width blink]
                                   (show-text ed (string (km :name) " -") width))))
-      (set v (lookup-in km next-ev))
-      # spc+h after a prefix lists what it offers.
-      (if (and (nil? v) (deep= (event-key next-ev) prefix-help-key))
-        (set v (fn [ed] (prefix-help ed km names)))
-        (when-let [k (event-key next-ev)] (array/push names (describe-key-name k)))))
+      (set v (prefix-step ed km next-ev names)))
     (try
       (cond (keyword? v) (run-command ed v)
             (function? v) (v ed)
@@ -845,12 +858,14 @@
         (cond
           (ed :modal) ((get-in ed [:modal :handle]) ed ev)
           (ed :waiting) (drive ed (get-in ed [:waiting :fiber]) ev)
-          (let [binding (key-binding ed ev)
-                prefix (ed :prefix)
+          (let [prefix (ed :prefix)
                 key (event-key ev)
                 # The key so far: the prefixes pressed, then this press.
-                names (array/concat (if prefix (array/slice (get ed :prefix-keys @[])) @[])
-                                    (if key [(describe-key-name key)] []))
+                names (if prefix (array/slice (get ed :prefix-keys @[])) @[])
+                binding (if prefix
+                          (prefix-step ed prefix ev names)
+                          (do (when key (array/push names (describe-key-name key)))
+                              (key-binding ed ev)))
                 buf (current ed)]
             (put ed :prefix nil)
             (put ed :prefix-keys nil)
@@ -860,9 +875,6 @@
               (function? binding) (start-command ed |(binding ed))
               (keyword? binding) (start-command ed |(run-command ed binding))
               (nil? key) nil
-              # spc+h after a prefix lists what the prefix offers.
-              (and prefix (deep= key prefix-help-key))
-              (start-command ed |(prefix-help ed prefix (array/slice names 0 -2)))
               # A cell typed on its own is text, where text can go.
               (and (= (ev :kind) :dots) (not prefix) (not (buf :read-only)))
               (do (self-insert ed (ev :dots))

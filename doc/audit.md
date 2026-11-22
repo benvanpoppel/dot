@@ -49,6 +49,11 @@ of section 8:
   top of `buffer.janet`; the folding fields are one, `:whole`. The mode
   line counts all lines in a folded document (5.4).
 
+- **Duplication** (4.1 to 4.4): one `dot-home`; the copied helpers
+  gone; both prefix-key walkers take their steps with one function;
+  `list-buffer` takes `:braille`, `:keys` and `:at`, so its callers no
+  longer patch the buffer it makes.
+
 Still open: one record per mode (2.3), the small API
 points in 2.5, duplication (section 4), the mode line in folded documents
 (5.4), structure (3.2 to 3.4), and speed (section 6). Names in the

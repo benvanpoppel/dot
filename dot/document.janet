@@ -1188,19 +1188,18 @@
   (when (empty? hs) (error "no headings"))
   (def here (cursor-line buf))
   (def at (last (filter |(<= (first $) here) hs)))
-  (def list
-    (list-buffer ed "outline" hs
-                 (fn [_] "")
-                 (fn [ed [l _]]
-                   (put ed :buffer buf)
-                   (goto-line buf l))))
-  # The headings in the document's own braille, deeper ones indented.
-  (set-local list :source-format :braille)
-  (put list :lines (map (fn [[_ m]] (array/concat (blanks (* 2 (dec (m :level))))
-                                                  (or (m :cells) (braille @{:table (tables/table-list :text :out)} (m :title)))))
-                        hs))
-  # Start on the heading you were under.
-  (when at (b/goto list [(index-of at hs) 0])))
+  (list-buffer ed "outline" hs
+               (fn [_] "")
+               (fn [ed [l _]]
+                 (put ed :buffer buf)
+                 (goto-line buf l))
+               # The headings in the document's own braille, deeper ones
+               # indented.
+               :braille (fn [[_ m]]
+                          (array/concat (blanks (* 2 (dec (m :level))))
+                                        (or (m :cells) (braille @{:table (tables/table-list :text :out)} (m :title)))))
+               # Start on the heading you were under.
+               :at (when at (index-of at hs))))
 
 (defcommand document/links "List the document's links; return goes to one." [ed]
   (def buf (doc-buffer ed))

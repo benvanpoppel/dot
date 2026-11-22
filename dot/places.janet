@@ -155,21 +155,19 @@
 
 (defn- excerpt-list
   "A list buffer of lines from `buf`, in its own braille or print:
-  `items` each have :line; return calls (activate ed item)."
-  [ed name buf items activate]
-  (def list (list-buffer ed name items (fn [_] "") activate))
-  (def braille (= :braille (b/source-format buf)))
-  (when braille (set-local list :source-format :braille))
-  (put list :lines
-       (map (fn [it]
-              (def lines (all-lines buf))
-              (def l (max 0 (min (dec (length lines)) (it :line))))
-              (def cells (array/slice (in lines l) 0 (min 80 (length (in lines l)))))
-              (if braille
-                cells
-                (n/utf8-decode (string "line " (inc l) ": " (n/utf8-encode cells)))))
-            items))
-  list)
+  `items` each have :line; return calls (activate ed item). `keys` are
+  more keys for the list, as list-buffer takes."
+  [ed name buf items activate &opt keys]
+  (def lines (all-lines buf))
+  (defn excerpt [it]
+    (def l (max 0 (min (dec (length lines)) (it :line))))
+    [l (array/slice (in lines l) 0 (min 80 (length (in lines l))))])
+  (if (= :braille (b/source-format buf))
+    (list-buffer ed name items (fn [_] "") activate :keys keys
+                 :braille (fn [it] (last (excerpt it))))
+    (list-buffer ed name items
+                 (fn [it] (let [[l cells] (excerpt it)] (string "line " (inc l) ": " (n/utf8-encode cells))))
+                 activate :keys keys)))
 
 (defcommand places/add-bookmark "Bookmark this place in the file." [ed]
   (commit-composition ed)
@@ -193,26 +191,20 @@
   (def marks (and key (get-in (known) [key :bookmarks])))
   (when (or (nil? marks) (empty? marks)) (error "no bookmarks here; spc+j a adds one"))
   (def items (map |(merge $ {:line (first (resolve buf $))}) marks))
-  (def list
-    (excerpt-list ed "bookmarks" buf items
-                  (fn [ed it]
-                    (put ed :buffer buf)
-                    (goto-place buf [(it :line) (min (get it :col 0) (length (in (all-lines buf) (it :line))))]))))
-  # d removes the bookmark under the cursor.
-  (put list :key-handler
-       (fn [ed ev]
-         (when (and (= (ev :kind) :dots) (= (ev :dots) (cells/dots "145")))
-           (fn [ed]
-             (def i (list :line))
-             (when (< i (length marks))
-               (array/remove marks i)
-               (array/remove (list :items) i)
-               (array/remove (list :lines) i)
-               (save-places)
-               (if (empty? marks)
-                 (do (remove-buffer ed list) (message ed "no bookmarks left"))
-                 (do (b/goto list [(min i (dec (length marks))) 0])
-                     (message ed "bookmark removed")))))))))
+  (excerpt-list ed "bookmarks" buf items
+                (fn [ed it]
+                  (put ed :buffer buf)
+                  (goto-place buf [(it :line) (min (get it :col 0) (length (in (all-lines buf) (it :line))))]))
+                # d removes the bookmark under the cursor.
+                {(letter "145")
+                 (fn [ed it i]
+                   (def list (current ed))
+                   (array/remove marks i)
+                   (remove-list-item list i)
+                   (save-places)
+                   (if (empty? marks)
+                     (do (remove-buffer ed list) (message ed "no bookmarks left"))
+                     (message ed "bookmark removed")))}))
 
 # ------------------------------------------------------------------
 # Recent files

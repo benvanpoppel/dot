@@ -2151,9 +2151,9 @@ The column line `l` should start in: what its mode says, else the same as the ne
 
 #### `list-buffer`
 
-Function: `(list-buffer ed name items line-of activate)`.
+Function: `(list-buffer ed name items line-of activate &named braille keys at)`.
 
-Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it.
+Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[ed item index]), as {(letter "145") (fn \[ed item i] ...)} :at the item to start on (its index)
 
 #### `mode-syntax`
 
@@ -2184,6 +2184,12 @@ Read a key from the display, following prefix keymaps from `top` until a press t
 Function: `(register-application name command &opt docstring)`.
 
 Add an application to the menu, run by command `command`.
+
+#### `remove-list-item`
+
+Function: `(remove-list-item buf index)`.
+
+Take the item at `index` out of list buffer `buf`, leaving the cursor on the one that follows.
 
 #### `route-pos`
 
