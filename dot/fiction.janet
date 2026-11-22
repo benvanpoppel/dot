@@ -381,7 +381,7 @@
   (def auto (auto-dir path))
   (sh/create-dirs auto)
   (def restoring (has-autosave? path))
-  (def env (merge (os/environ) {:in :pipe :out :pipe :err :pipe}))
+  (def env @{})
   (def args
     (case kind
       :glulx [prog "-filedir" saves "--autosave" "--autoskiparrange" "--autodir" auto
@@ -397,7 +397,7 @@
                # -H: Dot keeps the story so far; bocfel needn't replay
                # it after a restore.
                [prog "-H" "-filedir" saves path])))
-  (def proc (os/spawn args :pe env))
+  (def proc (spawn-program args :in :pipe :env env))
   (put game :proc proc)
   (put game :restored restoring)
   (put game :stderr @"")

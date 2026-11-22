@@ -1029,6 +1029,40 @@
                        (string "failed on " (last args))))))
   (res :out))
 
+(defn spawn-program
+  "Start a program (args: its name, then its arguments) without waiting
+  for it, and return the process, as os/spawn does. It never shares
+  Dot's own input: unless :in says otherwise it has nothing to read (a
+  program that waits for input it will never get hangs). :out and :err
+  are pipes unless given (:err :out sends errors down the same pipe).
+  :dir is the folder to start it in; :env, extra environment (name ->
+  value)."
+  [args &named in out err dir env]
+  (def null (when (nil? in) (file/open "/dev/null" :r)))
+  (def was (os/cwd))
+  (def redirect {:in (or in null) :out (or out :pipe) :err (or err :pipe)})
+  (when dir (os/cd dir))
+  (defer (do (when dir (os/cd was)) (when null (:close null)))
+    (if env
+      (os/spawn args :pe (merge (os/environ) env redirect))
+      (os/spawn args :p redirect))))
+
+(defn stop-program
+  "Stop a process and everything it started: a shell command is often
+  a shell with the real work running under it."
+  [proc]
+  (def pid (proc :pid))
+  (def [ok listing] (protect (sh/exec-slurp "ps" "-A" "-o" "pid=,ppid=")))
+  (def kids @{})
+  (when ok
+    (each line (string/split "\n" listing)
+      (def [p pp] (map scan-number (filter |(not (empty? $)) (string/split " " line))))
+      (when (and p pp) (put kids pp (array/push (get kids pp @[]) p)))))
+  (def all @[])
+  (defn gather [p] (each k (get kids p []) (gather k)) (array/push all p))
+  (gather pid)
+  (protect (os/execute ["kill" ;(map string all)] :p)))
+
 (def dot-root
   "The folder Dot itself is in."
   (let [here (os/realpath (dyn :current-file))]

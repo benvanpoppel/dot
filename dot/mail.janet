@@ -118,11 +118,10 @@
   "Run a program with nothing to read from (Himalaya reads a message's
   words from its input when none are given): {:out :err :status}."
   [& args]
-  (with [null (file/open "/dev/null" :r)]
-    (with [proc (os/spawn args :p {:in null :out :pipe :err :pipe})]
-      (def [out err status]
-        (ev/gather (ev/read (proc :out) :all) (ev/read (proc :err) :all) (os/proc-wait proc)))
-      {:out (string/trimr (string (or out ""))) :err (string/trimr (string (or err ""))) :status status})))
+  (with [proc (spawn-program args)]
+    (def [out err status]
+      (ev/gather (ev/read (proc :out) :all) (ev/read (proc :err) :all) (os/proc-wait proc)))
+    {:out (string/trimr (string (or out ""))) :err (string/trimr (string (or err ""))) :status status}))
 
 (defn- error-text
   "What a failed program said, in a line."
@@ -611,8 +610,7 @@
 (set sync
   (fn sync [ed &opt quiet]
     (when (status :syncing) (error "mail is already syncing"))
-    (def proc (with [null (file/open "/dev/null" :r)]
-                (os/spawn (neverest-args "sync") :p {:in null :out :pipe :err :pipe})))
+    (def proc (spawn-program (neverest-args "sync")))
     (put status :syncing true)
     (def limit (setting nil :mail/sync-timeout))
     # A sync that hangs on a dying connection is stopped; the next one
@@ -626,7 +624,7 @@
         (+= waited 0.5))
       (when (and (status :syncing) (= (status :proc) proc))
         (put status :timed-out true)
-        (shell/stop-process proc)))
+        (stop-program proc)))
     (ev/spawn
       (def [out err] (ev/gather (ev/read (proc :out) :all) (ev/read (proc :err) :all)))
       (os/proc-wait proc)

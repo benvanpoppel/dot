@@ -2203,6 +2203,18 @@ Function: `(run-program args needed-for)`.
 
 Run a program (args: its name, then its arguments) and return what it printed; an error if it failed. `needed-for` finishes the message when the program isn't there: "to view documents".
 
+#### `spawn-program`
+
+Function: `(spawn-program args &named in out err dir env)`.
+
+Start a program (args: its name, then its arguments) without waiting for it, and return the process, as os/spawn does. It never shares Dot's own input: unless :in says otherwise it has nothing to read (a program that waits for input it will never get hangs). :out and :err are pipes unless given (:err :out sends errors down the same pipe). :dir is the folder to start it in; :env, extra environment (name -> value).
+
+#### `stop-program`
+
+Function: `(stop-program proc)`.
+
+Stop a process and everything it started: a shell command is often a shell with the real work running under it.
+
 #### `symbol-completer`
 
 Function: `(symbol-completer _)`.
@@ -3722,12 +3734,6 @@ Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+
 Function: `(shell/start-async ed command dir)`.
 
 Run a shell command in the background, its output going to \*Async Shell Output\*. Returns the process.
-
-#### `shell/stop-process`
-
-Function: `(shell/stop-process proc)`.
-
-Stop a process and everything it started: a shell command is often a shell with the real work running under it.
 
 #### `shell/switch-console`
 

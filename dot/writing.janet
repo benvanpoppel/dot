@@ -80,8 +80,7 @@
   (def prog (setting buf :writing/spell-program))
   (def lang (setting buf :writing/spell-language))
   (def hunspell (string/find "hunspell" (path/basename prog)))
-  (def [ok proc] (protect (os/spawn [prog "-a" (if hunspell "-d" "-l") lang] :p
-                                    {:in :pipe :out :pipe :err :pipe})))
+  (def [ok proc] (protect (spawn-program [prog "-a" (if hunspell "-d" "-l") lang] :in :pipe)))
   (unless ok (error (string "can't run " prog "; checking spelling needs aspell or hunspell")))
   (def banner (read-until (proc :out) "\n"))
   (unless (string/has-prefix? "@" banner)

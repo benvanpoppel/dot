@@ -44,28 +44,7 @@
   errors together on one pipe."
   [command dir]
   (def shell (let [s (os/getenv "SHELL")] (if (and s (os/stat s)) s "sh")))
-  (def null (file/open "/dev/null" :r))
-  (def was (os/cwd))
-  # A new process starts in the folder Dot is in at that moment.
-  (os/cd dir)
-  (defer (do (os/cd was) (:close null))
-    (os/spawn [shell "-c" command] :p {:in null :out :pipe :err :out})))
-
-(defn stop-process
-  "Stop a process and everything it started: a shell command is often
-  a shell with the real work running under it."
-  [proc]
-  (def pid (proc :pid))
-  (def [ok listing] (protect (sh/exec-slurp "ps" "-A" "-o" "pid=,ppid=")))
-  (def kids @{})
-  (when ok
-    (each line (string/split "\n" listing)
-      (def [p pp] (map scan-number (filter |(not (empty? $)) (string/split " " line))))
-      (when (and p pp) (put kids pp (array/push (get kids pp @[]) p)))))
-  (def all @[])
-  (defn gather [p] (each k (get kids p []) (gather k)) (array/push all p))
-  (gather pid)
-  (protect (os/execute ["kill" ;(map string all)] :p)))
+  (spawn-program [shell "-c" command] :err :out :dir dir))
 
 (def- escape-sequence
   (peg/compile ~(% (any (+ (* "\e[" (any (range "09" ";;" "??")) (range "@~"))
@@ -97,7 +76,7 @@
       (match (ev/select done keys)
         [:take c v] (cond (= c done) (set result v)
                           (cancel? v)
-                          (do (stop-process proc)
+                          (do (stop-program proc)
                               # It should end now; don't wait for ever.
                               (protect (ev/with-deadline 3 (ev/take done)))
                               (protect (:close proc))
@@ -171,7 +150,7 @@
   (unless (out :running) (put out :running @[]))
   (def proc (spawn-shell command dir))
   (array/push (out :running) proc)
-  (put out :on-close (fn [] (each p (out :running) (stop-process p))))
+  (put out :on-close (fn [] (each p (out :running) (stop-program p))))
   (unless (empty? (last (out :lines))) (append-output out "\n"))
   (append-output out (string "$ " command "\n"))
   (ev/spawn
@@ -213,7 +192,7 @@
   (def running (if out (get out :running []) []))
   (when (empty? running) (error "nothing is running"))
   (put out :stopping true)
-  (each p (array/slice running) (stop-process p)))
+  (each p (array/slice running) (stop-program p)))
 
 # ------------------------------------------------------------------
 # Linux consoles

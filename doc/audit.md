@@ -52,7 +52,8 @@ of section 8:
 - **Duplication** (4.1 to 4.4): one `dot-home`; the copied helpers
   gone; both prefix-key walkers take their steps with one function;
   `list-buffer` takes `:braille`, `:keys` and `:at`, so its callers no
-  longer patch the buffer it makes.
+  longer patch the buffer it makes. Programs that keep running are
+  started with `spawn-program` and stopped with `stop-program` (4.5).
 
 Still open: one record per mode (2.3), the small API
 points in 2.5, duplication (section 4), the mode line in folded documents
