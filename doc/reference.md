@@ -1757,6 +1757,18 @@ Function: `(buffer/braille-text? s)`.
 
 True if every character other than spaces and newlines is a braille pattern (and there is at least one).
 
+#### `buffer/char-backward`
+
+Function: `(buffer/char-backward buf)`.
+
+Move the cursor back a character, to the line before at the start of one.
+
+#### `buffer/char-forward`
+
+Function: `(buffer/char-forward buf)`.
+
+Move the cursor on a character, to the next line at the end of one.
+
 #### `buffer/clamp-point`
 
 Function: `(buffer/clamp-point buf)`.
@@ -1793,17 +1805,65 @@ Function: `(buffer/forget-undo buf)`.
 
 Drop the buffer's undo history and count it unmodified: for buffers whose text comes from elsewhere (a story, a program's output).
 
+#### `buffer/goto`
+
+Function: `(buffer/goto buf [l c])`.
+
+Put the cursor at \[line col], kept within the text.
+
 #### `buffer/insert`
 
 Function: `(buffer/insert buf cps)`.
 
 Insert code points at the cursor; 10 (newline) splits the line.
 
+#### `buffer/insert-string`
+
+Function: `(buffer/insert-string buf s)`.
+
+Insert the string `s` at the cursor.
+
 #### `buffer/interpreter-modes`
 
 Variable.
 
 Modes for files whose first line is \#! naming an interpreter: \[interpreter mode] pairs, filled in by defmode's :interpreters.
+
+#### `buffer/line-at`
+
+Function: `(buffer/line-at buf i)`.
+
+Line `i`: an array of code points.
+
+#### `buffer/line-backward`
+
+Function: `(buffer/line-backward buf)`.
+
+Move the cursor up a line.
+
+#### `buffer/line-count`
+
+Function: `(buffer/line-count buf)`.
+
+How many lines the buffer has.
+
+#### `buffer/line-forward`
+
+Function: `(buffer/line-forward buf)`.
+
+Move the cursor down a line.
+
+#### `buffer/line-length`
+
+Function: `(buffer/line-length buf i)`.
+
+How many characters line `i` has.
+
+#### `buffer/line-string`
+
+Function: `(buffer/line-string buf i)`.
+
+Line `i` as a string.
 
 #### `buffer/load-file`
 
@@ -1829,6 +1889,12 @@ Function: `(buffer/new-buffer &named name format mode text file read-only)`.
 
 Make a buffer. :format, if given, sets its source format (:text, :braille); :mode is its major mode (see modes.janet), :text if not given.
 
+#### `buffer/ordered`
+
+Function: `(buffer/ordered a b)`.
+
+Two positions, the earlier first.
+
 #### `buffer/paragraph-backward`
 
 Function: `(buffer/paragraph-backward buf)`.
@@ -1840,6 +1906,18 @@ Move to the start of this paragraph, or of the previous one if already there.
 Function: `(buffer/paragraph-forward buf)`.
 
 Move to the start of the next paragraph (lines separated by blank lines), or the end of the buffer.
+
+#### `buffer/point`
+
+Function: `(buffer/point buf)`.
+
+The cursor's position: \[line col].
+
+#### `buffer/pos<`
+
+Function: `(buffer/pos< [l1 c1] [l2 c2])`.
+
+Whether position \[l1 c1] comes before \[l2 c2].
 
 #### `buffer/redo`
 
@@ -1871,6 +1949,12 @@ Function: `(buffer/slice-range buf a b)`.
 
 Code points between two positions, newlines as 10.
 
+#### `buffer/source-format`
+
+Function: `(buffer/source-format buf)`.
+
+The buffer's source format: :text, :braille...
+
 #### `buffer/table-for`
 
 Function: `(buffer/table-for buf dir)`.
@@ -1889,6 +1973,24 @@ Function: `(buffer/undo buf)`.
 
 Undo the last change group; false if there is none.
 
+#### `buffer/undo-boundary`
+
+Function: `(buffer/undo-boundary buf)`.
+
+End the current undo step: what is done next is undone separately.
+
+#### `buffer/word-backward`
+
+Function: `(buffer/word-backward buf)`.
+
+Move the cursor to the start of this word, or the one before.
+
+#### `buffer/word-forward`
+
+Function: `(buffer/word-forward buf)`.
+
+Move the cursor to the start of the next word.
+
 ## `dot/cells.janet`
 
 #### `cells/blank?`
@@ -1896,6 +1998,12 @@ Undo the last change group; false if there is none.
 Function: `(cells/blank? cp)`.
 
 True for print space or blank braille cell.
+
+#### `cells/braille-cp?`
+
+Function: `(cells/braille-cp? cp)`.
+
+Whether code point `cp` is a Unicode braille pattern.
 
 #### `cells/brf->cell`
 
@@ -1927,6 +2035,12 @@ Function: `(cells/dots s)`.
 
 Dot pattern from a string of dot numbers: (dots "145") -> 0x19.
 
+#### `cells/dots-7-8`
+
+Table or value.
+
+Dots 7 and 8 together, as a dot pattern: the cursor and region mark.
+
 #### `cells/dots->string`
 
 Function: `(cells/dots->string m)`.
@@ -1947,6 +2061,12 @@ Function: `(bind-sequence keymap ks binding)`.
 
 Bind the key sequence `ks` to `binding` in `keymap` (nil unbinds). Prefix keymaps the keymap only inherits get a table of its own that still inherits the rest, so one new binding hides nothing else.
 
+#### `buffer-completer`
+
+Function: `(buffer-completer _)`.
+
+Completer: every buffer's name.
+
 #### `buffer-folder`
 
 Function: `(buffer-folder buf)`.
@@ -1958,6 +2078,18 @@ The folder a buffer is about: the one it shows, or its file's, or the one Dot wa
 Function: `(change-setting ed name value)`.
 
 Set a setting from a command: for this buffer, or for every buffer if a numeric argument (spc+u) was given. Returns the value.
+
+#### `command-completer`
+
+Function: `(command-completer _)`.
+
+Completer: every command's name.
+
+#### `complete-command`
+
+Function: `(complete-command name)`.
+
+The command name `name` is short for, if exactly one starts with it; else `name`.
 
 #### `dot-root`
 
@@ -2000,12 +2132,6 @@ Where program `name` is: a path as given, else Dot's build/bin, ~/.dot.d/bin, th
 Function: `(indent-line-to buf l col)`.
 
 Make line `l` start in column `col`, keeping the cursor on its text.
-
-#### `isearch-start`
-
-Function: `(isearch-start ed dir)`.
-
-Start an incremental search, :forward or :backward.
 
 #### `join-line`
 
@@ -2111,6 +2237,18 @@ Show a file as text in a new buffer, reporting any folder or file settings that 
 
 ## `dot/config.janet`
 
+#### `config/apps-dir`
+
+Function: `(config/apps-dir)`.
+
+Where your apps are: apps/ in your Dot folder.
+
+#### `config/custom-file`
+
+Function: `(config/custom-file)`.
+
+The file Customise saves to.
+
 #### `config/customise-setting`
 
 Function: `(config/customise-setting name value)`.
@@ -2128,6 +2266,12 @@ Setting values set through Customise or loaded from custom.janet: name -> value.
 Function: `(config/dot-dir)`.
 
 Where your Dot files are: $DOT\_HOME, else ~/.dot.d.
+
+#### `config/init-file`
+
+Function: `(config/init-file)`.
+
+Your init.janet.
 
 #### `config/load-apps`
 
@@ -2159,19 +2303,17 @@ Function: `(config/start)`.
 
 Apply custom.janet, load apps, run init.janet. Returns problems, each a line of text; none of them stops Dot starting.
 
+#### `config/state`
+
+Table or value.
+
+Customise's state: {:unsaved how-many-changes}.
+
 #### `config/waiting`
 
 Table or value.
 
 Values custom.janet has for settings nothing has declared yet: those of apps that load when first used. Each is applied when its setting is declared, and saved again meanwhile.
-
-## `dot/customise.janet`
-
-#### `customise/new-value`
-
-Function: `(customise/new-value ed name)`.
-
-Ask for setting `name`'s new value in the way its type calls for.
 
 ## `dot/display.janet`
 
@@ -2186,6 +2328,18 @@ Connect to BRLTTY and take the display. :raw true (default) asks for driver key 
 Function: `(display/parse-terminal-tokens line)`.
 
 Turn one input line into a list of Dot events.
+
+#### `display/terminal-display`
+
+Function: `(display/terminal-display &named width)`.
+
+A display for working without one: the line is printed as braille, keys are typed as words (see the top of the file).
+
+#### `display/test-display`
+
+Function: `(display/test-display &named width)`.
+
+A display for tests: keeps every frame written in :frames.
 
 ## `dot/document.janet`
 
@@ -2243,17 +2397,17 @@ Function: `(document/read-document buf path)`.
 
 The tree of a document: pandoc's, or for a PDF (which pandoc can't read) what read-pdf makes of it.
 
-#### `document/read-pdf`
-
-Function: `(document/read-pdf buf path)`.
-
-The tree of a PDF: from its structure if it's tagged and the tags hold most of its text; otherwise its text as plain paragraphs.
-
 #### `document/render`
 
 Function: `(document/render buf tree)`.
 
 Braille for a pandoc document (its JSON, read): {:lines :meta :spans :notes}. Each line is an array of braille code points; :meta says what each line is; :spans are the links and notes, by line and cell.
+
+#### `document/render-blocks`
+
+Variable.
+
+(render-blocks ctx blocks) renders pandoc blocks into the context, each by its renderer.
 
 #### `document/renderers`
 
@@ -2299,6 +2453,12 @@ Show the document in file `path` as braille, in a new read-only buffer. A long d
 
 ## `dot/editor.janet`
 
+#### `add-buffer`
+
+Function: `(add-buffer ed buf)`.
+
+Add `buf` to the editor and show it.
+
 #### `arg-readers`
 
 Table or value.
@@ -2322,6 +2482,12 @@ Leave a buffer without closing it: show the one you were looking at before, and 
 Function: `(call-command ed name & given)`.
 
 Run command `name` with the given arguments; any not given are read as when the command is run from a key.
+
+#### `cancel-key`
+
+Table or value.
+
+The chord that cancels a prompt: spc+z.
 
 #### `cancelled`
 
@@ -2365,6 +2531,18 @@ Function: `(commit-composition ed)`.
 
 Back-translate pending cells with the buffer's input table and insert the result at the cursor.
 
+#### `common-prefix`
+
+Function: `(common-prefix strs)`.
+
+The longest string every one of `strs` starts with.
+
+#### `complete-key`
+
+Table or value.
+
+The chord that completes at a prompt: spc+45.
+
 #### `completion-keymap`
 
 Table or value.
@@ -2376,6 +2554,12 @@ Keys while choosing among completions: at a prompt that completes, and in a buff
 Function: `(completions completer text)`.
 
 Sorted candidates from `completer` that extend `text`.
+
+#### `current`
+
+Function: `(current ed)`.
+
+The buffer that is showing.
 
 #### `defcommand`
 
@@ -2407,11 +2591,23 @@ Variable.
 
 The running editor, for hacking.
 
+#### `event-key`
+
+Function: `(event-key ev)`.
+
+The key an event is, as keymaps name it: \[:chord m], \[:dots m], \[:key name]..., or nil.
+
 #### `global-keymap`
 
 Table or value.
 
 Bindings for every buffer; filled in by commands.janet.
+
+#### `handle-event`
+
+Function: `(handle-event ed ev)`.
+
+Act on one event from the display: run what its key is bound to, type it, or pass it to a prompt.
 
 #### `key-binding`
 
@@ -2437,6 +2633,18 @@ Table or value.
 
 Set by the modes module: :module (fn \[name]) loads an autoloaded module.
 
+#### `lookup-in`
+
+Function: `(lookup-in km ev)`.
+
+What `ev`'s key is bound to in keymap `km`, or nil.
+
+#### `major-keymap`
+
+Function: `(major-keymap buf)`.
+
+The keymap of `buf`'s major mode.
+
 #### `make-completion`
 
 Function: `(make-completion completer)`.
@@ -2460,6 +2668,12 @@ Minor mode keymaps by name. A buffer lists its minor modes in :minor-modes; thei
 Table or value.
 
 Major mode keymaps by mode. Each inherits from global-keymap.
+
+#### `new-editor`
+
+Function: `(new-editor display)`.
+
+A new editor on `display`, with no buffers yet.
 
 #### `note-viewed`
 
@@ -2491,6 +2705,12 @@ Function: `(prompt-label lbl)`.
 
 A prompt's label as shown: ending in a colon, unless it's a question.
 
+#### `read-arg`
+
+Function: `(read-arg ed kind lbl)`.
+
+Read one command argument of `kind` with its reader in arg-readers, prompting with `lbl`.
+
 #### `read-cells`
 
 Function: `(read-cells ed lbl &opt tables completer initial history)`.
@@ -2520,6 +2740,12 @@ A number: the numeric argument if one was given, else typed at a prompt (UEB wit
 Function: `(read-string ed lbl &opt tables completer)`.
 
 Read braille at a prompt and back-translate it with `tables` (default: the prompt table). With a `completer`, spc+45 completes.
+
+#### `redraw`
+
+Function: `(redraw ed)`.
+
+Show the current state on the display.
 
 #### `register-command`
 
@@ -2551,17 +2777,11 @@ Function: `(run-posted ed)`.
 
 Call what was posted without an event loop. Returns how many.
 
-#### `say-unbound`
+#### `self-insert`
 
-Function: `(say-unbound ed names &opt why)`.
+Function: `(self-insert ed m)`.
 
-Tell the reader that the key just pressed (the last of `names`, after any prefixes) does nothing.
-
-#### `squash-spaces`
-
-Function: `(squash-spaces s)`.
-
-Collapse runs of spaces and newlines (as in wrapped docstrings).
+Type the cell `m` into the current buffer, as its view takes input.
 
 #### `start-command`
 
@@ -2613,11 +2833,11 @@ Function: `(fiction/play ed path)`.
 
 Play the story in file `path`, carrying on where you left it.
 
-#### `fiction/reply-starts`
+#### `fiction/save-dir`
 
-Function: `(fiction/reply-starts buf)`.
+Function: `(fiction/save-dir path)`.
 
-Where each reply starts: the first line with text after each command.
+Where a story's saved games and autosave are kept.
 
 #### `fiction/status-text`
 
@@ -2631,18 +2851,6 @@ Function: `(fiction/story-format path)`.
 
 What kind of story a file holds: :zcode, :glulx, or nil.
 
-#### `fiction/story-id`
-
-Function: `(fiction/story-id path)`.
-
-A story's name for its saves: its file name without the extension.
-
-#### `fiction/story-types`
-
-Table or value.
-
-File name patterns of stories.
-
 ## `dot/files.janet`
 
 #### `files/date-text`
@@ -2650,6 +2858,18 @@ File name patterns of stories.
 Function: `(files/date-text t)`.
 
 When, as briefly as is clear: today 14:02, yesterday 09:15, 3 nov, 3 nov 2025.
+
+#### `files/dir?`
+
+Function: `(files/dir? p)`.
+
+Whether path `p` is a folder.
+
+#### `files/entry-here`
+
+Function: `(files/entry-here ed)`.
+
+The entry on the cursor's line in the file manager.
 
 #### `files/list-folder`
 
@@ -2669,6 +2889,18 @@ Function: `(files/open-folder ed dir)`.
 
 Show the file manager on folder `dir`.
 
+#### `files/relist`
+
+Function: `(files/relist ed &opt on)`.
+
+List the folder again, keeping the cursor on entry `on` if given.
+
+#### `files/size-text`
+
+Function: `(files/size-text n)`.
+
+A size in bytes, as people say it: 3 KB, 1.2 MB.
+
 #### `files/targets`
 
 Function: `(files/targets ed)`.
@@ -2680,6 +2912,12 @@ The marked entries, or the one under the cursor.
 Function: `(files/trash path)`.
 
 Move a file or folder to the trash, remembering where it came from.
+
+#### `files/trash-dir`
+
+Function: `(files/trash-dir)`.
+
+Where deleted files go: trash/ in your Dot folder.
 
 #### `files/trash-index`
 
@@ -2693,6 +2931,12 @@ Function: `(files/untrash name)`.
 
 Put something from the trash back where it was.
 
+#### `files/what`
+
+Function: `(files/what es)`.
+
+How to name some entries in a message: the one's name, or how many.
+
 ## `dot/formats.janet`
 
 #### `formats/back-translate`
@@ -2700,6 +2944,18 @@ Put something from the trash back where it was.
 Function: `(formats/back-translate tlist braille)`.
 
 Unicode braille to print with liblouis, cached: {:cps :input-pos (print char -> cell) :output-pos (cell -> print char)}.
+
+#### `formats/braille-canonical?`
+
+Function: `(formats/braille-canonical? buf)`.
+
+Whether the buffer's text is braille (not print shown as braille).
+
+#### `formats/define-format`
+
+Function: `(formats/define-format name spec)`.
+
+Define a source format; see the top of the file for what `spec` holds.
 
 #### `formats/dots78-keys?`
 
@@ -2725,6 +2981,12 @@ Function: `(formats/render-text buf text &opt cursor)`.
 
 Cells for canonical `text` in the buffer's view: {:cells :input-pos}.
 
+#### `formats/separator`
+
+Function: `(formats/separator buf)`.
+
+What joins the lines of a paragraph when it is reflowed.
+
 #### `formats/translate`
 
 Function: `(formats/translate tlist text &opt cursor modes)`.
@@ -2743,31 +3005,13 @@ Function: `(formats/view-name buf)`.
 
 The view a buffer is shown in: its :view, if its format has it, else the format's default.
 
+#### `formats/view-of`
+
+Function: `(formats/view-of buf)`.
+
+The buffer's current view of its format.
+
 ## `dot/janet-mode.janet`
-
-#### `janet-mode/enclosing`
-
-Function: `(janet-mode/enclosing forms off)`.
-
-The innermost list holding offset `off` (inside its brackets), or nil.
-
-#### `janet-mode/form-backward`
-
-Function: `(janet-mode/form-backward buf off)`.
-
-Offset of the start of the form before the cursor at its level, or nil.
-
-#### `janet-mode/form-forward`
-
-Function: `(janet-mode/form-forward buf off)`.
-
-Offset just past the next form at the cursor's level, or nil.
-
-#### `janet-mode/forms-of`
-
-Function: `(janet-mode/forms-of buf)`.
-
-The buffer's forms, scanned once per change of its text.
 
 #### `janet-mode/indent-for`
 
@@ -2775,29 +3019,11 @@ Function: `(janet-mode/indent-for buf l)`.
 
 The column line `l` of Janet source should start in, or nil if it starts inside a string.
 
-#### `janet-mode/offset-of`
-
-Function: `(janet-mode/offset-of buf [l c])`.
-
-Offset of position \[line col] in the buffer's run.
-
-#### `janet-mode/pos-of`
-
-Function: `(janet-mode/pos-of buf off)`.
-
-Position \[line col] of an offset in the buffer's run.
-
 #### `janet-mode/scan`
 
 Function: `(janet-mode/scan cps)`.
 
 The forms in a run of code points: an array of {:start :end :depth :list bool}, in order of their starts. :depth is how many lists hold the form; :end is just past it.
-
-#### `janet-mode/symbol-at`
-
-Function: `(janet-mode/symbol-at buf)`.
-
-The Janet name under or just before the cursor, or nil.
 
 #### `janet-mode/where`
 
@@ -2877,18 +3103,6 @@ Function: `(mail/account)`.
 
 The account Dot uses: the mail-account setting, else the first \[accounts.NAME] in himalaya.toml.
 
-#### `mail/drain`
-
-Function: `(mail/drain)`.
-
-Apply what was just done to the local store, so it shows at once. Needs no connection. Returns how much is waiting for the next sync.
-
-#### `mail/himalaya`
-
-Function: `(mail/himalaya & args)`.
-
-Run Himalaya on the account with `args`, and return what it said, as data (it is always asked for JSON).
-
 #### `mail/mailboxes`
 
 Function: `(mail/mailboxes)`.
@@ -2918,6 +3132,12 @@ A draft's text as {:to :cc :bcc :subject :attach :source :body}: header lines up
 Table or value.
 
 Where mail stands: :last-sync (a time), :waiting (messages queued to send or changes to pass on), :syncing, :last-error.
+
+#### `mail/sync`
+
+Variable.
+
+(sync ed) starts a sync with the server in the background.
 
 ## `dot/modes.janet`
 
@@ -2993,6 +3213,12 @@ Function: `(load-module name)`.
 
 Load an autoloaded module now, if it hasn't been.
 
+#### `minor-mode-on?`
+
+Function: `(minor-mode-on? buf name)`.
+
+Whether minor mode `name` is on in `buf`.
+
 #### `minor-modes`
 
 Table or value.
@@ -3017,11 +3243,23 @@ Function: `(mode-line ed buf)`.
 
 A line about the buffer, like Emacs's mode line: name, position, state, modes, and what the modes add.
 
+#### `mode-title`
+
+Function: `(mode-title m)`.
+
+A major mode's name as spc+i says it.
+
 #### `modes`
 
 Table or value.
 
 Major modes: name -> description table.
+
+#### `remove-hook`
+
+Function: `(remove-hook name f)`.
+
+Take function `f` off hook `name`.
 
 #### `run-hooks`
 
@@ -3067,11 +3305,41 @@ Function: `(native/janet-table? name)`.
 
 True if a table name is a janet-braille table (one file ending .janet).
 
+#### `native/louis-back-translate`
+
+Function: `(native/louis-back-translate tables braille &opt cursor modes)`.
+
+Braille to print with `tables` (liblouis, or janet-braille for a .janet table): {:text :input-pos :output-pos :cursor}.
+
+#### `native/louis-check-table`
+
+Function: `(native/louis-check-table tables)`.
+
+Whether `tables` can be loaded; an error says why not.
+
+#### `native/louis-compile-string`
+
+Function: `(native/louis-compile-string tables rule)`.
+
+Add a liblouis rule to `tables` for this session.
+
+#### `native/louis-free`
+
+Function: `(native/louis-free)`.
+
+Forget every table loaded, so they are read afresh.
+
 #### `native/louis-list-tables`
 
 Function: `(native/louis-list-tables)`.
 
 liblouis's tables, then the janet-braille tables found by name.
+
+#### `native/louis-messages`
+
+Function: `(native/louis-messages)`.
+
+liblouis's messages since last asked: why a table failed.
 
 #### `native/louis-translate`
 
@@ -3131,6 +3399,12 @@ Function: `(places/places)`.
 
 Every remembered place: path -> @{:line :col :total :time :bookmarks}.
 
+#### `places/places-file`
+
+Function: `(places/places-file)`.
+
+The file remembered places are kept in.
+
 #### `places/remember`
 
 Function: `(places/remember ed buf)`.
@@ -3156,12 +3430,6 @@ Display lines for block \[a z], wrapped to `width`: an array of {:cells @\[...] 
 Function: `(render/locate buf pos width &opt cursor)`.
 
 Where position `pos` is shown: {:block \[a z] :lines display-lines :k index :cell cell}. Pass `cursor` to render the block for the cursor.
-
-#### `complete-key`
-
-Table or value.
-
-The most lines of text reflowed as one block. A longer paragraph is laid out in chunks of this many lines, counted from its start, so a book without blank lines stays quick to edit.
 
 #### `render/next-display-line`
 
@@ -3243,6 +3511,12 @@ Table or value.
 
 A :choice with at most this many choices cycles; more get a menu.
 
+#### `declare-group`
+
+Function: `(declare-group name docstring &named parent)`.
+
+Declare a settings group for Customise; :parent is the group it is in.
+
 #### `declare-setting`
 
 Function: `(declare-setting name dflt docstring &named type choices nullable check group safe permanent)`.
@@ -3266,12 +3540,6 @@ Macro: `(defgroup name docstring & opts)`.
 Macro: `(defsetting name dflt docstring & opts)`.
 
 (defsetting name default "doc" :type :choice :choices \[...] :group g :safe true)
-
-#### `folder-files`
-
-Function: `(folder-files path)`.
-
-The .dot files that apply to `path`, nearest folder first.
 
 #### `glob-match?`
 
@@ -3302,12 +3570,6 @@ The groups and settings directly in group `g`, each sorted by name: \[subgroups 
 Table or value.
 
 Groups: name -> {:doc :parent}.
-
-#### `header-settings`
-
-Function: `(header-settings text)`.
-
-The text after "dot:" on one of a file's first three lines, or nil. The comment around it does not matter: "\# dot: {...}", "\<!-- dot: {...} -->" and so on.
 
 #### `kill-all-locals`
 
@@ -3362,6 +3624,12 @@ Declared settings: name -> {:default :doc :check :safe}.
 Function: `(set-for-mode mode name value)`.
 
 Set a value for every buffer in major mode `mode`.
+
+#### `set-global`
+
+Function: `(set-global name value)`.
+
+Set a setting for every buffer that has no nearer value.
 
 #### `set-local`
 
@@ -3463,29 +3731,17 @@ Function: `(tables/discard-rules mode dir)`.
 
 Drop pending rules.
 
-#### `tables/flatten-table`
-
-Function: `(tables/flatten-table name &opt from seen)`.
-
-The lines of a table with every include replaced by the included table's lines, recursively, so the result stands alone. A table included twice is copied once.
-
-#### `tables/has-user-rules?`
-
-Function: `(tables/has-user-rules? mode dir)`.
-
-True if a mode has user rule files for a direction.
-
 #### `tables/merge-rules`
 
 Function: `(tables/merge-rules mode dir)`.
 
 Fold a mode's saved rules into a standalone copy of its base table (includes inlined), make that the mode's base, and empty the saved rules. The new table is tables/\<mode>-\<dir>.ctb and can be forked again.
 
-#### `tables/mode-tables`
+#### `tables/merged-file`
 
-Table or value.
+Function: `(tables/merged-file mode dir)`.
 
-Base tables by mode. Edit from Dot to change a mode's defaults.
+The table file holding a mode's saved rules for a direction.
 
 #### `tables/reload`
 
@@ -3499,23 +3755,29 @@ Function: `(tables/resolve-table name &opt from)`.
 
 Path of table `name`, looked for beside `from` (a table that includes it), then in liblouis's folders.
 
-#### `tables/rule-file`
-
-Function: `(tables/rule-file mode dir which)`.
-
-Path of a user rule file. which is :saved or :pending.
-
 #### `tables/save-rules`
 
 Function: `(tables/save-rules mode dir)`.
 
 Move pending rules into the saved file. Newer rules go first, so they win over older ones for the same string.
 
+#### `tables/saved-rules`
+
+Function: `(tables/saved-rules mode dir)`.
+
+A mode's saved rules for a direction, a line each.
+
 #### `tables/state`
 
 Table or value.
 
 Bumped whenever tables reload, so caches can tell.
+
+#### `tables/table-dir`
+
+Function: `(tables/table-dir)`.
+
+Where your own tables are: tables/ in your Dot folder.
 
 #### `tables/table-dirs`
 
@@ -3555,12 +3817,6 @@ Function: `(writing/misspellings sp line)`.
 
 The words in `line` the checker doesn't know, in order: \[{:word :suggestions}].
 
-#### `writing/plain-tree`
-
-Function: `(writing/plain-tree buf)`.
-
-A pandoc tree for a buffer of plain text.
-
 #### `writing/search-folder`
 
 Function: `(writing/search-folder dir text &opt limit)`.
@@ -3572,6 +3828,12 @@ Lines containing `text` (case ignored) in the files under `dir`: \[{:path :line 
 Function: `(writing/start-speller buf)`.
 
 Start the spelling checker for a buffer's settings. Returns a table to pass to misspellings, learn and stop-speller.
+
+#### `writing/stop-speller`
+
+Function: `(writing/stop-speller sp)`.
+
+Stop a spelling program started by start-speller.
 
 ## `native/dotnative.c`
 
@@ -3653,91 +3915,3 @@ Function: `(native/utf8-length s)`.
 
 Number of code points in a UTF-8 string.
 
-# Not yet described
-
-Names code can reach that have no description in the source yet.
-
-- `add-buffer (dot/editor.janet)`
-- `buffer-completer (dot/commands.janet)`
-- `buffer/char-backward (dot/buffer.janet)`
-- `buffer/char-forward (dot/buffer.janet)`
-- `buffer/goto (dot/buffer.janet)`
-- `buffer/insert-string (dot/buffer.janet)`
-- `buffer/line-at (dot/buffer.janet)`
-- `buffer/line-backward (dot/buffer.janet)`
-- `buffer/line-count (dot/buffer.janet)`
-- `buffer/line-forward (dot/buffer.janet)`
-- `buffer/line-length (dot/buffer.janet)`
-- `buffer/line-string (dot/buffer.janet)`
-- `buffer/ordered (dot/buffer.janet)`
-- `buffer/point (dot/buffer.janet)`
-- `buffer/pos< (dot/buffer.janet)`
-- `buffer/source-format (dot/buffer.janet)`
-- `buffer/undo-boundary (dot/buffer.janet)`
-- `buffer/undo-limit (dot/buffer.janet)`
-- `buffer/word-backward (dot/buffer.janet)`
-- `buffer/word-forward (dot/buffer.janet)`
-- `cancel-key (dot/editor.janet)`
-- `cells/braille-cp? (dot/cells.janet)`
-- `cells/brf-chars (dot/cells.janet)`
-- `cells/dots-7-8 (dot/cells.janet)`
-- `command-completer (dot/commands.janet)`
-- `common-prefix (dot/editor.janet)`
-- `complete-command (dot/commands.janet)`
-- `complete-key (dot/editor.janet)`
-- `config/apps-dir (dot/config.janet)`
-- `config/custom-file (dot/config.janet)`
-- `config/init-file (dot/config.janet)`
-- `config/state (dot/config.janet)`
-- `current (dot/editor.janet)`
-- `declare-group (dot/settings.janet)`
-- `display/poll-interval (dot/display.janet)`
-- `display/reconnect-interval (dot/display.janet)`
-- `display/terminal-display (dot/display.janet)`
-- `display/test-display (dot/display.janet)`
-- `document/render-blocks (dot/document.janet)`
-- `event-key (dot/editor.janet)`
-- `fiction/games-dir (dot/fiction.janet)`
-- `fiction/new-story-buffer (dot/fiction.janet)`
-- `fiction/save-dir (dot/fiction.janet)`
-- `fiction/story? (dot/fiction.janet)`
-- `files/dir? (dot/files.janet)`
-- `files/entry-here (dot/files.janet)`
-- `files/relist (dot/files.janet)`
-- `files/size-text (dot/files.janet)`
-- `files/trash-dir (dot/files.janet)`
-- `files/what (dot/files.janet)`
-- `formats/braille-canonical? (dot/formats.janet)`
-- `formats/cache-limit (dot/formats.janet)`
-- `formats/define-format (dot/formats.janet)`
-- `formats/separator (dot/formats.janet)`
-- `formats/view-of (dot/formats.janet)`
-- `handle-event (dot/editor.janet)`
-- `lookup-in (dot/editor.janet)`
-- `mail/drafts-dir (dot/mail.janet)`
-- `mail/mail-dir (dot/mail.janet)`
-- `mail/sync (dot/mail.janet)`
-- `major-keymap (dot/editor.janet)`
-- `message-log-limit (dot/editor.janet)`
-- `minor-mode-on? (dot/modes.janet)`
-- `mode-title (dot/modes.janet)`
-- `native/louis-back-translate (dot/native.janet)`
-- `native/louis-check-table (dot/native.janet)`
-- `native/louis-compile-string (dot/native.janet)`
-- `native/louis-free (dot/native.janet)`
-- `native/louis-messages (dot/native.janet)`
-- `new-editor (dot/editor.janet)`
-- `places/places-file (dot/places.janet)`
-- `read-arg (dot/editor.janet)`
-- `redraw (dot/editor.janet)`
-- `remove-hook (dot/modes.janet)`
-- `run-leave (dot/editor.janet)`
-- `self-insert (dot/editor.janet)`
-- `set-global (dot/settings.janet)`
-- `shell/async-buffer-name (dot/shell.janet)`
-- `shell/output-buffer-name (dot/shell.janet)`
-- `tables/merged-file (dot/tables.janet)`
-- `tables/pending-rules (dot/tables.janet)`
-- `tables/saved-rules (dot/tables.janet)`
-- `tables/table-dir (dot/tables.janet)`
-- `writing/stop-speller (dot/writing.janet)`

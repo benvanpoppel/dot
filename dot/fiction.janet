@@ -66,12 +66,12 @@
 # ------------------------------------------------------------------
 # Stories and interpreters
 
-(def story-types
+(def- story-types
   "File name patterns of stories."
   [".z1" ".z2" ".z3" ".z4" ".z5" ".z6" ".z7" ".z8" ".zblorb" ".zlb"
    ".ulx" ".gblorb" ".glb" ".blorb" ".blb"])
 
-(defn story? [path] (truthy? (find |(glob-match? $ (path/basename path)) story-types)))
+(defn- story? [path] (truthy? (find |(glob-match? $ (path/basename path)) story-types)))
 
 (defn story-format
   "What kind of story a file holds: :zcode, :glulx, or nil."
@@ -86,14 +86,14 @@
             g :glulx))
     (<= 1 (in data 0) 8) :zcode))
 
-(defn games-dir [] (string (tables/config-dir) "/games"))
+(defn- games-dir [] (string (tables/config-dir) "/games"))
 
-(defn story-id
+(defn- story-id
   "A story's name for its saves: its file name without the extension."
   [path]
   (stem (path/basename path)))
 
-(defn save-dir [path] (string (games-dir) "/saves/" (story-id path)))
+(defn save-dir "Where a story's saved games and autosave are kept." [path] (string (games-dir) "/saves/" (story-id path)))
 (defn- auto-dir [path] (string (save-dir path) "/auto"))
 
 (defn has-autosave?
@@ -180,7 +180,7 @@
       (b/goto buf [l c])
       (b/insert buf (n/utf8-decode (run :text))))))
 
-(defn reply-starts
+(defn- reply-starts
   "Where each reply starts: the first line with text after each command."
   [buf]
   (def game (buf :game))
@@ -458,7 +458,7 @@
       (game :ended)
       (fn [ed] (message ed "the story has ended; restart-story begins again")))))
 
-(defn new-story-buffer [path]
+(defn- new-story-buffer [path]
   (def buf (b/new-buffer :name (story-id path) :mode :fiction :read-only true))
   (put buf :game @{:path path :format (story-format path)
                    :gen 0 :grid @[] :status-lines @[] :extra-grid @[] :other @{}

@@ -20,7 +20,7 @@
 # ------------------------------------------------------------------
 # State
 
-(defn new-editor [display]
+(defn new-editor "A new editor on `display`, with no buffers yet." [display]
   (def ed @{:display display
             :buffers @[]
             :buffer nil
@@ -39,7 +39,7 @@
   (set editor ed)
   ed)
 
-(defn current [ed] (ed :buffer))
+(defn current "The buffer that is showing." [ed] (ed :buffer))
 
 (defn ed-setting
   "A setting's value for the current buffer."
@@ -51,7 +51,7 @@
   showing, is closed, or Dot quits: for remembering where you were."
   @[])
 
-(defn run-leave [ed buf]
+(defn- run-leave [ed buf]
   (each f leave-functions (protect (f ed buf))))
 
 (defn note-viewed
@@ -68,7 +68,7 @@
     (array/insert recent 0 buf))
   recent)
 
-(defn add-buffer [ed buf]
+(defn add-buffer "Add `buf` to the editor and show it." [ed buf]
   (note-viewed ed)
   (array/push (ed :buffers) buf)
   (put ed :buffer buf)
@@ -106,7 +106,7 @@
       (note-viewed ed))
     other))
 
-(def message-log-limit 500)
+(def- message-log-limit 500)
 
 (defn message
   "Flash `text` on the line, and keep it in the message log."
@@ -124,7 +124,7 @@
 
 (def commands "Command name -> {:doc :fn :repeat}" @{})
 
-(defn squash-spaces
+(defn- squash-spaces
   "Collapse runs of spaces and newlines (as in wrapped docstrings)."
   [s]
   (string/join (filter |(not (empty? $)) (string/split " " (string/replace-all "\n" " " s))) " "))
@@ -227,10 +227,10 @@
   (put (or keymap global-keymap) key binding)
   binding)
 
-(defn major-keymap [buf]
+(defn major-keymap "The keymap of `buf`'s major mode." [buf]
   (or (get mode-keymaps (buf :mode)) global-keymap))
 
-(defn event-key [ev]
+(defn event-key "The key an event is, as keymaps name it: [:chord m], [:dots m], [:key name]..., or nil." [ev]
   (case (ev :kind)
     :chord [:chord (ev :dots)]
     :dots [:dots (ev :dots)]
@@ -240,7 +240,7 @@
                [:key (ev :name)])
     nil))
 
-(defn lookup-in [km ev]
+(defn lookup-in "What `ev`'s key is bound to in keymap `km`, or nil." [km ev]
   (def key (event-key ev))
   # Each control is its own key: after a prefix, spc+s is not s.
   (get km key))
@@ -297,7 +297,7 @@
   [ed render]
   (yield {:render render}))
 
-(def cancel-key (cells/dots "1356"))
+(def cancel-key "The chord that cancels a prompt: spc+z." (cells/dots "1356"))
 
 (defn cancelled
   "Abandon the current command quietly."
@@ -335,9 +335,9 @@
 # again, it cycles through the candidates. spc+48 and spc+17 step forward
 # and back through the candidates for what's there.
 
-(def complete-key (cells/dots "45"))
+(def complete-key "The chord that completes at a prompt: spc+45." (cells/dots "45"))
 
-(defn common-prefix [strs]
+(defn common-prefix "The longest string every one of `strs` starts with." [strs]
   (if (empty? strs) ""
     (do
       (var p (first strs))
@@ -645,7 +645,7 @@
     (array/clear comp)
     (b/insert-string buf (res :text))))
 
-(defn self-insert [ed m]
+(defn self-insert "Type the cell `m` into the current buffer, as its view takes input." [ed m]
   (def buf (current ed))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   # In a buffer with an input area (a game), typing goes to the end.
@@ -683,7 +683,7 @@
               (unless (buf :mark) (error "no mark set"))
               (b/ordered (buf :mark) (b/point buf)))})
 
-(defn read-arg [ed kind lbl]
+(defn read-arg "Read one command argument of `kind` with its reader in arg-readers, prompting with `lbl`." [ed kind lbl]
   (when kind
     (def reader (get arg-readers kind))
     (unless reader (error (string "no reader for " kind " arguments")))
@@ -747,7 +747,7 @@
   (put ed :help-prefix {:keymap km :names (array/slice names)})
   (run-command ed :describe-prefix-bindings))
 
-(defn say-unbound
+(defn- say-unbound
   "Tell the reader that the key just pressed (the last of `names`, after
   any prefixes) does nothing."
   [ed names &opt why]
@@ -784,7 +784,7 @@
                (not= (ev :dots) 0))
     (b/undo-boundary (current ed))))
 
-(defn handle-event [ed ev]
+(defn handle-event "Act on one event from the display: run what its key is bound to, type it, or pass it to a prompt." [ed ev]
   (case (ev :kind)
     :tick (do
             (put ed :ticks (inc (ed :ticks)))
@@ -874,7 +874,7 @@
       (array/concat out (field ed))))
   out)
 
-(defn redraw [ed]
+(defn redraw "Show the current state on the display." [ed]
   (note-viewed ed)
   (def d (ed :display))
   (def width (d :width))

@@ -120,9 +120,9 @@
 # The editor calls undo-boundary between commands, so one command's
 # changes form one group.
 
-(def undo-limit 1000)
+(def- undo-limit 1000)
 
-(defn undo-boundary [buf] (put buf :undo-open false))
+(defn undo-boundary "End the current undo step: what is done next is undone separately." [buf] (put buf :undo-open false))
 
 (defn forget-undo
   "Drop the buffer's undo history and count it unmodified: for buffers
@@ -151,20 +151,20 @@
   (or (s/setting buf ({:in :input-table :out :output-table :isearch :isearch-table} dir))
       (tables/table-list (buf :mode) dir)))
 
-(defn source-format [buf] (s/setting buf :source-format))
+(defn source-format "The buffer's source format: :text, :braille..." [buf] (s/setting buf :source-format))
 
 # ------------------------------------------------------------------
 # Positions
 
-(defn point [buf] [(buf :line) (buf :col)])
+(defn point "The cursor's position: [line col]." [buf] [(buf :line) (buf :col)])
 
-(defn pos< [[l1 c1] [l2 c2]] (or (< l1 l2) (and (= l1 l2) (< c1 c2))))
+(defn pos< "Whether position [l1 c1] comes before [l2 c2]." [[l1 c1] [l2 c2]] (or (< l1 l2) (and (= l1 l2) (< c1 c2))))
 
-(defn ordered [a b] (if (pos< b a) [b a] [a b]))
+(defn ordered "Two positions, the earlier first." [a b] (if (pos< b a) [b a] [a b]))
 
-(defn line-count [buf] (length (buf :lines)))
-(defn line-at [buf i] (get-in buf [:lines i]))
-(defn line-length [buf i] (length (line-at buf i)))
+(defn line-count "How many lines the buffer has." [buf] (length (buf :lines)))
+(defn line-at "Line `i`: an array of code points." [buf i] (get-in buf [:lines i]))
+(defn line-length "How many characters line `i` has." [buf i] (length (line-at buf i)))
 
 (defn clamp-point
   "Keep the cursor inside the buffer."
@@ -174,12 +174,12 @@
   (put buf :col (max 0 (min (buf :col) (line-length buf (buf :line)))))
   buf)
 
-(defn goto [buf [l c]]
+(defn goto "Put the cursor at [line col], kept within the text." [buf [l c]]
   (put buf :line l)
   (put buf :col c)
   (clamp-point buf))
 
-(defn line-string [buf i] (n/utf8-encode (line-at buf i)))
+(defn line-string "Line `i` as a string." [buf i] (n/utf8-encode (line-at buf i)))
 
 (defn text
   "The whole buffer as a string (Unicode braille for braille buffers)."
@@ -226,7 +226,7 @@
   (put buf :modified true)
   buf)
 
-(defn insert-string [buf s] (insert buf (n/utf8-decode s)))
+(defn insert-string "Insert the string `s` at the cursor." [buf s] (insert buf (n/utf8-decode s)))
 
 (defn slice-range
   "Code points between two positions, newlines as 10."
@@ -317,7 +317,7 @@
 
 (defn- blank-at? [line i] (cells/blank? (in line i)))
 
-(defn word-forward [buf]
+(defn word-forward "Move the cursor to the start of the next word." [buf]
   (var [l c] (point buf))
   (def line (line-at buf l))
   (if (>= c (length line))
@@ -327,7 +327,7 @@
       (while (and (< c (length line)) (blank-at? line c)) (++ c))
       (goto buf [l c]))))
 
-(defn word-backward [buf]
+(defn word-backward "Move the cursor to the start of this word, or the one before." [buf]
   (var [l c] (point buf))
   (if (= c 0)
     (when (> l 0) (goto buf [(dec l) (line-length buf (dec l))]))
@@ -337,23 +337,23 @@
       (while (and (> c 0) (not (blank-at? line (dec c)))) (-- c))
       (goto buf [l c]))))
 
-(defn char-forward [buf]
+(defn char-forward "Move the cursor on a character, to the next line at the end of one." [buf]
   (def [l c] (point buf))
   (if (< c (line-length buf l))
     (goto buf [l (inc c)])
     (when (< l (dec (line-count buf))) (goto buf [(inc l) 0]))))
 
-(defn char-backward [buf]
+(defn char-backward "Move the cursor back a character, to the line before at the start of one." [buf]
   (def [l c] (point buf))
   (if (> c 0)
     (goto buf [l (dec c)])
     (when (> l 0) (goto buf [(dec l) (line-length buf (dec l))]))))
 
-(defn line-forward [buf]
+(defn line-forward "Move the cursor down a line." [buf]
   (when (< (buf :line) (dec (line-count buf)))
     (goto buf [(inc (buf :line)) 0])))
 
-(defn line-backward [buf]
+(defn line-backward "Move the cursor up a line." [buf]
   (when (> (buf :line) 0)
     (goto buf [(dec (buf :line)) 0])))
 

@@ -11,12 +11,12 @@
 (import ./keys)
 (import ./cells)
 
-(def poll-interval 0.02)
+(def- poll-interval 0.02)
 
 # ------------------------------------------------------------------
 # BRLAPI
 
-(def reconnect-interval 2)
+(def- reconnect-interval 2)
 
 (defn brlapi-display
   "Connect to BRLTTY and take the display.
@@ -147,7 +147,7 @@
           (array/push out {:kind :dots :dots (cells/cp->cell cp)})))))
   out)
 
-(defn terminal-display [&named width]
+(defn terminal-display "A display for working without one: the line is printed as braille, keys are typed as words (see the top of the file)." [&named width]
   (default width 40)
   (def input (os/open "/dev/stdin" :r))
   (def queue @[])
@@ -181,7 +181,7 @@
 # ------------------------------------------------------------------
 # Recording display, for tests.
 
-(defn test-display [&named width]
+(defn test-display "A display for tests: keeps every frame written in :frames." [&named width]
   (default width 40)
   @{:width width
     :blink true

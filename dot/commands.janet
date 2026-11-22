@@ -521,9 +521,9 @@
 # ------------------------------------------------------------------
 # Completers (spc+45 at a prompt)
 
-(defn command-completer [_] (map string (keys commands)))
+(defn command-completer "Completer: every command's name." [_] (map string (keys commands)))
 
-(defn buffer-completer [_] (map |($ :name) (editor :buffers)))
+(defn buffer-completer "Completer: every buffer's name." [_] (map |($ :name) (editor :buffers)))
 
 (defn path-typed
   "The path meant by what was typed after a folder already there: a
@@ -564,7 +564,7 @@
 # ------------------------------------------------------------------
 # Running commands by name
 
-(defn complete-command [name]
+(defn complete-command "The command name `name` is short for, if exactly one starts with it; else `name`." [name]
   (if (get commands (keyword name))
     @[(keyword name)]
     (map keyword (sort (filter |(string/has-prefix? name $) (map string (keys commands)))))))
@@ -618,7 +618,7 @@
                                     (length (get-in ds [l :cps]))
                                     (at (get-in ds [l :from-col]) c))])})))
 
-(defn isearch-start
+(defn- isearch-start
   "Start an incremental search, :forward or :backward."
   [ed dir]
   (commit-composition ed)

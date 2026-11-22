@@ -240,10 +240,11 @@
         (para (prose (if sig? (last parts) (it :doc)))))
       (array/push undocumented (string (it :name) " (" file ")")))))
 
-(line "# Not yet described")
-(line)
-(para "Names code can reach that have no description in the source yet.")
-(each u (sort undocumented) (line "- " (code u)))
+(unless (empty? undocumented)
+  (line "# Not yet described")
+  (line)
+  (para "Names code can reach that have no description in the source yet.")
+  (each u (sort undocumented) (line "- " (code u))))
 
 (prin out)
 (os/exit 0)

@@ -376,7 +376,7 @@
   (array/push lines (array/concat head cells))
   (array/push (ctx :meta) meta))
 
-(var render-blocks nil)
+(var render-blocks "(render-blocks ctx blocks) renders pandoc blocks into the context, each by its renderer." nil)
 
 (defn- flush-heading
   "Put out a run-in heading that found no text to run into."
@@ -872,7 +872,7 @@
   [name other]
   (if (string/find "/" other) (path/join (folder-of other) name) name))
 
-(defn read-pdf
+(defn- read-pdf
   "The tree of a PDF: from its structure if it's tagged and the tags
   hold most of its text; otherwise its text as plain paragraphs."
   [buf path]

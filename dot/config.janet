@@ -19,9 +19,9 @@
 
 (defn dot-dir "Where your Dot files are: $DOT_HOME, else ~/.dot.d." [] (tables/config-dir))
 
-(defn custom-file [] (string (dot-dir) "/custom.janet"))
-(defn init-file [] (string (dot-dir) "/init.janet"))
-(defn apps-dir [] (string (dot-dir) "/apps"))
+(defn custom-file "The file Customise saves to." [] (string (dot-dir) "/custom.janet"))
+(defn init-file "Your init.janet." [] (string (dot-dir) "/init.janet"))
+(defn apps-dir "Where your apps are: apps/ in your Dot folder." [] (string (dot-dir) "/apps"))
 
 # ------------------------------------------------------------------
 # Customised values
@@ -46,7 +46,7 @@
         (set-global name v)
         (put customised name v)))))
 
-(def state @{:unsaved 0})
+(def state "Customise's state: {:unsaved how-many-changes}." @{:unsaved 0})
 
 (defn customise-setting
   "Set a setting for every buffer, as Customise does: for this session,

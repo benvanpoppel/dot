@@ -53,28 +53,28 @@
     ((engine-fn "louis-translate") (resolve-janet-table tables) text cursor modes)
     (raw/louis-translate tables text cursor modes typeforms)))
 
-(defn louis-back-translate [tables braille &opt cursor modes]
+(defn louis-back-translate "Braille to print with `tables` (liblouis, or janet-braille for a .janet table): {:text :input-pos :output-pos :cursor}." [tables braille &opt cursor modes]
   (if (janet-table? tables)
     ((engine-fn "louis-back-translate") (resolve-janet-table tables) braille cursor modes)
     (raw/louis-back-translate tables braille cursor modes)))
 
-(defn louis-check-table [tables]
+(defn louis-check-table "Whether `tables` can be loaded; an error says why not." [tables]
   (if (janet-table? tables)
     (and engine
          (truthy? (try (resolve-janet-table tables) ([_] nil)))
          ((engine-fn "louis-check-table") (resolve-janet-table tables)))
     (raw/louis-check-table tables)))
 
-(defn louis-compile-string [tables rule]
+(defn louis-compile-string "Add a liblouis rule to `tables` for this session." [tables rule]
   (if (janet-table? tables)
     (error "janet-braille tables are Janet: add rules to the table file itself")
     (raw/louis-compile-string tables rule)))
 
-(defn louis-messages []
+(defn louis-messages "liblouis's messages since last asked: why a table failed." []
   (string (raw/louis-messages)
           (if engine ((engine-fn "louis-messages")) "")))
 
-(defn louis-free []
+(defn louis-free "Forget every table loaded, so they are read afresh." []
   (raw/louis-free)
   (when engine ((engine-fn "louis-free"))))
 

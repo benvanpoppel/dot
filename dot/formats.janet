@@ -45,7 +45,7 @@
 # Cached translation
 
 (def- cache @{})
-(def cache-limit 4000)
+(def- cache-limit 4000)
 
 (defn- cached [key f]
   # The generation changes whenever liblouis reloads tables.
@@ -118,7 +118,7 @@
   :default-view name :doc}."
   @{})
 
-(defn define-format [name spec] (put formats name spec) name)
+(defn define-format "Define a source format; see the top of the file for what `spec` holds." [name spec] (put formats name spec) name)
 
 (define-format :text
   {:doc "Print text, shown through liblouis."
@@ -186,16 +186,16 @@
   (def v (buf :view))
   (if (get-in f [:views v]) v (f :default-view)))
 
-(defn view-of [buf] (get-in (format-of buf) [:views (view-name buf)]))
+(defn view-of "The buffer's current view of its format." [buf] (get-in (format-of buf) [:views (view-name buf)]))
 
-(defn braille-canonical? [buf] (= :braille ((format-of buf) :canonical)))
+(defn braille-canonical? "Whether the buffer's text is braille (not print shown as braille)." [buf] (= :braille ((format-of buf) :canonical)))
 
 (defn render-text
   "Cells for canonical `text` in the buffer's view: {:cells :input-pos}."
   [buf text &opt cursor]
   ((get (view-of buf) :render) buf text cursor))
 
-(defn separator [buf] (get (format-of buf) :separator " "))
+(defn separator "What joins the lines of a paragraph when it is reflowed." [buf] (get (format-of buf) :separator " "))
 
 (defn dots78-keys?
   "True if dots 7 and 8 alone are backspace and return in `buf`."

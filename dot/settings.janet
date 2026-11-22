@@ -135,7 +135,7 @@
 
 (def groups "Groups: name -> {:doc :parent}." @{})
 
-(defn declare-group [name docstring &named parent]
+(defn declare-group "Declare a settings group for Customise; :parent is the group it is in." [name docstring &named parent]
   (put groups name @{:doc (squash docstring) :parent parent})
   name)
 
@@ -249,7 +249,7 @@
   (when-let [l (buf :locals)] (put l name nil))
   nil)
 
-(defn set-global [name value]
+(defn set-global "Set a setting for every buffer that has no nearer value." [name value]
   (check-value name value)
   (put global name value)
   value)
@@ -308,7 +308,7 @@
   [out ignored])
 
 
-(defn folder-files
+(defn- folder-files
   "The .dot files that apply to `path`, nearest folder first."
   [path]
   (def out @[])
@@ -321,7 +321,7 @@
     (set dir (if (= dir "/") nil (paths/folder-of dir))))
   out)
 
-(defn header-settings
+(defn- header-settings
   "The text after \"dot:\" on one of a file's first three lines, or nil.
   The comment around it does not matter: \"# dot: {...}\",
   \"<!-- dot: {...} -->\" and so on."

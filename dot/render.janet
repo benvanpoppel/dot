@@ -62,7 +62,7 @@
 
 (defn- blank-line? [buf l] (all cells/blank? (b/line-at buf l)))
 
-(def max-block-lines
+(def- max-block-lines
   "The most lines of text reflowed as one block. A longer paragraph is
   laid out in chunks of this many lines, counted from its start, so a
   book without blank lines stays quick to edit."

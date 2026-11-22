@@ -60,7 +60,7 @@
 (defn- parse-or-nil [s text parse]
   (if (and (empty? (string/trim text)) (s :nullable)) nil (parse (string/trim text))))
 
-(defn new-value
+(defn- new-value
   "Ask for setting `name`'s new value in the way its type calls for."
   [ed name]
   (def s (registry name))

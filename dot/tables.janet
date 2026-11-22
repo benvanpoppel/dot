@@ -19,7 +19,7 @@
 (import ./native :as n)
 (import ./settings :as s)
 
-(def mode-tables
+(def- mode-tables
   "Base tables by mode. Edit from Dot to change a mode's defaults."
   @{:text @{:in "en-ueb-g2.ctb" :out "en-ueb-g2.ctb" :isearch "en-ueb-g1.ctb"}
     :janet @{:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}
@@ -32,9 +32,9 @@
       (string (os/getenv "HOME" ".") "/.dot.d")))
 
 
-(defn table-dir [] (string (config-dir) "/tables"))
+(defn table-dir "Where your own tables are: tables/ in your Dot folder." [] (string (config-dir) "/tables"))
 
-(defn rule-file
+(defn- rule-file
   "Path of a user rule file. which is :saved or :pending."
   [mode dir which]
   (string (table-dir) "/" mode "-" dir (if (= which :pending) ".new" "") ".cti"))
@@ -45,7 +45,7 @@
     (spit path ""))
   path)
 
-(defn merged-file [mode dir] (string (table-dir) "/" mode "-" dir ".ctb"))
+(defn merged-file "The table file holding a mode's saved rules for a direction." [mode dir] (string (table-dir) "/" mode "-" dir ".ctb"))
 
 (defn- base [mode dir]
   # A merged table (see merge-rules) replaces the mode's base table.
@@ -56,7 +56,7 @@
     (or (some |(get-in mode-tables [$ dir]) (s/mode-chain mode))
         (get-in mode-tables [:text dir]))))
 
-(defn has-user-rules?
+(defn- has-user-rules?
   "True if a mode has user rule files for a direction."
   [mode dir]
   (truthy? (or (os/stat (rule-file mode dir :saved)) (os/stat (rule-file mode dir :pending)))))
@@ -112,8 +112,8 @@
       (reload)
       [false (if (empty? msg) "rule rejected" (first (string/split "\n" msg)))])))
 
-(defn pending-rules [mode dir] (lines-of (rule-file mode dir :pending)))
-(defn saved-rules [mode dir] (lines-of (rule-file mode dir :saved)))
+(defn- pending-rules [mode dir] (lines-of (rule-file mode dir :pending)))
+(defn saved-rules "A mode's saved rules for a direction, a line each." [mode dir] (lines-of (rule-file mode dir :saved)))
 
 (defn save-rules
   "Move pending rules into the saved file. Newer rules go first, so
@@ -161,7 +161,7 @@
   (or (find os/stat candidates)
       (error (string "can't find table " name))))
 
-(defn flatten-table
+(defn- flatten-table
   "The lines of a table with every include replaced by the included
   table's lines, recursively, so the result stands alone. A table
   included twice is copied once."

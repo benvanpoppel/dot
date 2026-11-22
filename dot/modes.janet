@@ -55,7 +55,7 @@
   (unless (index-of f (hooks name)) (array/push (hooks name) f))
   f)
 
-(defn remove-hook [name f]
+(defn remove-hook "Take function `f` off hook `name`." [name f]
   (when-let [h (hooks name)]
     (when-let [i (index-of f h)] (array/remove h i))))
 
@@ -70,7 +70,7 @@
 (def modes "Major modes: name -> description table." @{})
 (def minor-modes "Minor modes: name -> description table." @{})
 
-(defn mode-title [m] (get-in modes [m :title] (string m)))
+(defn mode-title "A major mode's name as spc+i says it." [m] (get-in modes [m :title] (string m)))
 
 (defn- capitalise [s] (string (string/ascii-upper (string/slice s 0 1)) (string/slice s 1)))
 
@@ -230,7 +230,7 @@
 # ------------------------------------------------------------------
 # Minor modes
 
-(defn minor-mode-on? [buf name] (truthy? (index-of name (buf :minor-modes))))
+(defn minor-mode-on? "Whether minor mode `name` is on in `buf`." [buf name] (truthy? (index-of name (buf :minor-modes))))
 
 (defn set-minor-mode
   "Switch minor mode `name` on or off in `buf`, running its hook."

@@ -35,7 +35,7 @@
 # ------------------------------------------------------------------
 # The store
 
-(defn places-file [] (string (tables/config-dir) "/places.jdn"))
+(defn places-file "The file remembered places are kept in." [] (string (tables/config-dir) "/places.jdn"))
 
 (def- state @{:file nil :places nil})
 

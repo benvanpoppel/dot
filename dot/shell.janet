@@ -27,8 +27,8 @@
 (import ./cells)
 (import ./commands :prefix "")
 
-(def async-buffer-name "*Async Shell Output*")
-(def output-buffer-name "*Shell Output*")
+(def- async-buffer-name "*Async Shell Output*")
+(def- output-buffer-name "*Shell Output*")
 
 (defmode shell-output
   "What shell commands printed. Lines are kept, in computer braille."

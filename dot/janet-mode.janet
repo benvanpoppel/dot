@@ -36,10 +36,10 @@
     (+= o (inc (length line))))
   out)
 
-(defn offset-of "Offset of position [line col] in the buffer's run." [buf [l c]]
+(defn- offset-of "Offset of position [line col] in the buffer's run." [buf [l c]]
   (+ c (in (line-starts buf) l)))
 
-(defn pos-of "Position [line col] of an offset in the buffer's run." [buf off]
+(defn- pos-of "Position [line col] of an offset in the buffer's run." [buf off]
   (def starts (line-starts buf))
   (var l 0)
   (while (and (< (inc l) (length starts)) (<= (in starts (inc l)) off)) (++ l))
@@ -111,7 +111,7 @@
         (set pre nil))))
   (sort-by |($ :start) forms))
 
-(defn forms-of
+(defn- forms-of
   "The buffer's forms, scanned once per change of its text."
   [buf]
   (def text (buffer-run buf))
@@ -121,7 +121,7 @@
       (put buf :janet-scan @{:text text :forms forms})
       forms)))
 
-(defn enclosing
+(defn- enclosing
   "The innermost list holding offset `off` (inside its brackets), or nil."
   [forms off]
   (var best nil)
@@ -136,7 +136,7 @@
 
 (defn- goto-offset [buf off] (b/goto buf (pos-of buf off)))
 
-(defn form-forward
+(defn- form-forward
   "Offset just past the next form at the cursor's level, or nil."
   [buf off]
   (def forms (forms-of buf))
@@ -147,7 +147,7 @@
                      forms)]
     (f :end)))
 
-(defn form-backward
+(defn- form-backward
   "Offset of the start of the form before the cursor at its level, or nil."
   [buf off]
   (def forms (forms-of buf))
@@ -220,7 +220,7 @@
     (string "in " (words-of cps top) ", depth " depth)
     "between top-level forms"))
 
-(defn symbol-at
+(defn- symbol-at
   "The Janet name under or just before the cursor, or nil."
   [buf]
   (def line (b/line-at buf (buf :line)))

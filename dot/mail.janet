@@ -89,8 +89,8 @@
 # ------------------------------------------------------------------
 # The two programs
 
-(defn mail-dir [] (path/join (tables/config-dir) "mail"))
-(defn drafts-dir [] (path/join (mail-dir) "drafts"))
+(defn- mail-dir [] (path/join (tables/config-dir) "mail"))
+(defn- drafts-dir [] (path/join (mail-dir) "drafts"))
 
 (defn- config-file [name]
   (def p (path/join (mail-dir) name))
@@ -133,7 +133,7 @@
   (def line (or (first (filter |(not (empty? $)) (map string/trim (string/split "\n" text)))) "failed"))
   (if (string/has-prefix? "Error: " line) (string/slice line 7) line))
 
-(defn himalaya
+(defn- himalaya
   "Run Himalaya on the account with `args`, and return what it said, as
   data (it is always asked for JSON)."
   [& args]
@@ -151,7 +151,7 @@
   send or changes to pass on), :syncing, :last-error."
   @{:waiting 0})
 
-(defn drain
+(defn- drain
   "Apply what was just done to the local store, so it shows at once.
   Needs no connection. Returns how much is waiting for the next sync."
   []
@@ -263,7 +263,7 @@
   (put ed :buffer buf)
   buf)
 
-(var sync nil)
+(var sync "(sync ed) starts a sync with the server in the background." nil)
 
 (defn- start-timer
   "Sync every so often, once mail has been opened in a running Dot."

@@ -2,7 +2,7 @@
 #
 # A dot pattern is an integer: bit 0 = dot 1 ... bit 7 = dot 8.
 
-(def dots-7-8 0xC0)
+(def dots-7-8 "Dots 7 and 8 together, as a dot pattern: the cursor and region mark." 0xC0)
 
 (defn dots
   "Dot pattern from a string of dot numbers: (dots \"145\") -> 0x19."
@@ -26,12 +26,12 @@
 (defn cell->cp "Unicode braille code point for a pattern." [m] (+ 0x2800 (band m 0xFF)))
 (defn cp->cell "Pattern for a Unicode braille code point, or nil." [cp]
   (when (<= 0x2800 cp 0x28FF) (- cp 0x2800)))
-(defn braille-cp? [cp] (<= 0x2800 cp 0x28FF))
+(defn braille-cp? "Whether code point `cp` is a Unicode braille pattern." [cp] (<= 0x2800 cp 0x28FF))
 (defn blank? "True for print space or blank braille cell." [cp]
   (or (= cp 32) (= cp 9) (= cp 0x2800)))
 
 # North American braille ASCII: index = 6-dot pattern, value = character.
-(def brf-chars " A1B'K2L@CIF/MSP\"E3H9O6R^DJG>NTQ,*5<-U8V.%[$+X!&;:4\\0Z7(_?W]#Y)=")
+(def- brf-chars " A1B'K2L@CIF/MSP\"E3H9O6R^DJG>NTQ,*5<-U8V.%[$+X!&;:4\\0Z7(_?W]#Y)=")
 
 (def- brf-to-dots
   (do

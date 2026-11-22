@@ -43,7 +43,7 @@
 # ------------------------------------------------------------------
 # Paths
 
-(defn dir? [p] (= :directory (os/stat p :mode)))
+(defn dir? "Whether path `p` is a folder." [p] (= :directory (os/stat p :mode)))
 
 # ------------------------------------------------------------------
 # Copying, moving, deleting
@@ -58,7 +58,7 @@
 # ------------------------------------------------------------------
 # The trash
 
-(defn trash-dir [] (string (tables/config-dir) "/trash"))
+(defn trash-dir "Where deleted files go: trash/ in your Dot folder." [] (string (tables/config-dir) "/trash"))
 (defn- trash-index-file [] (string (trash-dir) "/index.jdn"))
 
 (defn trash-index
@@ -103,7 +103,7 @@
 # ------------------------------------------------------------------
 # Lines
 
-(defn size-text [n]
+(defn size-text "A size in bytes, as people say it: 3 KB, 1.2 MB." [n]
   (cond (< n 1024) (string n " bytes")
         (< n 1048576) (string (math/round (/ n 1024)) " k")
         (string (math/round (/ n 1048576)) " m")))
@@ -168,11 +168,11 @@
   (def i (or (and on (find-index |(= ($ :path) on) es)) line 0))
   (b/goto buf [(max 0 (min i (dec (length es)))) 0]))
 
-(defn relist [ed &opt on]
+(defn relist "List the folder again, keeping the cursor on entry `on` if given." [ed &opt on]
   (def buf (current ed))
   (list-folder buf (buf :directory) on (buf :line)))
 
-(defn entry-here [ed] (get-in (current ed) [:items ((current ed) :line)]))
+(defn entry-here "The entry on the cursor's line in the file manager." [ed] (get-in (current ed) [:items ((current ed) :line)]))
 
 (defn targets
   "The marked entries, or the one under the cursor."
@@ -184,7 +184,7 @@
     (and (entry-here ed) (not ((entry-here ed) :up))) @[(entry-here ed)]
     (error "nothing to act on")))
 
-(defn what [es] (if (= 1 (length es)) ((first es) :name) (string (length es) " entries")))
+(defn what "How to name some entries in a message: the one's name, or how many." [es] (if (= 1 (length es)) ((first es) :name) (string (length es) " entries")))
 
 # ------------------------------------------------------------------
 # Commands

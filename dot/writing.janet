@@ -91,7 +91,7 @@
                                (first (string/split "\n" err))))))
   @{:proc proc})
 
-(defn stop-speller [sp]
+(defn stop-speller "Stop a spelling program started by start-speller." [sp]
   (protect (:close ((sp :proc) :in)))
   (protect (os/proc-kill (sp :proc) true)))
 
@@ -257,7 +257,7 @@
   {"md" "markdown" "markdown" "markdown" "mkd" "markdown" "html" "html" "htm" "html"
    "org" "org" "tex" "latex" "rst" "rst" "textile" "textile"})
 
-(defn plain-tree
+(defn- plain-tree
   "A pandoc tree for a buffer of plain text."
   [buf]
   (def blocks @[])
