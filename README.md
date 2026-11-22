@@ -611,6 +611,21 @@ there, with or without spc+45 first. In a Janet buffer, spc+45 completes
 the name before the cursor, and straight after it spc+48 and spc+17 step
 through the matches.
 
+What keys do at a prompt and in a menu is in keymaps too, so they can
+be changed and so they follow your display:
+
+- `prompt-keymap` maps keys to `:cancel` (spc+z), `:delete` (dot 7),
+  `:accept` (dot 8), `:complete` (spc+45), `:previous-history` and
+  `:next-history` (spc+1, spc+4).
+  `(bind (chord "13") :cancel prompt-keymap)` adds a key.
+- `menu-keymap` maps keys to `:next`, `:previous`, `:accept`, `:finish`
+  and `:cancel`. Whatever keys move by line or pan on your display step
+  through a menu as well, with no table needed.
+
+Prompt labels, menus and the time in the status cells are shown in your
+`message-table`, and a letter typed to jump in a menu is read with your
+`prompt-table`.
+
 Those two keys are in a keymap of their own, `completion-keymap`, that
 is in force only at a prompt that completes and straight after
 completing a name. The rest of the time spc+17 and spc+48 are free to

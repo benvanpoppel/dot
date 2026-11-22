@@ -37,9 +37,13 @@ of section 8:
   Dot reads each module it doesn't load at startup once, in a process
   of its own, and caches what it provides.
 
+- **Keys and tables** (2.6, 2.7): `prompt-keymap` and `menu-keymap`;
+  keys bound to moving by line or panning step through menus; prompts,
+  menus and the time field use the message and prompt tables.
+  `cancel-key` and `complete-key` are gone; `cancel?` asks.
+
 Still open: hooks (2.2), one record per mode (2.3), the small API
-points in 2.5, prompt and menu keymaps (2.6), tables named in code
-(2.7), duplication (section 4), the mode line in folded documents
+points in 2.5, duplication (section 4), the mode line in folded documents
 (5.4), structure (3.2 to 3.4), and speed (section 6). Names in the
 findings below are as they were when the audit was written.
 

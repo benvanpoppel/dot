@@ -2451,11 +2451,11 @@ Function: `(call-command ed name & given)`.
 
 Run command `name` with the given arguments; any not given are read as when the command is run from a key.
 
-#### `cancel-key`
+#### `cancel?`
 
-Table or value.
+Function: `(cancel? ev)`.
 
-The chord that cancels a prompt: spc+z.
+Whether `ev` is the key that cancels, as prompt-keymap has it.
 
 #### `cancelled`
 
@@ -2504,12 +2504,6 @@ Back-translate pending cells with the buffer's input table and insert the result
 Function: `(common-prefix strs)`.
 
 The longest string every one of `strs` starts with.
-
-#### `complete-key`
-
-Table or value.
-
-The chord that completes at a prompt: spc+45.
 
 #### `completion-keymap`
 
@@ -2625,6 +2619,12 @@ Function: `(make-completion completer)`.
 
 Completion state for a prompt or a buffer: call the result with the current text; it returns the new text, or nil if nothing completes. Call (reset) on it via :reset when the reader types anything else.
 
+#### `menu-keymap`
+
+Table or value.
+
+What keys do in a menu: key -> :next, :previous, :accept, :finish (accept, or in a menu of ticks, done) or :cancel. Keys bound to moving by line or panning step through a menu too, whatever they are on this display.
+
 #### `message`
 
 Function: `(message ed text &opt tables)`.
@@ -2672,6 +2672,12 @@ The key that, after a prefix, lists what the prefix offers - unless the prefix b
 Function: `(prefix-keymap name & pairs)`.
 
 A prefix keymap called `name`. Pairs are dot strings (typed letters) and bindings, which may be further prefix keymaps: (prefix-keymap "file" "135" :open-file "134" (prefix-keymap ...))
+
+#### `prompt-keymap`
+
+Table or value.
+
+What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (completion-keymap), pan, or run their usual command. (bind (chord "13") :cancel prompt-keymap) changes one.
 
 #### `prompt-label`
 
@@ -2750,6 +2756,12 @@ Call what was posted without an event loop. Returns how many.
 Function: `(self-insert ed m)`.
 
 Type the cell `m` into the current buffer, as its view takes input.
+
+#### `show-text`
+
+Function: `(show-text ed text width &opt segment)`.
+
+A print string as a display line, in the table for messages: for what a command shows while it waits for a key.
 
 #### `start-command`
 

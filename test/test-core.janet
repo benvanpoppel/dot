@@ -2818,6 +2818,42 @@ Table (block):
   (send ed (chord "6") (chord "36") (chord "36"))
   (check "with no mark before, twice just sets it" (deep= (b/point buf) (buf :mark))))
 
+# Prompt and menu keys are keymaps; labels use the message table.
+(let [ed (editor-with "abc")]
+  (e/bind (e/chord "13") :cancel e/prompt-keymap)
+  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "13"))
+  (check "a key bound to cancel in prompt-keymap cancels a prompt" (nil? (ed :waiting)))
+  (put e/prompt-keymap (e/chord "13") nil)
+  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "13"))
+  (check "and without the binding it doesn't" (truthy? (ed :waiting)))
+  (send ed (chord "1356"))
+  # A display's own key, bound to panning, steps through a menu.
+  (e/bind [:key :left-scroll-down] :pan-forward)
+  (e/start-command ed (fn [] (e/message ed (string (e/choose ed "pick" ["apple" "banana" "cherry"])))))
+  (e/redraw ed)
+  (send ed {:kind :key :name :left-scroll-down :space false :dots 0} (typed "8"))
+  (check "a key bound to panning moves through a menu" (= "banana" (get-in ed [:message :text])))
+  (put e/global-keymap [:key :left-scroll-down] nil)
+  (e/bind (e/chord "13") :next e/menu-keymap)
+  (e/start-command ed (fn [] (e/message ed (string (e/choose ed "pick" ["apple" "banana" "cherry"])))))
+  (e/redraw ed)
+  (send ed (chord "13") (chord "13") (chord "15"))
+  (check "menu-keymap binds its keys" (= "cherry" (get-in ed [:message :text])))
+  (put e/menu-keymap (e/chord "13") nil)
+  # Labels in the table for messages, not always UEB grade 2.
+  (put ed :message nil)
+  (e/start-command ed (fn [] (e/read-string ed "the people")))
+  (e/redraw ed)
+  (def contracted (prompt-text ed))
+  (send ed (chord "1356"))
+  (e/set-global :message-table "en-ueb-g1.ctb")
+  (e/start-command ed (fn [] (e/read-string ed "the people")))
+  (e/redraw ed)
+  (check "a prompt's label is in the message table"
+         (and (string/has-prefix? "⠮" contracted) (string/has-prefix? "⠞⠓⠑⠀⠏⠑⠕⠏⠇⠑" (prompt-text ed))))
+  (send ed (chord "1356"))
+  (put e/global :message-table nil))
+
 # Folding a document.
 (let [ed (editor-with "")]
   (def buf (doc/view ed sample))

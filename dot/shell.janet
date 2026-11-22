@@ -96,7 +96,7 @@
       # Keys still arrive while it runs; only cancel does anything.
       (match (ev/select done keys)
         [:take c v] (cond (= c done) (set result v)
-                          (and (= (v :kind) :chord) (= (v :dots) cancel-key))
+                          (cancel? v)
                           (do (stop-process proc)
                               # It should end now; don't wait for ever.
                               (protect (ev/with-deadline 3 (ev/take done)))

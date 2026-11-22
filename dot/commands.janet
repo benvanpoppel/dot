@@ -334,12 +334,12 @@
   (def digit-of {"1" 1 "12" 2 "14" 3 "145" 4 "15" 5 "124" 6 "1245" 7 "125" 8 "24" 9 "245" 0})
   (var done false)
   (while (not done)
-    (def ev (read-key ed (fn [ed width blink] (r/render-text (string "times " (or n mult)) width))))
+    (def ev (read-key ed (fn [ed width blink] (show-text ed (string "times " (or n mult)) width))))
     (def m (ev :dots))
     (def d (get digit-of (cells/dots->string m)))
     (cond
       (and (= (ev :kind) :chord) (= m (cells/dots "136")) (nil? n)) (*= mult 4)
-      (and (= (ev :kind) :chord) (= m cancel-key)) (cancelled)
+      (cancel? ev) (cancelled)
       (and (= (ev :kind) :dots) (= m (cells/dots "3456"))) nil   # number sign
       (and (= (ev :kind) :dots) (= m (cells/dots "7")) n)
       (set n (if (< n 10) nil (div n 10)))
@@ -689,7 +689,7 @@
                      (do (array/pop q) (set match-at nil) (search :extend))
                      (and (= k :dots) (= m (cells/dots "8"))) (finish)
                      (= k :dots) (do (array/push q m) (search :extend))
-                     (and (= k :chord) (= m cancel-key))
+                     (cancel? ev)
                      (do (put ed :modal nil) (b/goto buf start))
                      (and (= k :chord) (= m (cells/dots "234")))
                      (do (set direction :forward) (search :next))
@@ -1146,7 +1146,7 @@
   (var v nil)
   (while (or (nil? v) (table? v))
     (def ev (read-key ed (fn [ed width blink]
-                           (r/render-text (if km (string (km :name) " -") "describe key -") width))))
+                           (show-text ed (if km (string (km :name) " -") "describe key -") width))))
     (set v (or (if km (lookup-in km ev) (key-binding ed ev)) :unbound))
     (when (table? v) (set km v)))
   (message ed (if (= v :unbound) "not bound" (describe-binding v))))
@@ -1179,8 +1179,8 @@
   (var done false)
   (while (not done)
     (def ev (read-key ed (fn [ed width blink]
-                           (r/render-text (string lbl ": " (string/join names " ") (if (empty? names) "" " ") "-") width))))
-    (when (and (= (ev :kind) :chord) (= (ev :dots) cancel-key)) (cancelled))
+                           (show-text ed (string lbl ": " (string/join names " ") (if (empty? names) "" " ") "-") width))))
+    (when (cancel? ev) (cancelled))
     # Any control counts, after a prefix as much as on its own: a
     # letter, a chord, a thumb key, a routing key.
     (when-let [key (event-key ev)]
