@@ -335,7 +335,29 @@ Table (block):
            (let [ms (w/misspellings sp "A colour wors than thsi, naive")]
              (and (deep= @["colour" "wors" "thsi"] (map |($ :word) ms))
                   (index-of "this" ((in ms 2) :suggestions)))))
+    (check "a line with no words in it is answered, not waited on"
+           (and (empty? (w/misspellings sp "---")) (empty? (w/misspellings sp "* * *"))
+                (= 1 (length (w/misspellings sp "and thsi after")))))
     (w/stop-speller sp)
+    # A spelling program that stops answering mustn't hang Dot.
+    (def mute (string (os/getenv "TMPDIR" "/tmp") "/dot-mute-speller"))
+    (spit mute "#!/bin/sh\necho '@(#) mute'\nsleep 60\n")
+    (os/chmod mute 8r755)
+    (s/set-global :writing/spell-program mute)
+    (os/setenv "DOT_SPELL_SECONDS" "1")
+    (def t (os/clock))
+    (def ed2 (editor-with "some words"))
+    (send ed2 (chord "16"))
+    (check "a checker that stops answering is given up on"
+           (and (= "the spelling program didn't answer" (get-in ed2 [:message :text]))
+                (nil? (ed2 :waiting)) (< (- (os/clock) t) 20)))
+    (os/rm mute)
+    (os/setenv "DOT_SPELL_SECONDS" nil)
+    (s/set-global :writing/spell-program "hunspell")
+    (def ed3 (editor-with "all good\n---\nhere too\n***"))
+    (send ed3 (chord "16"))
+    (check "a buffer with rules of dashes in it is checked to the end"
+           (= "no spelling mistakes found" (get-in ed3 [:message :text])))
     (send ed (chord "16"))
     (check "spc+ch stops at the first unknown word and offers suggestions"
            (and (ed :waiting) (= "⠮" (prompt-text ed))))

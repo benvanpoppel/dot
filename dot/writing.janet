@@ -63,14 +63,26 @@
   "The dictionary the spelling checker uses: en_AU, en_GB, en_US..."
   :type :string :group :writing :safe true)
 
+(defn- answer-seconds
+  "How long the spelling program gets to answer before Dot gives up on
+  it. A program that says nothing must never leave Dot waiting.
+  (DOT_SPELL_SECONDS changes it, for the tests.)"
+  []
+  (or (scan-number (os/getenv "DOT_SPELL_SECONDS" "")) 10))
+
 (defn- read-until
-  "Read from a stream until what has come ends with `ending`."
-  [stream ending]
+  "Read from a stream until what has come ends with `ending`, or, if
+  `alone` is given, is exactly that."
+  [stream ending &opt alone]
   (def got @"")
-  (while (not (string/has-suffix? ending got))
-    (def chunk (ev/read stream 4096))
-    (unless chunk (break))
-    (buffer/push got chunk))
+  (def [ok why]
+    (protect
+      (ev/with-deadline (answer-seconds)
+        (while (not (or (string/has-suffix? ending got) (and alone (= alone (string got)))))
+          (def chunk (ev/read stream 4096))
+          (unless chunk (break))
+          (buffer/push got chunk)))))
+  (unless ok (error "the spelling program didn't answer"))
   (string got))
 
 (defn start-speller
@@ -104,7 +116,9 @@
       (def proc (sp :proc))
       # ^ stops a line being taken as a command to the checker.
       (:write (proc :in) (string "^" (string/replace-all "\n" " " line) "\n"))
-      (def reply (read-until (proc :out) "\n\n"))
+      # A line of answers, then a blank line. A line with no words in
+      # it (a rule of dashes, say) gets the blank line and nothing else.
+      (def reply (read-until (proc :out) "\n\n" "\n"))
       (def out @[])
       (each l (string/split "\n" reply)
         (cond
