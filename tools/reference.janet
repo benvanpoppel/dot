@@ -114,7 +114,7 @@
     (not (empty? settings))
     (do (line "## General") (line)))
   (each name settings
-    (def s (e/registry name))
+    (def s (e/all-settings name))
     (line "#### " (code name))
     (line)
     (para (prose (s :doc)))

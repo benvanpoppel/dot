@@ -138,7 +138,7 @@ are which like this, each time it connects:
    binding anything. In `init.janet`:
 
    ```janet
-   (put keys/key-tables "HIMS/emotion"
+   (put keys/tables "HIMS/emotion"
         {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
    ```
 
@@ -296,7 +296,7 @@ switch views, and routing keys work in either. Incremental search
 searches what the view shows: in a braille buffer's print view, you
 search the print and land on the braille it came from.
 
-New formats are defined in Janet with `define-format`: a canonical side,
+New formats are defined in Janet with `formats/define`: a canonical side,
 and views that each render a line to cells with maps back to canonical
 columns (see `dot/formats.janet`). Markup formats (HTML, Pandoc JSON)
 will add a layout step, so one source block can become several lines.
@@ -405,7 +405,7 @@ buffers afterwards:
 The core's names are there bare (`bind`, `message`, `set-global`,
 `defcommand`). Everything else is under its module's name and a slash,
 the module being the file in `dot/` that defines it:
-`buffer/goto`, `files/open-folder`, `document/defstyle`,
+`buffer/goto`, `files/open-folder`, `document/define-style`,
 `places/remember`, `native/louis-translate`. To have a module's names
 bare, or under a prefix of your own:
 
@@ -1020,7 +1020,7 @@ and fills in behind you; spc+i says how far it has got.
 Folding works as Org's does. A heading's section runs to the next
 heading of its level or higher; folding hides lines and changes
 nothing. A heading with something folded away under it ends in ⠲⠲⠲
-(the `:folded` style's `:after`, to change with `document/defstyle`), and
+(the `:folded` style's `:after`, to change with `document/define-style`), and
 spc+i says how many lines are out of sight. spc+35 and spc+26 move
 among the headings on show. The outline, the links, links inside the
 document and bookmarks still reach everything, and unfold what they
@@ -1080,10 +1080,10 @@ As data, in Customise, a folder's `.dot`, or anywhere a setting goes:
 From Janet, in init.janet (the viewer's functions are there as `document/...`):
 
 ```janet
-(document/defstyle :link {:before "⠸⠣" :after "⠸⠜"})      # mark links
+(document/define-style :link {:before "⠸⠣" :after "⠸⠜"})      # mark links
 
 # Anything a style can't say: replace how an element is rendered.
-(document/defrenderer "HorizontalRule"
+(document/define-renderer "HorizontalRule"
   (fn [ctx c] (document/emit ctx (document/braille ctx "* * *") {:kind :rule})))
 ```
 

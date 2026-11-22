@@ -45,7 +45,7 @@
   (def lower (string/ascii-lower name))
   (find |(and (string/has-suffix? $ lower) (> (length lower) (length $))) endings))
 
-(defn archive-kind
+(defn kind-of
   "What kind of packed file a name says it is: :tar (compressed or
   not), :zip, :single (one compressed file), or nil."
   [name]
@@ -68,7 +68,7 @@
   "The names of everything in a tar or zip archive, as the archive has
   them."
   [archive]
-  (def out (case (archive-kind (path/basename archive))
+  (def out (case (kind-of (path/basename archive))
              :tar (run-program ["tar" "-tf" archive] "to read tar archives")
              :zip (run-program ["unzip" "-Z1" archive] "to read zip files")
              (error (string (path/basename archive) " isn't an archive"))))
@@ -114,7 +114,7 @@
   the path of what appeared: a file or a folder."
   [archive dir]
   (def name (path/basename archive))
-  (case (archive-kind name)
+  (case (kind-of name)
     :single
     (let [target (path/join dir (without-ending name))
           prog (single-endings (ending-of name (keys single-endings)))]
@@ -136,7 +136,7 @@
           (let [d (path/join dir (without-ending name))] [d d])))
       (when (os/stat result) (error (string (path/basename result) " is there already")))
       (sh/create-dirs dest)
-      (if (= :zip (archive-kind name))
+      (if (= :zip (kind-of name))
         (run-program ["unzip" "-q" archive "-d" dest] "to unpack zip files")
         (run-program ["tar" "-xf" archive "-C" dest] "to unpack tar archives"))
       result)))
@@ -180,7 +180,7 @@
   (def dir (buf :directory))
   (def es (fm/targets ed))
   (def result
-    (if (and (= 1 (length es)) (not ((first es) :dir)) (archive-kind ((first es) :name)))
+    (if (and (= 1 (length es)) (not ((first es) :dir)) (kind-of ((first es) :name)))
       (unpack ((first es) :path) dir)
       (let [fmt (setting buf :archives/format)
             names (map |($ :name) es)
@@ -224,7 +224,7 @@
   (put buf :lines (map |(n/utf8-decode (string ($ :name) (if ($ :dir) "/" ""))) items))
   (b/goto buf [(or (and on (find-index |(= ($ :name) on) items)) 0) 0]))
 
-(defn open-archive
+(defn open
   "Show what's in a tar archive, to look through like a folder."
   [ed archive]
   (def archive (absolute archive))
@@ -232,7 +232,7 @@
   (def from (current ed))
   (def old (find |(= ($ :name) "archive") (ed :buffers)))
   (when old (remove-buffer ed old))
-  (def buf (add-buffer ed (b/new-buffer :name "archive" :read-only true)))
+  (def buf (add-buffer ed (b/new :name "archive" :read-only true)))
   (set-major-mode ed buf :archive)
   (put buf :archive @{:path archive :names names :inside ""})
   (put buf :directory (folder-of archive))
@@ -291,7 +291,7 @@
 (defmode archive "A tar archive, looked through like a folder."
   :parent :list :title "Archive"
   :files tar-endings
-  :open open-archive
+  :open open
   :info where
   :bindings {(letter "1356") :archives/unpack})                         # z
 

@@ -1400,6 +1400,10 @@ How the file manager sorts: by name, size (largest first) or date (newest first)
 
 Type: choice (name, size, date). Default: `:name`. Safe in files.
 
+## Known
+
+Remembering where you were.
+
 ## Mail
 
 Mail.
@@ -1445,22 +1449,6 @@ Type: number. Default: `10`.
 The longest a sync may take, in seconds, before it's stopped (to be picked up by the next one).
 
 Type: number. Default: `300`.
-
-## Places
-
-Remembering where you were.
-
-#### `places/limit`
-
-How many files' places are kept; the oldest are forgotten first (never ones with bookmarks).
-
-Type: number. Default: `300`.
-
-#### `places/remember`
-
-Whether Dot remembers where you were in each file and goes back there.
-
-Type: boolean. Default: `true`.
 
 ## Prompts
 
@@ -1693,9 +1681,9 @@ What code can use: in `init.janet`, in an app, or evaluated in a Janet buffer. E
 
 ## `dot/archives.janet`
 
-#### `archives/archive-kind`
+#### `archives/kind-of`
 
-Function: `(archives/archive-kind name)`.
+Function: `(archives/kind-of name)`.
 
 What kind of packed file a name says it is: :tar (compressed or not), :zip, :single (one compressed file), or nil.
 
@@ -1705,9 +1693,9 @@ Function: `(archives/members archive)`.
 
 The names of everything in a tar or zip archive, as the archive has them.
 
-#### `archives/open-archive`
+#### `archives/open`
 
-Function: `(archives/open-archive ed archive)`.
+Function: `(archives/open ed archive)`.
 
 Show what's in a tar archive, to look through like a folder.
 
@@ -1869,9 +1857,9 @@ Table or value.
 
 Set by the modes module. :wanted (fn \[mode]) hears that a file is about to open in `mode`, and returns the mode to use.
 
-#### `buffer/new-buffer`
+#### `buffer/new`
 
-Function: `(buffer/new-buffer &named name format mode text file read-only)`.
+Function: `(buffer/new &named name format mode text file read-only)`.
 
 Make a buffer. :format, if given, sets its source format (:text, :braille); :mode is its major mode (see modes.janet), :text if not given.
 
@@ -2089,12 +2077,6 @@ Table or value.
 
 Environment for code evaluated from buffers.
 
-#### `expose`
-
-Function: `(expose prefix env names)`.
-
-Make names from a module's environment available to evaluated code and init.janet, as prefix/name: (expose "doc" (curenv) \['defstyle]).
-
 #### `expose-modules`
 
 Function: `(expose-modules)`.
@@ -2247,9 +2229,9 @@ Table or value.
 
 Setting values set through Customise or loaded from custom.janet: name -> value. These are what saving writes.
 
-#### `config/dot-dir`
+#### `config/folder`
 
-Function: `(config/dot-dir)`.
+Function: `(config/folder)`.
 
 Where your Dot files are: $DOT\_HOME, else ~/.dot.d.
 
@@ -2303,9 +2285,9 @@ Values custom.janet has for settings nothing has declared yet: those of apps tha
 
 ## `dot/display.janet`
 
-#### `display/brlapi-display`
+#### `display/brlapi`
 
-Function: `(display/brlapi-display &named host auth raw tty)`.
+Function: `(display/brlapi &named host auth raw tty)`.
 
 Connect to BRLTTY and take the display. :raw true (default) asks for driver key codes so Dot sees every key; :raw false uses BRLTTY's key table and command codes. :tty nil takes the display at the root (headless BRLTTY). If the connection fails later, :read keeps trying to reconnect and returns {:kind :reconnected} when it does.
 
@@ -2315,15 +2297,15 @@ Function: `(display/parse-terminal-tokens line)`.
 
 Turn one input line into a list of Dot events.
 
-#### `display/terminal-display`
+#### `display/terminal`
 
-Function: `(display/terminal-display &named width)`.
+Function: `(display/terminal &named width)`.
 
 A display for working without one: the line is printed as braille, keys are typed as words (see the top of the file).
 
-#### `display/test-display`
+#### `display/test`
 
-Function: `(display/test-display &named width)`.
+Function: `(display/test &named width)`.
 
 A display for tests: keeps every frame written in :frames.
 
@@ -2335,23 +2317,17 @@ Function: `(document/braille ctx text)`.
 
 Braille code points for `text` in a rendering context: translated with the document's table, or as it is if it's braille already.
 
-#### `document/defrenderer`
+#### `document/define-renderer`
 
-Function: `(document/defrenderer name f)`.
+Function: `(document/define-renderer name f)`.
 
 Show pandoc blocks of type `name` ("Para", "Table"...) with (f ctx content).
 
-#### `document/defstyle`
+#### `document/define-style`
 
-Function: `(document/defstyle element fields)`.
+Function: `(document/define-style element fields)`.
 
-Change fields of an element's style: (defstyle :quote {:indent 4}).
-
-#### `document/document-table`
-
-Function: `(document/document-table buf)`.
-
-The table a document buffer is translated with: its document-table setting, else your output table, else text mode's own (with your rules).
+Change fields of an element's style: (define-style :quote {:indent 4}).
 
 #### `document/emit`
 
@@ -2377,9 +2353,9 @@ Function: `(document/plain-text x)`.
 
 The words of pandoc inlines or blocks, without formatting.
 
-#### `document/read-document`
+#### `document/read`
 
-Function: `(document/read-document buf path)`.
+Function: `(document/read buf path)`.
 
 The tree of a document: pandoc's, or for a PDF (which pandoc can't read) what read-pdf makes of it.
 
@@ -2424,6 +2400,12 @@ The style of `element` for a buffer: Dot's, then the documents settings, then yo
 Table or value.
 
 How each element looks: element -> style. See the top of this file.
+
+#### `document/table-for`
+
+Function: `(document/table-for buf)`.
+
+The table a document buffer is translated with: its document/table setting, else your output table, else text mode's own (with your rules).
 
 #### `document/text-tree`
 
@@ -2552,6 +2534,12 @@ The buffer that is showing.
 Macro: `(defcommand name docstring & more)`.
 
 Define a command: (defcommand name "doc" \[ed] body...) (defcommand name "doc" \[ed (line :number "line") (path :file "file")] body...) Arguments after `ed` are (name kind prompt). Run from a key or by name, each is read with its kind's reader in arg-readers (prompting where needed); called from code with call-command, given values are used instead. A plain symbol is an argument that is nil unless given. Put :repeat before the argument list to have a numeric argument run the command that many times.
+
+#### `define-command`
+
+Function: `(define-command name entry)`.
+
+Add or replace a command.
 
 #### `describe-key-name`
 
@@ -2732,12 +2720,6 @@ Read braille at a prompt and back-translate it with `tables` (default: the promp
 Function: `(redraw ed)`.
 
 Show the current state on the display.
-
-#### `register-command`
-
-Function: `(register-command name entry)`.
-
-Add or replace a command.
 
 #### `remove-buffer`
 
@@ -2937,9 +2919,9 @@ Function: `(formats/braille-canonical? buf)`.
 
 Whether the buffer's text is braille (not print shown as braille).
 
-#### `formats/define-format`
+#### `formats/define`
 
-Function: `(formats/define-format name spec)`.
+Function: `(formats/define name spec)`.
 
 Define a source format; see the top of the file for what `spec` holds.
 
@@ -3051,24 +3033,6 @@ Function: `(keys/from-command k)`.
 
 Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot event. Partial: raw mode is the intended way to run Dot.
 
-#### `keys/key-name`
-
-Function: `(keys/key-name name)`.
-
-Dot's name for a key BRLTTY calls `name`: ThumbPrevious -> :thumb-previous, LeftScrollUp -> :left-scroll-up, F1 -> :f1.
-
-#### `keys/key-table`
-
-Function: `(keys/key-table driver model)`.
-
-Dot's key table for a display, by BRLTTY's driver and model names: "Driver/model" if there is one, else "Driver", else nil.
-
-#### `keys/key-tables`
-
-Table or value.
-
-Dot's key tables, by "Driver/model" or "Driver" as BRLTTY names them. Each may have :names, BRLTTY key name -> Dot key name (a keyword), and :numbers, {:groups {group {number key}} :routing-group g}, for a BRLTTY that can't name the keys.
-
 #### `keys/keymap-for`
 
 Function: `(keys/keymap-for driver model named)`.
@@ -3080,6 +3044,24 @@ The keymap for a display: from BRLTTY's names for its keys (`named`, or nil if i
 Function: `(keys/keymap-from-names named &opt renames)`.
 
 A keymap for chord-assembler from BRLTTY's own account of the keys: `named` is \[group number name] for each (number 255: every key in the group). `renames`, a key table's :names, gives keys Dot's names.
+
+#### `keys/name-for`
+
+Function: `(keys/name-for name)`.
+
+Dot's name for a key BRLTTY calls `name`: ThumbPrevious -> :thumb-previous, LeftScrollUp -> :left-scroll-up, F1 -> :f1.
+
+#### `keys/table-for`
+
+Function: `(keys/table-for driver model)`.
+
+Dot's key table for a display, by BRLTTY's driver and model names: "Driver/model" if there is one, else "Driver", else nil.
+
+#### `keys/tables`
+
+Table or value.
+
+Dot's key tables, by "Driver/model" or "Driver" as BRLTTY names them. Each may have :names, BRLTTY key name -> Dot key name (a keyword), and :numbers, {:groups {group {number key}} :routing-group g}, for a BRLTTY that can't name the keys.
 
 ## `dot/mail.janet`
 
@@ -3373,23 +3355,23 @@ A path without its file name's extension: /a/notes for /a/notes.txt.
 
 ## `dot/places.janet`
 
-#### `places/place-key`
+#### `places/file`
 
-Function: `(places/place-key buf)`.
+Function: `(places/file)`.
+
+The file remembered places are kept in.
+
+#### `places/key-for`
+
+Function: `(places/key-for buf)`.
 
 What a buffer's place is filed under: the path of its file, or of the document it shows. Nil for buffers that aren't a file.
 
-#### `places/places`
+#### `places/known`
 
-Function: `(places/places)`.
+Function: `(places/known)`.
 
 Every remembered place: path -> @{:line :col :total :time :bookmarks}.
-
-#### `places/places-file`
-
-Function: `(places/places-file)`.
-
-The file remembered places are kept in.
 
 #### `places/remember`
 
@@ -3479,6 +3461,12 @@ The buffer's wrapping: :lines or :reflow.
 
 ## `dot/settings.janet`
 
+#### `all-settings`
+
+Table or value.
+
+Declared settings: name -> {:default :doc :check :safe}.
+
 #### `check-value`
 
 Function: `(check-value name value)`.
@@ -3497,18 +3485,6 @@ Table or value.
 
 A :choice with at most this many choices cycles; more get a menu.
 
-#### `declare-group`
-
-Function: `(declare-group name docstring &named parent)`.
-
-Declare a settings group for Customise; :parent is the group it is in.
-
-#### `declare-setting`
-
-Function: `(declare-setting name dflt docstring &named type choices nullable check group safe permanent)`.
-
-Declare a setting. Options: :type (see Types; :data if not given), :choices, :nullable, :check, :group (:dot if not given), :safe, true if folder and file settings may set it, and :permanent, true if a buffer's own value survives a change of major mode.
-
 #### `declared-hooks`
 
 Variable.
@@ -3520,6 +3496,18 @@ Functions called with a setting's name when it is declared.
 Macro: `(defgroup name docstring & opts)`.
 
 (defgroup name "doc" :parent :dot)
+
+#### `define-group`
+
+Function: `(define-group name docstring &named parent)`.
+
+Declare a settings group for Customise; :parent is the group it is in.
+
+#### `define-setting`
+
+Function: `(define-setting name dflt docstring &named type choices nullable check group safe permanent)`.
+
+Declare a setting. Options: :type (see Types; :data if not given), :choices, :nullable, :check, :group (:dot if not given), :safe, true if folder and file settings may set it, and :permanent, true if a buffer's own value survives a change of major mode.
 
 #### `defsetting`
 
@@ -3598,12 +3586,6 @@ Each major mode's parent, if it has one (see modes.janet): a mode inherits its p
 Table or value.
 
 Values by major mode: mode -> table.
-
-#### `registry`
-
-Table or value.
-
-Declared settings: name -> {:default :doc :check :safe}.
 
 #### `set-for-mode`
 
@@ -3705,17 +3687,29 @@ Function: `(tables/add-rule mode dir rule)`.
 
 Add a liblouis rule to a mode's pending rules. Returns \[true nil] or \[false message]; a rejected rule is not kept.
 
-#### `tables/config-dir`
-
-Function: `(tables/config-dir)`.
-
-Where Dot keeps its files: $DOT\_HOME, else ~/.dot.d.
-
 #### `tables/discard-rules`
 
 Function: `(tables/discard-rules mode dir)`.
 
 Drop pending rules.
+
+#### `tables/dot-folder`
+
+Function: `(tables/dot-folder)`.
+
+Where Dot keeps its files: $DOT\_HOME, else ~/.dot.d.
+
+#### `tables/folder`
+
+Function: `(tables/folder)`.
+
+Where your own tables are: tables/ in your Dot folder.
+
+#### `tables/folders`
+
+Function: `(tables/folders)`.
+
+Folders liblouis finds tables in: $LOUIS\_TABLEPATH, then the folder of its installed tables.
 
 #### `tables/merge-rules`
 
@@ -3735,9 +3729,9 @@ Function: `(tables/reload)`.
 
 Make liblouis reload every table from file.
 
-#### `tables/resolve-table`
+#### `tables/resolve`
 
-Function: `(tables/resolve-table name &opt from)`.
+Function: `(tables/resolve name &opt from)`.
 
 Path of table `name`, looked for beside `from` (a table that includes it), then in liblouis's folders.
 
@@ -3758,18 +3752,6 @@ A mode's saved rules for a direction, a line each.
 Table or value.
 
 Bumped whenever tables reload, so caches can tell.
-
-#### `tables/table-dir`
-
-Function: `(tables/table-dir)`.
-
-Where your own tables are: tables/ in your Dot folder.
-
-#### `tables/table-dirs`
-
-Function: `(tables/table-dirs)`.
-
-Folders liblouis finds tables in: $LOUIS\_TABLEPATH, then the folder of its installed tables.
 
 #### `tables/table-list`
 

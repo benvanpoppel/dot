@@ -567,9 +567,9 @@
   (if (string/find "/" text)
     (file-completer text)
     (let [base |(path/basename $)
-          user (try (filter |(string/has-suffix? ".ctb" $) (os/dir (tables/table-dir))) ([_] @[]))]
+          user (try (filter |(string/has-suffix? ".ctb" $) (os/dir (tables/folder))) ([_] @[]))]
       (array/concat (map base (n/louis-list-tables))
-                    (map |(string (tables/table-dir) "/" $) user)))))
+                    (map |(string (tables/folder) "/" $) user)))))
 
 # ------------------------------------------------------------------
 # Running commands by name
@@ -710,14 +710,6 @@
 
 # A module of yours that loads when first used is run as init.janet is.
 (put loaders :file (fn [file] (dofile file :env eval-env)))
-
-(defn expose
-  "Make names from a module's environment available to evaluated code
-  and init.janet, as prefix/name: (expose \"doc\" (curenv) ['defstyle])."
-  [prefix env names]
-  (each name names
-    (when-let [binding (get env name)]
-      (put eval-env (symbol prefix "/" name) binding))))
 
 (defn- public-bindings
   "A module's own public bindings (not what it passes on from others)."
@@ -887,7 +879,7 @@
   [ed name items line-of activate]
   (def old (find |(= ($ :name) name) (ed :buffers)))
   (when old (remove-buffer ed old))
-  (def buf (b/new-buffer :name name :mode :list :read-only true
+  (def buf (b/new :name name :mode :list :read-only true
                          :text (string/join (map line-of items) "\n")))
   (put buf :items items)
   (put buf :activate activate)
@@ -910,7 +902,7 @@
   [ed name text &opt mode]
   (def old (find |(= ($ :name) name) (ed :buffers)))
   (when old (remove-buffer ed old))
-  (add-buffer ed (b/new-buffer :name name :mode (or mode :text) :read-only true :text text)))
+  (add-buffer ed (b/new :name name :mode (or mode :text) :read-only true :text text)))
 
 # ------------------------------------------------------------------
 # Buffers and files
@@ -942,7 +934,7 @@
 
 (defcommand create-buffer "Make a new empty buffer." [ed (name :string "name")]
   (def name (string/trim name))
-  (add-buffer ed (b/new-buffer :name (if (empty? name) "untitled" name))))
+  (add-buffer ed (b/new :name (if (empty? name) "untitled" name))))
 
 (defcommand kill-buffer "Close this buffer." [ed]
   (def buf (current ed))
@@ -1024,7 +1016,7 @@
   (if (string/find "/" name)
     (when (os/stat name) name)
     (some |(let [p (string $ "/" name)] (when (= :file (os/stat p :mode)) p))
-          (array/concat @[(string dot-root "/build/bin") (string (tables/config-dir) "/bin")]
+          (array/concat @[(string dot-root "/build/bin") (string (tables/dot-folder) "/bin")]
                         (string/split ":" (or (os/getenv "PATH") ""))))))
 
 (defn- opener-for
@@ -1100,7 +1092,7 @@
   (commit-composition ed)
   (if-let [buf (find |(= ($ :name) "janet") (ed :buffers))]
     (put ed :buffer buf)
-    (let [buf (add-buffer ed (b/new-buffer :name "janet"))]
+    (let [buf (add-buffer ed (b/new :name "janet"))]
       (set-major-mode ed buf :janet))))
 
 # ------------------------------------------------------------------
@@ -1334,7 +1326,7 @@
 (defcommand describe-setting "Show a setting: its value here, where that comes from, and what it does."
   [ed (name :setting "setting")]
   (def buf (current ed))
-  (def s (registry name))
+  (def s (all-settings name))
   (text-buffer ed "help"
     (string/join
       [(string name ": " (show-value (setting buf name)))
@@ -1358,7 +1350,7 @@
 
 (defcommand list-settings "List every setting with its value here; return describes one." [ed]
   (def buf (current ed))
-  (list-buffer ed "settings" (sort (keys registry))
+  (list-buffer ed "settings" (sort (keys all-settings))
                (fn [k] (string k " " (show-value (setting buf k)) ", " (setting-source buf k)))
                (fn [ed k]
                  (put ed :buffer buf)
@@ -1438,11 +1430,11 @@
   (if (not (f/braille-canonical? buf))
     (let [tl (b/table-for buf :out)
           lines (map |(get (n/louis-translate tl (n/utf8-encode $)) :braille) (buf :lines))]
-      (add-buffer ed (b/new-buffer :name (string (buf :name) " braille") :format :braille :mode :braille
+      (add-buffer ed (b/new :name (string (buf :name) " braille") :format :braille :mode :braille
                                    :text (string/join lines "\n"))))
     (let [tl (tables/table-list :text :in)
           lines (map |(get (n/louis-back-translate tl (n/utf8-encode $)) :text) (buf :lines))]
-      (add-buffer ed (b/new-buffer :name (string (buf :name) " print")
+      (add-buffer ed (b/new :name (string (buf :name) " print")
                                    :text (string/join lines "\n"))))))
 
 (defn- read-table [ed lbl]
@@ -1745,9 +1737,9 @@
 # Readers for the argument kinds that complete.
 (merge-into arg-readers
   @{:setting (fn [ed p]
-               (def name (string/trim (read-string ed p nil (fn [_] (map string (keys registry))))))
+               (def name (string/trim (read-string ed p nil (fn [_] (map string (keys all-settings))))))
                (def k (keyword name))
-               (unless (registry k) (error (string "no setting " name)))
+               (unless (all-settings k) (error (string "no setting " name)))
                k)
     :data (fn [ed p]
             (def text (read-string ed p (ed-setting ed :code-table)))

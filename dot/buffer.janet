@@ -79,7 +79,7 @@
     (auto-mode name)
     :text))
 
-(defn new-buffer
+(defn new
   "Make a buffer. :format, if given, sets its source format (:text,
   :braille); :mode is its major mode (see modes.janet), :text if not
   given."
@@ -459,15 +459,15 @@
   (def name (path/basename path))
   (cond
     (braille-text? raw)
-    [:braille (new-buffer :name name :mode :braille :file path :text (string/replace-all "\r" "" raw))]
+    [:braille (new :name name :mode :braille :file path :text (string/replace-all "\r" "" raw))]
     (brf-file? path)
     (let [s (string/replace-all "\r" "" raw)
           lines (map (fn [ln] (n/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
                      (string/split "\n" s))]
-      [:braille (new-buffer :name name :mode :braille :file path :text (string/join lines "\n"))])
+      [:braille (new :name name :mode :braille :file path :text (string/join lines "\n"))])
     (let [mode (mode-for-file path raw)
           mode (if-let [f (mode-hooks :wanted)] (f mode) mode)]
-      [:text (new-buffer :name name :mode mode :file path :text raw)])))
+      [:text (new :name name :mode mode :file path :text raw)])))
 
 (defn load-file
   "Read a file into a new buffer. .brf files and files of Unicode

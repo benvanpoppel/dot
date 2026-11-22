@@ -47,8 +47,8 @@
 # Text in a style is translated like the document, unless it is already
 # braille (⠸⠲), which is used as it is.
 #
-#   (defstyle :heading-1 {:prefix "⠿⠀"})          # change some fields
-#   (defstyle :quote {:indent 0 :prefix "⠦⠀"})
+#   (define-style :heading-1 {:prefix "⠿⠀"})          # change some fields
+#   (define-style :quote {:indent 0 :prefix "⠦⠀"})
 #
 # Customise has the common choices (the documents group), and
 # document-styles there holds the same thing as data:
@@ -57,7 +57,7 @@
 # For anything a style can't say, replace the element's renderer: a
 # function of the rendering context and the element's pandoc content.
 #
-#   (defrenderer "HorizontalRule" (fn [ctx c] (emit ctx (braille "* * *") {:kind :rule})))
+#   (define-renderer "HorizontalRule" (fn [ctx c] (emit ctx (braille "* * *") {:kind :rule})))
 
 (import spork/sh)
 (import spork/path)
@@ -146,8 +146,8 @@
     :image {:before "⠈⠨⠣" :after "⠈⠨⠜"}
     :note-ref {:before "⠰⠔"}})
 
-(defn defstyle
-  "Change fields of an element's style: (defstyle :quote {:indent 4})."
+(defn define-style
+  "Change fields of an element's style: (define-style :quote {:indent 4})."
   [element fields]
   (put styles element (merge (get styles element {}) fields)))
 
@@ -479,18 +479,18 @@
   "How each pandoc block is shown: its type -> (fn [ctx content])."
   @{})
 
-(defn defrenderer
+(defn define-renderer
   "Show pandoc blocks of type `name` (\"Para\", \"Table\"...) with (f ctx content)."
   [name f]
   (put renderers name f))
 
-(defrenderer "Para" (fn [ctx c] (paragraph ctx c :paragraph)))
-(defrenderer "Plain" (fn [ctx c] (paragraph ctx c :plain)))
-(defrenderer "Header" (fn [ctx c] (heading ctx (in c 0) (get-in c [1 0]) (in c 2))))
-(defrenderer "Div" (fn [ctx c] (render-blocks ctx (in c 1))))
-(defrenderer "RawBlock" (fn [ctx c] nil))
+(define-renderer "Para" (fn [ctx c] (paragraph ctx c :paragraph)))
+(define-renderer "Plain" (fn [ctx c] (paragraph ctx c :plain)))
+(define-renderer "Header" (fn [ctx c] (heading ctx (in c 0) (get-in c [1 0]) (in c 2))))
+(define-renderer "Div" (fn [ctx c] (render-blocks ctx (in c 1))))
+(define-renderer "RawBlock" (fn [ctx c] nil))
 
-(defrenderer "BlockQuote"
+(define-renderer "BlockQuote"
   (fn [ctx c]
     (def st (style (ctx :buf) :quote))
     (gap ctx (st :gap))
@@ -500,12 +500,12 @@
         (render-blocks ctx c)))
     (gap ctx (st :gap))))
 
-(defrenderer "BulletList"
+(define-renderer "BulletList"
   (fn [ctx c]
     (def mark (braille ctx (get (style (ctx :buf) :bullet-item) :prefix "")))
     (list-items ctx c (fn [i] (array/slice mark)))))
 
-(defrenderer "OrderedList"
+(define-renderer "OrderedList"
   (fn [ctx c]
     (def [start kind delim] (in c 0))
     (def st (style (ctx :buf) :numbered-item))
@@ -516,7 +516,7 @@
 
 # A list whose items carry the labels they were printed with (tagged
 # PDFs): [[label blocks] ...]. Bullets become Dot's own bullet.
-(defrenderer "LabelledList"
+(define-renderer "LabelledList"
   (fn [ctx c]
     (def mark (braille ctx (get (style (ctx :buf) :bullet-item) :prefix "")))
     (list-items ctx (map last c)
@@ -528,7 +528,7 @@
                     (array/concat (braille ctx lbl) @[0x2800])
                     (array/slice mark))))))
 
-(defrenderer "DefinitionList"
+(define-renderer "DefinitionList"
   (fn [ctx c]
     (each [term defs] c
       (paragraph ctx term :definition-term)
@@ -536,7 +536,7 @@
         (fn [] (each d defs (render-blocks ctx d)))))
     (gap ctx 1)))
 
-(defrenderer "CodeBlock"
+(define-renderer "CodeBlock"
   (fn [ctx c]
     (def st (style (ctx :buf) :code-block))
     (gap ctx (st :gap))
@@ -544,7 +544,7 @@
       (emit ctx (n/utf8-decode ((n/louis-translate (ctx :code-table) line) :braille)) {:kind :code}))
     (gap ctx (st :gap))))
 
-(defrenderer "LineBlock"
+(define-renderer "LineBlock"
   (fn [ctx c]
     (def st (style (ctx :buf) :line-block))
     (gap ctx (st :gap))
@@ -553,14 +553,14 @@
       (emit ctx cells {:kind :line} spans))
     (gap ctx (st :gap))))
 
-(defrenderer "HorizontalRule"
+(define-renderer "HorizontalRule"
   (fn [ctx c]
     (def st (style (ctx :buf) :rule))
     (gap ctx (st :gap))
     (emit ctx (braille ctx (st :text)) {:kind :rule})
     (gap ctx (st :gap))))
 
-(defrenderer "Figure"
+(define-renderer "Figure"
   (fn [ctx c]
     (def st (style (ctx :buf) :figure))
     (gap ctx (st :gap))
@@ -570,7 +570,7 @@
     (unless (= (plain-text caption) (plain-text (in c 2))) (render-blocks ctx caption))
     (gap ctx (st :gap))))
 
-(defrenderer "Table"
+(define-renderer "Table"
   (fn [ctx c]
     (def st (style (ctx :buf) :table))
     (def [_ caption _ head bodies foot] c)
@@ -613,8 +613,8 @@
         (r ctx (blk :c))))
     (flush-heading ctx)))
 
-(defn document-table
-  "The table a document buffer is translated with: its document-table
+(defn table-for
+  "The table a document buffer is translated with: its document/table
   setting, else your output table, else text mode's own (with your
   rules)."
   [buf]
@@ -622,7 +622,7 @@
 
 (defn- start-render [buf tree]
   (def ctx @{:buf buf
-             :table (document-table buf)
+             :table (table-for buf)
              :code-table (setting buf :code-table)
              :lines @[] :meta @[] :spans @[] :breaks @{} :notes @[]
              :gap 0 :indent 0 :first-indent 0 :joined false})
@@ -882,7 +882,7 @@
     tagged
     (text-tree plain)))
 
-(defn read-document
+(defn read
   "The tree of a document: pandoc's, or for a PDF (which pandoc can't
   read) what read-pdf makes of it."
   [buf path]
@@ -985,7 +985,7 @@
       (for i 0 (length all) (unless (in hidden i) (array/push vis i)))
       (put shown :visible vis)
       # A heading with lines folded away under it says so.
-      (def mark (braille @{:table (document-table buf)} (get (style buf :folded) :after "")))
+      (def mark (braille @{:table (table-for buf)} (get (style buf :folded) :after "")))
       (def folded @{})
       (each h (outline-of buf)
         (when (some |(in hidden $) (range (inc (h :line)) (h :end))) (put folded (h :line) true)))
@@ -1084,7 +1084,7 @@
   (def path (expand-home path))
   (unless (os/stat path) (error (string "no file " path)))
   (def name (path/basename path))
-  (def buf (b/new-buffer :name name :format :braille :mode :document :read-only true))
+  (def buf (b/new :name name :format :braille :mode :document :read-only true))
   (set-major-mode ed buf :document)
   (when table (set-local buf :document/table table))
   # A book is a big tree; collecting garbage less often while it's
@@ -1092,7 +1092,7 @@
   (def gc (gcinterval))
   (gcsetinterval (max gc 0x8000000))
   (defer (gcsetinterval gc)
-    (def tree (read-document buf path))
+    (def tree (read buf path))
     (def blocks (get tree :blocks []))
     (def ctx (start-render buf tree))
     (def shown @{:lines (ctx :lines) :meta (ctx :meta) :spans (ctx :spans) :notes @[]
@@ -1268,7 +1268,7 @@
   (def buf (doc-buffer ed))
   (when (ed :arg) (set-global :document/table table-name))
   (def shown (view ed (get-in buf [:document :source]) table-name))
-  (message ed (string "shown with " (document-table shown))))
+  (message ed (string "shown with " (table-for shown))))
 
 (defn- letter [s] [:dots (cells/dots s)])
 

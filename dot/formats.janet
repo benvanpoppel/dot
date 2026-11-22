@@ -118,9 +118,9 @@
   :default-view name :doc}."
   @{})
 
-(defn define-format "Define a source format; see the top of the file for what `spec` holds." [name spec] (put formats name spec) name)
+(defn define "Define a source format; see the top of the file for what `spec` holds." [name spec] (put formats name spec) name)
 
-(define-format :text
+(define :text
   {:doc "Print text, shown through liblouis."
    :canonical :print
    :separator " "
@@ -142,7 +142,7 @@
              :input :code
              :search :print}}})
 
-(define-format :braille
+(define :braille
   {:doc "Unicode braille, shown as it is."
    :canonical :braille
    :separator "\u2800"
@@ -170,7 +170,7 @@
 # Buffers' formats and views
 
 # The source-format setting offers every format defined.
-(put-in s/registry [:source-format :choices] (fn [] (sort (keys formats))))
+(put-in s/all-settings [:source-format :choices] (fn [] (sort (keys formats))))
 
 (defn format-of
   "The format table for a buffer."

@@ -17,11 +17,11 @@
 (import ./tables)
 (import ./commands :prefix "")
 
-(defn dot-dir "Where your Dot files are: $DOT_HOME, else ~/.dot.d." [] (tables/config-dir))
+(defn folder "Where your Dot files are: $DOT_HOME, else ~/.dot.d." [] (tables/dot-folder))
 
-(defn custom-file "The file Customise saves to." [] (string (dot-dir) "/custom.janet"))
-(defn init-file "Your init.janet." [] (string (dot-dir) "/init.janet"))
-(defn apps-dir "Where your apps are: apps/ in your Dot folder." [] (string (dot-dir) "/apps"))
+(defn custom-file "The file Customise saves to." [] (string (folder) "/custom.janet"))
+(defn init-file "Your init.janet." [] (string (folder) "/init.janet"))
+(defn apps-dir "Where your apps are: apps/ in your Dot folder." [] (string (folder) "/apps"))
 
 # ------------------------------------------------------------------
 # Customised values
@@ -42,7 +42,7 @@
     (def v (waiting name))
     (unless (nil? v)
       (put waiting name nil)
-      (when (type-ok? (registry name) v)
+      (when (type-ok? (all-settings name) v)
         (set-global name v)
         (put customised name v)))))
 
@@ -105,8 +105,8 @@
       (eachp [k v] data
         (def k (get renamed-settings k k))
         (cond
-          (nil? (registry k)) (put waiting k v)
-          (type-ok? (registry k) v) (do (set-global k v) (put customised k v))
+          (nil? (all-settings k)) (put waiting k v)
+          (type-ok? (all-settings k) v) (do (set-global k v) (put customised k v))
           (array/push problems (string "custom.janet: ignored " k))))
       (array/push problems "custom.janet isn't a {...} table of settings")))
   problems)
@@ -115,7 +115,7 @@
   "Write the customised values to custom.janet. Returns its path."
   []
   (def path (custom-file))
-  (def dir (dot-dir))
+  (def dir (folder))
   (unless (os/stat dir) (os/mkdir dir))
   (def all (merge waiting customised))
   (def body (string/join (seq [k :in (sort (keys all))]

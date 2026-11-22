@@ -23,11 +23,11 @@
 #    bound from the start.
 #
 # 2. A key table of Dot's own for the display, if there is one in
-#    key-tables, can then give keys the names Dot's default bindings
+#    keys/tables, can then give keys the names Dot's default bindings
 #    use (:thumb-previous and :thumb-next pan, :thumb-left and
 #    :thumb-right move by line), so those bindings work on that model:
 #
-#      (put keys/key-tables "HIMS/emotion"
+#      (put keys/tables "HIMS/emotion"
 #           {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
 #
 #    A table is looked up by "Driver/model", then "Driver", as BRLTTY
@@ -41,7 +41,7 @@
 # 4. Failing all that, Dot lets BRLTTY's own key table run the display
 #    and takes the commands it sends: typing, and what chords it passes.
 
-(def key-tables
+(def tables
   "Dot's key tables, by \"Driver/model\" or \"Driver\" as BRLTTY names
   them. Each may have :names, BRLTTY key name -> Dot key name (a
   keyword), and :numbers, {:groups {group {number key}} :routing-group
@@ -59,13 +59,13 @@
                   21 [:key :up] 22 [:key :down] 23 [:key :left] 24 [:key :right] 25 [:key :action]}}
       :routing-group 1}}})
 
-(defn key-table
+(defn table-for
   "Dot's key table for a display, by BRLTTY's driver and model names:
   \"Driver/model\" if there is one, else \"Driver\", else nil."
   [driver model]
-  (or (get key-tables (string driver "/" model)) (get key-tables driver)))
+  (or (get tables (string driver "/" model)) (get tables driver)))
 
-(defn key-name
+(defn name-for
   "Dot's name for a key BRLTTY calls `name`: ThumbPrevious ->
   :thumb-previous, LeftScrollUp -> :left-scroll-up, F1 -> :f1."
   [name]
@@ -98,7 +98,7 @@
     (def key (cond
                (and dot (<= 1 dot 8)) [:dot dot]
                (space-name? name) [:space]
-               [:key (or (get renames name) (key-name name))]))
+               [:key (or (get renames name) (name-for name))]))
     (cond
       (not= number 255) (do (unless (groups group) (put groups group @{}))
                             (put-in groups [group number] key))
@@ -114,7 +114,7 @@
   table's key numbers; else nil, and BRLTTY's own table must do. Also
   says how it was made: [keymap how]."
   [driver model named]
-  (def table (key-table driver model))
+  (def table (table-for driver model))
   (cond
     named [(keymap-from-names named (get table :names)) (if (get table :names) :table :names)]
     (get table :numbers) [(table :numbers) :numbers]

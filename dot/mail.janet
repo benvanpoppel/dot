@@ -89,7 +89,7 @@
 # ------------------------------------------------------------------
 # The two programs
 
-(defn- mail-dir [] (path/join (tables/config-dir) "mail"))
+(defn- mail-dir [] (path/join (tables/dot-folder) "mail"))
 (defn- drafts-dir [] (path/join (mail-dir) "drafts"))
 
 (defn- config-file [name]
@@ -249,7 +249,7 @@
 
 (defn- show-mailbox [ed box]
   (def buf (or (list-buffer-of ed)
-               (let [nb (add-buffer ed (b/new-buffer :name "mail" :read-only true))]
+               (let [nb (add-buffer ed (b/new :name "mail" :read-only true))]
                  (set-major-mode ed nb :mail)
                  (put nb :activate (fn [ed item] (call-command ed :mail/read)))
                  nb)))
@@ -383,7 +383,7 @@
   (def text (message-text msg))
   (def old (find |(= ($ :mode) :mail-message) (ed :buffers)))
   (when old (remove-buffer ed old))
-  (def buf (b/new-buffer :name "message" :mode :mail-message :read-only true :text text))
+  (def buf (b/new :name "message" :mode :mail-message :read-only true :text text))
   (add-buffer ed buf)
   (set-major-mode ed buf :mail-message)
   (put buf :mail (merge target {:headers (msg :headers) :parts (get msg :parts [])}))
@@ -482,7 +482,7 @@
               (string "Subject: " (or (fields :subject) ""))])
   (when source (array/push head (string "Source: " (source :kind) " " (source :id) " " (source :mailbox))))
   (def body (string/replace-all "\r" "" (or (fields :body) "")))
-  (def buf (b/new-buffer :name (string "draft: " (let [s (or (fields :subject) "")] (if (empty? s) "new message" s)))
+  (def buf (b/new :name (string "draft: " (let [s (or (fields :subject) "")] (if (empty? s) "new message" s)))
                          :mode :mail-compose :file file
                          :text (string (string/join head "\n") "\n\n" (if (empty? body) "" (string "\n\n" body)))))
   (add-buffer ed buf)

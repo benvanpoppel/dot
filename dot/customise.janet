@@ -63,7 +63,7 @@
 (defn- new-value
   "Ask for setting `name`'s new value in the way its type calls for."
   [ed name]
-  (def s (registry name))
+  (def s (all-settings name))
   (def v (setting nil name))
   (def lbl (string (words name) ":"))
   (def code (ed-setting ed :code-table))

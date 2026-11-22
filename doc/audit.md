@@ -11,6 +11,34 @@ Findings are numbered so they can be referred to. Each says what was
 found, where, and what I'd do. The last section puts them in an order
 to work through.
 
+# Done since
+
+Up to commit "Rename functions and definers by module", in the order
+of section 8:
+
+- **Step 1, hazards** (5.1, 5.2, 5.3): done. The file `openers` table
+  is gone altogether; modes' `:open` serves.
+- **Step 2, the public surface** (2.4): about fifty helpers made
+  private; every public name that remains has a description.
+  `commands/expose` removed.
+- **Step 3, renames**, by the rule agreed afterwards: a name doesn't
+  repeat its module. Core commands and settings are bare; the rest are
+  `module/name` (`mail/compose`, `fiction/play`, `document/table`).
+  This settles 1.1, 1.2, 1.5 (`markdown`, `program`; `files` kept),
+  1.6 and 2.1 (`define-command`, `define-setting`, `define-group`,
+  `document/define-style`, `document/define-renderer`,
+  `formats/define`), and 1.7 (`registry` is `all-settings`). Functions
+  that repeated their module were shortened (`buffer/new`,
+  `places/file`, `keys/tables`, `display/brlapi`).
+- **Step 7, generic heading movement** (1.3): done through
+  `mode-syntax`'s `:move-heading`.
+
+Still open: hooks (2.2), one record per mode (2.3), the small API
+points in 2.5, prompt and menu keymaps (2.6), tables named in code
+(2.7), duplication (section 4), the mode line in folded documents
+(5.4), structure (3.2 to 3.4), and speed (section 6). Names in the
+findings below are as they were when the audit was written.
+
 # Summary
 
 - The design holds together. The core ideas (commands in a registry,

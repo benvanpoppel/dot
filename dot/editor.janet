@@ -87,7 +87,7 @@
   (when (= buf (current ed))
     (put ed :buffer nil)
     (if (empty? (ed :buffers))
-      (add-buffer ed (b/new-buffer :name "notes"))
+      (add-buffer ed (b/new :name "notes"))
       # Back to the buffer you were looking at before this one.
       (put ed :buffer (or (find |(index-of $ (ed :buffers)) recent) (last (ed :buffers)))))
     (note-viewed ed)))
@@ -129,7 +129,7 @@
   [s]
   (string/join (filter |(not (empty? $)) (string/split " " (string/replace-all "\n" " " s))) " "))
 
-(defn register-command
+(defn define-command
   "Add or replace a command."
   [name entry]
   (put commands name entry))
@@ -171,9 +171,9 @@
   (def names (map |(if (tuple? $) (first $) $) specs))
   (def arg-specs (map |(if (tuple? $) [(get $ 1) (get $ 2)] [nil nil]) specs))
   (def args (gensym))
-  # register-command and squash-spaces are embedded as values, so the
+  # define-command and squash-spaces are embedded as values, so the
   # macro works from any module or evaluated buffer.
-  ~(do (,register-command ,(keyword name)
+  ~(do (,define-command ,(keyword name)
             {:doc (,squash-spaces ,docstring)
              :repeat ,rep
              :args ,(tuple/brackets ;(map |(tuple/brackets ;$) arg-specs))
@@ -860,7 +860,7 @@
 
 # The status settings offer every field defined.
 (each name [:status-cells :status-fields]
-  (put-in registry [name :choices]
+  (put-in all-settings [name :choices]
           (fn [] (distinct (array/concat @[:modified :region :time]
                                          (sort (keys status-field-functions)))))))
 

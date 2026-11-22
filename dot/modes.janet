@@ -158,7 +158,7 @@
   (unless (autoloads name) (put autoloads name false))
   (eachp [c docstring] (or commands {})
     (unless (and (get all-commands c) (not (get-in all-commands [c :autoload])))
-      (register-command c @{:doc docstring :repeat false :args [] :arg-names [] :autoload name})))
+      (define-command c @{:doc docstring :repeat false :args [] :arg-names [] :autoload name})))
   (eachp [m globs] (or modes {})
     (unless (all-modes m)
       (put mode-autoloads m name)
@@ -209,14 +209,14 @@
   (eachp [k v] (or bindings {}) (put km k v))
   (eachp [k v] (or settings {}) (set-for-mode name k v))
   # Files that open in it: by name, by #! line, by content.
-  (defn register [registry entries]
+  (defn register [all-settings entries]
     (each e (or entries [])
-      (when-let [i (find-index |(= (first $) e) registry)] (array/remove registry i))
-      (array/push registry [e name])))
+      (when-let [i (find-index |(= (first $) e) all-settings)] (array/remove all-settings i))
+      (array/push all-settings [e name])))
   (each g (or files []) (put b/auto-modes g name))
   (register b/interpreter-modes interpreters)
   (register b/content-modes content)
-  (register-command (keyword name "-mode")
+  (define-command (keyword name "-mode")
     @{:doc (string "Switch this buffer to " (mode-title name) " mode: " docstring)
       :repeat false :args [] :arg-names []
       :fn (fn [ed] (set-major-mode ed (current ed) name))})
@@ -253,7 +253,7 @@
   (def st (or (minor-mode-settings name) @{}))
   (eachp [k v] (or settings {}) (put st k (check-value k v)))
   (put minor-mode-settings name st)
-  (register-command (keyword name "-mode")
+  (define-command (keyword name "-mode")
     @{:doc (string "Switch " (or title (string name)) " on or off in this buffer: " docstring)
       :repeat false :args [] :arg-names []
       :fn (fn [ed]

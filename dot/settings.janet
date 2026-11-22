@@ -22,7 +22,7 @@
 (import spork/path)
 (import ./paths)
 
-(def registry "Declared settings: name -> {:default :doc :check :safe}." @{})
+(def all-settings "Declared settings: name -> {:default :doc :check :safe}." @{})
 
 (def global "Global values, over the declared defaults." @{})
 
@@ -135,23 +135,23 @@
 
 (def groups "Groups: name -> {:doc :parent}." @{})
 
-(defn declare-group "Declare a settings group for Customise; :parent is the group it is in." [name docstring &named parent]
+(defn define-group "Declare a settings group for Customise; :parent is the group it is in." [name docstring &named parent]
   (put groups name @{:doc (squash docstring) :parent parent})
   name)
 
 (defmacro defgroup
   "(defgroup name \"doc\" :parent :dot)"
   [name docstring & opts]
-  ~(,declare-group ,(keyword name) ,docstring ,;opts))
+  ~(,define-group ,(keyword name) ,docstring ,;opts))
 
 (defn group-members
   "The groups and settings directly in group `g`, each sorted by name:
   [subgroups settings]."
   [g]
   [(sort (seq [[k v] :pairs groups :when (= (v :parent) g)] k))
-   (sort (seq [[k v] :pairs registry :when (= (v :group) g)] k))])
+   (sort (seq [[k v] :pairs all-settings :when (= (v :group) g)] k))])
 
-(declare-group :dot "Everything Dot has to set.")
+(define-group :dot "Everything Dot has to set.")
 
 # ------------------------------------------------------------------
 # Declaring settings
@@ -160,13 +160,13 @@
   "Functions called with a setting's name when it is declared."
   @[])
 
-(defn declare-setting
+(defn define-setting
   "Declare a setting. Options: :type (see Types; :data if not given),
   :choices, :nullable, :check, :group (:dot if not given), :safe, true
   if folder and file settings may set it, and :permanent, true if a
   buffer's own value survives a change of major mode."
   [name dflt docstring &named type choices nullable check group safe permanent]
-  (put registry name @{:default dflt :doc (squash docstring)
+  (put all-settings name @{:default dflt :doc (squash docstring)
                       :type (or type :data) :choices choices
                       :nullable (truthy? nullable) :check check
                       :group (or group :dot) :safe (truthy? safe)
@@ -177,12 +177,12 @@
 (defmacro defsetting
   "(defsetting name default \"doc\" :type :choice :choices [...] :group g :safe true)"
   [name dflt docstring & opts]
-  ~(,declare-setting ,(keyword name) ,dflt ,docstring ,;opts))
+  ~(,define-setting ,(keyword name) ,dflt ,docstring ,;opts))
 
 (defn check-value
   "Error unless `value` is acceptable for setting `name`."
   [name value]
-  (def s (get registry name))
+  (def s (get all-settings name))
   (unless s (error (string "no setting " name)))
   (unless (type-ok? s value)
     (error (string/format "%s can't be %s" name (value-text value))))
@@ -208,7 +208,7 @@
 (defn setting
   "The value of setting `name` for `buf` (buf may be nil for global)."
   [buf name]
-  (def s (get registry name))
+  (def s (get all-settings name))
   (unless s (error (string "no setting " name)))
   (var value nil)
   (var found false)
@@ -241,7 +241,7 @@
   [buf]
   (when-let [l (buf :locals)]
     (each k (keys l)
-      (unless (get-in registry [k :permanent]) (put l k nil)))))
+      (unless (get-in all-settings [k :permanent]) (put l k nil)))))
 
 (defn kill-local
   "Drop `buf`'s own value, so it inherits again."
@@ -295,7 +295,7 @@
   (defn take-from [src]
     (eachp [k v] src
       (unless (index-of k [:modes :mode :file-modes])
-        (def s (get registry k))
+        (def s (get all-settings k))
         (cond
           (nil? s) (array/push ignored k)
           (not (s :safe)) (array/push ignored k)

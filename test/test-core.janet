@@ -40,8 +40,8 @@
 (defn braille-of [dots] (n/utf8-encode (map cells/cell->cp dots)))
 
 (defn editor-with [text &named kind mode width]
-  (def ed (e/new-editor (display/test-display :width (or width 40))))
-  (e/add-buffer ed (b/new-buffer :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
+  (def ed (e/new-editor (display/test :width (or width 40))))
+  (e/add-buffer ed (b/new :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
   (e/redraw ed)
   ed)
 
@@ -86,7 +86,7 @@
       release (fn [g n] (asm {:press false :group g :number n}))]
   (check "key names become Dot's: capitals to hyphens"
          (deep= @[:thumb-previous :left-scroll-up :f1 :display1 :action]
-                (map keys/key-name ["ThumbPrevious" "LeftScrollUp" "F1" "Display1" "Action"])))
+                (map keys/name-for ["ThumbPrevious" "LeftScrollUp" "F1" "Display1" "Action"])))
   (check "a display with no table of Dot's own is known by BRLTTY's names" (= how :names))
   (check "and has a braille keyboard" (km :braille))
   (press 0 8) (press 0 0) (press 0 3) (release 0 0) (release 0 3)
@@ -101,17 +101,17 @@
   (press 0 22)
   (check "numbers that mean something else on other models are this model's" (= :f1 ((release 0 22) :name)))
   # A table of Dot's own gives keys the names the default bindings use.
-  (put keys/key-tables "HIMS/emotion" {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
+  (put keys/tables "HIMS/emotion" {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
   (def [km2 how2] (keys/keymap-for "HIMS" "emotion" emotion))
   (def asm2 (keys/chord-assembler km2))
   (asm2 {:press true :group 0 :number 16})
   (check "a table for the model renames keys"
          (and (= how2 :table) (= :thumb-previous ((asm2 {:press false :group 0 :number 16}) :name))))
-  (put keys/key-tables "HIMS/emotion" nil)
-  (put keys/key-tables "HIMS" {:names {"F1" :display1}})
+  (put keys/tables "HIMS/emotion" nil)
+  (put keys/tables "HIMS" {:names {"F1" :display1}})
   (check "a table for the driver serves its models"
          (= [:key :display1] (get-in (first (keys/keymap-for "HIMS" "emotion" emotion)) [:groups 0 22])))
-  (put keys/key-tables "HIMS" nil)
+  (put keys/tables "HIMS" nil)
   (check "a BRLTTY that can't name keys falls back on a table's numbers"
          (let [[km how] (keys/keymap-for "HumanWare" "BI40" nil)]
            (and (= how :numbers) (= [:space] (get-in km [:groups 0 10])))))
@@ -136,7 +136,7 @@
   (send ed (chord "5"))
   (check "and they pan a long message" (= 1 (get-in ed [:message :segment]))))
 
-(let [asm (keys/chord-assembler (get-in keys/key-tables ["HumanWare" :numbers]))
+(let [asm (keys/chord-assembler (get-in keys/tables ["HumanWare" :numbers]))
       press |{:press true :group 0 :number $}
       release |{:press false :group 0 :number $}]
   (check "keys pressed together give nothing until released"
@@ -536,7 +536,7 @@
   (sh/rm dir))
 
 (let [ed (editor-with "first")]
-  (e/add-buffer ed (b/new-buffer :name "shopping list" :text "eggs"))
+  (e/add-buffer ed (b/new :name "shopping list" :text "eggs"))
   (send ed (chord "124") (typed "12") ;(type-braille "⠎⠓") (chord "45") (typed "8"))
   (check "buffer names complete" (= "eggs" (text-of ed))))
 
@@ -573,7 +573,7 @@
 (print "-- buffers, reverse search, quit")
 
 (let [ed (editor-with "first")]
-  (e/add-buffer ed (b/new-buffer :name "second" :text "second"))
+  (e/add-buffer ed (b/new :name "second" :text "second"))
   (send ed (chord "56"))
   (check "spc+56 shows the next buffer" (= "first" (text-of ed)))
   (send ed (chord "23"))
@@ -596,8 +596,8 @@
 
 (let [ed (editor-with "one")]
   (def one (e/current ed))
-  (def two (e/add-buffer ed (b/new-buffer :name "two" :text "two")))
-  (def three (e/add-buffer ed (b/new-buffer :name "three" :text "three")))
+  (def two (e/add-buffer ed (b/new :name "two" :text "two")))
+  (def three (e/add-buffer ed (b/new :name "three" :text "three")))
   (e/redraw ed)
   # Look at one, then three, then close three: back to one, not two.
   (send ed (chord "124") (typed "12") ;(type-braille "⠥⠝⠞") (chord "45") (typed "8"))
@@ -609,7 +609,7 @@
   (check "spc+f q leaves a buffer without closing it" (and (= two (e/current ed)) (index-of one (ed :buffers))))
   (send ed (chord "124") (typed "12345"))
   (check "and goes to the back: leaving the next doesn't return to it yet" (= one (e/current ed)))
-  (def list (e/add-buffer ed (b/new-buffer :name "list" :text "a\nb" :read-only true)))
+  (def list (e/add-buffer ed (b/new :name "list" :text "a\nb" :read-only true)))
   (e/redraw ed)
   (send ed (typed "12345"))
   (check "q leaves a read-only buffer" (and (= one (e/current ed)) (index-of list (ed :buffers))))
@@ -622,9 +622,9 @@
          (and (= one (e/current ed)) (= "there's no other buffer" (get-in ed [:message :text])))))
 
 (let [ed (editor-with "a")]
-  (e/add-buffer ed (b/new-buffer :name "b" :text "b"))
-  (e/add-buffer ed (b/new-buffer :name "c" :text "c"))
-  (e/add-buffer ed (b/new-buffer :name "d" :text "d"))
+  (e/add-buffer ed (b/new :name "b" :text "b"))
+  (e/add-buffer ed (b/new :name "c" :text "c"))
+  (e/add-buffer ed (b/new :name "d" :text "d"))
   (e/redraw ed)
   (defn now [] (text-of ed))
   (send ed (chord "23"))
@@ -640,7 +640,7 @@
 
 (let [ed (editor-with "text")]
   (def text (e/current ed))
-  (e/add-buffer ed (b/new-buffer :name "other" :text "other"))
+  (e/add-buffer ed (b/new :name "other" :text "other"))
   (e/redraw ed)
   (send ed (chord "124") (typed "134") (typed "12") (typed "8"))
   (check "a list that led somewhere goes to the back" (= text (e/current ed)))
@@ -782,7 +782,7 @@
   (spit (string dir "/notes/deep/d.md") "# Deep\n")
   (check "names say what's packed"
          (deep= @[:tar :tar :tar :zip :single :single nil nil]
-                (map ar/archive-kind ["x.tar" "x.tar.gz" "X.TGZ" "x.zip" "x.txt.gz" "x.xz" "x.txt" ".gz"])))
+                (map ar/kind-of ["x.tar" "x.tar.gz" "X.TGZ" "x.zip" "x.txt.gz" "x.xz" "x.txt" ".gz"])))
   (def ed (editor-with ""))
   (def files (fm/open-folder ed dir))
   (defn names [] (map |($ :name) (filter |(not ($ :up)) (files :items))))
@@ -1066,7 +1066,7 @@
 
 (print "-- settings")
 
-(let [buf (b/new-buffer :text "x")]
+(let [buf (b/new :text "x")]
   (check "a setting starts at its default"
          (and (= :park (e/setting buf :route-style)) (= "default" (e/setting-source buf :route-style))))
   (e/set-global :route-style :expand)
@@ -1095,7 +1095,7 @@
     (os/rmdir setdir)))
 (clean-setdir)
 (os/mkdir setdir) (os/mkdir (string setdir "/sub"))
-(e/declare-setting :secret-thing 1 "A test setting files may not set." :check number?)
+(e/define-setting :secret-thing 1 "A test setting files may not set." :check number?)
 
 (spit (string setdir "/.dot") "{:route-style :expand :region-style :mark :secret-thing 5}")
 (spit (string setdir "/sub/.dot") "{:region-style :block :modes {:janet {:route-style :park}}}")
@@ -1128,7 +1128,7 @@
 (let [buf (b/load-file (string setdir "/sub/page.txt"))]
   (check "a file can choose its major mode" (= :janet (buf :mode))))
 (clean-setdir)
-(put e/registry :secret-thing nil)
+(put e/all-settings :secret-thing nil)
 
 (let [ed (editor-with "abc")]
   (send ed (chord "125") (typed "1236") ;(type-braille "⠗⠕⠥⠞") (chord "45") (typed "8"))
@@ -1148,12 +1148,12 @@
   (check "kill-local-setting drops it" (= "default" (e/setting-source (e/current ed) :status-cells)))
   (send ed (chord "136") (chord "12") (typed "1235"))
   (check "spc+u before a toggle sets it for every buffer"
-         (and (= :expand (e/setting (b/new-buffer) :route-style))
+         (and (= :expand (e/setting (b/new) :route-style))
               (= "global" (e/setting-source (e/current ed) :route-style))))
   (put e/global :route-style nil)
   (send ed (chord "12") (typed "1235"))
   (check "without it, just this buffer" (and (= "buffer" (e/setting-source (e/current ed) :route-style))
-                                            (= :park (e/setting (b/new-buffer) :route-style))))
+                                            (= :park (e/setting (b/new) :route-style))))
   (send ed (chord "123456") ;(type-braille "⠇⠊⠎⠞⠤⠎⠑⠞⠞⠊⠝⠛⠎") (typed "8"))
   (check "list-settings lists them with where each comes from"
          (string/find "route-style :expand, buffer" (text-of ed))))
@@ -1201,7 +1201,7 @@
   (os/rm (string dir "/plain.txt")) (os/rm (string dir "/.dot")) (os/rmdir dir))
 
 (let [ed (editor-with "abc")]
-  (f/define-format :shout
+  (f/define :shout
     {:canonical :print :default-view :braille
      :views @{:braille {:render (fn [buf text cursor]
                                   (f/translate "en-ueb-g1.ctb" (string/ascii-upper text)))
@@ -1227,7 +1227,7 @@
     (set l (inc z)))
   out)
 
-(let [buf (b/new-buffer :text prose)]
+(let [buf (b/new :text prose)]
   (e/set-local buf :wrap :lines)
   (def lw (display-widths buf 40))
   (check "keeping lines gives long, short, long, short" (deep= @[40 11 40 11 40 11 40 11] lw))
@@ -1401,7 +1401,7 @@
   (check "a choice of many opens a menu instead" (not (nil? (ed :waiting))))
   (send ed (chord "4") (chord "4") (typed "8"))
   (check "which picks from it" (= :mayo (e/setting nil :dressing)))
-  (put e/registry :salad-preference nil) (put e/registry :dressing nil)
+  (put e/all-settings :salad-preference nil) (put e/all-settings :dressing nil)
   (table/clear config/customised))
 (table/clear e/global)
 
@@ -1422,10 +1422,10 @@
          (= 3 (config/waiting :not-a-setting)))
   (config/save-custom)
   (check "and is saved again meanwhile" (string/find ":not-a-setting 3" (slurp (config/custom-file))))
-  (e/declare-setting :not-a-setting 1 "For the test." :type :number)
+  (e/define-setting :not-a-setting 1 "For the test." :type :number)
   (check "declaring it applies the value"
          (and (= 3 (e/setting nil :not-a-setting)) (nil? (config/waiting :not-a-setting))))
-  (put e/registry :not-a-setting nil)
+  (put e/all-settings :not-a-setting nil)
   (put config/customised :not-a-setting nil))
 
 # Settings saved under their names from before they were named by module.
@@ -1455,11 +1455,11 @@
     :applications {"soup" :soup})
   (check "an autoloaded command is there to describe and bind, its module not loaded"
          (and (= "Soup." (get-in e/commands [:soup :doc])) (nil? (e/modes :soup))
-              (nil? (e/registry :soup-salt)) (find |(= ($ :name) "soup") e/applications)))
+              (nil? (e/all-settings :soup-salt)) (find |(= ($ :name) "soup") e/applications)))
   (check "its file patterns are in auto-modes" (= :soup (b/mode-for-file "/x/pea.soup")))
   (e/call-command ed :soup 2)
   (check "running it loads the module and runs the real command, with its arguments"
-         (and (= "soup 2" (get-in ed [:message :text])) (e/modes :soup) (e/registry :soup-salt)
+         (and (= "soup 2" (get-in ed [:message :text])) (e/modes :soup) (e/all-settings :soup-salt)
               (= "Soup, really." (get-in e/commands [:soup :doc]))))
   (check "the module loads once" (true? (e/autoloads "soup")))
   # By file.
@@ -1480,7 +1480,7 @@
   (each m [:soup :stew] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/mode-autoloads m nil))
   (each g [".soup" ".stew"] (put b/auto-modes g nil))
   (each a ["soup" "broth"] (put e/autoloads a nil))
-  (put e/registry :soup-salt nil)
+  (put e/all-settings :soup-salt nil)
   (array/remove e/applications (find-index |(= ($ :name) "soup") e/applications))
   (sh/rm dir)
   (each f ["pea.soup" "beef.stew"] (when (os/stat (string custom-home "/" f)) (os/rm (string custom-home "/" f)))))
@@ -1838,7 +1838,7 @@ Table (block):
     (def g3 (doc/view ed sample "g3m.janet"))
     (check "a janet-braille table can show a document"
            (and (> (b/line-count g3) 30) (not (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines ed)))
-                (= "g3m.janet" (doc/document-table g3))))))
+                (= "g3m.janet" (doc/table-for g3))))))
 
 # Styles.
 (let [ed (editor-with "")]
@@ -1858,26 +1858,26 @@ Table (block):
   (check "a table can be a cell a line, after its column's heading"
          (and (find |(= "⠠⠇⠂⠋⠒⠀⠠⠉⠕⠎" $) ls) (find |(= "⠠⠌⠁⠞⠑⠒⠀⠞⠊⠗⠫" $) ls)))
   (each k [:document/paragraphs :document/run-in-headings :document/emphasis :document/tables :document/styles]
-    (s/set-global k ((s/registry k) :default)))
+    (s/set-global k ((s/all-settings k) :default)))
   (def old-rule (doc/renderers "HorizontalRule"))
-  (doc/defstyle :bullet-item {:prefix "⠤⠀"})
-  (doc/defrenderer "HorizontalRule" (fn [ctx c] (doc/emit ctx (doc/braille ctx "* * *") {:kind :rule})))
+  (doc/define-style :bullet-item {:prefix "⠤⠀"})
+  (doc/define-renderer "HorizontalRule" (fn [ctx c] (doc/emit ctx (doc/braille ctx "* * *") {:kind :rule})))
   (doc/view ed sample)
   (def ls2 (doc-lines ed))
   (check "defstyle changes a style from Janet" (find |(= "⠤⠀⠠⠉⠕⠎" $) ls2))
-  (check "defrenderer replaces how an element is shown" (find |(= "⠐⠔⠀⠐⠔⠀⠐⠔" $) ls2))
-  (doc/defstyle :bullet-item {:prefix "⠸⠲⠀"})
-  (doc/defrenderer "HorizontalRule" old-rule)
+  (check "define-renderer replaces how an element is shown" (find |(= "⠐⠔⠀⠐⠔⠀⠐⠔" $) ls2))
+  (doc/define-style :bullet-item {:prefix "⠸⠲⠀"})
+  (doc/define-renderer "HorizontalRule" old-rule)
   (e/expose-modules)
   (check "init.janet can reach every module's names by its name"
-         (and (= doc/defstyle (eval-string "document/defstyle" e/eval-env))
+         (and (= doc/define-style (eval-string "document/define-style" e/eval-env))
               (= b/goto (eval-string "buffer/goto" e/eval-env))
               (= fm/open-folder (eval-string "files/open-folder" e/eval-env))
               (= mail/account (eval-string "mail/account" e/eval-env))
               (= n/utf8-encode (eval-string "native/utf8-encode" e/eval-env))))
   (e/use-module "places")
   (check "use-module brings a module's names in bare"
-         (= pl/place-key (eval-string "place-key" e/eval-env)))
+         (= pl/key-for (eval-string "key-for" e/eval-env)))
   (e/use-module "buffer" "bf/")
   (check "or under a prefix of your own" (= b/goto (eval-string "bf/goto" e/eval-env))))
 
@@ -1894,7 +1894,7 @@ Table (block):
   (b/goto buf [3 2])
   (e/remove-buffer ed buf)
   (check "leaving a file remembers the place"
-         (= 3 (get-in (pl/places) [(os/realpath file) :line])))
+         (= 3 (get-in (pl/known) [(os/realpath file) :line])))
   (def again (e/visit ed file))
   (check "opening it again goes back there" (deep= [3 2] (b/point again)))
   (s/set-global :places/remember false)
@@ -1916,7 +1916,7 @@ Table (block):
   (check "d removes one" (= "line 5: five" (text-of ed)))
   (check "and they're kept in places.jdn, as data"
          (deep= [{:line 4 :col 1 :total 5}]
-                (get-in (parse (slurp (pl/places-file))) [(os/realpath file) :bookmarks])))
+                (get-in (parse (slurp (pl/file))) [(os/realpath file) :bookmarks])))
   (send ed (typed "12345"))
   # A document.
   (def d (doc/view ed sample))
@@ -1998,15 +1998,15 @@ Table (block):
   (check "return opens the file at the line"
          (and (string/has-suffix? "/a.txt" ((e/current ed) :file)) (= 2 ((e/current ed) :line))))
   # Exporting.
-  (def plain (b/new-buffer :text "Para one\nline two\n\n*Starred* two" :file (string dir "/p.txt")))
+  (def plain (b/new :text "Para one\nline two\n\n*Starred* two" :file (string dir "/p.txt")))
   (def out (string dir "/p.docx"))
   (w/export plain out)
-  (def back (doc/read-document plain out))
+  (def back (doc/read plain out))
   (check "plain text exports as paragraphs, its characters left alone"
          (deep= @["Para one line two" "*Starred* two"] (map doc/plain-text (back :blocks))))
-  (def md (b/new-buffer :text "# Head\n\nSome *starred* text." :file (string dir "/m.md")))
+  (def md (b/new :text "# Head\n\nSome *starred* text." :file (string dir "/m.md")))
   (w/export md (string dir "/m.docx"))
-  (def back2 (doc/read-document md (string dir "/m.docx")))
+  (def back2 (doc/read md (string dir "/m.docx")))
   (check "Markdown exports as what it means"
          (and (= "Header" (get-in back2 [:blocks 0 :t]))
               (find |(= "Emph" ($ :t)) (get-in back2 [:blocks 1 :c]))))
@@ -2350,7 +2350,7 @@ Table (block):
   (name-command ed "⠞⠑⠭⠞⠤⠍⠕⠙⠑")
   (send ed (chord "12") (typed "1236"))
   (check "text-mode keeps the braille and allows one" (and (= :braille (b/source-format buf)) (= "print" (string (f/view-name buf)))))
-  (def print-buf (e/add-buffer ed (b/new-buffer :name "p" :text "some print")))
+  (def print-buf (e/add-buffer ed (b/new :name "p" :text "some print")))
   (e/redraw ed)
   (name-command ed "⠃⠗⠁⠊⠇⠇⠑⠤⠍⠕⠙⠑")
   (check "a buffer of print isn't called braille"
@@ -2427,7 +2427,7 @@ Table (block):
   (check "an empty answer takes the binding away"
          (and (= "spc+156 now does nothing" (get-in ed [:message :text])) (nil? (e/global-keymap (e/chord "156")))))
   # Locally: in this buffer's mode only.
-  (def code (e/add-buffer ed (b/new-buffer :name "code" :mode :janet :text "(a)\n(b)\n(c)")))
+  (def code (e/add-buffer ed (b/new :name "code" :mode :janet :text "(a)\n(b)\n(c)")))
   (e/redraw ed)
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
   (check "bind-key-locally binds in the buffer's mode"

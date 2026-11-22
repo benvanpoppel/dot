@@ -94,9 +94,9 @@
   # Wrong options, or --help: usage has been printed.
   (unless opts (os/exit (if (or (index-of "--help" args) (index-of "-h" args)) 0 2)))
   (def d (case (opts :display)
-           "brlapi" (display/brlapi-display :host (opts :host) :tty (opts :tty) :raw true)
-           "commands" (display/brlapi-display :host (opts :host) :tty (opts :tty) :raw false)
-           "terminal" (display/terminal-display :width (opts :width))
+           "brlapi" (display/brlapi :host (opts :host) :tty (opts :tty) :raw true)
+           "commands" (display/brlapi :host (opts :host) :tty (opts :tty) :raw false)
+           "terminal" (display/terminal :width (opts :width))
            (error (string "unknown display " (opts :display)))))
   (def ed (e/new-editor d))
   # Your custom.janet, apps and init.janet, in ~/.dot.d.
@@ -105,7 +105,7 @@
   (def problems (array/concat @[] (or problems [])))
   (each f (opts :files)
     (try (e/visit ed f) ([err] (array/push problems (string f ": " err)))))
-  (when (empty? (ed :buffers)) (e/add-buffer ed (b/new-buffer :name "notes")))
+  (when (empty? (ed :buffers)) (e/add-buffer ed (b/new :name "notes")))
   (put ed :buffer (first (ed :buffers)))
   (unless (empty? problems) (e/message ed (string/join problems "; ")))
   (when (opts :repl) (start-repl (opts :repl)))

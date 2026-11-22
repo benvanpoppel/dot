@@ -110,7 +110,7 @@
   "The buffer called `name`, made (at the back of the queue) if need be."
   [ed name]
   (or (find |(= ($ :name) name) (ed :buffers))
-      (let [buf (b/new-buffer :name name :mode :shell-output :read-only true)]
+      (let [buf (b/new :name name :mode :shell-output :read-only true)]
         (array/push (ed :buffers) buf)
         (array/push (note-viewed ed) buf)
         buf)))

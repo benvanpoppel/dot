@@ -18,7 +18,7 @@
 
 (def- reconnect-interval 2)
 
-(defn brlapi-display
+(defn brlapi
   "Connect to BRLTTY and take the display.
   :raw true (default) asks for driver key codes so Dot sees every key;
   :raw false uses BRLTTY's key table and command codes.
@@ -147,7 +147,7 @@
           (array/push out {:kind :dots :dots (cells/cp->cell cp)})))))
   out)
 
-(defn terminal-display "A display for working without one: the line is printed as braille, keys are typed as words (see the top of the file)." [&named width]
+(defn terminal "A display for working without one: the line is printed as braille, keys are typed as words (see the top of the file)." [&named width]
   (default width 40)
   (def input (os/open "/dev/stdin" :r))
   (def queue @[])
@@ -181,7 +181,7 @@
 # ------------------------------------------------------------------
 # Recording display, for tests.
 
-(defn test-display "A display for tests: keeps every frame written in :frames." [&named width]
+(defn test "A display for tests: keeps every frame written in :frames." [&named width]
   (default width 40)
   @{:width width
     :blink true

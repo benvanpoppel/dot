@@ -86,7 +86,7 @@
             g :glulx))
     (<= 1 (in data 0) 8) :zcode))
 
-(defn- games-dir [] (string (tables/config-dir) "/games"))
+(defn- games-dir [] (string (tables/dot-folder) "/games"))
 
 (defn- story-id
   "A story's name for its saves: its file name without the extension."
@@ -459,7 +459,7 @@
       (fn [ed] (message ed "the story has ended; restart-story begins again")))))
 
 (defn- new-story-buffer [path]
-  (def buf (b/new-buffer :name (story-id path) :mode :fiction :read-only true))
+  (def buf (b/new :name (story-id path) :mode :fiction :read-only true))
   (put buf :game @{:path path :format (story-format path)
                    :gen 0 :grid @[] :status-lines @[] :extra-grid @[] :other @{}
                    :echo-lines @[] :replies @[] :links @[] :history @[] :written false})

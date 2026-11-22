@@ -58,7 +58,7 @@
 # ------------------------------------------------------------------
 # The trash
 
-(defn trash-dir "Where deleted files go: trash/ in your Dot folder." [] (string (tables/config-dir) "/trash"))
+(defn trash-dir "Where deleted files go: trash/ in your Dot folder." [] (string (tables/dot-folder) "/trash"))
 (defn- trash-index-file [] (string (trash-dir) "/index.jdn"))
 
 (defn trash-index
@@ -195,7 +195,7 @@
   (def dir (absolute dir))
   (unless (dir? dir) (error (string dir " isn't a folder")))
   (def old (find |(= ($ :name) "files") (ed :buffers)))
-  (def buf (or old (add-buffer ed (b/new-buffer :name "files" :read-only true))))
+  (def buf (or old (add-buffer ed (b/new :name "files" :read-only true))))
   (put ed :buffer buf)
   (unless (= (buf :mode) :files)
     (set-major-mode ed buf :files)

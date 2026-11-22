@@ -25,27 +25,27 @@
     :janet @{:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}
     :list @{:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}})
 
-(defn config-dir
+(defn dot-folder
   "Where Dot keeps its files: $DOT_HOME, else ~/.dot.d."
   []
   (or (os/getenv "DOT_HOME")
       (string (os/getenv "HOME" ".") "/.dot.d")))
 
 
-(defn table-dir "Where your own tables are: tables/ in your Dot folder." [] (string (config-dir) "/tables"))
+(defn folder "Where your own tables are: tables/ in your Dot folder." [] (string (dot-folder) "/tables"))
 
 (defn- rule-file
   "Path of a user rule file. which is :saved or :pending."
   [mode dir which]
-  (string (table-dir) "/" mode "-" dir (if (= which :pending) ".new" "") ".cti"))
+  (string (folder) "/" mode "-" dir (if (= which :pending) ".new" "") ".cti"))
 
 (defn- ensure-file [path]
   (unless (os/stat path)
-    (sh/create-dirs (table-dir))
+    (sh/create-dirs (folder))
     (spit path ""))
   path)
 
-(defn merged-file "The table file holding a mode's saved rules for a direction." [mode dir] (string (table-dir) "/" mode "-" dir ".ctb"))
+(defn merged-file "The table file holding a mode's saved rules for a direction." [mode dir] (string (folder) "/" mode "-" dir ".ctb"))
 
 (defn- base [mode dir]
   # A merged table (see merge-rules) replaces the mode's base table.
@@ -140,7 +140,7 @@
 # Copying tables
 
 
-(defn table-dirs
+(defn folders
   "Folders liblouis finds tables in: $LOUIS_TABLEPATH, then the folder
   of its installed tables."
   []
@@ -150,14 +150,14 @@
   (when-let [t (first (n/louis-list-tables))] (array/push out (paths/folder-of t)))
   (distinct out))
 
-(defn resolve-table
+(defn resolve
   "Path of table `name`, looked for beside `from` (a table that
   includes it), then in liblouis's folders."
   [name &opt from]
   (def candidates (array/concat
                     (if (string/has-prefix? "/" name) @[name] @[])
                     (if from @[(string (paths/folder-of from) "/" name)] @[])
-                    (map |(string $ "/" name) (table-dirs))))
+                    (map |(string $ "/" name) (folders))))
   (or (find os/stat candidates)
       (error (string "can't find table " name))))
 
@@ -167,7 +167,7 @@
   included twice is copied once."
   [name &opt from seen]
   (default seen @{})
-  (def path (resolve-table name from))
+  (def path (resolve name from))
   (if (seen path)
     @[]
     (do
