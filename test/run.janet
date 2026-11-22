@@ -27,7 +27,8 @@
     (each l failed (print "    " (string/slice l (string/find "FAIL: " l))))
     (unless finished
       # The last few lines say where and why.
-      (each l (array/slice (filter |(not (empty? $)) lines) -6) (print "    | " l)))
+      (let [said (filter |(not (empty? $)) lines)]
+        (each l (array/slice said (max 0 (- (length said) 5))) (print "    | " l))))
     (when (or (not finished) (not (empty? failed)) (not= 0 (res :status))) (++ bad)))
   (printf "%d checks passed in %d files" checks (length files))
   (if (> bad 0)
