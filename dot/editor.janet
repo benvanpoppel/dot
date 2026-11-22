@@ -143,7 +143,12 @@
   "The command called `name`, its module loaded first if it is one
   that loads when first used. Nil if there's no such command."
   [name]
-  (def c (get commands name))
+  (var c (get commands name))
+  # Not known, but named for a lazy module: loading it may define it.
+  (when (nil? c)
+    (when-let [f (loaders :module-for) module (f (string name))]
+      ((loaders :module) module)
+      (set c (get commands name))))
   (if-let [module (and c (c :autoload))]
     (do ((loaders :module) module)
         (def now (get commands name))

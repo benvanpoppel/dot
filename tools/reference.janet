@@ -10,21 +10,13 @@
 # Nobody's own configuration belongs in the reference.
 (os/setenv "DOT_HOME" (string (os/getenv "TMPDIR" "/tmp") "/dot-reference-home"))
 
-(import ../dot/display)
+(import ../dot/startup)
 (import ../dot/commands :as e)
 (import ../dot/buffer :as b)
-(import ../dot/customise)
-(import ../dot/janet)
-(import ../dot/files)
-(import ../dot/archives)
-(import ../dot/document)
-(import ../dot/places)
-(import ../dot/writing)
-(import ../dot/shell)
-(import ../dot/autoloads)
 (import ../dot/config)
 
 # Apps that load when first used are part of Dot too.
+(each problem (e/index-modules) (eprint problem))
 (each problem (e/load-all-modules) (eprint problem))
 
 (def out @"")

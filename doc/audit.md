@@ -33,6 +33,10 @@ of section 8:
 - **Step 7, generic heading movement** (1.3): done through
   `mode-syntax`'s `:move-heading`.
 
+- **Lazy modules find themselves.** `dot/autoloads.janet` is gone:
+  Dot reads each module it doesn't load at startup once, in a process
+  of its own, and caches what it provides.
+
 Still open: hooks (2.2), one record per mode (2.3), the small API
 points in 2.5, prompt and menu keymaps (2.6), tables named in code
 (2.7), duplication (section 4), the mode line in folded documents

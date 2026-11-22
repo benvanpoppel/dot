@@ -1602,6 +1602,7 @@
         "12345" :bury-buffer                   #   q
         "134" (prefix-keymap "manager"         #   m
                 "124" :files/open            #     f
+                "134" :mail/open             #     m
                 "12" :buffer-manager))         #     b
       (chord "245")                            # j
       (prefix-keymap "jump"

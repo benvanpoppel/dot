@@ -1595,7 +1595,7 @@ Keys:
 
 A mailbox: one message a line, newest first.
 
-Parent: `list`.
+Parent: `list`. Loaded when first used, from `mail`.
 
 Keys:
 
@@ -1627,7 +1627,7 @@ Keys:
 
 A message being read.
 
-Parent: `text`.
+Parent: `text`. Loaded when first used, from `mail`.
 
 Keys:
 
@@ -3168,6 +3168,18 @@ Load the module that defines major mode `name`, if it isn't loaded.
 Table or value.
 
 Hooks: name -> array of functions. Dot runs these: :\<mode>-mode (ed buf) a buffer entered the mode (or an heir of it) :after-major-mode (ed buf) a buffer changed major mode :\<minor>-mode (ed buf on?) a minor mode was switched on or off :after-visit (ed buf) a file was opened :before-save (ed buf) a buffer is about to be saved :after-save (ed buf) a buffer was saved
+
+#### `index-modules`
+
+Function: `(index-modules)`.
+
+Find the lazy modules and make what they provide known: commands to complete, describe and bind; file names for their modes; menu entries. Reads a module only if its file has changed since last time. Returns problems, each a line of text.
+
+#### `lazy-modules`
+
+Function: `(lazy-modules)`.
+
+The modules that load when first used: \[{:name :file}], Dot's own first, then yours in ~/.dot.d/autoload.
 
 #### `load-all-modules`
 

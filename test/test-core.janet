@@ -19,7 +19,6 @@
 (import ../dot/writing :as w)
 (import ../dot/shell)
 (import ../dot/mail)
-(import ../dot/autoloads)
 (import ../dot/json)
 (import ../dot/settings :as s)
 (import ../dot/config)
@@ -1438,30 +1437,36 @@
 (each k [:document/table :places/limit] (put e/global k nil) (put config/customised k nil))
 (os/rm (config/custom-file))
 
-# Modules that load when first used.
+# Modules that load when first used: found, read once, loaded when used.
 (let [dir (string custom-home "/autoload")
       ed (editor-with "")]
   (os/mkdir dir)
   (spit (string dir "/soup.janet")
-        (string "(defsetting soup-salt 1 \"Salt.\" :type :number)\n"
-                "(defcommand soup \"Soup, really.\" [ed (n :number \"bowls\")] (message ed (string \"soup \" n)))\n"
-                "(defcommand soup-stir \"Stir.\" [ed] (message ed \"stirred\"))\n"
+        (string "(defsetting soup/salt 1 \"Salt.\" :type :number)\n"
+                "(defcommand soup/make \"Make soup.\" [ed (n :number \"bowls\")] (message ed (string \"soup \" n)))\n"
+                "(defcommand soup/stir \"Stir.\" [ed] (message ed \"stirred\"))\n"
                 "(defmode soup \"Soup notes.\" :parent :text :settings {:wrap :lines} :files [\".soup\"])\n"
                 "(defmode stew \"Stew.\" :parent :list :files [\".stew\"]\n"
-                "  :open (fn [ed path] (list-buffer ed \"stew\" [path] string (fn [ed it] nil))))\n"))
-  (e/autoload "soup"
-    :commands {:soup "Soup." :soup-stir "Stir."}
-    :modes {:soup [".soup"] :stew [".stew"]}
-    :applications {"soup" :soup})
-  (check "an autoloaded command is there to describe and bind, its module not loaded"
-         (and (= "Soup." (get-in e/commands [:soup :doc])) (nil? (e/modes :soup))
-              (nil? (e/all-settings :soup-salt)) (find |(= ($ :name) "soup") e/applications)))
+                "  :open (fn [ed path] (list-buffer ed \"stew\" [path] string (fn [ed it] nil))))\n"
+                "(register-application \"soup\" :soup/make)\n"))
+  (spit (string dir "/broth.janet") "(error \"burnt\")\n")
+  (def problems (e/index-modules))
+  (check "a lazy module's commands are known without loading it"
+         (and (= "soup" (get-in e/commands [:soup/make :autoload]))
+              (= "Make soup." (get-in e/commands [:soup/make :doc]))
+              (nil? (e/modes :soup)) (nil? (e/all-settings :soup/salt))
+              (find |(= ($ :name) "soup") e/applications)))
   (check "its file patterns are in auto-modes" (= :soup (b/mode-for-file "/x/pea.soup")))
-  (e/call-command ed :soup 2)
-  (check "running it loads the module and runs the real command, with its arguments"
-         (and (= "soup 2" (get-in ed [:message :text])) (e/modes :soup) (e/all-settings :soup-salt)
-              (= "Soup, really." (get-in e/commands [:soup :doc]))))
+  (check "what was found is kept" (string/find ":soup/make" (slurp (string custom-home "/cache/lazy.jdn"))))
+  (check "a module that can't be read is a problem, not a crash"
+         (find |(and (string/find "broth couldn't be read" $) (string/find "burnt" $)) problems))
+  (e/call-command ed :soup/make 2)
+  (check "running a command loads the module and runs the real one, with its arguments"
+         (and (= "soup 2" (get-in ed [:message :text])) (e/modes :soup) (e/all-settings :soup/salt)
+              (nil? (get-in e/commands [:soup/make :autoload]))))
   (check "the module loads once" (true? (e/autoloads "soup")))
+  (check "a command in a module that couldn't be read still tries it"
+         (string/find "couldn't load broth" (string (try (e/call-command ed :broth/boil) ([err] err)))))
   # By file.
   (put e/autoloads "soup" false)
   (each m [:soup :stew] (put e/modes m nil))
@@ -1473,29 +1478,37 @@
   (each m [:soup :stew] (put e/modes m nil))
   (e/visit ed (string custom-home "/beef.stew"))
   (check "and a mode with :open shows such files its own way" (= "stew" ((e/current ed) :name)))
-  (e/autoload "broth" :commands {:broth "Broth."})
-  (check "a module that isn't there says so"
-         (string/find "couldn't load broth" (string (try (e/call-command ed :broth) ([err] err)))))
-  (each c [:soup :soup-stir :broth] (put e/commands c nil))
+  # A module that changes is read again.
+  (spit (string dir "/broth.janet") "(defcommand broth/boil \"Boil it.\" [ed] (message ed \"boiling\"))\n")
+  (check "a changed module is read again" (empty? (e/index-modules)))
+  (e/call-command ed :broth/boil)
+  (check "and its commands run" (= "boiling" (get-in ed [:message :text])))
+  (each c [:soup/make :soup/stir :broth/boil :soup-mode :stew-mode] (put e/commands c nil))
   (each m [:soup :stew] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/mode-autoloads m nil))
   (each g [".soup" ".stew"] (put b/auto-modes g nil))
   (each a ["soup" "broth"] (put e/autoloads a nil))
-  (put e/all-settings :soup-salt nil)
+  (put e/all-settings :soup/salt nil)
   (array/remove e/applications (find-index |(= ($ :name) "soup") e/applications))
   (sh/rm dir)
+  (sh/rm (string custom-home "/cache"))
   (each f ["pea.soup" "beef.stew"] (when (os/stat (string custom-home "/" f)) (os/rm (string custom-home "/" f)))))
 
 # Dot itself starts without mail or fiction, and loads each when asked.
-(let [script (string "(import ./dot/commands :as e) (import ./dot/document) (import ./dot/autoloads)"
+(let [script (string "(import ./dot/startup) (import ./dot/commands :as e)"
+                     "(assert (deep= @[\"fiction\" \"mail\"] (map |($ :name) (e/lazy-modules))))"
+                     "(assert (empty? (e/index-modules)))"
                      "(assert (nil? (e/modes :fiction))) (assert (nil? (e/modes :mail)))"
                      "(assert (get-in e/commands [:fiction/stories :autoload]))"
+                     "(assert (= :fiction (e/auto-modes \".z5\")))"
+                     "(assert (find |(= ($ :name) \"mail\") e/applications))"
                      "(e/command-entry :fiction/stories) (e/ensure-mode :mail-compose)"
                      "(assert (e/modes :fiction)) (assert (e/modes :mail))"
-                     "(assert (nil? (get-in e/commands [:mail :autoload])))"
-                     "(assert (= :document (e/auto-modes \".docx\")))"
+                     "(assert (nil? (get-in e/commands [:mail/open :autoload])))"
+                     "(assert (empty? (e/lazy-modules)))"
                      "(print \"lazy ok\")")
       out (sh/exec-slurp "janet" "-e" script)]
-  (check "mail and fiction load when first used, into the same Dot" (string/find "lazy ok" out)))
+  (check "mail and fiction are found, and load when first used, into the same Dot" (string/find "lazy ok" out))
+  (when (os/stat (string custom-home "/cache")) (sh/rm (string custom-home "/cache"))))
 (os/setenv "DOT_HOME" test-home)
 (table/clear e/global)
 (table/clear config/customised)

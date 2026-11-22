@@ -355,6 +355,7 @@ Your Dot files live in `~/.dot.d` (or `$DOT_HOME`):
 | `custom.janet` | What Customise saved: setting values, read as data, never run |
 | `apps/*.janet` | Your apps, loaded at startup in name order |
 | `autoload/*.janet` | Modules loaded only when first used (see below) |
+| `cache/` | What Dot has worked out and can work out again; safe to delete |
 | `tables/` | Your translation tables and rules |
 
 At startup Dot applies `custom.janet`, loads the apps, then runs
@@ -364,26 +365,51 @@ it doesn't stop Dot starting. `--no-init` skips them all.
 
 ### Loading an app only when it's used
 
-An app needn't be loaded until someone uses it. Mail and interactive
-fiction work this way: Dot starts without them, and each loads the
-first time you run one of its commands or open one of its files. Put
-your module in `~/.dot.d/autoload/soup.janet` and say what it provides,
-in `init.janet` or a small file in `apps/`:
+An app needn't be loaded until someone uses it, and nothing has to be
+written to make it so. Put a module in `~/.dot.d/autoload/`, say
+`soup.janet`, and that is all:
 
 ```janet
-(autoload "soup"
-  :commands {:soup "Make soup."                 # name and description
-             :soup-stir "Stir the soup."}
-  :modes {:soup [".soup" "Soupfile"]}           # mode and its file names
-  :applications {"soup" :soup})                 # on the application menu
+(defcommand soup/make "Make soup." [ed] (message ed "soup"))
+(defmode soup "Soup notes." :parent :text :files [".soup" "Soupfile"])
+(register-application "soup" :soup/make)
 ```
 
-The commands can be run by name, bound to keys and described straight
-away. The first one run loads the module, which defines them properly
-with `defcommand`, and then it runs. Opening a file that `auto-modes`
-gives one of the modes loads the module too. A module named with a
-path (`"~/src/soup/soup.janet"`) is loaded from there. If a module
-fails to load, the command says why and nothing else is affected.
+When Dot starts it reads each such module once, in a separate Janet so
+that nothing the module does touches the Dot you are using, and notes
+what it provides: its commands and their descriptions, its modes and
+the file names they claim, its menu entries. It keeps that in
+`~/.dot.d/cache/lazy.jdn` and reads a module again only when its file
+changes. From then on:
+
+- The commands complete at spc+123456, appear in apropos and the
+  reference, and can be bound to keys.
+- A `.soup` file opens in soup mode.
+- The menu has its entry.
+
+Nothing is loaded until a command is run or one of its files opened.
+Then the module loads, once, and the command runs.
+
+Dot's own modules work the same way. Mail and interactive fiction are
+lazy simply because `dot/startup.janet` doesn't import them; taking
+another module's line out of that file makes it lazy too.
+
+Things to know:
+
+- A lazy module must stand alone. It is read with Dot as it starts,
+  before your apps and `init.janet`, so it can't rely on what they
+  define.
+- Keys bound into the global keymap by a lazy module don't exist until
+  it loads. Bind the key in `init.janet` instead; a binding only names
+  the command, so it needs nothing loaded.
+- A module that can't be read is reported at startup with its error,
+  and nothing else is affected. Its commands can still be run by their
+  full names, which tries to load it.
+- The first start after installing or changing a lazy module takes a
+  moment longer (about 0.15 seconds here) while it is read.
+- `autoload` is still there to declare a module by hand, for one that
+  lives somewhere else: `(autoload "~/src/soup/soup.janet" :commands
+  {:soup/make "Make soup."})`.
 
 Settings an app declares don't exist until it loads. A value saved in
 `custom.janet` for one waits and is applied when the app loads, and
@@ -1338,7 +1364,7 @@ the names that have no description yet.
 | `dot/formats.janet` | Source formats and their views |
 | `dot/editor.janet` | State, keymaps, prompts, command fibers, event loop |
 | `dot/commands.janet` | Commands, default bindings, text, program and list modes |
-| `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line; autoload |
+| `dot/modes.janet` | Defining modes and minor modes; hooks; the mode line; lazy modules |
 | `dot/janet.janet` | Janet mode |
 | `dot/files.janet` | The file manager and the trash |
 | `dot/archives.janet` | Packing, unpacking and looking inside tar archives |
@@ -1354,7 +1380,8 @@ the names that have no description yet.
 | `dot/paths.janet` | The few path helpers spork/path lacks |
 | `tools/build-interpreters.sh` | Builds glulxe and bocfel with RemGlk |
 | `test/stories/` | A small test story (Inform 6 source, Z-machine and Glulx) |
-| `dot/autoloads.janet` | What mail and fiction provide, so they load when first used |
+| `dot/startup.janet` | What loads at startup; anything else in `dot/` is lazy |
+| `dot/indexer.janet` | Run in a Janet of its own to say what lazy modules provide |
 | `dot/config.janet` | `~/.dot.d`: custom.janet, apps, init.janet |
 | `dot/customise.janet` | Customise |
 | `tools/reference.janet` | Writes `doc/reference.md` |

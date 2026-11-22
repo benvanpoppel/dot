@@ -7,18 +7,10 @@
 
 (import spork/argparse)
 (import spork/netrepl)
+(import ./dot/startup)
 (import ./dot/display)
 (import ./dot/buffer :as b)
 (import ./dot/commands :as e)
-(import ./dot/customise)
-(import ./dot/janet)
-(import ./dot/files)
-(import ./dot/archives)
-(import ./dot/document)
-(import ./dot/places)
-(import ./dot/writing)
-(import ./dot/shell)
-(import ./dot/autoloads)
 (import ./dot/config)
 
 (def- displays ["brlapi" "commands" "terminal"])
@@ -101,8 +93,9 @@
   (def ed (e/new-editor d))
   # Your custom.janet, apps and init.janet, in ~/.dot.d.
   (e/expose-modules)
-  (def problems (unless (opts :no-init) (config/start)))
-  (def problems (array/concat @[] (or problems [])))
+  # What the modules that load when first used provide.
+  (def problems (array/concat @[] (e/index-modules)))
+  (unless (opts :no-init) (array/concat problems (config/start)))
   (each f (opts :files)
     (try (e/visit ed f) ([err] (array/push problems (string f ": " err)))))
   (when (empty? (ed :buffers)) (e/add-buffer ed (b/new :name "notes")))

@@ -30,6 +30,7 @@
 # runs the hooks of the mode's ancestors and the mode itself, oldest
 # first: (add-hook :janet-mode (fn [ed buf] ...)).
 
+(import spork/sh)
 (import ./buffer :as b)
 (import ./editor :prefix "")
 (import ./formats :as f)
@@ -83,7 +84,9 @@
 # ------------------------------------------------------------------
 # Loading when first used
 #
-# An app needn't be loaded until someone uses it. Say what it provides:
+# An app needn't be loaded until someone uses it. index-modules, below,
+# finds such modules and what they provide by itself; autoload is what
+# it calls, and can be called by hand for a module somewhere else:
 #
 #   (autoload "fiction"
 #     :commands {:fiction/play "Play an interactive fiction story."
@@ -166,6 +169,121 @@
   (eachp [title c] (or applications {})
     (when-let [f (loaders :application)] (f title c)))
   name)
+
+# ------------------------------------------------------------------
+# Finding lazy modules
+#
+# Nobody has to write those autoload forms. A module that isn't loaded
+# at startup is lazy: any file in dot/ that startup.janet doesn't
+# import, and every file in ~/.dot.d/autoload. Dot reads each one once,
+# in a separate janet so that nothing it does touches this Dot, and
+# keeps what it found in ~/.dot.d/cache/lazy.jdn: its commands with
+# their descriptions, its modes with their file names, its menu
+# entries. That is read again only when the module's file changes.
+# From it the commands can be completed, described and bound, files
+# open in the right mode, and the menu is whole, with nothing loaded
+# until a command is run or a file opened.
+#
+# A lazy module must stand alone: it is read with Dot as it starts,
+# before your apps and init.janet.
+
+(def- own-folder
+  (let [here (os/realpath (or this-file "dot/modes.janet"))]
+    (string/slice here 0 (- (length here) (length "modes.janet")))))
+
+(defn- dot-home [] (or (os/getenv "DOT_HOME") (string (os/getenv "HOME") "/.dot.d")))
+
+(defn- loaded?
+  "Whether Dot's own module `name` is loaded."
+  [name]
+  (def tail (string "dot/" name ".janet"))
+  (truthy? (some |(and (string? $) (string/has-suffix? tail $)) (keys module/cache))))
+
+(defn lazy-modules
+  "The modules that load when first used: [{:name :file}], Dot's own
+  first, then yours in ~/.dot.d/autoload."
+  []
+  (def found @[])
+  (defn scan [dir keep?]
+    (when (= :directory (os/stat dir :mode))
+      (each f (sort (os/dir dir))
+        (when (string/has-suffix? ".janet" f)
+          (def name (string/slice f 0 -7))
+          (when (and (keep? name) (not (find |(= ($ :name) name) found)))
+            (array/push found {:name name :file (string dir f)}))))))
+  (scan own-folder |(and (not (index-of $ ["indexer" "startup"])) (not (loaded? $))))
+  (scan (string (dot-home) "/autoload/") (fn [_] true))
+  found)
+
+(defn- stamp [file] (let [st (os/stat file)] [(st :modified) (st :size)]))
+
+(defn- cache-file [] (string (dot-home) "/cache/lazy.jdn"))
+
+(defn- read-cache []
+  (def [ok v] (protect (parse (slurp (cache-file)))))
+  (if (and ok (dictionary? v)) (merge-into @{} v) @{}))
+
+(defn- write-cache [cache]
+  (protect
+    (each d [(dot-home) (string (dot-home) "/cache")] (unless (os/stat d) (os/mkdir d)))
+    (spit (cache-file) (string "# What Dot found in its lazy modules. Safe to delete.\n"
+                               (string/format "%j" cache) "\n"))))
+
+(defn- read-modules
+  "What each of `mods` provides, found by loading them in a janet of
+  their own: name -> {:stamp :commands :modes :applications}, or
+  {:stamp :error}."
+  [mods]
+  (def found @{})
+  (def [ok res] (protect (sh/exec-slurp-all (or (dyn :executable) "janet")
+                                            (string own-folder "indexer.janet")
+                                            ;(map |($ :name) mods))))
+  (each m mods
+    (put found (m :name) {:stamp (stamp (m :file))
+                          :error (if ok
+                                   (string/trim (or (last (string/split "\n" (string/trim (res :err)))) "nothing came back"))
+                                   (string res))}))
+  (when ok
+    (each line (string/split "\n" (res :out))
+      (when (string/has-prefix? "DOT-INDEX " line)
+        (def [ok2 entry] (protect (parse (string/slice line 10))))
+        (when (and ok2 (dictionary? entry))
+          (when-let [m (find |(= ($ :name) (entry :name)) mods)]
+            (put found (m :name) (merge entry {:stamp (stamp (m :file))})))))))
+  found)
+
+(defn index-modules
+  "Find the lazy modules and make what they provide known: commands to
+  complete, describe and bind; file names for their modes; menu
+  entries. Reads a module only if its file has changed since last time.
+  Returns problems, each a line of text."
+  []
+  (def problems @[])
+  (def mods (lazy-modules))
+  (def cache (read-cache))
+  (def stale (filter |(not (deep= (stamp ($ :file)) (get-in cache [($ :name) :stamp]))) mods))
+  (unless (empty? stale)
+    (merge-into cache (read-modules stale))
+    # Forget modules that are gone.
+    (each k (keys cache) (unless (find |(= ($ :name) k) mods) (put cache k nil)))
+    (write-cache cache))
+  (each m mods
+    (def entry (get cache (m :name) {}))
+    (if (entry :error)
+      (do (array/push problems (string (m :name) " couldn't be read: " (entry :error)))
+          # Its commands can still be run by their full names.
+          (autoload (m :name)))
+      (autoload (m :name) :commands (entry :commands) :modes (entry :modes)
+                :applications (entry :applications))))
+  problems)
+
+# A command nobody has heard of, named module/something, may be in a
+# lazy module that couldn't be read: say which module to try.
+(put loaders :module-for
+     (fn [name]
+       (when-let [i (string/find "/" name)]
+         (def module (string/slice name 0 i))
+         (when (false? (autoloads module)) module))))
 
 (defn ensure-mode
   "Load the module that defines major mode `name`, if it isn't loaded."
