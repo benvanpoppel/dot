@@ -43,7 +43,6 @@
 (import ./tables)
 (import ./commands :prefix "")
 (import ./files :as fm)
-(import ./shell)
 (import ./places)
 (import ./document)
 
