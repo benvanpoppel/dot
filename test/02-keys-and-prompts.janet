@@ -103,7 +103,10 @@
   (check "the bindings buffer is read-only"
          (do (send ed (typed "1")) (string/find "read-only" (get-in ed [:message :text]))))
   (send ed (chord "134"))
-  (check "spc+m lists applications" (= "applications" ((e/current ed) :name)))
+  (check "spc+m is kept for modes: nothing global is on it"
+         (= "spc+m is not bound" (get-in ed [:message :text])))
+  (send ed (chord "13478"))
+  (check "spc+13478 lists applications" (= "applications" ((e/current ed) :name)))
   (send ed (chord "4") (chord "4") (chord "4") (typed "8"))
   (check "return in the menu runs one (messages)"
          (and (= "messages" ((e/current ed) :name)) (string/find "untitled, line" (text-of ed))))

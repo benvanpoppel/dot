@@ -361,7 +361,7 @@
 # Applications
 
 (def applications
-  "Registered applications for the menu (spc+m): {:name :doc :command}."
+  "Registered applications for the menu (spc+13478): {:name :doc :command}."
   @[])
 
 (defn register-application

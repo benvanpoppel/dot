@@ -19,7 +19,7 @@ Your Dot files live in `~/.dot.d` (or `$DOT_HOME`):
 
 At startup Dot applies `custom.janet`, loads the apps, then runs
 `init.janet`, so your own code has the last word. A problem in any of
-them is reported on the line and in the message log (spc+m messages);
+them is reported on the line and in the message log (spc+13478, then messages);
 it doesn't stop Dot starting. `--no-init` skips them all.
 
 ## Loading an app only when it's used
@@ -131,7 +131,7 @@ picks, and spc+z cancels.
 
 # Hacking
 
-Open the Janet buffer (spc+m, then janet), type a form, and evaluate it
+Open the Janet buffer (spc+13478, then janet), type a form, and evaluate it
 with spc+2356:
 
 ```janet
@@ -192,11 +192,19 @@ Other conventions:
 - `(prefix-keymap "name" "dots" binding ...)` makes a prefix; bindings can
   be further prefixes.
 - `(list-buffer ed name items line-of activate)` shows a menu.
-- `(register-application "name" :command)` adds to spc+m.
+- `(register-application "name" :command)` adds to spc+13478.
+- spc+m is kept for a mode's own commands, as Emacs keeps C-c; nothing
+  global is bound to it. A mode that edits text has few keys to spare,
+  so it puts its commands after spc+m with `defmode`'s `:mode-keys`:
+  `:mode-keys {"234" :mail/send "1" :mail/attach}` makes spc+m s and
+  spc+m a. A mode inherits its parent's, and spc+m spc+h lists them.
+  In `init.janet`, `(bind-sequence (mode-keymaps :markdown)
+  [mode-prefix-key (letter "1235")] :document/view)` adds one to an
+  existing mode.
 - Minor modes are keymaps in `minor-mode-keymaps`, named in a buffer's
   `:minor-modes`, searched before the major mode.
 - Messages stay up for `message-timeout` seconds (a setting), or until a
-  key if that is nil. spc+m messages shows the log.
+  key if that is nil. spc+13478, then messages, shows the log.
 
 # Reference
 

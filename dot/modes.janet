@@ -14,6 +14,10 @@
 #                                        #   (fn [text] ...) deciding
 #     :title "Janet"                     # its name in spc+i
 #     :bindings {(chord "15") :eval-print-last-form}
+#     :mode-keys {"15" :eval-last-form}  # keys after spc+m, the prefix
+#                                        #   kept for a mode's own commands:
+#                                        #   spc+m e here. Dot strings are
+#                                        #   typed letters; any key works.
 #     :settings {:route-style :expand}
 #     :tables {:in "en-us-comp8-ext.utb"  # its translation tables, for
 #              :out "en-us-comp8-ext.utb" #   typing, showing and search;
@@ -60,6 +64,12 @@
 #   :comment-line? (fn [buf line])   whether a line ends in a comment
 #   :move-heading (fn [ed dir])      go to the next (dir 1) or previous
 #                                    (-1) heading
+
+(def mode-prefix-key
+  "The key kept for a mode's own commands, as Emacs keeps C-c: spc+m.
+  Nothing global is bound to it. A mode puts its commands after it
+  with defmode's :mode-keys, and spc+m spc+h lists them."
+  (chord "134"))
 
 (def mode-syntax
   "Structure functions by major mode: mode -> table, from defmode's
@@ -307,7 +317,7 @@
 
 (defn define-mode
   "Define a major mode; see the top of modes.janet."
-  [name docstring &named parent files interpreters content title bindings settings info open tables syntax]
+  [name docstring &named parent files interpreters content title bindings settings info open tables syntax mode-keys]
   (put modes name @{:doc docstring :parent parent :files (or files [])
                     :title (or title (capitalise (string name))) :info info :open open})
   (put mode-parents name parent)
@@ -317,6 +327,13 @@
   (table/setproto km (or (and parent (mode-keymaps parent)) global-keymap))
   (put mode-keymaps name km)
   (eachp [k v] (or bindings {}) (put km k v))
+  # Its own commands after spc+m; a mode's parent's are there too.
+  (when mode-keys
+    (def own @{:name (string/ascii-lower (or title (string name)))})
+    (def inherited (and parent (get (mode-keymaps parent) mode-prefix-key)))
+    (when (table? inherited) (table/setproto own inherited))
+    (eachp [k v] mode-keys (put own (if (string? k) (letter k) k) v))
+    (put km mode-prefix-key own))
   (eachp [k v] (or settings {}) (set-for-mode name k v))
   (when tables (put tables/base-tables name (merge-into @{} tables)))
   (when syntax (put mode-syntax name syntax))

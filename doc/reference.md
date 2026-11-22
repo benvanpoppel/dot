@@ -26,7 +26,7 @@ Asks for: output (y or n), rule (code).
 
 Choose an application to run.
 
-Keys: spc+m.
+Keys: spc+13478.
 
 ## `apropos`
 
@@ -2854,7 +2854,7 @@ Define a minor mode; see the top of modes.janet.
 
 #### `define-mode`
 
-Function: `(define-mode name docstring &named parent files interpreters content title bindings settings info open tables syntax)`.
+Function: `(define-mode name docstring &named parent files interpreters content title bindings settings info open tables syntax mode-keys)`.
 
 Define a major mode; see the top of modes.janet.
 
@@ -2929,6 +2929,12 @@ What the buffer's modes say about where you are: the major mode's :info (or its 
 Function: `(mode-line ed buf)`.
 
 A line about the buffer, like Emacs's mode line: name, position, state, modes, and what the modes add.
+
+#### `mode-prefix-key`
+
+Table or value.
+
+The key kept for a mode's own commands, as Emacs keeps C-c: spc+m. Nothing global is bound to it. A mode puts its commands after it with defmode's :mode-keys, and spc+m spc+h lists them.
 
 #### `mode-syntax`
 
@@ -3752,7 +3758,7 @@ The table list for a mode and direction (:in :out :isearch). A janet-braille tab
 
 Variable.
 
-Registered applications for the menu (spc+m): {:name :doc :command}.
+Registered applications for the menu (spc+13478): {:name :doc :command}.
 
 #### `buffer-completer`
 

@@ -49,7 +49,8 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+i | Where you are: name, line, column, state, modes, and what the modes add |
 | spc+23 / spc+56 | The buffer you looked at before this (again: further back) / forward again |
 | spc+25 | Toggle routing: park on a contraction or expand the word |
-| spc+m | Application menu |
+| spc+13478 | Application menu |
+| spc+m | Kept for the current mode's own commands; spc+m spc+h lists them |
 | spc+45 | Complete (at prompts; in Janet buffers, the name before the cursor) |
 | Outer thumb keys | The same as spc+2 / spc+5, on displays that have them |
 | Inner thumb keys | Previous / next line (see Wrapping) |
@@ -186,7 +187,7 @@ the next line, which can leave the line before it short.
 
 # Customise
 
-Customise (spc+m, then customise) shows Dot's settings by group, one per
+Customise (spc+13478, then customise) shows Dot's settings by group, one per
 line as `name: value`, each group as `name: group`. Return (dot 8, spc+8
 or spc+e) on a line:
 
@@ -484,7 +485,7 @@ mode without tables uses its parent's.
 
 # File manager
 
-spc+f m f, or file manager on the spc+m menu, lists the current
+spc+f m f, or file manager on the spc+13478 menu, lists the current
 buffer's folder (or its file's folder), one entry a line:
 
 ```
@@ -623,7 +624,7 @@ mail, and opens it when it has come. `neverest -c
 
 ## Using it
 
-spc+f m m, or mail on the spc+m menu. The list is a mailbox, newest
+spc+f m m, or mail on the spc+13478 menu. The list is a mailbox, newest
 first: who, the subject, when. Unread messages start with `* `, flagged
 ones with `! `.
 
@@ -711,7 +712,7 @@ styles, so that its lines have changed, you land the same way through.
 | --- | --- |
 | spc+j a | Bookmark this line |
 | spc+j b | This file's bookmarks, each shown as its line (in braille, for a document); return goes to one, d removes it |
-| spc+f r | Recent files, newest first: name, how far through, when. Return opens one where you left it. Also "recent files" on the spc+m menu |
+| spc+f r | Recent files, newest first: name, how far through, when. Return opens one where you left it. Also "recent files" on the spc+13478 menu |
 
 It's all kept in `~/.dot.d/places.jdn`, as data. `places/remember`
 turns it off; `places/limit` (300) is how many files are remembered.
@@ -877,7 +878,7 @@ tools on a Mac, build-essential on a Pi). Dot also looks in `~/.dot.d/bin`
 and on your PATH, and the `fiction/interpreters` setting can name others.
 
 To play, open a story from the file manager or with spc+f o, or choose
-games on the spc+m menu: it lists the stories in `~/.dot.d/games` (the
+games on the spc+13478 menu: it lists the stories in `~/.dot.d/games` (the
 `fiction/folder` setting), the ones you're part way through first.
 
 The story is a buffer you read with every usual key. Each paragraph is a

@@ -158,4 +158,22 @@
          (and (deep= @["{\"a\":\"}\"}"] (sp "{\"a\":\"}\"}\n\n{\"b\":"))
               (deep= @["{\"b\":[1]}" "[2]"] (sp "[1]} [2]")))))
 
+# A mode's own commands go after spc+m.
+(let [ed (editor-with "abc")]
+  (e/define-mode :soup "Soup notes." :parent :text :title "Soup"
+                 :mode-keys {"234" :end-of-buffer "15" :beginning-of-buffer})
+  (e/define-mode :broth "Broth notes." :parent :soup :mode-keys {"12" :next-character})
+  (e/set-major-mode ed (e/current ed) :broth)
+  (send ed (chord "134") (typed "234"))
+  (check "a key after spc+m runs the mode's command, its parent's included"
+         (= 3 ((e/current ed) :col)))
+  (send ed (chord "134") (typed "15") (chord "134") (typed "12"))
+  (check "and the mode's own" (= 1 ((e/current ed) :col)))
+  (send ed (chord "134") (chord "125"))
+  (check "spc+m spc+h lists them"
+         (and (= "keys" ((e/current ed) :name))
+              (string/find "spc+m b next-character" (text-of ed))
+              (string/find "spc+m s end-of-buffer" (text-of ed))))
+  (each m [:soup :broth] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/commands (keyword m "-mode") nil)))
+
 (finish)

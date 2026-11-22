@@ -221,7 +221,8 @@
       (chord "23") :previous-buffer
       (chord "56") :next-buffer
       (chord "25") :toggle-route-style
-      (chord "134") :application-menu          # m
+      # spc+m is kept for each mode's own commands (mode-prefix-key).
+      (chord "13478") :application-menu
       # Prefixes
       (chord "12")                             # b
       (prefix-keymap "braille"
