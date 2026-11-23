@@ -10,6 +10,7 @@
 (import ./render :as r)
 (import ./tables)
 (import ./formats :as f)
+(import ./regexp :as rx)
 (import ./editor :prefix "" :export true)
 (import ./modes :prefix "" :export true)
 
@@ -630,4 +631,130 @@
 
 (defcommand isearch "Search forward incrementally." [ed] (isearch-start ed :forward))
 (defcommand reverse-isearch "Search backward incrementally." [ed] (isearch-start ed :backward))
+
+# ------------------------------------------------------------------
+# Searching by regexp, and replacing
+#
+# Regexps and their replacements are typed in computer braille, so that
+# every character is exact, and match within a line (see regexp.janet).
+# Plain strings are typed as you usually type in the buffer: through its
+# input table, or as the cells themselves in a braille buffer.
+
+(defn- read-plain [ed lbl history]
+  (def buf (current ed))
+  (if (f/braille-canonical? buf)
+    (n/cells->braille (read-cells ed lbl))
+    (read-field ed lbl :tables (b/table-for buf :in) :history history)))
+
+(merge-into arg-readers
+  @{:regexp (fn [ed p] (read-field ed p :tables (ed-setting ed :code-table) :history :regexp))
+    :regexp-replacement (fn [ed p] (read-field ed p :tables (ed-setting ed :code-table)
+                                               :history :regexp-replacement))
+    :replace-from (fn [ed p] (read-plain ed p :replace-from))
+    :replace-to (fn [ed p] (read-plain ed p :replace-to))})
+
+(defn- use-regexp
+  "The compiled regexp for what was typed; nothing typed means the last
+  one used."
+  [ed pattern]
+  (def text (if (empty? pattern)
+              (or (ed :last-regexp) (error "no regexp to use again"))
+              pattern))
+  (def re (rx/regexp text))
+  (put ed :last-regexp text)
+  re)
+
+(defn- re-search
+  "Go to the start of the next match, as isearch does, leaving the mark
+  where a run of searches began."
+  [ed dir pattern]
+  (def re (use-regexp ed pattern))
+  (def buf (current ed))
+  (when (and (f/braille-canonical? buf) (= :braille ((f/view-of buf) :search)))
+    (error "regexps search print: spc+b v shows this buffer as print"))
+  (def start (b/point buf))
+  (def space (search-space buf))
+  (def lines (get-in space [:buf :lines]))
+  (def [sl sc] ((space :from-canon) start))
+  # Straight after a match, the next one must start beyond it.
+  (def last-hit (ed :re-search-hit))
+  (def again (and last-hit (= (last-hit :buf) buf) (= (last-hit :pos) start)))
+  (var hit nil)
+  (if (= dir :forward)
+    (do (var l sl)
+      (while (and (nil? hit) (< l (length lines)))
+        (def from (if (= l sl) (if again (inc sc) sc) 0))
+        (when-let [m (rx/find-match re (in lines l) from)] (set hit [l (m :start)]))
+        (++ l)))
+    (do (var l sl)
+      (while (and (nil? hit) (>= l 0))
+        (def before (if (= l sl) sc (inc (length (in lines l)))))
+        (when-let [m (rx/find-last-match re (in lines l) before)] (set hit [l (m :start)]))
+        (-- l))))
+  (if hit
+    (do
+      (b/goto buf ((space :to-canon) hit))
+      (unless again (put buf :mark start))
+      (put ed :re-search-hit {:buf buf :pos (b/point buf)}))
+    (message ed (string "not found: " (ed :last-regexp)))))
+
+(defcommand re-search-forward
+  "Go to the start of the next match of a regexp, typed in computer
+  braille. Nothing typed uses the last one again." [ed (pattern :regexp "search regexp")]
+  (re-search ed :forward pattern))
+
+(defcommand re-search-backward
+  "Go to the start of the previous match of a regexp, typed in computer
+  braille. Nothing typed uses the last one again." [ed (pattern :regexp "search back regexp")]
+  (re-search ed :backward pattern))
+
+(defn- replace-all
+  "Replace every match in the buffer, or with spc+u first in the region,
+  as one change to undo. The cursor stays where it was."
+  [ed re parts]
+  (def buf (current ed))
+  (when (buf :read-only) (error (string (buf :name) " is read-only")))
+  (def end [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
+  (def [a0 z] (if (ed :arg) (b/ordered ;(region ed)) [[0 0] end]))
+  # Only what's being typed can change where there's an input area.
+  (def a (if-let [s (buf :input-start)] (if (b/pos< a0 s) s a0) a0))
+  (var [cl cc] (b/point buf))
+  (var total 0)
+  (b/undo-boundary buf)
+  # From the bottom up, so the lines still to do stay where they are.
+  (var l (first z))
+  (while (>= l (first a))
+    (def lo (if (= l (first a)) (last a) 0))
+    (def hi (if (= l (first z)) (last z) (b/line-length buf l)))
+    (when (<= lo hi)
+      (when-let [r (rx/replace-in-line re parts (b/line-at buf l) lo hi)]
+        (b/delete-range buf [l (r :from)] [l (r :to)])
+        (b/goto buf [l (r :from)])
+        (b/insert buf (r :text))
+        (+= total (r :count))
+        (when (< l cl) (+= cl (count |(= $ 10) (r :text))))))
+    (-- l))
+  (b/goto buf [cl cc])
+  (b/undo-boundary buf)
+  (message ed (case total
+                0 "nothing to replace"
+                1 "1 replacement"
+                (string total " replacements"))))
+
+(defcommand replace-string
+  "Replace every occurrence of a plain string in the buffer (spc+u
+  first: in the region). It is one change to undo."
+  [ed (from :replace-from "replace") (to :replace-to "with")]
+  (when (empty? from) (error "nothing to replace"))
+  (replace-all ed (rx/literal from) (rx/literal-template to)))
+
+(defcommand replace-regexp
+  "Replace every match of a regexp in the buffer (spc+u first: in the
+  region), both typed in computer braille. In the replacement, \\0 is the
+  match and \\1 to \\9 its groups. It is one change to undo."
+  [ed (pattern :regexp "replace regexp") (to :regexp-replacement "with")]
+  (when (f/braille-canonical? (current ed))
+    (error "regexps replace print, and this buffer is braille: use replace-string"))
+  (def re (use-regexp ed pattern))
+  (replace-all ed re (rx/template re to)))
 

@@ -1012,6 +1012,18 @@ Leave Dot, asking first if files are unsaved.
 
 Keys: spc+q.
 
+## `re-search-backward`
+
+Go to the start of the previous match of a regexp, typed in computer braille. Nothing typed uses the last one again.
+
+Asks for: pattern (regexp).
+
+## `re-search-forward`
+
+Go to the start of the next match of a regexp, typed in computer braille. Nothing typed uses the last one again.
+
+Asks for: pattern (regexp).
+
 ## `redo`
 
 Redo the last change undone.
@@ -1023,6 +1035,18 @@ A number given first with spc+u repeats it.
 ## `reload-file-settings`
 
 Read this buffer's folder and file settings again.
+
+## `replace-regexp`
+
+Replace every match of a regexp in the buffer (spc+u first: in the region), both typed in computer braille. In the replacement, \0 is the match and \1 to \9 its groups. It is one change to undo.
+
+Asks for: pattern (regexp), to (regexp replacement).
+
+## `replace-string`
+
+Replace every occurrence of a plain string in the buffer (spc+u first: in the region). It is one change to undo.
+
+Asks for: from (replace from), to (replace to).
 
 ## `reverse-isearch`
 
@@ -3379,6 +3403,50 @@ Ask a question answered with a single y or n (typed or with space).
 Function: `(yes-or-no? ed question)`.
 
 Ask a question answered with the whole word yes or no, then return.
+
+## `dot/regexp.janet`
+
+#### `regexp/find-last-match`
+
+Function: `(regexp/find-last-match re cps before)`.
+
+The last match in `cps` starting before `before`, or nil.
+
+#### `regexp/find-match`
+
+Function: `(regexp/find-match re cps &opt from limit)`.
+
+The first match in `cps` starting at `from` or later and ending by `limit` (default: the whole line): {:start :end :caps}, or nil.
+
+#### `regexp/literal`
+
+Function: `(regexp/literal text)`.
+
+A plain string as something the functions here can search for.
+
+#### `regexp/literal-template`
+
+Function: `(regexp/literal-template text)`.
+
+A replacement that is just this text.
+
+#### `regexp/regexp`
+
+Function: `(regexp/regexp pattern)`.
+
+Compile a pattern (a string): {:m :groups}. An error says what's wrong.
+
+#### `regexp/replace-in-line`
+
+Function: `(regexp/replace-in-line re parts cps &opt lo hi)`.
+
+Replace every match of `re` in `cps` between columns `lo` and `hi` (default: all of it): {:from :to :text :count}, the span from the first match to the end of the last and what goes there; nil if none matched. An empty match straight after another match doesn't count.
+
+#### `regexp/template`
+
+Function: `(regexp/template re text)`.
+
+A replacement for regexp `re`: code points and \[group] references. \0 to \9 are groups, \n and \t as usual, \\ a backslash.
 
 ## `dot/render.janet`
 

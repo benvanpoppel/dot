@@ -120,6 +120,46 @@ start), spc+z goes back to the start, and spc+q shows the search string.
 The left cell shows s or r while searching, and all six dots when the
 search fails.
 
+## Regexps and replacing
+
+These are commands by name (spc+123456):
+
+| Command | Does |
+| --- | --- |
+| re-search-forward | Go to the start of the next match of a regexp |
+| re-search-backward | Go to the start of the previous match |
+| replace-string | Replace every occurrence of a plain string |
+| replace-regexp | Replace every match of a regexp |
+
+A search leaves the mark where it began. Typing nothing at the regexp
+prompt uses the last regexp again, so a search repeats with return, and
+spc+1 and spc+4 step through earlier answers.
+
+A replace covers the whole buffer, or with spc+u first just the region.
+It doesn't ask about each one: it says how many it replaced, the cursor
+stays where it was, and one undo puts them all back. Where a buffer has
+an input area, as a conversation with Claude does, only what you're
+typing is changed.
+
+Regexps and their replacements are typed in computer braille, so every
+character is exact. Plain strings are typed as you usually type in that
+buffer, through its input table, or as the cells themselves in a braille
+buffer. Regexps work on print: in a braille buffer, spc+b v shows it as
+print to search it, and replace-string is the way to change it.
+
+| In a regexp | Means |
+| --- | --- |
+| `.` `[abc]` `[^a-z]` | Any character, one of a set, one not in a set |
+| `\d` `\w` `\s` | A digit, word character, space (`\D` `\W` `\S`: not those) |
+| `^` `$` `\b` `\B` | Line start, line end, word boundary, not a boundary |
+| `*` `+` `?` `{2}` `{2,}` `{2,5}` | Repeats, longest first; add `?` for shortest |
+| `a\|b` `(x)` `(?:x)` `\1` | Either, a group, a group not kept, a group's text again |
+| `\n` `\t` `\.` | Newline, tab, a character as itself |
+
+In a replacement, `\0` is the whole match, `\1` to `\9` the groups, `\n`
+a new line, `\t` a tab and `\\` a backslash. A match stays within one
+line, though a replacement can split a line with `\n`.
+
 # Source formats and views
 
 Every buffer keeps one canonical text, the one you visit, edit and save,
