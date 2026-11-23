@@ -297,10 +297,10 @@
        (if (s :safe) "folder and file settings may set it" "only set from Dot itself")]
       "\n")))
 
-(defcommand set-setting
-  "Set a setting for this buffer (spc+u first: for every buffer). The
+(defcommand change-setting
+  "Change a setting for this buffer (spc+u first: for every buffer). The
   value is typed as Janet data, e.g. :expand, 5, [:modified :time]."
-  [ed (name :setting "set") (value :data "value")]
+  [ed (name :setting "change") (value :data "value")]
   (change-setting ed name value)
   (message ed (string name " " (show-value value) (if (ed :arg) " everywhere" ""))))
 

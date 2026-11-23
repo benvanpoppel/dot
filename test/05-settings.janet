@@ -92,9 +92,9 @@
 
 (let [ed (editor-with "abc")]
   (def code |(get (n/louis-translate "en-us-comp8-ext.utb" $) :braille))
-  (send ed (chord "123456") ;(type-braille "⠎⠑⠞⠤⠎⠑⠞⠞⠊⠝⠛") (typed "8")
+  (send ed (chord "123456") ;(type-braille (code "change-setting")) (typed "8")
         ;(type-braille (code "status-cells")) (typed "8") ;(type-braille (code "[:modified]")) (typed "8"))
-  (check "set-setting sets a value for this buffer"
+  (check "change-setting sets a value for this buffer"
          (and (deep= [:modified] (e/setting (e/current ed) :status-cells))
               (= "buffer" (e/setting-source (e/current ed) :status-cells))))
   (send ed (chord "123456") ;(type-braille "⠅⠊⠇⠇⠤⠇") (chord "45") (typed "8")
@@ -356,6 +356,28 @@
          (and (= 3 (e/setting nil :not-a-setting)) (nil? (config/waiting :not-a-setting))))
   (put e/all-settings :not-a-setting nil)
   (put config/customised :not-a-setting nil))
+
+# set-global for a setting nothing has declared yet.
+(check "without :declare, an undeclared setting is an error"
+       (not (first (protect (e/set-global :ahead-plain 1)))))
+(e/set-global :ahead-number 5 :declare)
+(check "with :declare, it isn't declared by that" (nil? (e/all-settings :ahead-number)))
+(e/define-setting :ahead-number 1 "For the test." :type :number)
+(check "declaring it applies the value" (= 5 (e/setting nil :ahead-number)))
+(e/set-global :ahead-number 6 :declare)
+(check ":declare on a declared setting sets it" (= 6 (e/setting nil :ahead-number)))
+(check "and still checks it" (not (first (protect (e/set-global :ahead-number "x" :declare)))))
+(e/set-global :ahead-bad "x" :declare)
+(e/define-setting :ahead-bad 1 "For the test." :type :number)
+(check "a value the setting can't take is dropped" (= 1 (e/setting nil :ahead-bad)))
+(put config/waiting :ahead-saved 2)
+(e/set-global :ahead-saved 3 :declare)
+(e/define-setting :ahead-saved 1 "For the test." :type :number)
+(check "it beats a value saved in custom.janet" (= 3 (e/setting nil :ahead-saved)))
+(each k [:ahead-number :ahead-bad :ahead-saved]
+  (put e/all-settings k nil)
+  (put e/global k nil)
+  (put config/customised k nil))
 
 # Settings saved under their names from before they were named by module.
 (spit (config/custom-file) "{:document-table \"en-us-g2.ctb\" :places-kept 50}")

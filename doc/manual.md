@@ -59,6 +59,12 @@ keys that can follow it, each with its command; return on a line runs it.
 Straight after a paste, spc+12347 and spc+12348 replace what was just
 pasted; otherwise they insert.
 
+What you copy from a braille buffer (a conversation with Claude, a
+document, a `.brf` file) is read as print when pasted into a print
+buffer, with that buffer's input table: code from an answer pastes into
+a Janet buffer as exact Janet. Press spc+u before pasting to keep the
+braille characters as they are.
+
 Prefix keys show their name on the line. The next key can be typed with
 or without space.
 
@@ -237,7 +243,7 @@ it:
 | Keys or command | Does |
 | --- | --- |
 | spc+h v | Describe a setting: value here, where it comes from, default, what it does |
-| set-setting | Set one for this buffer (spc+u first: for every buffer) |
+| change-setting | Change one for this buffer (spc+u first: for every buffer) |
 | kill-local-setting | Drop this buffer's own value |
 | list-settings | All settings with their values here; return describes one |
 | reload-file-settings | Read the folder and file settings again |
@@ -274,6 +280,7 @@ From Janet:
 ```janet
 (setting (current editor) :route-style)
 (set-global :status-side :left)
+(set-global :claude/model "opus" :declare)   # for an app not loaded yet
 (set-for-mode :janet :route-style :expand)
 (defsetting tab-width 4 "Spaces per tab." :type :number :group :display :safe true)
 ```
@@ -689,8 +696,10 @@ can only be read; at the end is what you are typing.
 | return (dot 8 or spc+8) | Send what you've typed |
 | spc+e | A new line in what you're typing |
 | spc+35 / spc+26 | The next / previous answer |
+| spc+m a | Attach a file to what you send next |
 | spc+m s | Stop Claude answering |
 | spc+m n | A new conversation, working in the folder of the buffer you were in |
+| spc+b t o | Show the conversation with another table |
 | spc+m c | Your conversations, newest first; return opens one |
 | spc+i | The folder it is working in, and whether it is answering |
 
@@ -704,6 +713,14 @@ arrives a message at a time, not letter by letter. When it starts to
 answer, the cursor goes to the start of the answer, unless you are
 typing or reading elsewhere. A message says when it has finished, in
 whatever buffer you are.
+
+A file attached with spc+m a goes with the next thing you send: its
+whole text, after your words, with its path, so Claude can read it
+without being allowed into its folder. Attach several if you like; the
+same file twice counts once, and spc+i says how many are waiting. The
+conversation notes each one on a ⠒ line, not its text. A file must be
+text, and no bigger than the `claude/attach-limit` setting (200,000
+bytes to start with). You can send files with nothing typed.
 
 `claude/open` goes back to the conversation that is open, else the last
 one you had, else starts one. Claude Code keeps each conversation, so

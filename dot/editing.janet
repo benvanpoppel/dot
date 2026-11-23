@@ -391,9 +391,49 @@
   (unless (buf :mark) (error "no mark set"))
   [(buf :mark) (b/point buf)])
 
+(defn- note-source
+  "Remember if ring entry `cps` came from a braille buffer. Print can
+  hold braille characters of its own, which a paste must leave alone,
+  so the characters alone can't say."
+  [ed cps from-braille]
+  (when from-braille
+    (unless (ed :ring-braille) (put ed :ring-braille @{}))
+    (put (ed :ring-braille) cps true)))
+
 (defn- ring-push [ed cps]
+  (note-source ed cps (f/braille-canonical? (current ed)))
   (array/insert (ed :copy-ring) 0 cps)
   (put ed :ring-index 0))
+
+(defn- braille-cp? [c] (<= 0x2800 c 0x28FF))
+
+(defn- read-braille
+  "Code points `cps` with each run of braille read as print with `buf`'s
+  input table. Blanks at a run's ends are kept as spaces, whatever the
+  table does with them; line breaks are kept."
+  [buf cps]
+  (def out @[])
+  (def n (length cps))
+  (var i 0)
+  (while (< i n)
+    (if (braille-cp? (in cps i))
+      (do
+        (var j i)
+        (while (and (< j n) (braille-cp? (in cps j))) (++ j))
+        (var s i)
+        (var e j)
+        (while (and (< s e) (= 0x2800 (in cps s))) (++ s))
+        (while (and (< s e) (= 0x2800 (in cps (dec e)))) (-- e))
+        (repeat (- s i) (array/push out 32))
+        (when (< s e)
+          (array/concat out (n/utf8-decode
+                              (get (n/louis-back-translate (b/table-for buf :in)
+                                                           (n/utf8-encode (array/slice cps s e)))
+                                   :text ""))))
+        (repeat (- j e) (array/push out 32))
+        (set i j))
+      (do (array/push out (in cps i)) (++ i))))
+  out)
 
 (defcommand copy "Copy the region to the copy ring." [ed]
   (commit-composition ed)
@@ -429,9 +469,13 @@
   (put buf :mark nil)
   (def ring (ed :copy-ring))
   (if (and (= (ed :last-command) name) (not (empty? ring)))
-    (do (put ring 0 (if (> dir 0) (array/concat (array/slice (first ring)) gone)
-                                  (array/concat gone (first ring))))
-        (put ed :ring-index 0))
+    (let [before (first ring)
+          joined (if (> dir 0) (array/concat (array/slice before) gone)
+                               (array/concat gone before))]
+      (note-source ed joined (or (get-in ed [:ring-braille before])
+                                 (f/braille-canonical? buf)))
+      (put ring 0 joined)
+      (put ed :ring-index 0))
     (ring-push ed gone))
   (def last-line (dec (b/line-count buf)))
   (b/goto buf [(max 0 (min last-line (if (< dir 0) (dec l) l))) 0]))
@@ -458,7 +502,14 @@
     (def [a z] (ed :last-paste))
     (b/delete-range buf a z))
   (def start (b/point buf))
-  (b/insert buf (in ring (ed :ring-index)))
+  (def entry (in ring (ed :ring-index)))
+  # Braille going into print is read as print, unless spc+u asks for
+  # the characters as they are.
+  (b/insert buf (if (and (get-in ed [:ring-braille entry])
+                         (not (f/braille-canonical? buf))
+                         (not (ed :arg)))
+                  (read-braille buf entry)
+                  entry))
   (put ed :last-paste [start (b/point buf)]))
 
 (defn- rotate [ed step]
@@ -466,7 +517,11 @@
   (when (= n 0) (error "copy ring is empty"))
   (put ed :ring-index (% (+ (ed :ring-index) step n) n)))
 
-(defcommand paste "Paste the copy ring entry at the pointer." [ed]
+(defcommand paste
+  "Paste the copy ring entry at the pointer. Braille copied from a
+  braille buffer is read as print when pasted into a print buffer, with
+  that buffer's input table; spc+u first pastes the characters as they
+  are." [ed]
   # A plain paste never replaces: it adds another copy.
   (put ed :last-command nil)
   (paste-at-pointer ed))

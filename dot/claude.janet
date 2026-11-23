@@ -23,10 +23,17 @@
 #   return (dot 8 or spc+8)   send what you've typed
 #   spc+e                     a new line in what you're typing
 #   spc+35 / spc+26           the next / previous answer
+#   spc+m a                   attach a file to what you send next
 #   spc+m s                   stop Claude answering
 #   spc+m n                   a new conversation
 #   spc+m c                   your conversations; return opens one
+#   spc+b t o                 show it all with another table
 #   spc+i                     where it is working, and whether it's busy
+#
+# A file attached (spc+m a) is sent whole after your words, in a code
+# block with its path, so Claude needn't be allowed to read it; the
+# conversation notes its name. It must be text, within
+# claude/attach-limit.
 #
 # While Claude works, each thing it does is noted on a line of its own
 # (the command it runs, the file it edits), and what it says arrives a
@@ -73,6 +80,11 @@
   "The folder a new conversation works in; none uses the folder of the
   buffer you start it from."
   :type :string :nullable true :group :claude)
+
+(defsetting claude/attach-limit 200000
+  "The largest file spc+m a attaches, in bytes: what's attached is sent
+  whole, in what you say."
+  :type :number :group :claude)
 
 (defsetting claude/your-prefix "⠶⠀"
   "Braille put before what you said, to tell it from what Claude said."
@@ -188,6 +200,8 @@
   (when (>= (buf :line) at) (put buf :line (+ (buf :line) (length lines))))
   (b/forget-undo buf)
   (def start (+ at (if (> at 0) 1 0)))
+  (unless (st :starts) (put st :starts @[]))
+  (array/push (st :starts) start)
   # A turn's first words from Claude are where spc+35 and spc+26 stop.
   (when (and (= (entry :who) :claude) (st :turn-open))
     (put st :turn-open false)
@@ -197,6 +211,51 @@
       (b/goto buf [start 0])))
   start)
 
+(defn- redraw
+  "Show the whole conversation again, as the settings are now (after a
+  change of table). What you're typing, and where you are, are kept."
+  [buf]
+  (def st (state buf))
+  (def at (input-line buf))
+  (def typed (array/slice (buf :lines) at))
+  # Where the cursor is: in what you're typing, or a line of an entry.
+  (def [line col] [(buf :line) (buf :col)])
+  (def entries (st :entries))
+  # A buffer from before entries' starts were kept has none to go by.
+  (def old-starts (if (= (length (get st :starts [])) (length entries)) (st :starts) @[]))
+  (def in-entry (when (< line at)
+                  (find-index |(<= $ line) (reverse old-starts))))
+  (def entry-index (when in-entry (- (length old-starts) 1 in-entry)))
+  (def follow (st :follow))
+  (put buf :lines @[@[]])
+  (put buf :input-start [0 0])
+  (put buf :line 0)
+  (put buf :col 0)
+  (put st :entries @[])
+  (put st :starts @[])
+  (put st :replies @[])
+  (put st :follow false)
+  # As a conversation opened again: a turn opens at each thing you said.
+  (each entry entries
+    (when (= (entry :who) :you) (put st :turn-open true))
+    (show-entry buf entry))
+  (put st :follow follow)
+  (def new-at (input-line buf))
+  (array/remove (buf :lines) new-at (- (b/line-count buf) new-at))
+  (array/concat (buf :lines) typed)
+  (def starts (st :starts))
+  (b/goto buf
+          (cond
+            (>= line at) [(+ new-at (- line at)) col]
+            (nil? entry-index) [new-at 0]
+            # The same line of the same entry (its last, if it got
+            # shorter), from the line's start: columns don't carry over
+            # between tables.
+            (let [start (starts entry-index)
+                  # An entry ends before the blank line ahead of the next.
+                  last-line (if-let [next (get starts (inc entry-index))] (- next 2) (dec new-at))]
+              [(min (+ start (- line (old-starts entry-index))) (max start last-line)) 0]))))
+
 (defn- new-buffer [ed folder &opt id]
   (when-let [old (find |($ :claude) (ed :buffers))] (remove-buffer ed old))
   (def buf (b/new :name "claude" :format :braille :mode :claude))
@@ -204,7 +263,7 @@
   (put buf :lines @[@[]])
   (put buf :input-start [0 0])
   (put buf :directory folder)
-  (put buf :claude @{:id id :folder folder :entries @[] :replies @[] :busy nil :follow true})
+  (put buf :claude @{:id id :folder folder :entries @[] :starts @[] :replies @[] :busy nil :follow true})
   (put buf :on-close (fn []
                        (put buf :closed true)
                        (when-let [p (get-in buf [:claude :busy])] (stop-program p))))
@@ -323,7 +382,26 @@
     (def status (os/proc-wait proc))
     (post ed (fn [ed] (unless (buf :closed) (finish ed buf status (string err)))))))
 
-(defcommand claude/send "Send Claude what you've typed." [ed]
+(defn- fenced
+  "A file's text in a Markdown code block, fenced with more backticks
+  than any run in it."
+  [text]
+  (var longest 0)
+  (var run 0)
+  (each c text
+    (if (= c (chr "`")) (do (++ run) (set longest (max longest run))) (set run 0)))
+  (def fence (string/repeat "`" (max 3 (inc longest))))
+  (string fence "\n" text (if (string/has-suffix? "\n" text) "" "\n") fence))
+
+(defn- with-attachments
+  "What you said, then each file attached, whole."
+  [text attached]
+  (string/join
+    (array/concat (if (empty? text) @[] @[text])
+                  (map |(string "Attached file: " ($ :path) "\n\n" (fenced ($ :text))) attached))
+    "\n\n"))
+
+(defcommand claude/send "Send Claude what you've typed, with any files attached." [ed]
   (def buf (chat-buffer ed))
   (def st (state buf))
   (when (st :busy) (error "claude is still answering; spc+m s stops it"))
@@ -335,11 +413,37 @@
               (string/join (map |(get (n/louis-back-translate (b/table-for buf :in) (n/utf8-encode $)) :text "")
                                 typed)
                            "\n")))
-  (when (empty? text) (error "type something to send first"))
+  (def attached (get st :attachments @[]))
+  (when (and (empty? text) (empty? attached)) (error "type something to send first"))
   (b/delete-range buf start end)
-  (show-entry buf {:who :you :text text})
+  # The conversation shows what you typed, and a note for each file.
+  (show-entry buf {:who :you :text (if (empty? text) "(files attached)" text)})
+  (each a attached (show-entry buf {:who :note :text (string "attached: " (short-home (a :path)))}))
   (b/goto buf (buf :input-start))
-  (start-turn ed buf text))
+  (start-turn ed buf (with-attachments text attached))
+  # Kept if Claude couldn't be started, to go with the next try.
+  (put st :attachments @[]))
+
+(defcommand claude/attach
+  "Attach a text file to what you send next: it goes to Claude whole,
+  after your words. Attaching the same file again replaces it."
+  [ed (file :file "attach")]
+  (def buf (chat-buffer ed))
+  (def st (state buf))
+  (def path (absolute file))
+  (unless (= :file (os/stat path :mode)) (error (string "no file " (short-home path))))
+  (def size (os/stat path :size))
+  (def limit (setting buf :claude/attach-limit))
+  (when (> size limit)
+    (error (string (short-home path) " is " size " bytes; claude/attach-limit is " limit)))
+  (def text (string (slurp path)))
+  (when (string/find "\0" text) (error (string (short-home path) " isn't text")))
+  (def attached (filter |(not= ($ :path) path) (get st :attachments @[])))
+  (array/push attached {:path path :text text})
+  (put st :attachments attached)
+  (message ed (string "attached " (short-home path) "; "
+                      (length attached) (if (= 1 (length attached)) " file goes" " files go")
+                      " with what you send next")))
 
 (defcommand claude/stop "Stop Claude answering." [ed]
   (def buf (chat-buffer ed))
@@ -347,6 +451,17 @@
   (unless (st :busy) (error "claude isn't answering"))
   (put st :stopped true)
   (stop-program (st :busy)))
+
+(defcommand claude/set-table
+  "Show this conversation with another translation table (spc+u first:
+  use it for every document and conversation from now on); empty for
+  the usual one: your output table, else text mode's own."
+  [ed (table-name :table "document table")]
+  (def buf (chat-buffer ed))
+  (when (ed :arg) (set-global :document/table table-name))
+  (set-local buf :document/table table-name)
+  (redraw buf)
+  (message ed (string "shown with " (document/table-for buf))))
 
 # ------------------------------------------------------------------
 # Conversations
@@ -432,7 +547,9 @@
   (when-let [st (state buf)]
     (string "working in " (short-home (st :folder)) ", "
             (if (st :busy) "answering" "waiting for you") ", "
-            (length (st :replies)) (if (= 1 (length (st :replies))) " answer" " answers"))))
+            (length (st :replies)) (if (= 1 (length (st :replies))) " answer" " answers")
+            (let [n (length (get st :attachments []))]
+              (case n 0 "" 1 ", 1 file attached" (string ", " n " files attached"))))))
 
 (defmode claude "A conversation with Claude: what was said, and what you're typing at the end."
   :parent :text :title "Claude"
@@ -442,8 +559,15 @@
              (chord "8") :claude/send
              (chord "26") :claude/previous-reply
              (chord "35") :claude/next-reply}
-  :mode-keys {"234" :claude/stop                 # s
+  :mode-keys {"1" :claude/attach                 # a
+              "234" :claude/stop                 # s
               "1345" :claude/new                 # n
               "14" :claude/conversations})       # c
+
+# spc+b t o sets the output table elsewhere; here the answers are
+# already braille, so it shows the conversation again with the table.
+(bind-sequence (mode-keymaps :claude)
+               [(chord "12") (letter "2345") (letter "135")]
+               :claude/set-table)
 
 (register-application "claude" :claude/open)

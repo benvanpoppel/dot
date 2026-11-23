@@ -90,6 +90,31 @@
   (check "spc+26 goes to the answer before" (< (buf :line) second-start))
   (send ed (chord "35"))
   (check "spc+35 to the next" (= second-start (buf :line)))
+  # Attaching files.
+  (def notes (string work "/notes.txt"))
+  (spit notes "line one\n```janet\n(+ 1 2)\n```\n")
+  (spit (string work "/blob.bin") "a\0b")
+  (e/call-command ed :claude/attach notes)
+  (check "spc+m a attaches a file, and says so"
+         (and (string/find "attached" (get-in ed [:message :text]))
+              (string/find "1 file attached" (e/mode-line ed buf))))
+  (e/call-command ed :claude/attach notes)
+  (check "attaching it again replaces it" (= 1 (length (get-in buf [:claude :attachments]))))
+  (check "a file that isn't text is refused"
+         (not (first (protect (e/call-command ed :claude/attach (string work "/blob.bin"))))))
+  (check "nor one that isn't there"
+         (not (first (protect (e/call-command ed :claude/attach (string work "/nothing.txt"))))))
+  (say ed "⠇⠕⠕⠅")
+  (until-idle ed buf)
+  (def attach-call (last (logged)))
+  (check "it goes after what you said, whole, fenced past its own backticks"
+         (and (string/has-prefix? "look\n\nAttached file: " (attach-call :said))
+              (string/find (string notes "\n\n````\nline one\n```janet\n(+ 1 2)\n```\n````") (attach-call :said))))
+  (check "the conversation notes it, not its text"
+         (and (find |(and (= ($ :who) :note) (string/has-prefix? "attached: " ($ :text))) (get-in buf [:claude :entries]))
+              (find |(and (= ($ :who) :you) (= ($ :text) "look")) (get-in buf [:claude :entries]))))
+  (check "and it goes only once" (and (empty? (get-in buf [:claude :attachments]))
+                                     (not (string/find "attached" (e/mode-line ed buf)))))
   # Things that go wrong are said in the conversation.
   (say ed "⠙⠑⠝⠽")
   (until-idle ed buf)
@@ -110,6 +135,25 @@
   (check "spc+m s stops it"
          (and (nil? (get-in buf [:claude :busy])) (some |(string/find "⠌⠕⠏⠏⠫" $) (lines-of buf))))
   (check "what you were typing is kept" (= "⠍⠕⠗⠑" (last (lines-of buf))))
+  # Another table shows the conversation again.
+  (b/goto buf [(get-in buf [:claude :replies 1]) 0])
+  (check "answers are contracted" (and (some |(string/find "⠐⠮" $) (lines-of buf))
+                                       (not (some |(string/find "⠞⠓⠑⠗⠑" $) (lines-of buf)))))
+  (send ed (chord "12") (typed "2345") (typed "135"))
+  (check "spc+b t o asks for a table"
+         (and (ed :waiting) (string/has-prefix? (label-braille "document table:") (prompt-text ed))))
+  (send ed ;(comp "en-ueb-g1.ctb") (typed "8"))
+  (check "and shows the conversation again with it"
+         (and (some |(string/find "⠞⠓⠑⠗⠑" $) (lines-of buf))
+              (not (some |(string/find "⠐⠮" $) (lines-of buf)))
+              (= "shown with en-ueb-g1.ctb" (get-in ed [:message :text]))))
+  (check "where you were, and what you were typing"
+         (and (= (buf :line) (get-in buf [:claude :replies 1])) (= "⠠⠏⠇⠁⠝" (in (lines-of buf) (buf :line)))
+              (= "⠍⠕⠗⠑" (last (lines-of buf)))))
+  (send ed (chord "35"))
+  (check "answers are still found" (= (buf :line) (get-in buf [:claude :replies 2])))
+  (send ed (chord "12") (typed "2345") (typed "135") (typed "8"))
+  (check "empty goes back to the usual table" (some |(string/find "⠐⠮" $) (lines-of buf)))
   # Kept, and opened again.
   (def before (length (get-in buf [:claude :entries])))
   (e/remove-buffer ed buf)
@@ -132,5 +176,35 @@
   (check "without Claude Code, sending says what's missing"
          (string/find "Claude Code needs installing" (get-in ed [:message :text])))
   (sh/rm work))
+
+# Pasting braille into print.
+(let [ed (editor-with "notes")
+      code "(set-global :a \"Bash(x *),y\")\n  (+ 1 2)"
+      braille (string/join (map |(get (n/louis-translate "en-us-comp8-ext.utb" $) :braille)
+                                (string/split "\n" code))
+                           "\n")
+      from (e/add-buffer ed (b/new :name "from" :format :braille :text braille))
+      to (e/add-buffer ed (b/new :name "to.janet" :mode :janet :text ""))
+      other (e/add-buffer ed (b/new :name "other" :format :braille :text ""))
+      literal (e/add-buffer ed (b/new :name "src.janet" :mode :janet :text "\"⠶⠀\""))]
+  (defn copy-all [buf]
+    (e/show-buffer ed buf)
+    (put buf :mark [0 0])
+    (b/goto buf [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
+    (e/call-command ed :copy))
+  (defn text [buf] (string/join (map n/utf8-encode (buf :lines)) "\n"))
+  (defn paste-into [buf &opt arg]
+    (e/show-buffer ed buf)
+    (put buf :lines @[@[]])
+    (b/goto buf [0 0])
+    (put ed :arg arg)
+    (e/call-command ed :paste)
+    (text buf))
+  (copy-all from)
+  (check "braille pasted into a Janet buffer is exact Janet" (= code (paste-into to)))
+  (check "spc+u first keeps the braille characters" (= braille (paste-into to 4)))
+  (check "braille pasted into a braille buffer stays braille" (= braille (paste-into other)))
+  (copy-all literal)
+  (check "braille characters in print are left alone" (= "\"⠶⠀\"" (paste-into to))))
 
 (finish)

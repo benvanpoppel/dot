@@ -87,6 +87,18 @@ buffers afterwards:
 (bind [:key :display1] :hello)
 ```
 
+Apps such as Claude and mail load when first used, so their settings
+don't exist yet when `init.janet` runs. Add `:declare` and the value is
+kept until the setting is declared:
+
+```janet
+(set-global :claude/allowed-tools "Bash(make *)" :declare)
+```
+
+Dot can't check the name or the value until then. A misspelt name is
+never used and a value of the wrong type is dropped, without a message,
+so if a setting hasn't changed, look there first.
+
 The core's names are there bare (`bind`, `message`, `set-global`,
 `defcommand`). Everything else is under its module's name and a slash,
 the module being the file in `dot/` that defines it:

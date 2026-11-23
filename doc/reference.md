@@ -114,9 +114,23 @@ Back out one level: pending input, then the mark.
 
 Keys: spc+z.
 
+## `change-setting`
+
+Change a setting for this buffer (spc+u first: for every buffer). The value is typed as Janet data, e.g. :expand, 5, \[:modified :time].
+
+Asks for: name (setting), value (data).
+
 ## `claude-mode`
 
 Switch this buffer to Claude mode: A conversation with Claude: what was said, and what you're typing at the end.
+
+## `claude/attach`
+
+Attach a text file to what you send next: it goes to Claude whole, after your words. Attaching the same file again replaces it.
+
+Keys: spc+m a in Claude mode.
+
+Asks for: file (file).
 
 ## `claude/conversations`
 
@@ -158,9 +172,17 @@ Asks for: id (code).
 
 ## `claude/send`
 
-Send Claude what you've typed.
+Send Claude what you've typed, with any files attached.
 
 Keys: 8, spc+8 in Claude mode.
+
+## `claude/set-table`
+
+Show this conversation with another translation table (spc+u first: use it for every document and conversation from now on); empty for the usual one: your output table, else text mode's own.
+
+Keys: spc+b t o in Claude mode.
+
+Asks for: table-name (table).
 
 ## `claude/stop`
 
@@ -896,7 +918,7 @@ A number given first with spc+u repeats it.
 
 ## `paste`
 
-Paste the copy ring entry at the pointer.
+Paste the copy ring entry at the pointer. Braille copied from a braille buffer is read as print when pasted into a print buffer, with that buffer's input table; spc+u first pastes the characters as they are.
 
 Keys: spc+p.
 
@@ -1077,12 +1099,6 @@ Set this buffer's output table (spc+u first: every buffer's); empty for the mode
 Keys: spc+b t o.
 
 Asks for: table-name (table).
-
-## `set-setting`
-
-Set a setting for this buffer (spc+u first: for every buffer). The value is typed as Janet data, e.g. :expand, 5, \[:modified :time].
-
-Asks for: name (setting), value (data).
 
 ## `shell-output-mode`
 
@@ -1325,6 +1341,12 @@ Talking with Claude.
 Tools Claude may use without asking, beyond what the permission mode allows, in Claude Code's rule syntax, separated by commas: Bash(git \*),Bash(make \*). Empty for none.
 
 Type: string. Default: `""`.
+
+#### `claude/attach-limit`
+
+The largest file spc+m a attaches, in bytes: what's attached is sent whole, in what you say.
+
+Type: number. Default: `200000`.
 
 #### `claude/folder`
 
@@ -1628,6 +1650,8 @@ Keys:
 - spc+26: `claude/previous-reply`
 - spc+35: `claude/next-reply`
 - spc+8: `claude/send`
+- spc+b t o: `claude/set-table`
+- spc+m a: `claude/attach`
 - spc+m c: `claude/conversations`
 - spc+m n: `claude/new`
 - spc+m s: `claude/stop`
@@ -3730,9 +3754,9 @@ Set a value for every buffer in major mode `mode`.
 
 #### `set-global`
 
-Function: `(set-global name value)`.
+Function: `(set-global name value &opt declare)`.
 
-Set a setting for every buffer that has no nearer value.
+Set a setting for every buffer that has no nearer value. With a truthy `declare` (:declare), a setting nothing has declared yet is given the value when it is declared, as an app's is when the app first loads. Its name isn't checked, and a value it can't take is dropped then.
 
 #### `set-local`
 

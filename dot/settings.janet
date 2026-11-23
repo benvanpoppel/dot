@@ -27,6 +27,11 @@
 
 (def global "Global values, over the declared defaults." @{})
 
+(def- declared-ahead
+  "Values given to set-global with :declare for settings not declared
+  yet (those of apps that load when first used): name -> [value]."
+  @{})
+
 (def mode-settings "Values by major mode: mode -> table." @{})
 
 (def minor-mode-settings "Values by minor mode: mode -> table." @{})
@@ -169,6 +174,13 @@
                       :group (or group :dot) :safe (truthy? safe)
                       :permanent (truthy? permanent)})
   (h/run-hooks :setting-declared name)
+  # After the hooks, so that this beats a value saved in custom.janet,
+  # as set-global in init.janet does for a setting already declared. A
+  # value the setting can't take is dropped: declaring must not fail.
+  (when-let [ahead (declared-ahead name)]
+    (put declared-ahead name nil)
+    (when (type-ok? (all-settings name) (in ahead 0))
+      (put global name (in ahead 0))))
   name)
 
 (defmacro defsetting
@@ -246,9 +258,18 @@
   (when-let [l (buf :locals)] (put l name nil))
   nil)
 
-(defn set-global "Set a setting for every buffer that has no nearer value." [name value]
-  (check-value name value)
-  (put global name value)
+(defn set-global
+  "Set a setting for every buffer that has no nearer value. With a
+  truthy `declare` (:declare), a setting nothing has declared yet is
+  given the value when it is declared, as an app's is when the app
+  first loads. Its name isn't checked, and a value it can't take is
+  dropped then."
+  [name value &opt declare]
+  (if (and declare (nil? (all-settings name)))
+    (put declared-ahead name [value])
+    (do
+      (check-value name value)
+      (put global name value)))
   value)
 
 (defn set-for-mode
