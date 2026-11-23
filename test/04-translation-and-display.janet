@@ -111,6 +111,51 @@
   (check "and do nothing over them" (= 0 ((e/current ed) :col)))
   (put e/global :status-cells nil))
 
+(print "-- routing past the text")
+
+(let [ed (editor-with "hello the")
+      buf (e/current ed)]
+  (e/redraw ed)
+  (send ed (route 7))
+  (check "the cell just past the text goes to the end, past a contraction"
+         (= [0 9] (b/point buf)))
+  (b/goto buf [0 0])
+  (e/redraw ed)
+  (send ed (route 30))
+  (check "and so does one further on" (= [0 9] (b/point buf)))
+  (b/goto buf [0 0])
+  (e/redraw ed)
+  (send ed (route 30 true))
+  (check "spc+routing sets the mark there" (deep= [0 9] (buf :mark))))
+
+(let [ed (editor-with "hello ")
+      buf (e/current ed)]
+  (e/redraw ed)
+  (send ed (route 20))
+  (check "it goes past a trailing space" (= [0 6] (b/point buf))))
+
+(let [ed (editor-with "one\ntwo")
+      buf (e/current ed)]
+  (e/redraw ed)
+  (send ed (route 30))
+  (check "in a paragraph, to the end of its last line" (= [1 3] (b/point buf))))
+
+(let [ed (editor-with "aaaa bbbb cccc" :width 8)
+      buf (e/current ed)]
+  (e/redraw ed)
+  (send ed (route 7))
+  (check "on a display line that wraps, to its last cell, staying on it"
+         (= [0 4] (b/point buf))))
+
+(let [ed (editor-with "ab")
+      buf (e/current ed)]
+  (b/goto buf [0 2])
+  (e/redraw ed)
+  (send ed (typed "14"))
+  (send ed (route 30))
+  (check "with input pending, it's committed and the cursor stays after it"
+         (and (= "abcan" (text-of ed)) (= [0 5] (b/point buf)))))
+
 (print "-- argument specs and nested prompts")
 
 (let [ed (editor-with "one\ntwo\nthree")]

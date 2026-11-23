@@ -3496,7 +3496,7 @@ Translate a print string for display (messages, prompts): the segment-th display
 
 Function: `(render/route->pos frame cell)`.
 
-The position under display cell `cell` of a frame from render-buffer, or nil (pending input, or past the text).
+The position under display cell `cell` of a frame from render-buffer: past the text, where the text ends. nil over pending input.
 
 #### `render/segment-for`
 

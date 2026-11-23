@@ -281,13 +281,22 @@
   (when (and blink-on (< (- cursor s) width))
     (def k (- cursor s))
     (put dots k (bor (in dots k) cells/dots-7-8)))
-  {:dots dots :positions (array/slice shown-pos s e) :width width})
+  # Where a routing key past the text goes: the end of the block on its
+  # last display line, else the last cell shown. Nowhere while input is
+  # pending, as the text is about to move.
+  (def past (when (empty? comp)
+              (if (and (>= e (length shown))
+                       (= (loc :k) (dec (length (loc :lines)))))
+                (let [[_ z] (loc :block)] [z (b/line-length buf z)])
+                (get shown-pos (dec e)))))
+  {:dots dots :positions (array/slice shown-pos s e) :past past :width width})
 
 (defn route->pos
-  "The position under display cell `cell` of a frame from render-buffer,
-  or nil (pending input, or past the text)."
+  "The position under display cell `cell` of a frame from render-buffer:
+  past the text, where the text ends. nil over pending input."
   [frame cell]
-  (get (frame :positions) cell))
+  (def ps (frame :positions))
+  (if (< cell (length ps)) (in ps cell) (frame :past)))
 
 (defn text-segments
   "The display segments of a print string: [start end] cell ranges,
