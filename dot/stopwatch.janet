@@ -1,0 +1,80 @@
+# A stopwatch.
+#
+#   stopwatch/start (spc+123456, then stopwatch)
+#
+# It waits for a key to start (spc+z instead cancels). The display then
+# shows the time going by, changing every
+# stopwatch/refresh-interval seconds. Any key stops it: the time, to a
+# thousandth of a second, is said as a message and put in the copy
+# ring, so spc+p pastes it.
+
+(import ./native :as n)
+(import ./commands :prefix "")
+
+(defgroup stopwatch "The stopwatch." :parent :dot)
+
+(defsetting stopwatch/refresh-interval 1
+  "How often the stopwatch's display changes, in seconds: 1 shows whole
+  seconds, 0.1 tenths, 0.01 hundredths."
+  :type :number :group :stopwatch :check |(<= 0.01 $ 60))
+
+(defn time-text
+  "Seconds `t` as m:ss, or h:mm:ss past an hour, with `places` decimal
+  places of the seconds."
+  [t places]
+  (def scale (math/pow 10 places))
+  # Truncated, not rounded: a stopwatch never shows a time not yet reached.
+  (def units (math/floor (* t scale)))
+  (def whole (math/floor (/ units scale)))
+  (def h (math/floor (/ whole 3600)))
+  (def m (math/floor (/ (% whole 3600) 60)))
+  (def s (% whole 60))
+  (def frac (if (> places 0)
+              (string "." (string/format (string "%0" places "d") (math/floor (- units (* whole scale)))))
+              ""))
+  (if (> h 0)
+    (string/format "%d:%02d:%02d%s" h m s frac)
+    (string/format "%d:%02d%s" m s frac)))
+
+(defn- places-for [interval]
+  (cond (>= interval 1) 0 (>= interval 0.1) 1 2))
+
+(defn- now [] (os/clock :monotonic))
+
+(defcommand stopwatch/start
+  "Get the stopwatch ready: any key starts it (spc+z instead cancels),
+  and any key then stops it, saying the time to a thousandth of a
+  second and putting it in the copy ring." [ed]
+  (commit-composition ed)
+  (def interval (ed-setting ed :stopwatch/refresh-interval))
+  # :start is nil until a key starts it.
+  (def watch @{:start nil})
+  (defn elapsed [] (- (now) (watch :start)))
+  (defn run-display []
+    # The display changes only when something happens: have it redrawn
+    # every interval while this stopwatch runs.
+    (when (ed :channel)
+      (ev/spawn
+        (while (= (ed :modal) watch)
+          (ev/sleep interval)
+          (when (= (ed :modal) watch) (post ed (fn [_] nil)))))))
+  (put ed :message nil)
+  (put watch :render
+       (fn [ed width blink]
+         (show-text ed (if (watch :start)
+                         (time-text (elapsed) (places-for interval))
+                         "stopwatch: press any key to start")
+                    width)))
+  (put watch :handle
+       (fn [ed ev]
+         (cond
+           (watch :start)
+           (let [t (elapsed)
+                 text (time-text t 3)]
+             (put ed :modal nil)
+             (ring-push ed (n/utf8-decode text))
+             (message ed (string "stopwatch: " text ", copied")))
+           (cancel? ev)
+           (do (put ed :modal nil) (message ed "stopwatch cancelled"))
+           (do (put watch :start (now)) (run-display)))))
+  (put ed :modal watch))

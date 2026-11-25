@@ -869,6 +869,17 @@ turns it off; `places/limit` (300) is how many files are remembered.
 Bookmarks in a file you go on editing stay on their line numbers, not
 with their text.
 
+# Stopwatch
+
+`stopwatch/start` (spc+123456, then stopwatch) gets the stopwatch ready:
+any key starts it (spc+z instead cancels), and the key does nothing
+else. It then shows the time going by, changing every second (the
+`stopwatch/refresh-interval` setting: 0.1 for tenths, 0.01 for
+hundredths). Any key stops it: the time, to a
+thousandth of a second, is said as a message, "stopwatch: 1:05.432",
+and put in the copy ring, so spc+p pastes it. The key does nothing
+else.
+
 # Writing tools
 
 | Keys | Action |

@@ -1102,6 +1102,10 @@ Say the time and the date.
 
 Keys: spc+t.
 
+## `stopwatch/start`
+
+Get the stopwatch ready: any key starts it (spc+z instead cancels), and any key then stops it, saying the time to a thousandth of a second and putting it in the copy ring.
+
 ## `switch-to-buffer`
 
 Show a buffer by name.
@@ -1523,6 +1527,16 @@ Messages and prompts.
 Seconds a message stays on the line; none keeps it until a key.
 
 Type: number, or nothing. Default: `3`. Safe in files.
+
+## Stopwatch
+
+The stopwatch.
+
+#### `stopwatch/refresh-interval`
+
+How often the stopwatch's display changes, in seconds: 1 shows whole seconds, 0.1 tenths, 0.01 hundredths.
+
+Type: number. Default: `1`.
 
 ## Writing
 
@@ -2369,6 +2383,12 @@ Opening brackets and what closes each, as code points.
 Function: `(read-braille buf cps)`.
 
 Code points `cps` with each run of braille read as print with `buf`'s input table. Blanks at a run's ends are kept as spaces, whatever the table does with them; line breaks are kept.
+
+#### `ring-push`
+
+Function: `(ring-push ed cps)`.
+
+Put code points `cps` at the front of the copy ring, as copy does.
 
 #### `route-pos`
 
@@ -3771,6 +3791,14 @@ Show console `k`.
 Function: `(shell/tidy text)`.
 
 Output without colour codes and carriage returns.
+
+## `dot/stopwatch.janet`
+
+#### `stopwatch/time-text`
+
+Function: `(stopwatch/time-text t places)`.
+
+Seconds `t` as m:ss, or h:mm:ss past an hour, with `places` decimal places of the seconds.
 
 ## `dot/tables.janet`
 

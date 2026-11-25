@@ -401,7 +401,9 @@
     (unless (ed :ring-braille) (put ed :ring-braille @{}))
     (put (ed :ring-braille) cps true)))
 
-(defn- ring-push [ed cps]
+(defn ring-push
+  "Put code points `cps` at the front of the copy ring, as copy does."
+  [ed cps]
   (note-source ed cps (f/braille-canonical? (current ed)))
   (array/insert (ed :copy-ring) 0 cps)
   (put ed :ring-index 0))
