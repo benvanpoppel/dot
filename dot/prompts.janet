@@ -347,18 +347,27 @@
   (tuple ;(filter on choices)))
 
 (defn y-or-n?
-  "Ask a question answered with a single y or n (typed or with space)."
+  "Ask a question answered with a single y or n (typed or with space).
+  The question shows from its start, broken at words; the keys that pan
+  show the rest of a long one."
   [ed question]
   (def y (cells/dots "13456"))
   (def no (cells/dots "1345"))
+  (def text (string question " (y or n)"))
+  (var segment 0)
+  (var segments 1)
   (var answer nil)
   (while (nil? answer)
     (def ev (read-key ed (fn [ed width blink]
-                           (show-input (string question " (y or n)") @[] width blink
-                                       (ed-setting ed :message-table)))))
+                           (def tables (ed-setting ed :message-table))
+                           (set segments (length (r/text-segments text width tables)))
+                           (set segment (min segment (dec segments)))
+                           (show-text ed text width segment))))
     (def m (ev :dots))
+    (def pan ({:pan-backward -1 :pan-forward 1} (lookup-in global-keymap ev)))
     (cond
       (cancel? ev) (cancelled)
+      pan (set segment (max 0 (min (dec segments) (+ segment pan))))
       (= m y) (set answer :yes)
       (= m no) (set answer :no)))
   (= answer :yes))

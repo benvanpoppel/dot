@@ -32,6 +32,26 @@
   (send ed (typed "13456"))
   (check "and gets the answer" (= ":yes" (get-in ed [:message :text]))))
 
+(let [q "send to someone.with.a.long.address@example.com, another.person@example.org, a.third@example.net?"
+      ed (editor-with (string "(if (y-or-n? editor \"" q "\") :yes :no)") :mode :janet)
+      pan-forward {:kind :key :name :thumb-next :space false :dots 0}
+      pan-back {:kind :key :name :thumb-previous :space false :dots 0}]
+  (send ed (chord "456") (chord "2356"))
+  (def first-part (prompt-text ed))
+  (check "a long y-or-n question shows from its start"
+         (string/has-prefix? (label-braille "send to") first-part))
+  (send ed pan-forward)
+  (def second-part (prompt-text ed))
+  (check "the keys that pan show the rest of it"
+         (and (not= first-part second-part) (not (string/has-prefix? (label-braille "send") second-part))))
+  (repeat 10 (send ed pan-forward))
+  (check "as far as its end, where it asks y or n"
+         (string/find (label-braille "or n") (prompt-text ed)))
+  (repeat 10 (send ed pan-back))
+  (check "and back to the start" (= first-part (prompt-text ed)))
+  (send ed pan-forward (typed "1345"))
+  (check "it can be answered wherever it's panned to" (= ":no" (get-in ed [:message :text]))))
+
 (let [ed (editor-with "one\n\ntwo")]
   (send ed {:kind :key :name :thumb-right :space false :dots 0})
   (check "inner thumb keys move by line" (= 1 ((e/current ed) :line)))
