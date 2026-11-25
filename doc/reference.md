@@ -624,6 +624,12 @@ Keys: spc+m a in Writing mail mode.
 
 Asks for: file (file).
 
+## `mail/close`
+
+Close this message and go back to the mailbox (or, if that has been closed, to the buffer before).
+
+Keys: q in Message mode.
+
 ## `mail/compose`
 
 Write a new message.
@@ -1700,6 +1706,7 @@ Keys:
 - m: `mail/move`
 - n: `mail/next`
 - p: `mail/previous`
+- q: `mail/close`
 - r: `mail/reply`
 - s: `mail/sync`
 - t: `mail/toggle-flag`

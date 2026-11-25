@@ -697,7 +697,12 @@ shown as text. The same letters act on it, and:
 | --- | --- |
 | n / p | Read the next / previous message |
 | v | Save its attachments, in `~/Downloads` (`mail/attachments-folder`) |
-| q | Back to the list |
+| q | Close it and go back to the list |
+
+A message written as a web page usually lays itself out with tables.
+Where a table holds more than a line of text in a cell, its cells are
+read in turn, one after another, rather than as a grid; a table of
+data is a row a line, its cells separated by `|`.
 
 A message you're writing is an ordinary buffer: `To:`, `Cc:` and
 `Subject:` lines (add `Bcc:` if you want one), a blank line, then your

@@ -38,6 +38,42 @@
               (mail/parse-draft "To: a@x.org, B <b@x.org>\nCc: \nBcc: c@x.org\nSubject: Hello there\nAttach: /tmp/f.txt\nSource: reply 5 acct/imap/My Box\n\nFirst.\n\nSecond: with a colon.\n")))
 
 
+# Mail written as a web page.
+(defn html-body [html]
+  (def text (mail/message-text {:headers {:subject "S"} :html html}))
+  (string/slice text (+ 2 (string/find "\n\n" text))))
+
+(check "a table laid out as columns reads its cells in turn, not as a grid"
+       (= "Welcome\n\nOur news this week.\n\nMenu\n\nHome"
+          (html-body (string "<table><tr><td><h1>Welcome</h1><p>Our news this week.</p></td>"
+                             "<td><p>Menu</p><p>Home</p></td></tr></table>"))))
+(check "and so do tables inside tables"
+       (= "Hello there\n\nInside\n\nmore"
+          (html-body (string "<table><tr><td><table><tr><td>Hello there</td></tr></table>"
+                             "<table><tr><td><p>Inside</p><p>more</p></td></tr></table></td></tr></table>"))))
+(check "a table of data is a row a line"
+       (= "Item | Price\n\nTea | $4\n\nCake | $6"
+          (html-body (string "<table><tr><th>Item</th><th>Price</th></tr>"
+                             "<tr><td>Tea</td><td>$4</td></tr><tr><td>Cake</td><td>$6</td></tr></table>"))))
+
+(let [ed (editor-with "notes")
+      other (e/current ed)
+      lst (b/new :name "mail" :mode :mail :read-only true :text "* Ada, Lunch")
+      msg (b/new :name "message" :mode :mail-message :read-only true :text "From: Ada\n\nHi")]
+  (e/add-buffer ed lst)
+  (e/add-buffer ed msg)
+  (e/show-buffer ed other)
+  (e/show-buffer ed msg)
+  (send ed (typed "12345"))
+  (check "q closes a message and goes back to the mailbox, whatever was shown between"
+         (and (= lst (e/current ed)) (not (index-of msg (ed :buffers)))))
+  (e/add-buffer ed msg)
+  (e/remove-buffer ed lst)
+  (e/show-buffer ed msg)
+  (send ed (typed "12345"))
+  (check "with the mailbox closed, it goes back to the buffer before"
+         (and (= other (e/current ed)) (not (index-of msg (ed :buffers))))))
+
 (defn- have-python-module? [name]
   (= 0 (os/execute ["python3" "-c" (string "import " name)] :p {:err (sh/devnull) :out (sh/devnull)})))
 

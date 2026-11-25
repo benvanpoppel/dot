@@ -20,7 +20,7 @@
 #   s        sync now
 #
 # In a message the same letters act on it, and n / p read the next and
-# previous one; v saves its attachments. spc+i says where things stand:
+# previous one; v saves its attachments; q closes it, back to the list. spc+i says where things stand:
 # the mailbox, how many are unread, when it last synced, how many
 # messages are waiting to go.
 #
@@ -340,11 +340,74 @@
       {:id (env :id) :mailbox (get-in buf [:mailbox :id]) :envelope env})
     (error "no message here")))
 
+# Mail written as a web page mostly lays itself out with tables: columns,
+# boxes, a banner beside a menu. Drawn as a grid they are wide lines of
+# dashes and padding, unreadable in braille. This pandoc filter takes a
+# table whose cells hold more than a line of text (paragraphs, lists,
+# another table: a table for layout) apart, its cells read in order, one
+# after another; a table of data (every cell a line of text) is a row a
+# line, its cells separated by " | ". Nested tables go first, so a layout
+# table that holds them sees blocks.
+(def- table-filter ``
+local function rows_of(tbl)
+  local rows = {}
+  for _, r in ipairs(tbl.head.rows) do table.insert(rows, r) end
+  for _, b in ipairs(tbl.bodies) do
+    for _, r in ipairs(b.head) do table.insert(rows, r) end
+    for _, r in ipairs(b.body) do table.insert(rows, r) end
+  end
+  for _, r in ipairs(tbl.foot.rows) do table.insert(rows, r) end
+  return rows
+end
+
+local function for_layout(rows)
+  local widest = 0
+  for _, r in ipairs(rows) do
+    if #r.cells > widest then widest = #r.cells end
+    for _, c in ipairs(r.cells) do
+      if #c.contents > 1 then return true end
+      for _, b in ipairs(c.contents) do
+        if b.t ~= "Plain" and b.t ~= "Para" then return true end
+      end
+    end
+  end
+  return widest < 2
+end
+
+function Table(tbl)
+  local rows = rows_of(tbl)
+  local out = {}
+  if for_layout(rows) then
+    for _, r in ipairs(rows) do
+      for _, c in ipairs(r.cells) do
+        for _, b in ipairs(c.contents) do table.insert(out, b) end
+      end
+    end
+  else
+    for _, r in ipairs(rows) do
+      local texts = {}
+      for _, c in ipairs(r.cells) do
+        local s = pandoc.utils.stringify(c.contents)
+        if s ~= "" then table.insert(texts, s) end
+      end
+      if #texts > 0 then
+        table.insert(out, pandoc.Para({pandoc.Str(table.concat(texts, " | "))}))
+      end
+    end
+  end
+  return out
+end
+``)
+
 (defn- html->text [html]
-  (def tmp (path/join (os/getenv "TMPDIR" "/tmp") (string "dot-mail-" (os/time) "-" (math/floor (* 1e6 (math/random))) ".html")))
+  (def stem (path/join (os/getenv "TMPDIR" "/tmp") (string "dot-mail-" (os/time) "-" (math/floor (* 1e6 (math/random))))))
+  (def tmp (string stem ".html"))
+  (def filter-file (string stem ".lua"))
   (spit tmp html)
-  (defer (os/rm tmp)
-    (run-program [(setting nil :pandoc-program) "-f" "html" "-t" "plain" "--wrap=none" tmp]
+  (spit filter-file table-filter)
+  (defer (do (os/rm tmp) (os/rm filter-file))
+    (run-program [(setting nil :pandoc-program) "-f" "html" "-t" "plain" "--wrap=none"
+                  (string "--lua-filter=" filter-file) tmp]
                  "to read mail written as a web page")))
 
 (defn message-text
@@ -410,6 +473,15 @@
   (unless env (error (if (> step 0) "no more messages" "this is the first message")))
   (b/goto lb [(find-index |(= $ env) (lb :items)) 0])
   (show-message ed {:id (env :id) :mailbox (get-in lb [:mailbox :id]) :envelope env}))
+
+(defcommand mail/close
+  "Close this message and go back to the mailbox (or, if that has been
+  closed, to the buffer before)." [ed]
+  (def buf (current ed))
+  (unless (= :mail-message (buf :mode)) (error "this isn't a message"))
+  (def lb (list-buffer-of ed))
+  (remove-buffer ed buf)
+  (when lb (show-buffer ed lb)))
 
 (defcommand mail/next "Read the next message in the list." [ed] (step-message ed 1))
 (defcommand mail/previous "Read the previous message in the list." [ed] (step-message ed -1))
@@ -732,6 +804,7 @@
              (letter "1345") :mail/next           # n
              (letter "1234") :mail/previous       # p
              (letter "1236") :mail/save-attachments   # v
+             (letter "12345") :mail/close         # q
              (letter "234") :mail/sync})
 
 (defmode mail-compose "A message being written: To, Cc, Subject, a blank line, your words."
