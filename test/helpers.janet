@@ -15,7 +15,6 @@
 (import ../dot/janet :as jm)
 (import ../dot/files :as fm)
 (import ../dot/archives :as ar)
-(import ../dot/fiction :as fic)
 (import ../dot/document :as doc)
 (import ../dot/places :as pl)
 (import ../dot/writing :as w)
@@ -161,7 +160,6 @@
 
 (defn play-command [ed s] (send ed ;(type-braille s) (typed "8")) (settle ed))
 
-(def stories (string (os/cwd) "/test/stories"))
 
 (defn at [ed pos] (b/goto (e/current ed) pos) (e/redraw ed) ed)
 

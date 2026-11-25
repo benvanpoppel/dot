@@ -24,10 +24,6 @@ test: build/dotnative.so
 	janet test/test-native.janet
 	janet test/run.janet
 
-# The interactive fiction interpreters (glulxe and bocfel, with RemGlk).
-interpreters:
-	tools/build-interpreters.sh
-
 # The mail programs (Himalaya and Neverest), from source.
 mail:
 	tools/build-mail.sh
@@ -37,7 +33,7 @@ mail:
 #   $(PREFIX)/bin/dot          the command
 #   $(PREFIX)/share/dot        Dot's Janet source
 #   $(PREFIX)/lib/dot          the native shim, and under bin/ any
-#                              interpreters and mail programs built here
+#                              mail programs built here
 #
 # Dot looks for its shim and helper programs in build/ beside its
 # source, so share/dot/build is a link to lib/dot.
@@ -72,4 +68,4 @@ reference: build/dotnative.so
 clean:
 	rm -rf build
 
-.PHONY: test clean interpreters mail install uninstall reference
+.PHONY: test clean mail install uninstall reference

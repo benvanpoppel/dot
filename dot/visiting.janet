@@ -368,7 +368,7 @@
   "Add an application to the menu, run by command `command`."
   [name command &opt docstring]
   (def old (find-index |(= ($ :name) name) applications))
-  (def entry {:name name :command command
+  (def entry {:name name :command command :file (dyn :current-file)
               :doc (or docstring (get-in commands [command :doc]) "")})
   (if old (put applications old entry) (array/push applications entry)))
 

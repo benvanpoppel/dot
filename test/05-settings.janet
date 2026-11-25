@@ -13,7 +13,6 @@
 (import ../dot/janet :as jm)
 (import ../dot/files :as fm)
 (import ../dot/archives :as ar)
-(import ../dot/fiction :as fic)
 (import ../dot/document :as doc)
 (import ../dot/places :as pl)
 (import ../dot/writing :as w)
@@ -419,15 +418,17 @@
   (check "the module loads once" (true? (e/autoloads "soup")))
   (check "a command in a module that couldn't be read still tries it"
          (string/find "couldn't load broth" (string (try (e/call-command ed :broth/boil) ([err] err)))))
-  # By file.
-  (put e/autoloads "soup" false)
-  (each m [:soup :stew] (put e/modes m nil))
+  # By file. (Forgetting it was loaded, so that it loads again.)
+  (defn unload-soup []
+    (put e/autoloads "soup" false)
+    (put module/cache (string dir "/soup.janet") nil)
+    (each m [:soup :stew] (put e/modes m nil)))
+  (unload-soup)
   (spit (string custom-home "/pea.soup") "peas\n")
   (e/visit ed (string custom-home "/pea.soup"))
   (check "opening a file its mode claims loads it"
          (and (= :soup ((e/current ed) :mode)) (= :lines (r/wrap-mode (e/current ed)))))
-  (put e/autoloads "soup" false)
-  (each m [:soup :stew] (put e/modes m nil))
+  (unload-soup)
   (e/visit ed (string custom-home "/beef.stew"))
   (check "and a mode with :open shows such files its own way" (= "stew" ((e/current ed) :name)))
   # A module that changes is read again.
@@ -445,21 +446,63 @@
   (sh/rm (string custom-home "/cache"))
   (each f ["pea.soup" "beef.stew"] (when (os/stat (string custom-home "/" f)) (os/rm (string custom-home "/" f)))))
 
-# Dot itself starts without mail or fiction, and loads each when asked.
+# Your modules are modules of their own, and can import Dot's and each other.
+(let [dir (string custom-home "/autoload")
+      ed (editor-with "")]
+  (os/mkdir dir)
+  (spit (string dir "/pot.janet")
+        (string "(import dot/buffer :as b)\n"
+                "(defn- secret [] 42)\n"
+                "(defn boil [] (secret))\n"
+                "(def same-buffer (= b/goto (get-in (curenv) ['buffer/goto :value])))\n"
+                "(defcommand pot/fill \"Fill the pot.\" [ed] (message ed \"filled\"))\n"
+                "(defmode pot \"A pot.\" :parent :text :files [\".pot\"])\n"
+                "(register-application \"pot\" :pot/fill)\n"))
+  (spit (string dir "/kettle.janet")
+        (string "(import pot)\n"
+                "(defn whistle [] (pot/boil))\n"
+                "(defcommand kettle/boil \"Boil the kettle.\" [ed] (message ed (string \"boiled \" (whistle))))\n"))
+  (def problems (e/index-modules))
+  (check "a module that imports another is read without trouble" (empty? problems))
+  (check "and the other's commands, modes and menu entries stay the other's"
+         (and (= "pot" (get-in e/commands [:pot/fill :autoload]))
+              (= "kettle" (get-in e/commands [:kettle/boil :autoload]))
+              (= "pot" (e/mode-autoloads :pot))))
+  (e/call-command ed :kettle/boil)
+  (check "running its command loads both, the one importing the other by name"
+         (and (= "boiled 42" (get-in ed [:message :text])) (true? (e/autoloads "kettle"))))
+  (e/load-module "pot")
+  (def pot (module/cache (string dir "/pot.janet")))
+  (check "an import of the same module is the same module" (= pot (get (require "pot") :env pot)))
+  (check "dot/buffer is the buffer module Dot itself uses"
+         (get-in pot ['same-buffer :value]))
+  (check "a module's private names stay its own"
+         (and (nil? (get e/eval-env 'secret)) (nil? (get e/eval-env 'boil))))
+  (check "its public ones are there for evaluated code, by module"
+         (and (get e/eval-env 'pot/boil) (get e/eval-env 'kettle/whistle)))
+  (each c [:pot/fill :kettle/boil :pot-mode] (put e/commands c nil))
+  (put e/modes :pot nil) (put e/mode-keymaps :pot nil) (put e/mode-autoloads :pot nil)
+  (put b/auto-modes ".pot" nil)
+  (each a ["pot" "kettle"] (put e/autoloads a nil) (put module/cache (string dir "/" a ".janet") nil))
+  (each s ['pot/boil 'pot/same-buffer 'kettle/whistle] (put e/eval-env s nil))
+  (when-let [i (find-index |(= ($ :name) "pot") e/applications)] (array/remove e/applications i))
+  (sh/rm dir)
+  (sh/rm (string custom-home "/cache")))
+
+# Dot itself starts without mail or Claude, and loads each when asked.
 (let [script (string "(import ./dot/startup) (import ./dot/commands :as e)"
-                     "(assert (deep= @[\"claude\" \"fiction\" \"mail\"] (map |($ :name) (e/lazy-modules))))"
+                     "(assert (deep= @[\"claude\" \"mail\"] (map |($ :name) (e/lazy-modules))))"
                      "(assert (empty? (e/index-modules)))"
-                     "(assert (nil? (e/modes :fiction))) (assert (nil? (e/modes :mail)))"
-                     "(assert (get-in e/commands [:fiction/stories :autoload]))"
-                     "(assert (= :fiction (e/auto-modes \".z5\")))"
+                     "(assert (nil? (e/modes :claude))) (assert (nil? (e/modes :mail)))"
+                     "(assert (get-in e/commands [:claude/open :autoload]))"
                      "(assert (find |(= ($ :name) \"mail\") e/applications))"
-                     "(e/command-entry :fiction/stories) (e/ensure-mode :mail-compose)"
-                     "(assert (e/modes :fiction)) (assert (e/modes :mail))"
+                     "(e/command-entry :claude/open) (e/ensure-mode :mail-compose)"
+                     "(assert (e/modes :claude)) (assert (e/modes :mail))"
                      "(assert (nil? (get-in e/commands [:mail/open :autoload])))"
-                     "(assert (deep= @[\"claude\"] (map |($ :name) (e/lazy-modules))))"
+                     "(assert (empty? (e/lazy-modules)))"
                      "(print \"lazy ok\")")
       out (sh/exec-slurp "janet" "-e" script)]
-  (check "mail and fiction are found, and load when first used, into the same Dot" (string/find "lazy ok" out))
+  (check "mail and Claude are found, and load when first used, into the same Dot" (string/find "lazy ok" out))
   (when (os/stat (string custom-home "/cache")) (sh/rm (string custom-home "/cache"))))
 (os/setenv "DOT_HOME" test-home)
 (table/clear e/global)

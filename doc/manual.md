@@ -350,7 +350,7 @@ field of your own, give it a function returning cells, then name it in
 A name says where it lives. What belongs to Dot's core has a plain
 name: `next-line`, `cut`, `save`, the `wrap` setting. Everything else
 is its module's name, a slash, and a name that doesn't repeat the
-module: the commands `mail/compose`, `files/rename`, `fiction/play`,
+module: the commands `mail/compose`, `files/rename`, `claude/open`,
 `document/outline`; the settings `mail/account`, `document/table`,
 `places/limit`. The module is the file in `dot/` that defines it, and
 the same prefix is what `init.janet` uses for its functions.
@@ -475,7 +475,6 @@ field a buffer may carry and which of them a mode or app may set.
 | list | text | menus, file and buffer lists, help |
 | files | list | the file manager |
 | archive | list | the inside of a tar archive |
-| fiction | text | interactive fiction stories |
 | document | text | documents shown as braille |
 
 ## Which mode a file opens in
@@ -1005,59 +1004,6 @@ blocks. The built-in renderers in `dot/document.janet` are the examples.
 
 Not yet: maths as braille, table cells that span, superscripts and
 subscripts (shown as plain text), structure in untagged PDFs.
-
-# Interactive fiction
-
-Dot plays Z-machine stories (`.z3`, `.z5`, `.z8`, `.zblorb`...) and Glulx
-stories (`.ulx`, `.gblorb`...) with real interpreters: bocfel and glulxe,
-built with RemGlk so they talk to Dot in JSON instead of drawing a
-screen. Build them once:
-
-```
-make interpreters
-```
-
-That fetches RemGlk, glulxe and bocfel from GitHub and builds them into
-`build/bin` (a C and a C++17 compiler are needed: Xcode's command line
-tools on a Mac, build-essential on a Pi). Dot also looks in `~/.dot.d/bin`
-and on your PATH, and the `fiction/interpreters` setting can name others.
-
-To play, open a story from the file manager or with spc+f o, or choose
-games on the spc+13478 menu: it lists the stories in `~/.dot.d/games` (the
-`fiction/folder` setting), the ones you're part way through first.
-
-The story is a buffer you read with every usual key. Each paragraph is a
-line, wrapped at words. After each command the cursor goes to the start
-of the reply. Type your command (contracted is fine) and press return;
-typing anywhere goes to the command line at the end, and anything you
-type while the story is still thinking is kept.
-
-| Keys | Action |
-| --- | --- |
-| return | Send the command |
-| spc+1 / spc+4 | On the command line: earlier / later commands. Elsewhere: lines |
-| spc+26 / spc+35 | Back / forward a reply |
-| spc+m t | The start of the last reply |
-| spc+i | The status line (room, score, moves) and what the story is waiting for |
-| spc+m w | The story's other windows: quotations, boxes, menus |
-| spc+m n | Send a key you can't type: up, down, escape, function keys |
-| routing | On a link, follow it; elsewhere, move the cursor |
-
-When the story wants a single key ("press any key"), typing a letter,
-space, return (dot 8) or backspace (dot 7) sends it. A quotation or box
-the story shows appears as a message (the `fiction/show-windows` setting
-can turn that off); spc+m w shows it again.
-
-Saving and restoring ask for a file name, starting in
-`~/.dot.d/games/saves/<story>/`. Stories are also saved every turn, so
-closing one (or Dot) and opening it again carries on where you were.
-`fiction/restart` starts from the beginning; `quit` in the story ends it.
-
-To see everything Dot and an interpreter say to each other, start Dot
-with `DOT_FICTION_LOG=/tmp/fiction.log`.
-
-Not yet: text styles (emphasis isn't shown), pictures and sound (ignored),
-timed input is supported but untested with a real game.
 
 # Janet mode
 

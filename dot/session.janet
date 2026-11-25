@@ -129,9 +129,10 @@
   (string/join (filter |(not (empty? $)) (string/split " " (string/replace-all "\n" " " s))) " "))
 
 (defn define-command
-  "Add or replace a command."
+  "Add or replace a command. It notes the file defining it, so that
+  loading one module that loads another can tell their commands apart."
   [name entry]
-  (put commands name entry))
+  (put commands name (if-let [f (dyn :current-file)] (merge entry {:file f}) entry)))
 
 (defn command-entry
   "The command called `name`, its module loaded first if it is one

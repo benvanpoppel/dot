@@ -26,13 +26,16 @@ inside itself.
 - Help: describe key, command, function and mode, apropos, and a list of
   the keys that work in the current buffer.
 - An application menu, a file manager and a buffer manager.
-- Interactive fiction: Z-machine and Glulx stories, through bocfel and glulxe.
 - A document viewer: Word, EPUB, HTML and more as braille, through pandoc.
 - Mail that works offline, through Himalaya and Neverest.
 - Translation: copy a buffer into braille or back to print, set tables per
   buffer, and add liblouis rules to a mode's tables from Dot.
 - A Janet interaction mode and an optional network REPL (`--repl PORT`).
 - Reconnection when BRLTTY loses the display and comes back.
+- Apps kept apart from Dot, each in a repository of its own, loading when
+  first used: interactive fiction (dot-intfiction) and Inform 7
+  (dot-inform). See "Loading an app only when it's used" in
+  `doc/hacking.md`.
 
 ## Building
 
@@ -61,7 +64,7 @@ as `dot`:
 | --- | --- |
 | `/usr/local/bin/dot` | The command: `dot [options] [file ...]` |
 | `/usr/local/share/dot` | Dot's Janet source |
-| `/usr/local/lib/dot` | The native shim, and in `bin/` any interpreters or mail programs you built with `make interpreters` or `make mail` |
+| `/usr/local/lib/dot` | The native shim, and in `bin/` any mail programs you built with `make mail` |
 
 `make install PREFIX=/opt/dot` installs somewhere else, and `DESTDIR`
 works as usual for packaging. Run it again after pulling to update;
@@ -212,11 +215,8 @@ them by heading.
 | `dot/mail.janet` | Mail, through Himalaya and Neverest |
 | `tools/build-mail.sh` | Builds Himalaya and Neverest at pinned versions |
 | `test/mail/` | A test mail server's helpers |
-| `dot/fiction.janet` | Interactive fiction |
 | `dot/json.janet` | JSON through spork, plus splitting a stream into values |
 | `dot/paths.janet` | The few path helpers spork/path lacks |
-| `tools/build-interpreters.sh` | Builds glulxe and bocfel with RemGlk |
-| `test/stories/` | A small test story (Inform 6 source, Z-machine and Glulx) |
 | `dot/startup.janet` | What loads at startup; anything else in `dot/` is lazy |
 | `dot/indexer.janet` | Run in a Janet of its own to say what lazy modules provide |
 | `dot/config.janet` | `~/.dot.d`: custom.janet, apps, init.janet |

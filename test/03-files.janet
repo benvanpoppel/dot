@@ -13,7 +13,6 @@
 (import ../dot/janet :as jm)
 (import ../dot/files :as fm)
 (import ../dot/archives :as ar)
-(import ../dot/fiction :as fic)
 (import ../dot/document :as doc)
 (import ../dot/places :as pl)
 (import ../dot/writing :as w)

@@ -410,86 +410,6 @@ Run a command by name.
 
 Keys: spc+123456.
 
-## `fiction-mode`
-
-Switch this buffer to Story mode: Interactive fiction: a story, and your commands at the end.
-
-## `fiction/last-reply`
-
-Move to the start of the story's last reply.
-
-Keys: spc+m t in Story mode.
-
-## `fiction/next-line`
-
-On the command line, the command after; elsewhere, the next line.
-
-Keys: spc+4 in Story mode.
-
-A number given first with spc+u repeats it.
-
-## `fiction/next-reply`
-
-Move to the start of the next reply.
-
-Keys: spc+35 in Story mode.
-
-A number given first with spc+u repeats it.
-
-## `fiction/play`
-
-Play an interactive fiction story.
-
-Asks for: path (file).
-
-## `fiction/previous-line`
-
-On the command line, the command before; elsewhere, the line before.
-
-Keys: spc+a in Story mode.
-
-A number given first with spc+u repeats it.
-
-## `fiction/previous-reply`
-
-Move to the start of this reply, or the one before.
-
-Keys: spc+26 in Story mode.
-
-A number given first with spc+u repeats it.
-
-## `fiction/restart`
-
-Start this story again from the beginning.
-
-## `fiction/return`
-
-Send the command you've typed, or return when the story wants a key.
-
-Keys: 8, spc+8 in Story mode.
-
-## `fiction/route`
-
-Follow the link under the routing key, or move the cursor there.
-
-Keys: routing in Story mode.
-
-## `fiction/send-key`
-
-Send the story a key you can't type: up, down, escape...
-
-Keys: spc+m n in Story mode.
-
-## `fiction/stories`
-
-List your stories; return plays one.
-
-## `fiction/windows`
-
-Show what's in the story's other windows: quotations, boxes, menus.
-
-Keys: spc+m w in Story mode.
-
 ## `files-mode`
 
 Switch this buffer to Files mode: The file manager: a folder, one entry a line.
@@ -1504,34 +1424,6 @@ How tables read: rows puts a row on a line, its cells separated; cells puts each
 
 Type: choice (rows, cells). Default: `:rows`. Safe in files.
 
-## Fiction
-
-Interactive fiction.
-
-#### `fiction/folder`
-
-Where the games menu looks for stories (and the folders inside it).
-
-Type: string. Default: `"~/.dot.d/games"`.
-
-#### `fiction/interpreters`
-
-The interpreters for each kind of story, built with RemGlk: a program name (looked for in Dot's build/bin, ~/.dot.d/bin, then your PATH) or a full path.
-
-Type: data. Default: `{:zcode "bocfel" :glulx "glulxe"}`.
-
-#### `fiction/show-windows`
-
-Whether text in the story's other windows (quotations, boxes) is shown as a message when it appears: changes, or never (spc+m w shows it).
-
-Type: choice (changes, never). Default: `:changes`. Safe in files.
-
-#### `fiction/width`
-
-How wide the story thinks its screen is, in characters. It matters for status lines and anything the story lays out itself.
-
-Type: number. Default: `80`.
-
 ## Files
 
 The file manager.
@@ -1713,25 +1605,6 @@ Keys:
 - t: `document/set-table`
 - u: `document/up-heading`
 
-### `fiction`
-
-Interactive fiction: a story, and your commands at the end.
-
-Parent: `text`. Files: `.blb` `.blorb` `.gblorb` `.glb` `.ulx` `.z1` `.z2` `.z3` `.z4` `.z5` `.z6` `.z7` `.z8` `.zblorb` `.zlb`. Shows its files its own way. Loaded when first used, from `fiction`. Settings: `:wrap :lines`.
-
-Keys:
-
-- 8: `fiction/return`
-- routing: `fiction/route`
-- spc+26: `fiction/previous-reply`
-- spc+35: `fiction/next-reply`
-- spc+4: `fiction/next-line`
-- spc+8: `fiction/return`
-- spc+a: `fiction/previous-line`
-- spc+m n: `fiction/send-key`
-- spc+m t: `fiction/last-reply`
-- spc+m w: `fiction/windows`
-
 ### `files`
 
 The file manager: a folder, one entry a line.
@@ -1866,7 +1739,7 @@ Print text: prose and notes. Paragraphs reflow.
 
 # Functions, macros and tables
 
-What code can use: in `init.janet`, in an app, or evaluated in a Janet buffer. Each is under the file that defines it, by the name `init.janet` knows it by: bare for the core, otherwise its module's name and a slash. `(use-module "files")` brings a module's names in bare. Mail and fiction load when first used, so their names are there once they have, or after `(use-module "mail")`.
+What code can use: in `init.janet`, in an app, or evaluated in a Janet buffer. Each is under the file that defines it, by the name `init.janet` knows it by: bare for the core, otherwise its module's name and a slash. `(use-module "files")` brings a module's names in bare. Mail and Claude load when first used, so their names are there once they have, or after `(use-module "mail")`.
 
 ## `dot/archives.janet`
 
@@ -2613,38 +2486,6 @@ Names defined in the evaluation environment, Janet's core included.
 Function: `(use-module name &opt prefix)`.
 
 Bring every public name of a Dot module in without its prefix, for init.janet: after (use-module "mail"), mail/account is also account. A module that loads when first used is loaded now. `prefix`, if given, goes before each name instead: (use-module "buffer" "b/").
-
-## `dot/fiction.janet`
-
-#### `fiction/has-autosave?`
-
-Function: `(fiction/has-autosave? path)`.
-
-Whether a story was left part way through.
-
-#### `fiction/play`
-
-Function: `(fiction/play ed path)`.
-
-Play the story in file `path`, carrying on where you left it.
-
-#### `fiction/save-dir`
-
-Function: `(fiction/save-dir path)`.
-
-Where a story's saved games and autosave are kept.
-
-#### `fiction/status-text`
-
-Function: `(fiction/status-text game)`.
-
-The status line, tidied: runs of spaces become commas.
-
-#### `fiction/story-format`
-
-Function: `(fiction/story-format path)`.
-
-What kind of story a file holds: :zcode, :glulx, or nil.
 
 ## `dot/files.janet`
 
@@ -3588,7 +3429,7 @@ Define a command: (defcommand name "doc" \[ed] body...) (defcommand name "doc" \
 
 Function: `(define-command name entry)`.
 
-Add or replace a command.
+Add or replace a command. It notes the file defining it, so that loading one module that loads another can tell their commands apart.
 
 #### `ed-setting`
 

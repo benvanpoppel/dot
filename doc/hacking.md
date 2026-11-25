@@ -49,9 +49,27 @@ changes. From then on:
 Nothing is loaded until a command is run or one of its files opened.
 Then the module loads, once, and the command runs.
 
-Dot's own modules work the same way. Mail and interactive fiction are
-lazy simply because `dot/startup.janet` doesn't import them; taking
-another module's line out of that file makes it lazy too.
+Dot's own modules work the same way. Mail and Claude are lazy simply
+because `dot/startup.janet` doesn't import them; taking another
+module's line out of that file makes it lazy too.
+
+Each module in `~/.dot.d/autoload` is a Janet module of its own. It
+sees what `init.janet` sees, so `defcommand` and the rest are there
+bare, but what it defines stays its own: its private names are
+private, and its public ones reach Janet buffers as `soup/make` once
+it has loaded. A module can import Dot's modules, and other modules in
+`~/.dot.d/autoload`, by name:
+
+```janet
+(import dot/buffer :as b)        # the very buffer module Dot is using
+(import dot/commands :prefix "") # everything a module of Dot's sees
+(import intfiction :as fic)      # ~/.dot.d/autoload/intfiction.janet
+```
+
+An app with more to it than one file (programs to build, tests, its
+own documentation) can live in a repository of its own, with only its
+module linked into `~/.dot.d/autoload`. Interactive fiction
+(dot-intfiction) and Inform (dot-inform) are made that way.
 
 Things to know:
 
@@ -111,7 +129,7 @@ bare, or under a prefix of your own:
 (use-module "buffer" "b/")    # b/goto
 ```
 
-Mail and fiction load when first used, so `mail/...` and `fiction/...`
+Mail and Claude load when first used, so `mail/...` and `claude/...`
 aren't there until they have; `(use-module "mail")` loads the module
 there and then. `dot-reference` lists every name.
 

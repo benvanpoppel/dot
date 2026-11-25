@@ -48,7 +48,8 @@
 (def- renamed-settings
   "Settings that had other names before November 2026: old -> new. A
   custom.janet using the old names is read as if it used the new, and
-  saved with them."
+  saved with them. Interactive fiction's are now the dot-intfiction
+  app's."
   {
    :compress-format :archives/format
    :document-emphasis :document/emphasis
@@ -59,10 +60,14 @@
    :document-styles :document/styles
    :document-table :document/table
    :document-tables :document/tables
-   :fiction-folder :fiction/folder
-   :fiction-interpreters :fiction/interpreters
-   :fiction-show-windows :fiction/show-windows
-   :fiction-width :fiction/width
+   :fiction-folder :intfiction/folder
+   :fiction-interpreters :intfiction/interpreters
+   :fiction-show-windows :intfiction/show-windows
+   :fiction-width :intfiction/width
+   :fiction/folder :intfiction/folder
+   :fiction/interpreters :intfiction/interpreters
+   :fiction/show-windows :intfiction/show-windows
+   :fiction/width :intfiction/width
    :file-fields :files/fields
    :file-hidden :files/hidden
    :file-sort :files/sort

@@ -16,11 +16,20 @@
   (def modes-before (table/clone e/modes))
   (def menu-before (length e/applications))
   (e/load-module name)
+  # What this module's own file defined is its: a module may load another
+  # (Inform loads interactive fiction), and may itself have been loaded
+  # already by one named before it. What says no file is its if new.
+  (defn own? [x new]
+    (if-let [f (get x :file)]
+      (= name (string/slice (last (string/split "/" f)) 0 -7))
+      new))
   {:name name
-   :commands (tabseq [[k c] :pairs e/commands :when (nil? (commands-before k))] k (get c :doc ""))
-   :modes (tabseq [m :keys e/modes :when (nil? (modes-before m))]
+   :commands (tabseq [[k c] :pairs e/commands :when (own? c (nil? (commands-before k)))]
+               k (get c :doc ""))
+   :modes (tabseq [[m entry] :pairs e/modes :when (own? entry (nil? (modes-before m)))]
             m (sort (seq [[glob mode] :pairs b/auto-modes :when (= mode m)] glob)))
-   :applications (tabseq [a :in (array/slice e/applications menu-before)] (a :name) (a :command))})
+   :applications (tabseq [[i a] :pairs e/applications :when (own? a (>= i menu-before))]
+                   (a :name) (a :command))})
 
 (defn main [_ & names]
   (each name names

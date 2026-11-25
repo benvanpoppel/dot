@@ -94,11 +94,11 @@
 # finds such modules and what they provide by itself; autoload is what
 # it calls, and can be called by hand for a module somewhere else:
 #
-#   (autoload "fiction"
-#     :commands {:fiction/play "Play an interactive fiction story."
-#                :fiction/stories "List your stories; return plays one."}
-#     :modes {:fiction [".z5" ".z8" ".ulx"]}
-#     :applications {"games" :fiction/stories})
+#   (autoload "soup"
+#     :commands {:soup/make "Make soup."
+#                :soup/eat "Eat it."}
+#     :modes {:soup [".soup"]}
+#     :applications {"soup" :soup/make})
 #
 # The commands can be run by name, bound to keys and described straight
 # away; the first to be run loads the module, which defines them
@@ -107,8 +107,12 @@
 # mode. Customise loads every such module, to show all the settings.
 #
 # A module is one of Dot's own (dot/NAME.janet), or a file
-# ~/.dot.d/autoload/NAME.janet, or a path to a file. Dot's own are
-# loaded as modules; yours are run as init.janet is.
+# ~/.dot.d/autoload/NAME.janet, or a path to a file. Each is a module of
+# its own. Yours see everything init.janet sees, and can import Dot's
+# modules and each other by name:
+#
+#   (import dot/buffer :as b)        the buffer module Dot itself uses
+#   (import intfiction :as fic)      ~/.dot.d/autoload/intfiction.janet
 
 (def auto-modes
   "Which major mode a file opens in, by its name: glob -> mode. See
@@ -127,14 +131,46 @@
     (paths/expand-home name)
     (string (paths/dot-home) "/autoload/" name ".janet")))
 
+(defn- own-file [name]
+  (string (if this-file (string/slice this-file 0 (- (length this-file) (length "modes.janet"))) "./dot/")
+          name ".janet"))
+
+# Modules found by name. dot/NAME is one of Dot's own, found just as Dot
+# found it, so that it is the very module Dot is using and not a second
+# copy; NAME alone is one in ~/.dot.d/autoload, if there is one.
+(defn- find-module [p]
+  (cond
+    (string/has-prefix? "dot/" p)
+    (let [name (string/slice p 4)]
+      (when (and (not (string/find "/" name)) (os/stat (own-file name)))
+        (with-dyns [:current-file this-file] (first (module/find (string "./" name))))))
+    (and (not (string/find "/" p)) (not (string/find "." p)) (os/stat (module-file p)))
+    (module-file p)))
+
+(defn- find-own [p] (when (string/has-prefix? "dot/" p) (find-module p)))
+(defn- find-app [p] (when (not (string/has-prefix? "dot/" p)) (find-module p)))
+
+# Your modules are each a module of their own, in an environment that
+# sees what init.janet sees (evaluation.janet supplies it, as :app-env).
+(put module/loaders :dot-app
+     (fn [path args]
+       (put module/loading path true)
+       (defer (put module/loading path nil)
+         (dofile path :env (make-env (or (wiring :app-env) (curenv)))))))
+
+(unless (find |(= (first $) find-own) module/paths)
+  (array/insert module/paths 0 [find-own :source] [find-app :dot-app]))
+
 (defn load-module
   "Load an autoloaded module now, if it hasn't been."
   [name]
   (unless (autoloads name)
-    (def own (string (if this-file (string/slice this-file 0 (- (length this-file) (length "modes.janet"))) "./dot/") name ".janet"))
     (try
-      (if (and (not (string/find "/" name)) (os/stat own))
+      (cond
+        (and (not (string/find "/" name)) (os/stat (own-file name)))
         (with-dyns [:current-file this-file] (require (string "./" name)))
+        (and (not (string/find "/" name)) (os/stat (module-file name)))
+        (require name)
         (let [file (module-file name)]
           (unless (os/stat file) (error (string "no file " file)))
           ((or (wiring :load-file) dofile) file)))
@@ -319,7 +355,8 @@
   "Define a major mode; see the top of modes.janet."
   [name docstring &named parent files interpreters content title bindings settings info open tables syntax mode-keys]
   (put modes name @{:doc docstring :parent parent :files (or files [])
-                    :title (or title (capitalise (string name))) :info info :open open})
+                    :title (or title (capitalise (string name))) :info info :open open
+                    :file (dyn :current-file)})
   (put mode-parents name parent)
   # Keys: the mode's own table, inheriting its parent's (or the global
   # keymap).

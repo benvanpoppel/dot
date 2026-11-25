@@ -23,7 +23,9 @@
   commands.janet puts everything the core defines within its reach."
   (make-env (curenv)))
 
-# A module of yours that loads when first used is run as init.janet is.
+# A module of yours in ~/.dot.d/autoload is a module of its own, seeing
+# what init.janet sees; one named by its path is run as init.janet is.
+(put wiring :app-env eval-env)
 (put wiring :load-file (fn [file] (dofile file :env eval-env)))
 
 (defn- public-bindings
@@ -35,17 +37,19 @@
     [sym binding]))
 
 (defn- dot-modules
-  "Dot's loaded modules: [name env] pairs, name as in dot/NAME.janet,
-  with the native shim last, as native."
+  "Dot's loaded modules, and yours from ~/.dot.d/autoload: [name env]
+  pairs, name as in dot/NAME.janet, with the native shim last, as native."
   []
   (def found @[])
   (def shim @[])
+  (def apps (string (dot-home) "/autoload/"))
   (eachp [file env] module/cache
     (when (and (string? file) (table? env))
       (cond
         (string/find "dotnative" file) (array/push shim ["native" env])
         (and (string/has-suffix? ".janet" file)
-             (= "dot" (get (string/split "/" file) (- (length (string/split "/" file)) 2))))
+             (or (string/has-prefix? apps file)
+                 (= "dot" (get (string/split "/" file) (- (length (string/split "/" file)) 2)))))
         (array/push found [(string/slice (path/basename file) 0 -7) env]))))
   (array/concat (sort-by first found) shim))
 

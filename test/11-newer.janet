@@ -13,7 +13,6 @@
 (import ../dot/janet :as jm)
 (import ../dot/files :as fm)
 (import ../dot/archives :as ar)
-(import ../dot/fiction :as fic)
 (import ../dot/document :as doc)
 (import ../dot/places :as pl)
 (import ../dot/writing :as w)
@@ -43,7 +42,7 @@
   (check "the reference covers commands, settings, modes and functions"
          (and (string/find "\n## `open-file`\n\nOpen a file.\n\nKeys: " made)
               (string/find "\n#### `wrap`\n" made)
-              (string/find "\n### `fiction`\n" made)
+              (string/find "\n### `document`\n" made)
               (string/find "Function: `(bind key binding &opt keymap)`." made)
               (string/find "\n#### `autoload`\n" made)))
   (check "doc/reference.md is up to date (make reference)"

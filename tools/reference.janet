@@ -164,7 +164,7 @@
       "Each is under the file that defines it, by the name `init.janet` knows it by: "
       "bare for the core, otherwise its module's name and a slash. "
       "`(use-module \"files\")` brings a module's names in bare. "
-      "Mail and fiction load when first used, so their names are there once they have, "
+      "Mail and Claude load when first used, so their names are there once they have, "
       "or after `(use-module \"mail\")`.")
 
 (e/expose-modules)
