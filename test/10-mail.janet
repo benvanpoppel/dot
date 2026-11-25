@@ -93,6 +93,11 @@
   (check "spc+b w keeps every line apart in this buffer"
          (and (= :lines (r/wrap-mode draft)) (deep= [5 5] (r/block-of draft 5)))))
 
+(e/load-module "mail")
+(check "mail goes at once unless mail/send-at-once is turned off"
+       (and (= true (s/setting nil :mail/send-at-once))
+            (= :boolean (get-in e/all-settings [:mail/send-at-once :type]))))
+
 # What a sync reports, in words.
 (let [s (mail/sync-summary
           (json/encode {:accounts [{:report {:item {:patch []} :collection {:patch []}

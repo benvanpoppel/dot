@@ -718,14 +718,17 @@ reading, whose buffer is named `message:` and its subject.
 
 | Keys | Writing |
 | --- | --- |
-| spc+m s | Send. It asks first, then queues the message; it leaves at the next sync |
+| spc+m s | Send. It asks first, then queues the message, which goes straight away (or at the next sync, with `mail/send-at-once` off) |
 | spc+m a | Attach a file (it adds an `Attach:` line; delete the line to take it off) |
 | spc+f s | Save as a draft, in `~/.dot.d/mail/drafts`; open it from there to carry on |
 
 Mail syncs when you open it, every ten minutes after that
-(`mail/sync-minutes`; 0 for never), after you send, and on s. A sync
-tells you only when there's news: "mail: 2 new, 1 sent". Without a
-connection it says so and keeps what's waiting.
+(`mail/sync-minutes`; 0 for never), as soon as you send (unless
+`mail/send-at-once` is off, when what you send waits for the next
+one), and on s. A sync tells you only when there's news or trouble:
+"mail: 2 new, 1 sent". Trouble is named with its reason ("couldn't
+send "Hello": ..."), the first in the message and any more in the
+message log. Without a connection it says so and keeps what's waiting.
 
 Not yet: setting up from inside Dot, several accounts at once, links in
 web-page messages, threads, address completion, signatures.

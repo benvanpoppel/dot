@@ -71,6 +71,11 @@
   for only when you ask."
   :type :number :group :mail :check |(<= 0 $ 1440))
 
+(defsetting mail/send-at-once true
+  "Whether a message you send goes straight away (a sync starts at
+  once) or waits for the next sync: the timed one, or s."
+  :type :boolean :group :mail)
+
 (defsetting mail/sync-timeout 300
   "The longest a sync may take, in seconds, before it's stopped (to be
   picked up by the next one)."
@@ -646,8 +651,13 @@ end
   (remove-buffer ed buf)
   (def waiting (protect (drain)))
   (refresh-list ed)
-  (message ed "queued; it goes at the next sync")
-  (when (ed :channel) (protect (sync ed true))))
+  (if (and (setting nil :mail/send-at-once) (ed :channel))
+    (do
+      # A sync already running may have started before this was queued:
+      # another follows it.
+      (if (status :syncing) (put status :sync-again true) (protect (sync ed true)))
+      (message ed "sending"))
+    (message ed "queued; it goes at the next sync")))
 
 # ------------------------------------------------------------------
 # Syncing
@@ -762,7 +772,11 @@ end
                 (and quiet (or (> (get s :new 0) 0) (> (get s :sent 0) 0) (not (empty? troubles))))
                 (message ed (string "mail: " (string/join (filter |(not= $ "no connection") parts) ", ")))
                 quiet nil
-                (message ed (string "mail: " (if (empty? parts) "nothing new" (string/join parts ", "))))))))
+                (message ed (string "mail: " (if (empty? parts) "nothing new" (string/join parts ", ")))))
+              # Something was sent while this ran: its sync now.
+              (when (status :sync-again)
+                (put status :sync-again nil)
+                (protect (sync ed true))))))
     proc))
 
 (defcommand mail/sync "Sync mail with the server now." [ed]

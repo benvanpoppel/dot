@@ -1496,6 +1496,12 @@ The Neverest program, which syncs the mail store with your server.
 
 Type: string. Default: `"neverest"`.
 
+#### `mail/send-at-once`
+
+Whether a message you send goes straight away (a sync starts at once) or waits for the next sync: the timed one, or s.
+
+Type: boolean. Default: `true`.
+
 #### `mail/sync-minutes`
 
 How often mail syncs by itself once you've opened it, in minutes; 0 for only when you ask.
