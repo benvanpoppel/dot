@@ -2870,6 +2870,12 @@ Variable.
 
 (sync ed) starts a sync with the server in the background.
 
+#### `mail/sync-summary`
+
+Function: `(mail/sync-summary report-line)`.
+
+What a sync's last line of output says, in words.
+
 ## `dot/modes.janet`
 
 #### `auto-modes`
@@ -3256,7 +3262,7 @@ A print string as a display line, in the table for messages: for what a command 
 
 Function: `(y-or-n? ed question)`.
 
-Ask a question answered with a single y or n (typed or with space).
+Ask a question answered with a single y or n (typed or with space). The question shows from its start, broken at words; the keys that pan show the rest of a long one.
 
 #### `yes-or-no?`
 

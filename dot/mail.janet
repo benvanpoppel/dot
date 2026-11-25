@@ -652,7 +652,31 @@ end
 # ------------------------------------------------------------------
 # Syncing
 
-(defn- sync-summary
+(defn- quoted [s] (if (and s (not (empty? s))) (string "\"" s "\"") "a message"))
+
+(defn- sync-troubles
+  "What a sync's report says didn't go as it should, each in words: a
+  send that failed, a change the server wouldn't take, an action put
+  aside."
+  [report]
+  (def out @[])
+  (def failed-sends (filter |($ :error) (get report :submitted [])))
+  (each s failed-sends
+    (array/push out (string "couldn't send " (quoted (s :subject)) ": " (s :error)
+                            (if (s :uncertain) " (it may have gone; it won't be sent again by itself)" ""))))
+  (each r (get report :rejected [])
+    (array/push out (string "the server wouldn't " (get r :action "take a change") " in "
+                            (get r :collection "a mailbox") ": " (get r :reason "no reason given"))))
+  (each r (get report :refused [])
+    (array/push out (string "the server already has that message in " (get r :collection "a mailbox"))))
+  (each p (get report :parked [])
+    # A failed send is parked too; it's been said above.
+    (unless (and (= "submit" (p :action)) (not (empty? failed-sends)))
+      (array/push out (string (get p :action "a change") " in " (get p :collection "a mailbox")
+                              " is put aside: " (get p :error "no reason given")))))
+  out)
+
+(defn sync-summary
   "What a sync's last line of output says, in words."
   [report-line]
   (def [ok data] (protect (json/decode report-line)))
@@ -672,9 +696,11 @@ end
         (def box (string/ascii-lower (or (get-in h [:hunk :collection]) "")))
         (and (= (get-in h [:hunk :kind]) "fetch") (not (h :error))
              (not (some |(string/find $ box) ["sent" "trash" "bin" "draft" "spam" "junk" "all mail"]))))
+      (def troubles (sync-troubles report))
       {:new (count arrival? (get-in report [:item :patch] []))
-       :sent (length (get report :submitted []))
-       :refused (+ (length (get report :rejected [])) (length (get report :refused [])) (length (get report :parked [])))
+       :sent (count |(nil? ($ :error)) (get report :submitted []))
+       :refused (length troubles)
+       :troubles troubles
        :offline (truthy? offline)
        :error (cond offline nil
                     (not (empty? problems)) (first problems)
@@ -720,15 +746,20 @@ end
                 (unless (or (s :offline) (s :error))
                   (protect (call-command ed :mail/open))))
               (def waiting (status :waiting))
+              (def troubles (get s :troubles []))
               (def parts (filter truthy?
                                  [(cond (s :offline) "no connection" (s :error) (s :error))
                                   (when (> (get s :new 0) 0) (string (s :new) " new"))
                                   (when (> (get s :sent 0) 0) (string (s :sent) " sent"))
-                                  (when (> (get s :refused 0) 0) (string (s :refused) " the server wouldn't take"))
-                                  (when (> waiting 0) (string waiting " waiting to go"))]))
-              # A quiet sync speaks only when there's news.
+                                  (when (> waiting 0) (string waiting " waiting to go"))
+                                  # The first trouble in full; the rest go in the message log.
+                                  (when-let [t (first troubles)]
+                                    (if (= 1 (length troubles)) t
+                                      (string t " (and " (dec (length troubles)) " more in the message log)")))]))
+              (each t (slice troubles 1) (array/push (ed :message-log) (string "mail: " t)))
+              # A quiet sync speaks only when there's news, or trouble.
               (cond
-                (and quiet (or (> (get s :new 0) 0) (> (get s :sent 0) 0)))
+                (and quiet (or (> (get s :new 0) 0) (> (get s :sent 0) 0) (not (empty? troubles))))
                 (message ed (string "mail: " (string/join (filter |(not= $ "no connection") parts) ", ")))
                 quiet nil
                 (message ed (string "mail: " (if (empty? parts) "nothing new" (string/join parts ", "))))))))

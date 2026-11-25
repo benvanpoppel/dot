@@ -93,6 +93,21 @@
   (check "spc+b w keeps every line apart in this buffer"
          (and (= :lines (r/wrap-mode draft)) (deep= [5 5] (r/block-of draft 5)))))
 
+# What a sync reports, in words.
+(let [s (mail/sync-summary
+          (json/encode {:accounts [{:report {:item {:patch []} :collection {:patch []}
+                                             :submitted [{:id 1 :collection "INBOX" :subject "Hello"
+                                                          :error "550 sender not allowed" :parked true :uncertain false}
+                                                         {:id 2 :collection "INBOX" :subject "Fine"}]
+                                             :parked [{:id 1 :collection "INBOX" :action "submit" :error "550 sender not allowed"}]
+                                             :rejected [{:side "imap" :collection "[Gmail]/Sent Mail" :id "7"
+                                                         :action "append" :reason "NO not allowed"}]}}]}))]
+  (check "a failed send isn't counted as sent" (= 1 (s :sent)))
+  (check "it says which send failed and why, once though it's also put aside"
+         (deep= @["couldn't send \"Hello\": 550 sender not allowed"
+                  "the server wouldn't append in [Gmail]/Sent Mail: NO not allowed"]
+                (s :troubles))))
+
 (defn- have-python-module? [name]
   (= 0 (os/execute ["python3" "-c" (string "import " name)] :p {:err (sh/devnull) :out (sh/devnull)})))
 
