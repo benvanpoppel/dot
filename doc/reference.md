@@ -2828,6 +2828,12 @@ Function: `(mail/account)`.
 
 The account Dot uses: the mail-account setting, else the first \[accounts.NAME] in himalaya.toml.
 
+#### `mail/header-line?`
+
+Function: `(mail/header-line? buf l)`.
+
+Whether line `l` of a message is one of its headers: a line before the first blank one. Headers each keep a line of their own, so that it's plain which field you're in, while the words below reflow.
+
 #### `mail/mailboxes`
 
 Function: `(mail/mailboxes)`.
@@ -3308,7 +3314,7 @@ A replacement for regexp `re`: code points and \[group] references. \0 to \9 are
 
 Function: `(render/block-of buf l)`.
 
-The block holding line `l`: \[first last] line numbers.
+The block holding line `l`: \[first last] line numbers. A buffer's :line-alone? (fn \[buf l]), if it has one, keeps lines it says so out of any paragraph even when paragraphs reflow (a message's headers).
 
 #### `render/layout-block`
 

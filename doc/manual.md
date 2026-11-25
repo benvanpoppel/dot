@@ -710,6 +710,12 @@ words. Several addresses are separated by commas. A reply comes with
 the message quoted, the cursor above it, and a `Source:` line that ties
 it to the message it answers; leave that line as it is.
 
+The header lines each keep a line of their own on the display, so it's
+plain which one you're typing in, while your words below reflow to
+fill it. spc+b w keeps every line of the message apart instead, for
+this buffer only, and switches back. The same goes for a message you're
+reading, whose buffer is named `message:` and its subject.
+
 | Keys | Writing |
 | --- | --- |
 | spc+m s | Send. It asks first, then queues the message; it leaves at the next sync |

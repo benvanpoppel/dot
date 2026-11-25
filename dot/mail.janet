@@ -439,7 +439,9 @@ end
   (def text (message-text msg))
   (def old (find |(= ($ :mode) :mail-message) (ed :buffers)))
   (when old (remove-buffer ed old))
-  (def buf (b/new :name "message" :mode :mail-message :read-only true :text text))
+  (def subject (string/trim (or (get-in msg [:headers :subject]) "")))
+  (def buf (b/new :name (string "message: " (if (empty? subject) "(no subject)" subject))
+                  :mode :mail-message :read-only true :text text))
   (add-buffer ed buf)
   (set-major-mode ed buf :mail-message)
   (put buf :mail (merge target {:headers (msg :headers) :parts (get msg :parts [])}))
@@ -812,5 +814,17 @@ end
   :files [".draft"]
   :mode-keys {"234" :mail/send                    # spc+m s
               "1" :mail/attach})                  # spc+m a
+
+(defn header-line?
+  "Whether line `l` of a message is one of its headers: a line before
+  the first blank one. Headers each keep a line of their own, so that
+  it's plain which field you're in, while the words below reflow."
+  [buf l]
+  (var i 0)
+  (while (and (< i l) (not (b/blank-line? buf i))) (++ i))
+  (and (= i l) (< l (b/line-count buf)) (not (b/blank-line? buf l))))
+
+(each m [:mail-message-mode :mail-compose-mode]
+  (add-hook m (fn [ed buf] (put buf :line-alone? header-line?))))
 
 (register-application "mail" :mail/open)

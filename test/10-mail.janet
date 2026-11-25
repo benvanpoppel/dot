@@ -74,6 +74,25 @@
   (check "with the mailbox closed, it goes back to the buffer before"
          (and (= other (e/current ed)) (not (index-of msg (ed :buffers))))))
 
+(let [ed (editor-with "")
+      draft (b/new :name "draft" :text "To: a@x.org\nCc: \nSubject: Hi\n\nFirst line of words\nand the second.\n\nMore.")]
+  (e/add-buffer ed draft)
+  (e/set-major-mode ed draft :mail-compose)
+  (check "in a message being written, each header keeps a line of its own"
+         (and (= :reflow (r/wrap-mode draft))
+              (deep= [0 0] (r/block-of draft 0)) (deep= [1 1] (r/block-of draft 1))
+              (deep= [2 2] (r/block-of draft 2))))
+  (check "while the words below reflow" (deep= [4 5] (r/block-of draft 5)))
+  (e/redraw ed)
+  (b/goto draft [1 0])
+  (e/redraw ed)
+  (check "so the display shows the Cc field alone"
+         (let [ps (filter truthy? (get-in ed [:frame :positions]))]
+           (and (not (empty? ps)) (all |(= 1 (first $)) ps))))
+  (send ed (chord "12") (typed "2456"))
+  (check "spc+b w keeps every line apart in this buffer"
+         (and (= :lines (r/wrap-mode draft)) (deep= [5 5] (r/block-of draft 5)))))
+
 (defn- have-python-module? [name]
   (= 0 (os/execute ["python3" "-c" (string "import " name)] :p {:err (sh/devnull) :out (sh/devnull)})))
 
@@ -137,6 +156,7 @@
       (def msg (e/current ed))
       (check "return opens the message on its words, headers above"
              (and (= :mail-message (msg :mode)) (= "Hi," (line-at-cursor ed))
+                  (= "message: Lunch on Friday?" (msg :name))
                   (string/has-prefix? (string "From: Ada Lovelace <ada@example.com>\nTo: Demo User <demouser@example.com>, bob@example.com\nCc: carol@example.com\nDate: " lunch-date "\nSubject: Lunch on Friday?\nAttachments: menu.txt (10 bytes)\n\nHi,\n\nAre you free") (text-of ed))))
       (check "reading it marks it read" (string/has-prefix? "Ada Lovelace, Lunch" (b/line-string lst 0)))
       (send ed (typed "1236"))

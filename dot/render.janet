@@ -69,15 +69,19 @@
   24)
 
 (defn block-of
-  "The block holding line `l`: [first last] line numbers."
+  "The block holding line `l`: [first last] line numbers. A buffer's
+  :line-alone? (fn [buf l]), if it has one, keeps lines it says so out
+  of any paragraph even when paragraphs reflow (a message's headers)."
   [buf l]
-  (if (or (= (wrap-mode buf) :lines) (blank-line? buf l))
+  (def alone? (or (buf :line-alone?) (fn [_ _] false)))
+  (defn apart? [i] (or (blank-line? buf i) (alone? buf i)))
+  (if (or (= (wrap-mode buf) :lines) (apart? l))
     [l l]
     (do
       (var a l)
       (var z l)
-      (while (and (> a 0) (not (blank-line? buf (dec a)))) (-- a))
-      (while (and (< z (dec (b/line-count buf))) (not (blank-line? buf (inc z)))) (++ z))
+      (while (and (> a 0) (not (apart? (dec a)))) (-- a))
+      (while (and (< z (dec (b/line-count buf))) (not (apart? (inc z)))) (++ z))
       # Chunks of a long paragraph, fixed from its start.
       (def start (+ a (* max-block-lines (div (- l a) max-block-lines))))
       [start (min z (+ start max-block-lines -1))])))
