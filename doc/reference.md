@@ -2358,6 +2358,12 @@ Table or value.
 
 Opening brackets and what closes each, as code points.
 
+#### `read-braille`
+
+Function: `(read-braille buf cps)`.
+
+Code points `cps` with each run of braille read as print with `buf`'s input table. Blanks at a run's ends are kept as spaces, whatever the table does with them; line breaks are kept.
+
 #### `route-pos`
 
 Function: `(route-pos ed)`.

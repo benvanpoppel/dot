@@ -77,9 +77,33 @@
              :input-pos (r :input-pos)
              :output-pos (r :output-pos)})))
 
-(defn- identity-render [text]
+(def- print-cells-cache @{})
+
+(defn- print-cells
+  "The cells for print character `cp` in a braille buffer: computer
+  braille, by the code table, so print pasted in reads exactly."
+  [tlist cp]
+  (def k [tlist cp])
+  (or (print-cells-cache k)
+      (let [cs (seq [d :in (get (n/louis-translate tlist (n/utf8-encode [cp])) :dots)] d)]
+        (when (> (length print-cells-cache) 4000) (table/clear print-cells-cache))
+        (put print-cells-cache k cs)
+        cs)))
+
+(defn- identity-render
+  "Braille shown as it is. Print in it (pasted from a print buffer) is
+  shown in computer braille, each character in its own cells."
+  [buf text]
   (def cps (n/utf8-decode text))
-  {:cells (map |(or (cells/cp->cell $) 0) cps) :input-pos (range (length cps))})
+  (def cs @[])
+  (def ip @[])
+  (eachp [i cp] cps
+    (if-let [c (cells/cp->cell cp)]
+      (do (array/push cs c) (array/push ip i))
+      (each c (if (= cp 32) [0] (print-cells (s/setting buf :code-table) cp))
+        (array/push cs c)
+        (array/push ip i))))
+  {:cells cs :input-pos ip})
 
 (defn- clamp-index [arr i] (if (empty? arr) 0 (in arr (max 0 (min i (dec (length arr)))))))
 
@@ -149,7 +173,7 @@
    :default-view :braille
    :views
    @{:braille {:doc "the braille itself"
-               :render (fn [buf text cursor] (identity-render text))
+               :render (fn [buf text cursor] (identity-render buf text))
                :input :cells
                :search :braille}
      :print {:doc "print back-translated from the braille, in computer braille"

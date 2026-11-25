@@ -114,6 +114,15 @@
               (find |(and (= ($ :who) :you) (= ($ :text) "look")) (get-in buf [:claude :entries]))))
   (check "and it goes only once" (and (empty? (get-in buf [:claude :attachments]))
                                      (not (string/find "attached" (e/mode-line ed buf)))))
+  # Print pasted in among what you type: shown in computer braille, sent as it is.
+  (b/insert-string buf "Error: `filter` at line 10")
+  (check "print pasted into the conversation shows in computer braille"
+         (deep= (seq [d :in (get (n/louis-translate "en-us-comp8-ext.utb" "Error:") :dots)] d)
+                (array/slice ((f/render-text buf "Error:") :cells) 0 6)))
+  (say ed "⠀⠇⠕⠕⠅")
+  (until-idle ed buf)
+  (check "and goes to Claude as it is, beside what was typed, read as print"
+         (string/has-prefix? "Error: `filter` at line 10 look" ((last (logged)) :said)))
   # Things that go wrong are said in the conversation.
   (say ed "⠙⠑⠝⠽")
   (until-idle ed buf)

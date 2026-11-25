@@ -748,6 +748,8 @@ can only be read; at the end is what you are typing.
 | spc+i | The folder it is working in, and whether it is answering |
 
 What you type is braille, read with your input table when you send it.
+Print pasted in, such as a shell command's output, shows in computer
+braille and goes to Claude exactly as it is.
 Claude answers in Markdown, and each answer is shown as a document is,
 in your table for documents: headings, lists, emphasis, and code
 uncontracted so that names can be read exactly. What you said starts

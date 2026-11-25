@@ -408,7 +408,7 @@
 
 (defn- braille-cp? [c] (<= 0x2800 c 0x28FF))
 
-(defn- read-braille
+(defn read-braille
   "Code points `cps` with each run of braille read as print with `buf`'s
   input table. Blanks at a run's ends are kept as spaces, whatever the
   table does with them; line breaks are kept."

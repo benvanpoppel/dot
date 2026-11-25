@@ -408,11 +408,10 @@
   (def start (buf :input-start))
   (def end [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
   # What was typed is braille; Claude gets the print it stands for.
+  # Print pasted in (shell output, say) goes as it is.
   (def typed (array/slice (buf :lines) (first start)))
   (def text (string/trim
-              (string/join (map |(get (n/louis-back-translate (b/table-for buf :in) (n/utf8-encode $)) :text "")
-                                typed)
-                           "\n")))
+              (string/join (map |(n/utf8-encode (read-braille buf $)) typed) "\n")))
   (def attached (get st :attachments @[]))
   (when (and (empty? text) (empty? attached)) (error "type something to send first"))
   (b/delete-range buf start end)
