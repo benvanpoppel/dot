@@ -1342,6 +1342,18 @@ Type: string. Default: `"\xE2\xA0\xB6\xE2\xA0\x80"`.
 
 How things show on the line.
 
+#### `cursor-blink`
+
+Whether the cursor blinks. Off, it is a steady dots 7-8, and the display is written only when something on it changes: for a display slow to take each line.
+
+Type: boolean. Default: `true`.
+
+#### `display-write-interval`
+
+The least time between lines written to the display, in seconds. While changes come faster, only the newest is written once the time is up, so a display slow to take each line shows where you are rather than catching up with where you were. 0 writes every change at once.
+
+Type: number. Default: `0`.
+
 #### `mark-blink`
 
 In mark region style: none keeps the mark steady; a number blinks it every that many half-second ticks.

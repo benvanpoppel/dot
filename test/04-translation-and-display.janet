@@ -52,6 +52,39 @@
   (send ed pan-forward (typed "1345"))
   (check "it can be answered wherever it's panned to" (= ":no" (get-in ed [:message :text]))))
 
+# Writing to a display slow to take each line.
+(let [ed (editor-with "abc")
+      frames ((ed :display) :frames)]
+  (def n (length frames))
+  (e/redraw ed)
+  (e/redraw ed)
+  (check "a line the display shows already isn't written again" (= n (length frames)))
+  (e/set-global :cursor-blink false)
+  (send ed {:kind :tick} {:kind :tick} {:kind :tick})
+  (check "with cursor-blink off, the blink writes nothing" (= n (length frames)))
+  (check "and the cursor stays shown" (has78? ed 0))
+  (e/set-global :cursor-blink true)
+  (send ed {:kind :tick} {:kind :tick})
+  (check "with it on, the blink is written" (> (length frames) n))
+  # Lines coming faster than display-write-interval: the newest, once it's time.
+  (def ch (ev/chan 10))
+  (put ed :channel ch)
+  (e/set-global :display-write-interval 0.2)
+  (put ed :written-at 0)
+  (def m (length frames))
+  (send ed (typed "1"))
+  (check "the first change is written at once" (= (inc m) (length frames)))
+  (send ed (typed "12") (typed "14") (typed "145"))
+  (check "changes soon after wait" (= (inc m) (length frames)))
+  (def due (ev/take ch))
+  ((due :fn) ed)
+  (e/redraw ed)
+  (check "then only the newest is written"
+         (and (= (+ 2 m) (length frames))
+              (= (string (last frames)) (do (put ed :written nil) (put ed :written-at 0) (e/redraw ed) (string (last frames))))))
+  (e/set-global :display-write-interval 0)
+  (put ed :channel nil))
+
 (let [ed (editor-with "one\n\ntwo")]
   (send ed {:kind :key :name :thumb-right :space false :dots 0})
   (check "inner thumb keys move by line" (= 1 ((e/current ed) :line)))

@@ -471,6 +471,19 @@
   every that many half-second ticks."
   :type :number :nullable true :group :display :safe true)
 
+(defsetting cursor-blink true
+  "Whether the cursor blinks. Off, it is a steady dots 7-8, and the
+  display is written only when something on it changes: for a display
+  slow to take each line."
+  :type :boolean :group :display)
+
+(defsetting display-write-interval 0
+  "The least time between lines written to the display, in seconds.
+  While changes come faster, only the newest is written once the time
+  is up, so a display slow to take each line shows where you are rather
+  than catching up with where you were. 0 writes every change at once."
+  :type :number :group :display :check |(<= 0 $ 2))
+
 (defsetting status-cells []
   "The status cells showing now, at one end of the line."
   :type :set :choices [:modified :region :time] :group :status :safe true)

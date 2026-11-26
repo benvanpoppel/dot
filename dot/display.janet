@@ -13,6 +13,17 @@
 
 (def- poll-interval 0.02)
 
+# With DOT_TIMING set to a file name, every key read from the display
+# and every line written to it is noted there, with the time in seconds,
+# to see where time goes on a display that seems slow.
+(def- timing-file (os/getenv "DOT_TIMING"))
+(def- timing-start (os/clock :monotonic))
+
+(defn- timing [what]
+  (when timing-file
+    (with [f (file/open timing-file :a)]
+      (file/write f (string/format "%9.3f %s\n" (- (os/clock :monotonic) timing-start) what)))))
+
 # ------------------------------------------------------------------
 # BRLAPI
 
@@ -75,6 +86,8 @@
       :write (fn [self dots]
                # A failed write just drops the connection; :read reconnects.
                (when h
+                 (timing (string "write " (n/cells->braille (buffer/slice dots)))))
+               (when h
                  (def [ok why] (protect (n/brlapi-write-dots h dots)))
                  (unless ok
                    (tell "can't write to the display" why)
@@ -99,7 +112,10 @@
                     (cond
                       (not ok) (do (tell "display connection lost" k)
                                    (drop-connection))
-                      k (set ev (if use-raw (assemble k) (keys/from-command k)))
+                      k (do (timing (string/format "key %s %j" (if (k :press) "press" "release")
+                                                   [(k :group) (k :number)]))
+                            (set ev (if use-raw (assemble k) (keys/from-command k)))
+                            (when ev (timing (string/format "event %j" ev))))
                       (ev/sleep poll-interval)))))
               ev)
       :close (fn [self]

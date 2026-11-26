@@ -289,11 +289,35 @@
       (array/concat out (field ed))))
   out)
 
+(defn- write-dots
+  "Write a line to the display: not if it's what the display shows
+  already, and with display-write-interval set, not sooner than that
+  after the last line (the newest line is written once the time is up)."
+  [ed dots]
+  (def d (ed :display))
+  (def line (string dots))
+  (def interval (ed-setting ed :display-write-interval))
+  (def now (os/clock :monotonic))
+  (def since (- now (get ed :written-at 0)))
+  (cond
+    (= line (ed :written)) nil
+    (and (> interval 0) (ed :channel) (< since interval))
+    # Too soon: come back when it's time, and write whatever is newest then.
+    (unless (ed :write-due)
+      (put ed :write-due true)
+      (ev/spawn
+        (ev/sleep (- interval since))
+        # The redraw after this call writes the newest line.
+        (ev/give (ed :channel) {:kind :call :fn (fn [ed] (put ed :write-due nil) (put ed :written-at 0))})))
+    (do (:write d dots)
+        (put ed :written line)
+        (put ed :written-at now))))
+
 (defn redraw "Show the current state on the display." [ed]
   (note-viewed ed)
   (def d (ed :display))
   (def width (d :width))
-  (def blink (or (not (d :blink)) (ed :blink-on)))
+  (def blink (or (not (d :blink)) (not (ed-setting ed :cursor-blink)) (ed :blink-on)))
   (put ed :text-offset 0)
   (def dots
     (cond
@@ -314,7 +338,7 @@
         (def start (if left 0 (inc (- width sw))))
         (for k 0 (length status) (put out (+ start k) (in status k)))
         out)))
-  (:write d dots))
+  (write-dots ed dots))
 
 (defn post
   "Have `f` called with the editor from the event loop, as an event:

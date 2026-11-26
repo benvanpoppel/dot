@@ -4,9 +4,9 @@
 #   janet keylog.janet          press keys; C-c to stop
 #
 # It says which display BRLTTY reports and how Dot knows its keys, lists
-# them, then for each press and release prints its group and number and
-# the name Dot gives it, and, when all keys are up, the Dot event the
-# chord makes.
+# them, then for each press and release prints when it came (seconds
+# since the log began), its group and number and the name Dot gives it,
+# and, when all keys are up, the Dot event the chord makes.
 
 (import ./dot/native :as n)
 (import ./dot/keys)
@@ -30,6 +30,7 @@
 (n/brlapi-enter-tty h nil true)
 (n/brlapi-write-dots h (r/render-text "dot key log" (info :width)))
 (def assemble (keys/chord-assembler keymap))
+(def start (os/clock :monotonic))
 (forever
   (if-let [k (n/brlapi-read-key h 100)]
     (do
@@ -38,7 +39,8 @@
       (def name (if (= g (keymap :routing-group))
                   [:route num]
                   (get-in keymap [:groups g num])))
-      (printf "%s group %d number %d -> %q"
+      (printf "%8.3f %s group %d number %d -> %q" (- (os/clock :monotonic) start)
               (if (k :press) "press  " "release") g num name)
+      (flush)
       (when-let [e (assemble k)] (printf "  event %q" e)))
     nil))
