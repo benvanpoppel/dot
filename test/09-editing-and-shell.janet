@@ -209,12 +209,12 @@
   (name-command ed "⠃⠗⠁⠊⠇⠇⠑⠤⠍⠕⠙⠑")
   (check "braille-mode switches an empty buffer" (and (= :braille (buf :mode)) (= :braille (b/source-format buf))
                                                       (string/find "Braille" (e/mode-line ed buf))))
-  (send ed ;(type-braille "⠮⠀⠅⠝⠪") (typed "7") (typed "78"))
-  (check "what you type is what goes in: no contractions undone, dots 7 and 8 as dots"
+  (send ed ;(type-braille "⠮⠀⠅⠝⠪") (chord "7") (typed "78"))
+  (check "what you type is what goes in: no contractions undone, spc+7 types dot 7"
          (= "⠮⠀⠅⠝⠪⡀⣀" (text-of ed)))
   (check "and what's shown is what's there" (string/has-prefix? "⠮⠀⠅⠝⠪⡀⣀" (braille-of ((ed :frame) :dots))))
-  (send ed (chord "7") (chord "8") ;(type-braille "⠁"))
-  (check "spc+7 deletes and spc+8 starts a line" (= "⠮⠀⠅⠝⠪⡀\n⠁" (text-of ed)))
+  (send ed (typed "7") (typed "8") ;(type-braille "⠁"))
+  (check "dot 7 deletes and dot 8 starts a line" (= "⠮⠀⠅⠝⠪⡀\n⠁" (text-of ed)))
   (send ed (chord "12") (typed "1236"))
   (check "there's no print view" (and (string/has-prefix? "braille mode is braille only" (get-in ed [:message :text]))
                                      (= "braille" (string (f/view-name buf)))))

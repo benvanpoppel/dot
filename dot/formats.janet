@@ -220,9 +220,3 @@
   ((get (view-of buf) :render) buf text cursor))
 
 (defn separator "What joins the lines of a paragraph when it is reflowed." [buf] (get (format-of buf) :separator " "))
-
-(defn dots78-keys?
-  "True if dots 7 and 8 alone are backspace and return in `buf`."
-  [buf]
-  (def v (s/setting buf :dots78-keys))
-  (if (= v :auto) (not (braille-canonical? buf)) v))

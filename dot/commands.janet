@@ -26,12 +26,6 @@
 # ------------------------------------------------------------------
 # Braille and translation
 
-(defcommand toggle-dots78
-  "Toggle dots 7 and 8 between editing keys and dots (spc+u first: for
-  every buffer)." [ed]
-  (def on (change-setting ed :dots78-keys (not (f/dots78-keys? (current ed)))))
-  (message ed (if on "dots 7 8 edit" "dots 7 8 type")))
-
 (defcommand toggle-route-style
   "Switch between parking on a contraction and expanding the word under
   the cursor (spc+u first: for every buffer)." [ed]
@@ -187,8 +181,8 @@
       [:dots (cells/dots "8")] :newline
       # q leaves a read-only buffer (typed letters only reach keys there).
       [:dots (cells/dots "12345")] :bury-buffer
-      (chord "7") :backspace
-      (chord "8") :newline
+      (chord "7") :chord-7
+      (chord "8") :chord-8
       (chord "15") :newline                    # e
       (chord "145") :delete                    # d
       (chord "357") :delete-indentation
@@ -228,7 +222,6 @@
       (chord "12")                             # b
       (prefix-keymap "braille"
         "1235" :toggle-route-style             #   r
-        "145" :toggle-dots78                   #   d
         "134" :toggle-region-style             #   m (mark)
         "1236" :toggle-view                    #   v
         "2456" :toggle-wrap                    #   w
@@ -290,8 +283,9 @@
 (defmode braille
   "Braille and nothing else: the buffer holds braille cells, shows them
   as they are, and takes what you type as the cells you typed. No
-  translation table has any part in it. Dots 7 and 8 are typed like any
-  other dot; spc+7 and spc+8 delete and start a line."
+  translation table has any part in it. Dots 7 and 8 alone are backspace
+  and return, and spc+7 and spc+8 type them; require-chord-for-backspace
+  on swaps them round."
   :parent :text :title "Braille"
   :files [".brf"]
   :settings {:source-format :braille})

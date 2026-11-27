@@ -21,7 +21,7 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+3 / spc+6 | Previous / next character |
 | spc+k / spc+46 | Previous / next paragraph |
 | spc+l / spc+456 | Beginning / end of buffer |
-| Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line |
+| Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line; in braille, spc+7 / spc+8 type dots 7 and 8. With `require-chord-for-backspace` on, only spc+7 / spc+8, and dots 7 and 8 alone are typed |
 | spc+e | New line (in lists: act on the item; in Janet buffers: evaluate and insert) |
 | spc+d | Delete at the cursor |
 | spc+the (spc+2346) / spc+23467 | Undo / redo |
@@ -70,7 +70,7 @@ or without space.
 
 | Keys | Command |
 | --- | --- |
-| spc+b r / d | Toggle routing style / dots 7-8 behaviour |
+| spc+b r | Toggle routing style |
 | spc+b m | Region display: the whole region in dots 7-8, or only the mark |
 | spc+b s | Status cells on or off |
 | spc+b v | View: the braille, or the print in computer braille |
@@ -193,9 +193,11 @@ will add a layout step, so one source block can become several lines.
 Braille mode is braille only. The buffer holds braille cells (Unicode
 braille), shows them exactly as they are, and takes what you type as
 the cells you typed. No translation table has any part in it, so a
-contraction stays the cells you brailled. Dots 7 and 8 are typed like
-any other dot; spc+7 deletes and spc+8 starts a line. Lines are kept as
-they are.
+contraction stays the cells you brailled. Dots 7 and 8 alone are
+backspace and return, as everywhere, and spc+7 and spc+8 type them. The
+setting `require-chord-for-backspace` on swaps them round: dots 7 and 8
+are typed like any other dot, spc+7 deletes and spc+8 starts a line
+(change-setting changes it for one buffer). Lines are kept as they are.
 
 `.brf` files and files of Unicode braille open in it, and a braille copy
 made with spc+b t b is in it. `braille-mode` (by name) switches an empty

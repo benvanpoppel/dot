@@ -462,10 +462,12 @@
   cursor uncontracted."
   :type :choice :choices [:park :expand] :group :braille :safe true)
 
-(defsetting dots78-keys :auto
-  "Whether dots 7 and 8 alone are backspace and return (on) or type
-  dots (off). auto means on in print buffers, off in braille buffers."
-  :type :choice :choices [:auto true false] :group :braille :safe true)
+(defsetting require-chord-for-backspace false
+  "Whether backspace and return need space with dot 7 or dot 8 (on), so
+  that dots 7 and 8 alone are typed as dots, or dots 7 and 8 alone are
+  backspace and return (off). Off, in braille buffers, spc+7 and spc+8
+  type dots 7 and 8; in print they are backspace and return as well."
+  :type :boolean :group :braille :safe true)
 
 (defsetting region-style :block
   "How the region shows: block puts dots 7-8 on every cell of it, mark

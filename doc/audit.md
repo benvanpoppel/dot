@@ -189,8 +189,7 @@ against them.
   Fine, but they are public names with no description.
 - `file-hidden` and `file-sort` are each both a setting and a command
   with the same name.
-- `message-timeout` is in the `prompts` group; `dots78-keys` is the
-  only setting named after dot numbers.
+- `message-timeout` is in the `prompts` group.
 
 ## 1.7 Registries
 

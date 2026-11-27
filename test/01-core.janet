@@ -166,17 +166,35 @@
   (send ed (chord "1356"))
   (check "Z chord discards pending input first" (empty? ((e/current ed) :composition))))
 
-(let [ed (editor-with "" :kind :braille)]
-  (send ed (typed "7") (typed "8") (typed "12378"))
-  (check "braille buffers type dots 7 and 8 as dots" (= "⡀⢀⣇" (text-of ed)))
+(let [ed (editor-with "" :kind :braille :mode :braille)]
+  (send ed (typed "1") (typed "12") (typed "7") (typed "12378"))
+  (check "in braille mode dot 7 alone is backspace, by default" (= "⠁⣇" (text-of ed)))
+  (send ed (chord "7") (chord "8"))
+  (check "and spc+7 and spc+8 type dots 7 and 8" (= "⠁⣇⡀⢀" (text-of ed)))
+  (send ed (typed "8"))
+  (check "dot 8 alone is return" (= "⠁⣇⡀⢀\n" (text-of ed)))
+  (e/set-local (e/current ed) :require-chord-for-backspace true)
+  (send ed (typed "7") (typed "8"))
+  (check "with require-chord-for-backspace on, dots 7 and 8 alone are typed"
+         (= "⠁⣇⡀⢀\n⡀⢀" (text-of ed)))
   (send ed (chord "7"))
-  (check "and use the dot 7 chord for backspace" (= "⡀⢀" (text-of ed))))
+  (check "and spc+7 is backspace" (= "⠁⣇⡀⢀\n⡀" (text-of ed))))
+
+(let [ed (editor-with "a")]
+  (b/goto (e/current ed) [0 1])
+  (send ed (chord "7"))
+  (check "in print, spc+7 is backspace too" (= "" (text-of ed))))
 
 (let [ed (editor-with "")]
-  (send ed (chord "123456") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠙⠕⠞⠎⠼⠛⠓") (typed "8"))
+  (e/set-local (e/current ed) :require-chord-for-backspace true)
   (send ed (typed "7"))
-  (check "spc+123456 runs a command by name (toggle-dots78)"
+  (check "a print buffer can type dot 7 too"
          (deep= @[(d "7")] ((e/current ed) :composition))))
+
+(let [ed (editor-with "")]
+  (send ed (chord "123456") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗⠁⠏") (typed "8"))
+  (check "spc+123456 runs a command by name (toggle-wrap)"
+         (= "wrap lines" (get-in ed [:message :text]))))
 
 # ------------------------------------------------------------------
 (print "-- region, copy ring, cancel")

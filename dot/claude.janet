@@ -553,7 +553,7 @@
 (defmode claude "A conversation with Claude: what was said, and what you're typing at the end."
   :parent :text :title "Claude"
   :info where
-  :settings {:wrap :lines :dots78-keys true}
+  :settings {:wrap :lines}
   :bindings {[:dots (cells/dots "8")] :claude/send
              (chord "8") :claude/send
              (chord "26") :claude/previous-reply

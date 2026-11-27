@@ -287,7 +287,7 @@
     # buffers, where nothing is typed and letters can be keys.
     (and (= (ev :kind) :dots)
          (not (buf :read-only))
-         (not (and (f/dots78-keys? buf)
+         (not (and (not (setting buf :require-chord-for-backspace))
                    (index-of (ev :dots) [(cells/dots "7") (cells/dots "8")]))))
     nil
     (or (some |(when-let [km (get minor-mode-keymaps $)] (lookup-in km ev))

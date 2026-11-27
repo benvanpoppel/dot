@@ -127,6 +127,27 @@
   (commit-composition ed)
   (b/insert (current ed) [10]))
 
+# In braille, dots 7 and 8 alone are cells like any other. While they
+# are backspace and return (require-chord-for-backspace off), the chords
+# type them instead.
+(defn- chord-types-dot? [buf]
+  (and (f/braille-canonical? buf)
+       (not (setting buf :require-chord-for-backspace))))
+
+(defcommand chord-7
+  "Backspace; in a braille buffer where dot 7 alone is backspace
+  (require-chord-for-backspace off), type dot 7." :repeat [ed]
+  (if (chord-types-dot? (current ed))
+    (self-insert ed (cells/dots "7"))
+    (call-command ed :backspace)))
+
+(defcommand chord-8
+  "New line; in a braille buffer where dot 8 alone is return
+  (require-chord-for-backspace off), type dot 8." :repeat [ed]
+  (if (chord-types-dot? (current ed))
+    (self-insert ed (cells/dots "8"))
+    (call-command ed :newline)))
+
 # ------------------------------------------------------------------
 # Lines and brackets
 #

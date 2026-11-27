@@ -60,7 +60,7 @@ Keys: z in Archive mode.
 
 Delete the cell being composed, or the character before the cursor.
 
-Keys: 7, spc+7.
+Keys: 7.
 
 A number given first with spc+u repeats it.
 
@@ -119,6 +119,22 @@ Keys: spc+z.
 Change a setting for this buffer (spc+u first: for every buffer). The value is typed as Janet data, e.g. :expand, 5, \[:modified :time].
 
 Asks for: name (setting), value (data).
+
+## `chord-7`
+
+Backspace; in a braille buffer where dot 7 alone is backspace (require-chord-for-backspace off), type dot 7.
+
+Keys: spc+7.
+
+A number given first with spc+u repeats it.
+
+## `chord-8`
+
+New line; in a braille buffer where dot 8 alone is return (require-chord-for-backspace off), type dot 8.
+
+Keys: spc+8.
+
+A number given first with spc+u repeats it.
 
 ## `claude-mode`
 
@@ -764,7 +780,7 @@ Keys: spc+23456.
 
 Start a new line.
 
-Keys: 8, spc+8, spc+e.
+Keys: 8, spc+e.
 
 A number given first with spc+u repeats it.
 
@@ -1118,12 +1134,6 @@ Asks for: buf (buffer).
 
 Switch this buffer to Text mode: Print text: prose and notes. Paragraphs reflow.
 
-## `toggle-dots78`
-
-Toggle dots 7 and 8 between editing keys and dots (spc+u first: for every buffer).
-
-Keys: spc+b d.
-
 ## `toggle-region-style`
 
 Show the region as a block of dots 7-8, or only the mark's cell (spc+u first: for every buffer).
@@ -1234,11 +1244,11 @@ Type: boolean. Default: `true`.
 
 Braille input and reading.
 
-#### `dots78-keys`
+#### `require-chord-for-backspace`
 
-Whether dots 7 and 8 alone are backspace and return (on) or type dots (off). auto means on in print buffers, off in braille buffers.
+Whether backspace and return need space with dot 7 or dot 8 (on), so that dots 7 and 8 alone are typed as dots, or dots 7 and 8 alone are backspace and return (off). Off, in braille buffers, spc+7 and spc+8 type dots 7 and 8; in print they are backspace and return as well.
 
-Type: choice (auto, true, false). Default: `:auto`. Safe in files.
+Type: boolean. Default: `false`. Safe in files.
 
 #### `route-style`
 
@@ -1594,7 +1604,7 @@ Keys:
 
 ### `braille`
 
-Braille and nothing else: the buffer holds braille cells, shows them as they are, and takes what you type as the cells you typed. No translation table has any part in it. Dots 7 and 8 are typed like any other dot; spc+7 and spc+8 delete and start a line.
+Braille and nothing else: the buffer holds braille cells, shows them as they are, and takes what you type as the cells you typed. No translation table has any part in it. Dots 7 and 8 alone are backspace and return, and spc+7 and spc+8 type them; require-chord-for-backspace on swaps them round.
 
 Parent: `text`. Files: `.brf`. Settings: `:source-format :braille`.
 
@@ -1602,7 +1612,7 @@ Parent: `text`. Files: `.brf`. Settings: `:source-format :braille`.
 
 A conversation with Claude: what was said, and what you're typing at the end.
 
-Parent: `text`. Loaded when first used, from `claude`. Settings: `:dots78-keys true`, `:wrap :lines`.
+Parent: `text`. Loaded when first used, from `claude`. Settings: `:wrap :lines`.
 
 Keys:
 
@@ -2649,12 +2659,6 @@ Whether the buffer's text is braille (not print shown as braille).
 Function: `(formats/define name spec)`.
 
 Define a source format; see the top of the file for what `spec` holds.
-
-#### `formats/dots78-keys?`
-
-Function: `(formats/dots78-keys? buf)`.
-
-True if dots 7 and 8 alone are backspace and return in `buf`.
 
 #### `formats/format-of`
 
