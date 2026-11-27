@@ -443,6 +443,12 @@
   for export and for mail: a name on your PATH, or a full path."
   :type :string :group :dot)
 
+(defsetting translate-notes-buffer true
+  "Whether the notes buffer Dot starts with, or opens when the last
+  buffer is closed, is print, translated (text mode), or braille and
+  nothing else (braille mode)."
+  :type :boolean :group :dot)
+
 (defsetting split-sequences true
   "Whether words the braille runs together with no space between them
   (grade 3's sequencing) may be split between words at the end of a

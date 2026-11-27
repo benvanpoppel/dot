@@ -98,7 +98,7 @@
   (unless (opts :no-init) (array/concat problems (config/start)))
   (each f (opts :files)
     (try (e/visit ed f) ([err] (array/push problems (string f ": " err)))))
-  (when (empty? (ed :buffers)) (e/add-buffer ed (b/new :name "notes")))
+  (when (empty? (ed :buffers)) (e/add-buffer ed (e/notes-buffer)))
   (put ed :buffer (first (ed :buffers)))
   (unless (empty? problems) (e/message ed (string/join problems "; ")))
   (when (opts :repl) (start-repl (opts :repl)))

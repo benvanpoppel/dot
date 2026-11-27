@@ -511,4 +511,16 @@
 (array/remove e/applications (dec (length e/applications)))
 (clean-custom)
 
+# translate-notes-buffer: the notes buffer is print, or braille only.
+(let [ed (editor-with "a")]
+  (def notes (e/notes-buffer))
+  (check "the notes buffer is print by default"
+         (and (= :text (notes :mode)) (not (f/braille-canonical? notes))))
+  (e/set-global :translate-notes-buffer false)
+  (e/remove-buffer ed (e/current ed))
+  (def after (e/current ed))
+  (check "with translate-notes-buffer off, closing the last buffer gives braille notes"
+         (and (= "notes" (after :name)) (= :braille (after :mode)) (f/braille-canonical? after)))
+  (put e/global :translate-notes-buffer nil))
+
 (finish)

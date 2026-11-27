@@ -1224,6 +1224,12 @@ The pandoc program, which reads and writes documents for the viewer, for export 
 
 Type: string. Default: `"pandoc"`.
 
+#### `translate-notes-buffer`
+
+Whether the notes buffer Dot starts with, or opens when the last buffer is closed, is print, translated (text mode), or braille and nothing else (braille mode).
+
+Type: boolean. Default: `true`.
+
 ## Braille
 
 Braille input and reading.
@@ -3571,6 +3577,12 @@ A new editor on `display`, with no buffers yet.
 Function: `(note-viewed ed)`.
 
 Keep the record of which buffers were looked at most recently (ed :recent, newest first) up to date with the one showing now.
+
+#### `notes-buffer`
+
+Function: `(notes-buffer)`.
+
+A new, empty notes buffer: print in text mode, or braille in braille mode if translate-notes-buffer is off.
 
 #### `prefix-keymap`
 

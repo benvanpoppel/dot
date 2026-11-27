@@ -74,6 +74,14 @@
   (note-viewed ed)
   buf)
 
+(defn notes-buffer
+  "A new, empty notes buffer: print in text mode, or braille in braille
+  mode if translate-notes-buffer is off."
+  []
+  (if (setting nil :translate-notes-buffer)
+    (b/new :name "notes")
+    (b/new :name "notes" :format :braille :mode :braille)))
+
 (defn remove-buffer
   "Close a buffer. If it was showing, show the one before it. A buffer's
   :on-close function, if it has one, runs first."
@@ -86,7 +94,7 @@
   (when (= buf (current ed))
     (put ed :buffer nil)
     (if (empty? (ed :buffers))
-      (add-buffer ed (b/new :name "notes"))
+      (add-buffer ed (notes-buffer))
       # Back to the buffer you were looking at before this one.
       (put ed :buffer (or (find |(index-of $ (ed :buffers)) recent) (last (ed :buffers)))))
     (note-viewed ed)))
