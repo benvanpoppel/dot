@@ -249,7 +249,9 @@
           (def name (string/slice f 0 -7))
           (when (and (keep? name) (not (find |(= ($ :name) name) found)))
             (array/push found {:name name :file (string dir f)}))))))
-  (scan own-folder |(and (not (index-of $ ["indexer" "startup"])) (not (loaded? $))))
+  # The indexer, startup and Claude Code's permission helper are programs
+  # run on their own, not modules.
+  (scan own-folder |(and (not (index-of $ ["indexer" "startup" "claude-permit"])) (not (loaded? $))))
   (scan (string (paths/dot-home) "/autoload/") (fn [_] true))
   found)
 

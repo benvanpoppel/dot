@@ -788,21 +788,35 @@ it remembers what was said; Dot keeps its own copy of the words in
 
 ## What it may do
 
-Claude can't stop to ask your permission from inside Dot, so what it
-may do is decided beforehand:
+Some things Claude may do without asking, by its settings. For the
+rest, Dot asks you, y or n: "claude: allow Bash: make test?". The whole
+command is in the question; the keys that pan show the rest of a long
+one. y lets it go ahead; n, or spc+123456, refuses it, and Claude is
+told so. Either way the conversation notes it (`allowed: Bash: make
+test`, `refused: ...`). A question waits while another prompt is
+open, and one not answered within `claude/permission-timeout` minutes
+is a no.
 
 | Setting | What it does |
 | --- | --- |
-| `claude/permission-mode` | `acceptEdits` (the default) lets it change files in its folder. `plan` lets it look and propose, and change nothing. `dontAsk` refuses anything that would need asking. `auto` has a classifier judge each action. `bypassPermissions` allows everything |
+| `claude/permission-mode` | What it may do without asking. `acceptEdits` (the default) lets it change files in its folder. `plan` lets it look and propose, and change nothing. `dontAsk` refuses anything that would need asking, without asking you. `auto` has a classifier judge each action. `bypassPermissions` allows everything |
 | `claude/allowed-tools` | More it may do without asking, as Claude Code's rules, separated by commas: `Bash(git *),Bash(make *)` lets it run git and make |
+| `claude/ask-permission` | Whether Dot asks you about the rest (on); off, it is refused at once |
+| `claude/permission-timeout` | Minutes a question waits for your y or n, 10 |
 | `claude/folder` | The folder a new conversation works in; unset, the folder of the buffer you start from |
 | `claude/model` | The model to ask for; unset, Claude Code's own choice |
 | `claude/program` | The Claude Code program, `claude` |
 
-With the default, Claude can read, search and edit, but a command such
-as `make test` is refused unless `claude/allowed-tools` covers it.
-Anything refused is noted in the conversation (`not allowed: Bash: git
-push`), so you can widen the setting and ask again.
+With the default, Claude can read, search and edit, and asks before a
+command such as `make test` unless `claude/allowed-tools` covers it.
+Something refused without asking you (with `claude/ask-permission`
+off, or in `dontAsk` mode) is noted as `not allowed: Bash: git push`,
+so you can widen the settings and ask again.
+
+Dot asks through a small helper, `dot/claude-permit.janet`, that Claude
+Code runs for each turn as an MCP server; it passes the question to Dot
+over a socket only you can use, which is open only while Claude is
+answering.
 
 ## Setting up
 

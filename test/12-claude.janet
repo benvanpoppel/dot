@@ -185,6 +185,64 @@
          (string/find "Claude Code needs installing" (get-in ed [:message :text])))
   (sh/rm work))
 
+# Claude asks before doing what its mode doesn't allow, and you answer.
+(os/mkdir work)
+(let [ed (editor-with "notes")]
+  (s/set-global :claude/program fake)
+  (s/set-global :claude/folder work)
+  (e/call-command ed :claude/open)
+  (when (get-in (e/current ed) [:claude :id]) (send ed (chord "134") (typed "1345")))
+  (def buf (e/current ed))
+  (defn notes [] (map |($ :text) (filter |(= :note ($ :who)) (get-in buf [:claude :entries]))))
+  (defn asked []
+    (var t 0)
+    (while (and (not (ed :waiting)) (< t 500)) (ev/sleep 0.01) (e/run-posted ed) (++ t))
+    (ed :waiting))
+  (say ed "⠁⠎⠅")
+  (check "Claude Code is told to ask Dot, through its helper"
+         (let [args ((last (filter |($ :args) (logged))) :args)]
+           (and (= "mcp__dot__permit" (get args (inc (index-of "--permission-prompt-tool" args))))
+                (string/find "claude-permit.janet" (get args (inc (index-of "--mcp-config" args)))))))
+  (check "what Claude wants to do is asked, y or n" (asked))
+  (send ed (typed "13456"))
+  (until-idle ed buf)
+  (check "y allows it, unchanged"
+         (let [d ((last (filter |($ :decision) (logged))) :decision)]
+           (and (= "allow" (d :behavior))
+                (= "rm -r build" (get-in d [:updatedInput :command]))
+                (= "Clean up" (get-in d [:updatedInput :description])))))
+  (check "and the conversation notes it" (index-of "allowed: Bash: rm -r build" (notes)))
+  (say ed "⠁⠎⠅")
+  (asked)
+  (send ed (typed "1345"))
+  (until-idle ed buf)
+  (check "n refuses it" (= "deny" (get-in (last (filter |($ :decision) (logged))) [:decision :behavior])))
+  (check "noted once, not again as not allowed"
+         (and (index-of "refused: Bash: rm -r build" (notes))
+              (not (index-of "not allowed: Bash: rm -r build" (notes)))))
+  (say ed "⠁⠎⠅")
+  (asked)
+  (send ed (chord "123456"))
+  (until-idle ed buf)
+  (check "cancelling the question refuses it too"
+         (= "deny" (get-in (last (filter |($ :decision) (logged))) [:decision :behavior])))
+  (s/set-global :claude/permission-timeout 0.005)
+  (say ed "⠁⠎⠅")
+  (asked)
+  (until-idle ed buf)
+  (check "a question not answered in time is a no, and is taken down"
+         (and (= "deny" (get-in (last (filter |($ :decision) (logged))) [:decision :behavior]))
+              (nil? (ed :waiting))))
+  (s/set-global :claude/permission-timeout 10)
+  (s/set-global :claude/ask-permission false)
+  (say ed "⠁⠎⠅")
+  (until-idle ed buf)
+  (check "with claude/ask-permission off, nothing is asked and it isn't allowed"
+         (and (nil? (index-of "--permission-prompt-tool" ((last (filter |($ :args) (logged))) :args)))
+              (= "not allowed: Bash: rm -r build" (last (notes)))))
+  (s/set-global :claude/ask-permission true)
+  (sh/rm work))
+
 # Pasting braille into print.
 (let [ed (editor-with "notes")
       code "(set-global :a \"Bash(x *),y\")\n  (+ 1 2)"

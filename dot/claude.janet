@@ -4,12 +4,14 @@
 # The agent is Claude Code (https://code.claude.com), installed and
 # signed in on this machine. It works in a folder of yours: it can read
 # and change the files there and run commands, within what you allow
-# (the claude/permission-mode and claude/allowed-tools settings). Dot
-# runs it once for each thing you say, without its own screen, and
-# reads what it does as a stream of events:
+# (the claude/permission-mode and claude/allowed-tools settings); for
+# anything else, Dot asks you, y or n (claude/ask-permission). Dot runs
+# it once for each thing you say, without its own screen, and reads
+# what it does as a stream of events:
 #
 #   claude -p --output-format stream-json --verbose
 #          --permission-mode <mode> [--resume <conversation>]
+#          --mcp-config <claude-permit.janet> --permission-prompt-tool mcp__dot__permit
 #
 # with your words on its input. Claude Code keeps each conversation
 # itself, so the next turn carries on with --resume and its id.
@@ -58,12 +60,22 @@
   :type :string :group :claude)
 
 (defsetting claude/permission-mode "acceptEdits"
-  "What Claude may do without asking, since from here it can't ask:
-  acceptEdits lets it change files in its folder; plan lets it look and
-  propose but change nothing; dontAsk refuses whatever would need
-  asking; auto has a classifier judge each action; bypassPermissions
-  allows everything. See Claude Code's permission modes."
+  "What Claude may do without asking: acceptEdits lets it change files in
+  its folder; plan lets it look and propose but change nothing; dontAsk
+  refuses whatever would need asking; auto has a classifier judge each
+  action; bypassPermissions allows everything. What the mode doesn't
+  allow, Dot asks you about (claude/ask-permission). See Claude Code's
+  permission modes."
   :type :string :group :claude)
+
+(defsetting claude/ask-permission true
+  "Whether Dot asks you, y or n, when Claude wants to do something the
+  permission mode doesn't allow. Off, it is refused at once."
+  :type :boolean :group :claude)
+
+(defsetting claude/permission-timeout 10
+  "Minutes Claude waits for your y or n before taking it as no."
+  :type :number :group :claude)
 
 (defsetting claude/allowed-tools ""
   "Tools Claude may use without asking, beyond what the permission mode
@@ -282,6 +294,151 @@
   (string name (if (empty? one-line) ""
                  (string ": " (if (> (length one-line) 120) (string (string/slice one-line 0 120) "...") one-line)))))
 
+# ------------------------------------------------------------------
+# Asking you before Claude does something
+#
+# Claude Code asks claude-permit.janet, which it runs as an MCP server
+# for the turn; that asks Dot over a socket of its own, a line of JSON
+# each way (see claude-permit.janet). Dot asks you, y or n, one question
+# at a time, and not while another prompt is open. A question you don't
+# answer within claude/permission-timeout is a no.
+
+# The socket, listened on only while a turn may ask: {:server :path}.
+(var- permit nil)
+(def- asks "Questions waiting to be asked: {:turn :tool :input :reply}." @[])
+(var- asking nil)
+(def- turns "Each turn that may ask, by its token: {:ed :buf}." @{})
+(var- turn-count 0)
+# Set below; answering one question moves on to the next.
+(var- ask-next nil)
+
+(defn- about
+  "What a tool call is, in full, to ask about."
+  [name input]
+  (def what (or (get input :command) (get input :file_path) (get input :url)
+                (get input :pattern) (get input :query) (get input :description)))
+  (def one-line (string/join (filter |(not (empty? $)) (string/split "\n" (string (or what "")))) " "))
+  (if (empty? one-line) name (string name ": " one-line)))
+
+(defn- answered
+  "Give a question its answer, once, and move on to the next."
+  [ed a allow &opt why]
+  (unless (a :done)
+    (put a :done true)
+    (when-let [timer (a :timer)] (protect (ev/cancel timer "answered")))
+    (ev/give (a :reply) (if allow {:allow true} {:allow false :message (or why "The person using Dot said no.")}))
+    (when-let [buf (get-in turns [(a :turn) :buf])]
+      (def st (state buf))
+      (unless allow (array/push (st :refused) (brief (a :tool) (a :input))))
+      (show-entry buf {:who :note :text (string (if allow "allowed: " "refused: ") (brief (a :tool) (a :input)))})))
+  (when (= asking a) (set asking nil))
+  (post ed (fn [ed] (ask-next ed))))
+
+(set ask-next
+  # Ask the next question waiting, if nothing else is being asked.
+  (fn [ed]
+    (when (and (nil? asking) (not (empty? asks)))
+      (if (ed :waiting)
+        # Another prompt is open: ask once it's done.
+        (ev/spawn (ev/sleep 0.5) (post ed (fn [ed] (ask-next ed))))
+        (let [a (first asks)]
+          (array/remove asks 0)
+          (if (a :done)
+            (ask-next ed)
+            (do
+              (set asking a)
+              (start-command ed
+                (fn []
+                  (put a :fiber (fiber/current))
+                  # spc+123456 cancels the question: that's a no too.
+                  (def allow (try (y-or-n? ed (string "claude: allow " (about (a :tool) (a :input)) "?"))
+                               ([_] false)))
+                  (answered ed a allow))))))))))
+
+(defn- give-up
+  "A question unanswered in time, or whose turn is over: a no."
+  [ed a why]
+  (unless (a :done)
+    (when (and (= asking a) (= (get-in ed [:waiting :fiber]) (a :fiber)))
+      (put ed :waiting nil))
+    (answered ed a false why)
+    (message ed (string "claude: " why))))
+
+(defn- answer-permit
+  "One question from claude-permit.janet: ask, and send the answer back.
+  The turn it names says which editor and conversation it's for; a
+  question for no turn of this Dot's is refused."
+  [conn]
+  (defer (:close conn)
+    (def got @"")
+    (while (not (string/find "\n" got))
+      (def chunk (:read conn 4096))
+      (unless chunk (break))
+      (buffer/push got chunk))
+    (def [ok req] (protect (json/decode got)))
+    (def reply (ev/chan 1))
+    (def turn (and ok (dictionary? req) (turns (req :turn))))
+    (if turn
+      (let [ed (turn :ed)
+            a @{:turn (req :turn) :tool (get req :tool_name "tool") :input (get req :input {}) :reply reply}
+            mins (setting (turn :buf) :claude/permission-timeout)]
+        (array/push asks a)
+        (post ed (fn [ed] (ask-next ed)))
+        # Cancelled once it's answered.
+        (put a :timer
+             (ev/spawn
+               (try (do (ev/sleep (* 60 mins))
+                        (post ed (fn [ed] (give-up ed a "no answer in time; refused"))))
+                    ([_] nil)))))
+      (ev/give reply {:allow false :message "Dot couldn't tell what the question was for."}))
+    (def answer (ev/take reply))
+    (protect (:write conn (string (json/encode answer) "\n")))))
+
+(defn- permit-socket
+  "The socket Dot answers permission questions on, listening if it
+  isn't already."
+  []
+  (unless permit
+    (def dir (or (os/getenv "XDG_RUNTIME_DIR") (os/getenv "TMPDIR") "/tmp"))
+    (def path (string dir "/dot-claude-" (os/getpid) ".sock"))
+    (protect (os/rm path))
+    (def server (net/server :unix path answer-permit))
+    # Yours alone: a question could come from anyone who can connect.
+    (os/chmod path 8r600)
+    (set permit {:server server :path path}))
+  (permit :path))
+
+(defn- stop-listening []
+  (when permit
+    (protect (:close (permit :server)))
+    (protect (os/rm (permit :path)))
+    (set permit nil)))
+
+(defn- permit-args
+  "The arguments that have Claude Code ask Dot, for a turn in `buf`."
+  [ed buf]
+  (++ turn-count)
+  (def token (string (os/getpid) "-" turn-count))
+  (put turns token {:ed ed :buf buf})
+  (put (state buf) :turn token)
+  (put (state buf) :refused @[])
+  (def config {:mcpServers {:dot {:type "stdio"
+                                  :command (or (dyn :executable) "janet")
+                                  :args [(string dot-root "/dot/claude-permit.janet")]
+                                  :env {:DOT_PERMIT_SOCKET (permit-socket)
+                                        :DOT_PERMIT_TURN token}}}})
+  ["--mcp-config" (json/encode config) "--permission-prompt-tool" "mcp__dot__permit"])
+
+(defn- end-asking
+  "A turn is over: its questions are no longer wanted."
+  [ed buf]
+  (when-let [token (get (state buf) :turn)]
+    (each a (array/slice asks) (when (= (a :turn) token) (give-up ed a "the turn ended; refused")))
+    (when (and asking (= (asking :turn) token)) (give-up ed asking "the turn ended; refused"))
+    (put turns token nil)
+    (put (state buf) :turn nil))
+  (when (empty? turns) (stop-listening)))
+
 (defn- handle
   "Act on one event from Claude Code."
   [ed buf ev]
@@ -305,9 +462,13 @@
     (do
       (when (ev :session_id) (put st :id (ev :session_id)))
       (put st :answered true)
+      # What you refused is noted already.
+      (def refused (get st :refused @[]))
       (each d (get ev :permission_denials [])
-        (show-entry buf {:who :note
-                         :text (string "not allowed: " (brief (get d :tool_name "tool") (get d :tool_input {})))}))
+        (def what (brief (get d :tool_name "tool") (get d :tool_input {})))
+        (if-let [i (index-of what refused)]
+          (array/remove refused i)
+          (show-entry buf {:who :note :text (string "not allowed: " what)})))
       (when (and (ev :is_error) (get ev :result))
         (show-entry buf {:who :note :text (string "claude: " (ev :result))})))
     nil))
@@ -317,6 +478,7 @@
   [ed buf status err]
   (def st (state buf))
   (put st :busy nil)
+  (end-asking ed buf)
   (cond
     (st :stopped) (show-entry buf {:who :note :text "stopped"})
     (not (st :answered))
@@ -343,6 +505,8 @@
   (when (st :id) (array/concat args ["--resume" (st :id)]))
   (unless (empty? allowed) (array/concat args ["--allowedTools" allowed]))
   (when-let [m (setting buf :claude/model)] (array/concat args ["--model" m]))
+  (when (setting buf :claude/ask-permission)
+    (array/concat args (permit-args ed buf)))
   (def proc (spawn-program args :in :pipe :dir (st :folder)))
   (put st :busy proc)
   (put st :answered false)

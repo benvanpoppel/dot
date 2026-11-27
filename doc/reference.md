@@ -1332,6 +1332,12 @@ Tools Claude may use without asking, beyond what the permission mode allows, in 
 
 Type: string. Default: `""`.
 
+#### `claude/ask-permission`
+
+Whether Dot asks you, y or n, when Claude wants to do something the permission mode doesn't allow. Off, it is refused at once.
+
+Type: boolean. Default: `true`.
+
 #### `claude/attach-limit`
 
 The largest file spc+m a attaches, in bytes: what's attached is sent whole, in what you say.
@@ -1358,9 +1364,15 @@ Type: string. Default: `"\xE2\xA0\x92\xE2\xA0\x80"`.
 
 #### `claude/permission-mode`
 
-What Claude may do without asking, since from here it can't ask: acceptEdits lets it change files in its folder; plan lets it look and propose but change nothing; dontAsk refuses whatever would need asking; auto has a classifier judge each action; bypassPermissions allows everything. See Claude Code's permission modes.
+What Claude may do without asking: acceptEdits lets it change files in its folder; plan lets it look and propose but change nothing; dontAsk refuses whatever would need asking; auto has a classifier judge each action; bypassPermissions allows everything. What the mode doesn't allow, Dot asks you about (claude/ask-permission). See Claude Code's permission modes.
 
 Type: string. Default: `"acceptEdits"`.
+
+#### `claude/permission-timeout`
+
+Minutes Claude waits for your y or n before taking it as no.
+
+Type: number. Default: `10`.
 
 #### `claude/program`
 

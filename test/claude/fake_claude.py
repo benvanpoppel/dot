@@ -33,7 +33,55 @@ if said == "crash":
 
 out({"type": "system", "subtype": "init", "session_id": session, "model": "fake", "cwd": os.getcwd(), "tools": []})
 
-if said == "slow":
+def ask_permission(tool_name, inp):
+    """Ask the --permission-prompt-tool, as Claude Code does: start its
+    MCP server from --mcp-config, then call the tool. The decision, as
+    a dict, or None if there is no tool."""
+    import subprocess
+    if "--permission-prompt-tool" not in args:
+        return None
+    name = args[args.index("--permission-prompt-tool") + 1]
+    _, server_name, tool_name_mcp = name.split("__", 2)
+    config = json.loads(args[args.index("--mcp-config") + 1])
+    server = config["mcpServers"][server_name]
+    env = dict(os.environ)
+    env.update(server.get("env", {}))
+    p = subprocess.Popen([server["command"]] + server.get("args", []), env=env,
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    def rpc(msg):
+        p.stdin.write(json.dumps(msg) + "\n")
+        p.stdin.flush()
+        if "id" in msg:
+            return json.loads(p.stdout.readline())
+    rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+         "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "fake", "version": "1"}}})
+    rpc({"jsonrpc": "2.0", "method": "notifications/initialized"})
+    tools = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
+    assert any(t["name"] == tool_name_mcp for t in tools)
+    res = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+               "params": {"name": tool_name_mcp,
+                          "arguments": {"tool_name": tool_name, "input": inp, "tool_use_id": "t9"}}})
+    p.stdin.close()
+    p.wait()
+    decision = json.loads(res["result"]["content"][0]["text"])
+    if log:
+        with open(log, "a") as f:
+            f.write(json.dumps({"decision": decision}) + "\n")
+    return decision
+
+if said == "ask":
+    inp = {"command": "rm -r build", "description": "Clean up"}
+    decision = ask_permission("Bash", inp)
+    denials = []
+    if decision and decision["behavior"] == "allow":
+        tool("Bash", decision["updatedInput"])
+        text("Cleaned up.")
+    else:
+        denials = [{"tool_name": "Bash", "tool_input": inp}]
+        text("I wasn't allowed to clean up.")
+    out({"type": "result", "subtype": "success", "is_error": False, "result": "done",
+         "session_id": session, "num_turns": 1, "permission_denials": denials})
+elif said == "slow":
     text("Thinking about it.")
     time.sleep(60)
 elif said == "deny":
