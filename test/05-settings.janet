@@ -91,12 +91,12 @@
 
 (let [ed (editor-with "abc")]
   (def code |(get (n/louis-translate "en-us-comp8-ext.utb" $) :braille))
-  (send ed (chord "123456") ;(type-braille (code "change-setting")) (typed "8")
+  (send ed (chord "1346") ;(type-braille (code "change-setting")) (typed "8")
         ;(type-braille (code "status-cells")) (typed "8") ;(type-braille (code "[:modified]")) (typed "8"))
   (check "change-setting sets a value for this buffer"
          (and (deep= [:modified] (e/setting (e/current ed) :status-cells))
               (= "buffer" (e/setting-source (e/current ed) :status-cells))))
-  (send ed (chord "123456") ;(type-braille "⠅⠊⠇⠇⠤⠇") (chord "45") (typed "8")
+  (send ed (chord "1346") ;(type-braille "⠅⠊⠇⠇⠤⠇") (chord "45") (typed "8")
         ;(type-braille (code "status-cells")) (typed "8"))
   (check "kill-local-setting drops it" (= "default" (e/setting-source (e/current ed) :status-cells)))
   (send ed (chord "136") (chord "12") (typed "1235"))
@@ -107,7 +107,7 @@
   (send ed (chord "12") (typed "1235"))
   (check "without it, just this buffer" (and (= "buffer" (e/setting-source (e/current ed) :route-style))
                                             (= :park (e/setting (b/new) :route-style))))
-  (send ed (chord "123456") ;(type-braille "⠇⠊⠎⠞⠤⠎⠑⠞⠞⠊⠝⠛⠎") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠇⠊⠎⠞⠤⠎⠑⠞⠞⠊⠝⠛⠎") (typed "8"))
   (check "list-settings lists them with where each comes from"
          (string/find "route-style :expand, buffer" (text-of ed))))
 
@@ -182,7 +182,7 @@
   (check "a paragraph shows as one display line" (string/has-prefix? "⠐⠕⠀⠞⠺⠕⠀⠹⠗⠑⠑⠀⠋⠳⠗" (line-shown ed)))
   (send ed (route 8))
   (check "routing into the second line of text lands there" (deep= [1 2] (b/point (e/current ed))))
-  (send ed (chord "1356") (route 0 true) (route 12))
+  (send ed (chord "123456") (route 0 true) (route 12))
   (e/redraw ed)
   (check "the region runs across the joined lines"
          (and (= cells/dots-7-8 (band 0xC0 (in ((ed :frame) :dots) 0)))
@@ -284,7 +284,7 @@
 (os/setenv "DOT_HOME" custom-home)
 
 (let [ed (editor-with "")]
-  (send ed (chord "123456") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8"))
   (check "Customise opens on the top groups"
          (and (= "customise" ((e/current ed) :name))
               (string/has-prefix? "save for future sessions: nothing to save\nbraille: group\ndisplay: group" (text-of ed))))
@@ -302,12 +302,12 @@
   (b/goto (e/current ed) [(index-of "status cells: none" (string/split "\n" (text-of ed))) 0])
   (send ed (typed "8") (typed "8") (chord "4") (typed "8") (chord "8"))
   (check "a set gets a menu with ticks" (deep= [:modified :region] (e/setting nil :status-cells)))
-  (send ed (chord "1356"))
-  (check "spc+z goes up a group" (string/find "status: group" (text-of ed)))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
+  (check "spc+123456 goes up a group" (string/find "status: group" (text-of ed)))
+  (send ed (chord "123456"))
   (check "and up to the top, which counts the unsaved changes"
          (string/has-prefix? "save for future sessions: 3 changes" (text-of ed)))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (check "leaving asks whether to save" (not (nil? (ed :waiting))))
   (send ed (typed "13456"))
   (def saved (parse (slurp (config/custom-file))))
@@ -319,11 +319,11 @@
   (e/defsetting salad-preference :crisp "How you like your salad."
     :type :choice :choices [:crisp :tired :glutinous] :group :display)
   (e/defsetting dressing :oil "Dressing." :type :choice :choices [:oil :vinegar :mayo :none-at-all :tahini])
-  (send ed (chord "123456") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8") (chord "4") (chord "4") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8") (chord "4") (chord "4") (typed "8"))
   (b/goto (e/current ed) [(index-of "salad preference: crisp" (string/split "\n" (text-of ed))) 0])
   (send ed (typed "8") (typed "8"))
   (check "salad preference cycles crisp, tired, glutinous" (= :glutinous (e/setting nil :salad-preference)))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (b/goto (e/current ed) [(index-of "dressing: oil" (string/split "\n" (text-of ed))) 0])
   (send ed (typed "8"))
   (check "a choice of many opens a menu instead" (not (nil? (ed :waiting))))

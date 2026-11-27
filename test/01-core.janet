@@ -163,7 +163,7 @@
   (send ed ;(type-braille "⠓⠑⠇⠏") (typed "7"))
   (check "dot 7 deletes the last pending cell" (deep= @[(d "125") (d "15") (d "123")]
                                                       ((e/current ed) :composition)))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (check "Z chord discards pending input first" (empty? ((e/current ed) :composition))))
 
 (let [ed (editor-with "" :kind :braille :mode :braille)]
@@ -192,7 +192,7 @@
          (deep= @[(d "7")] ((e/current ed) :composition))))
 
 (let [ed (editor-with "")]
-  (send ed (chord "123456") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗⠁⠏") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗⠁⠏") (typed "8"))
   (check "spc+123456 runs a command by name (toggle-wrap)"
          (= "wrap lines" (get-in ed [:message :text]))))
 
@@ -204,11 +204,11 @@
   (send ed (route 0 true))
   (words-forward ed 2)
   (check "space + routing key sets the mark" (deep= [0 0] ((e/current ed) :mark)))
-  (send ed (chord "1346"))
+  (send ed (chord "2578"))
   (check "X chord cuts the region" (= "three" (text-of ed)))
   (send ed (chord "456") (chord "1234"))
   (check "P chord pastes" (= "threeone two " (text-of ed)))
-  (send ed (route 0 true) (chord "1356"))
+  (send ed (route 0 true) (chord "123456"))
   (check "Z chord clears the mark at top level" (nil? ((e/current ed) :mark))))
 
 (let [ed (editor-with "abc def")]
@@ -237,7 +237,7 @@
   (send ed (typed "1"))
   (check "a failing search stays on the last match" (deep= [2 6] (b/point (e/current ed))))
   (check "and flags the failure" (= 0x3F (band 0x3F (in (last ((ed :display) :frames)) 0))))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (check "Z chord returns to the start" (deep= [0 0] (b/point (e/current ed)))))
 
 (let [ed (editor-with "alpha\nbeta")]
@@ -263,7 +263,7 @@
 (let [ed (editor-with "(defcommand hello \"Say hi.\" [ed] (message ed \"hi\"))" :mode :janet)]
   (send ed (chord "456") (chord "2356"))
   (check "a command defined from a Janet buffer exists" (not (nil? (e/commands :hello))))
-  (send ed (chord "123456") ;(type-braille "⠓⠑⠇⠇⠕") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠓⠑⠇⠇⠕") (typed "8"))
   (check "and runs by name" (= "hi" (get-in ed [:message :text]))))
 
 (let [ed (editor-with "(error \"boom\")" :mode :janet)]
@@ -277,20 +277,20 @@
   (send ed ;(type-braille "⠮⠀⠅⠀"))
   (send ed ;(type-braille "⠷⠀"))
   (check "typing" (= "the knowledge of " (text-of ed)))
-  (send ed (chord "2346"))
-  (check "spc+the undoes the last word" (= "the knowledge " (text-of ed)))
-  (send ed (chord "2346"))
+  (send ed (chord "1356"))
+  (check "spc+z undoes the last word" (= "the knowledge " (text-of ed)))
+  (send ed (chord "1356"))
   (check "and the one before" (= "the " (text-of ed)))
-  (send ed (chord "23467"))
-  (check "spc+the with dot 7 redoes" (= "the knowledge " (text-of ed)))
+  (send ed (chord "2346"))
+  (check "spc+the redoes" (= "the knowledge " (text-of ed)))
   (send ed (chord "7") (chord "7"))
-  (send ed (chord "2346") (chord "2346"))
+  (send ed (chord "1356") (chord "1356"))
   (check "undo restores deleted text, a step at a time" (= "the knowledge " (text-of ed))))
 
 (let [ed (editor-with "one two three")]
   (send ed (route 0 true))
   (words-forward ed 1)
-  (send ed (chord "1346") (chord "2346"))
+  (send ed (chord "2578") (chord "1356"))
   (check "undo restores a cut region" (= "one two three" (text-of ed))))
 
 (let [ed (editor-with "abc")]

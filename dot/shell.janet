@@ -9,7 +9,7 @@
 # sh), and with nothing to read from: a command that waits for typing
 # gets end of input.
 #
-# A command you wait for shows "running" until it's done; spc+z stops
+# A command you wait for shows "running" until it's done; spc+123456 stops
 # it. One line of output shows as a message; more goes to *Shell
 # Output*, which is shown. With a numeric argument (spc+u first) the
 # output is inserted at the cursor instead. If it fails, the message
@@ -62,7 +62,7 @@
 
 (defn run-and-wait
   "Run a shell command in `dir` and wait: {:out :status}. From the
-  event loop, spc+z stops it (an error, as cancelling is)."
+  event loop, spc+123456 stops it (an error, as cancelling is)."
   [ed command dir]
   (def proc (spawn-shell command dir))
   (def done (ev/chan 1))

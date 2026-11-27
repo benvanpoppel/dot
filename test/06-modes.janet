@@ -40,7 +40,7 @@
   (e/set-local buf :wrap :lines)
   (e/set-local buf :source-format :text)
   (array/push (buf :minor-modes) :customise)
-  (send ed (chord "123456") ;(type-braille "⠉⠁⠑⠎⠁⠗⠤⠍⠕⠙⠑") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠉⠁⠑⠎⠁⠗⠤⠍⠕⠙⠑") (typed "8"))
   (check "a mode command switches the buffer's major mode" (= :caesar (buf :mode)))
   (check "hooks run for the mode's ancestors, oldest first" (deep= @[:salad :caesar] log))
   (check "changing mode clears the buffer's own settings"
@@ -57,7 +57,7 @@
          (and (= :salad (b/mode-for-file "lunch.salad")) (= :caesar (b/mode-for-file "x.caesar.salad"))))
   (e/defminor croutons "Crunchy." :title "crunchy" :settings {:status-side :left}
     :info (fn [ed buf] "3 croutons"))
-  (send ed (chord "123456") ;(type-braille "⠉⠗⠕⠥⠞⠕⠝⠎⠤⠍⠕⠙⠑") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠉⠗⠕⠥⠞⠕⠝⠎⠤⠍⠕⠙⠑") (typed "8"))
   (check "a minor mode switches on" (and (= "crunchy on" (get-in ed [:message :text]))
                                         (= :left (e/setting buf :status-side))))
   (send ed (chord "24"))

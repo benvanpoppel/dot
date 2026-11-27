@@ -41,7 +41,7 @@ the file names they claim, its menu entries. It keeps that in
 `~/.dot.d/cache/lazy.jdn` and reads a module again only when its file
 changes. From then on:
 
-- The commands complete at spc+123456, appear in apropos and the
+- The commands complete at spc+x, appear in apropos and the
   reference, and can be bound to keys.
 - A `.soup` file opens in soup mode.
 - The menu has its entry.
@@ -157,7 +157,7 @@ The same pieces are there for any command:
 A menu line can be `{:text "..." :value v :selectable false}`, for
 headings and information. In a menu, spc+1 and spc+4 (or the thumb keys)
 move, a typed letter jumps to the next line starting with it, return
-picks, and spc+z cancels.
+picks, and spc+123456 cancels.
 
 # Hacking
 
@@ -204,14 +204,14 @@ the answer:
 
 While a prompt waits, other command keys still work: the command runs,
 and the prompt carries on afterwards. A command that prompts too gives a
-prompt within a prompt; spc+z backs out one level.
+prompt within a prompt; spc+123456 backs out one level.
 
 `read-string` takes an optional table (`(ed :code-table)` for computer
 braille) and an optional completer, a function from the text so far to
 candidates: `(read-string ed "colour" nil (fn [_] ["red" "green"]))`.
 `command-completer`, `buffer-completer`, `file-completer`,
 `table-completer` and `symbol-completer` are ready made. `read-number` uses the numeric argument if given.
-`yes-or-no?` wants the whole word. spc+z cancels any prompt.
+`yes-or-no?` wants the whole word. spc+123456 cancels any prompt.
 
 Running a command by name that also has a key ends with a reminder of
 the key, as Emacs does.

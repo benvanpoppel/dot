@@ -45,12 +45,12 @@
   (e/call-command ed :stopwatch/start)
   (send ed (typed "1"))
   (check "a finer refresh interval shows finer times" (= (label-braille "0:00.0") (prompt-text ed)))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (s/set-global :stopwatch/refresh-interval 1)
   (def ring (length (ed :copy-ring)))
   (e/call-command ed :stopwatch/start)
-  (send ed (chord "1356"))
-  (check "spc+z before it starts cancels it, copying nothing"
+  (send ed (chord "123456"))
+  (check "spc+123456 before it starts cancels it, copying nothing"
          (and (nil? (ed :modal)) (= "stopwatch cancelled" (get-in ed [:message :text]))
               (= ring (length (ed :copy-ring))))))
 

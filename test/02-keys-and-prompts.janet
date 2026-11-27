@@ -62,7 +62,7 @@
   (send ed (chord "245") (typed "123") (chord "156"))
   (check "at a prompt too, which carries on"
          (and (= "spc+156 is not bound" (get-in ed [:message :text])) (ed :waiting)))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (put (e/current ed) :read-only true)
   (send ed (typed "1356") space)
   (check "where nothing can be typed, a letter is a key like any other"
@@ -135,7 +135,7 @@
   (check "including prefixes" (string/find "spc+f i" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "2456") ;(type-braille "⠁⠉⠞⠊⠧⠁⠞⠑⠤⠊⠞⠑⠍") (typed "8"))
   (check "and commands with no key here" (string/find "not on any key" (get-in ed [:message :text])))
-  (send ed (chord "123456") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥⠋⠋⠑⠗") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥⠋⠋⠑⠗") (typed "8"))
   (check "running a bound command by name mentions its key"
          (and (= 3 ((e/current ed) :col))
               (= "end-of-buffer is on spc+456" (get-in ed [:message :text])))))
@@ -144,13 +144,13 @@
 
 
 (let [ed (editor-with "abc")]
-  (send ed (chord "123456") ;(type-braille "⠚⠥⠍⠏⠤⠞⠕⠤⠇") (chord "45"))
+  (send ed (chord "1346") ;(type-braille "⠚⠥⠍⠏⠤⠞⠕⠤⠇") (chord "45"))
   (check "spc+45 completes a command name at the prompt"
          (string/has-suffix? "⠚⠥⠍⠏⠤⠞⠕⠤⠇⠊⠝⠑⣀" (prompt-text ed)))
   (send ed (typed "8"))
   (check "and the completed command runs" (not (nil? (ed :waiting))))
-  (send ed (chord "1356"))
-  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "45"))
+  (send ed (chord "123456"))
+  (send ed (chord "1346") ;(type-braille "⠎⠁⠧") (chord "45"))
   (check "several matches complete to their common part"
          (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text ed)))
   (send ed (chord "45"))
@@ -158,12 +158,12 @@
          (string/has-suffix? "⠎⠁⠧⠑⠤⠁⠎⣀" (prompt-text ed)))
   (send ed (chord "45"))
   (check "to the next one" (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text ed)))
-  (send ed (chord "1356") (chord "123456") ;(type-braille "⠟⠟⠟") (chord "45"))
+  (send ed (chord "123456") (chord "1346") ;(type-braille "⠟⠟⠟") (chord "45"))
   (check "no match says so" (= "no completions" (get-in ed [:message :text])))
-  (send ed (typed "7") (chord "1356")))
+  (send ed (typed "7") (chord "123456")))
 
 (let [ed (editor-with "abc")]
-  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "48"))
+  (send ed (chord "1346") ;(type-braille "⠎⠁⠧") (chord "48"))
   (check "spc+48 at a prompt shows the first completion" (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text ed)))
   (send ed (chord "48"))
   (check "and the next" (string/has-suffix? "⠎⠁⠧⠑⠤⠁⠎⣀" (prompt-text ed)))
@@ -174,16 +174,16 @@
   (send ed (typed "7") (typed "7") (chord "45") (chord "48"))
   (check "after spc+45, spc+48 steps from what's there"
          (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text ed)))
-  (send ed (chord "1356"))
-  (send ed (chord "123456") ;(type-braille "⠵⠵⠵") (chord "48"))
+  (send ed (chord "123456"))
+  (send ed (chord "1346") ;(type-braille "⠵⠵⠵") (chord "48"))
   (check "with nothing to offer it says so" (= "no completions" (get-in ed [:message :text])))
-  (send ed (typed "7") (chord "1356"))
+  (send ed (typed "7") (chord "123456"))
   (check "a prompt's label ends in a colon, a question in its question mark"
          (and (= "file:" (e/prompt-label "file")) (= "save to:" (e/prompt-label "save to: "))
               (= "send it?" (e/prompt-label "send it?"))))
   (send ed (chord "245") (typed "123"))
   (check "so a prompt reads as one" (string/has-prefix? "⠇⠔⠑⠒" (prompt-text ed)))
-  (send ed (chord "1356")))
+  (send ed (chord "123456")))
 
 (let [ed (editor-with "(string/tri" :mode :janet)]
   (send ed (chord "456") (chord "45"))
@@ -228,7 +228,7 @@
   (send ed (chord "124") (typed "135") (chord "1") (chord "1"))
   (check "file prompts remember what you gave them"
          (string/has-suffix? (string (get (n/louis-translate "en-us-comp8-ext.utb" "notes/todo.txt") :braille) "⣀") (prompt-text ed)))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (sh/rm dir))
 
 (let [ed (editor-with "first")]

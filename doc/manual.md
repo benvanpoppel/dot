@@ -24,7 +24,7 @@ keys that can follow it, each with its command; return on a line runs it.
 | Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line; in braille, spc+7 / spc+8 type dots 7 and 8. With `require-chord-for-backspace` on, only spc+7 / spc+8, and dots 7 and 8 alone are typed |
 | spc+e | New line (in lists: act on the item; in Janet buffers: evaluate and insert) |
 | spc+d | Delete at the cursor |
-| spc+the (spc+2346) / spc+23467 | Undo / redo |
+| spc+z / spc+the (spc+2346) | Undo / redo |
 | spc+357 | Join this line to the one before (with spc+u: the next line to this one) |
 | spc+12356 | Put ( ) around the cursor (with a number: around that many expressions) |
 | spc+23456 | Move past the next closing bracket and start a new, indented line |
@@ -36,14 +36,15 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+36 | Set the mark at the cursor. With a mark already set, twice in a row swaps the cursor and the mark, leaving the region as it was |
 | spc+3678 | Mark the whole buffer: cursor at its start, mark at its end |
 | spc+1457 / spc+1458 | Cut this line and go to the one before / after it; repeated, the lines join one cut |
-| spc+c, spc+x | Copy, cut the region |
+| spc+c, spc+2578 | Copy, cut the region |
 | spc+p | Paste the copy ring entry at the pointer |
 | spc+12347 / spc+12348 | Move the pointer to an older / newer entry and paste it |
 | spc+s / spc+r | Incremental search forward / backward |
-| spc+z | Cancel one level; at top level, clear the mark |
-| spc+123456 | Run a command by name |
+| spc+123456 | Cancel one level; at top level, clear the mark |
+| spc+x | Run a command by name |
 | spc+u | Numeric argument: 4, 16 with a second spc+u, or typed digits |
-| spc+q | Quit (asks yes or no if files are unsaved) |
+| spc+q q | Quit: y or n to save each unsaved file, then yes or no if any are still unsaved |
+| spc+q 1234578 | Quit at once, saving nothing |
 | spc+2356 | Evaluate the Janet form before the cursor, show the result |
 | spc+23568 | Evaluate it and insert the result |
 | spc+i | Where you are: name, line, column, state, modes, and what the modes add |
@@ -116,13 +117,13 @@ your own commands.
 
 In incremental search: typed cells extend the search, spc+s and spc+r
 find the next match forward or backward, return accepts (mark left at the
-start), spc+z goes back to the start, and spc+q shows the search string.
+start), spc+123456 goes back to the start, and spc+q shows the search string.
 The left cell shows s or r while searching, and all six dots when the
 search fails.
 
 ## Regexps and replacing
 
-These are commands by name (spc+123456):
+These are commands by name (spc+x):
 
 | Command | Does |
 | --- | --- |
@@ -249,7 +250,7 @@ or spc+e) on a line:
 | some of several | opens a menu: dot 8 ticks a line, spc+8 finishes |
 | number, text, table, Janet data | opens an edit field after the colon, starting from the value; spc+45 completes, spc+1 and spc+4 step through earlier answers |
 
-spc+z goes up a group, and from the top leaves Customise, asking
+spc+123456 goes up a group, and from the top leaves Customise, asking
 whether to save. spc+i describes the setting on the line. Changes apply
 at once to every buffer; the top line saves them to `custom.janet` for
 future sessions, and says how many are unsaved.
@@ -357,7 +358,7 @@ module: the commands `mail/compose`, `files/rename`, `claude/open`,
 `places/limit`. The module is the file in `dot/` that defines it, and
 the same prefix is what `init.janet` uses for its functions.
 
-- At spc+123456, typing a module's name and completing steps through
+- At spc+x, typing a module's name and completing steps through
   what it offers: `mail/` then spc+45. A slash at the prompt is the UEB
   one, ⠸⠌.
 - A module's name on its own runs its `open` command where it has one:
@@ -379,7 +380,7 @@ through the matches.
 What keys do at a prompt and in a menu is in keymaps too, so they can
 be changed and so they follow your display:
 
-- `prompt-keymap` maps keys to `:cancel` (spc+z), `:delete` (dot 7),
+- `prompt-keymap` maps keys to `:cancel` (spc+123456), `:delete` (dot 7),
   `:accept` (dot 8), `:complete` (spc+45), `:previous-history` and
   `:next-history` (spc+1, spc+4).
   `(bind (chord "13") :cancel prompt-keymap)` adds a key.
@@ -407,7 +408,7 @@ manager. spc+1 and spc+4 step through the files you've given before.
 
 # Changing what keys do
 
-Two commands, run by name (spc+123456) so they can't be pressed by
+Two commands, run by name (spc+x) so they can't be pressed by
 accident:
 
 - `bind-key-globally` changes what a key does everywhere.
@@ -421,7 +422,7 @@ are three different keys, and none stands in for another: spc+f s saves,
 and spc+f spc+s does nothing unless you bind it. Then it
 asks for the command, with completion, naming what the key does now. An
 empty answer takes the binding away; locally, that gives the key back
-what it does everywhere. spc+z cancels at either step, so spc+z itself
+what it does everywhere. spc+123456 cancels at either step, so spc+123456 itself
 can't be rebound this way.
 
 A local binding after a prefix hides nothing else: bind spc+f s in
@@ -569,7 +570,7 @@ c, m and d act on the marked entries, or else the one under the
 cursor. Copying or moving onto an existing name asks first. Going up
 with `../` puts the cursor on the folder you came from.
 
-The trash is `~/.dot.d/trash`. `files/restore-from-trash` (run by name, spc+123456) lists what's
+The trash is `~/.dot.d/trash`. `files/restore-from-trash` (run by name, spc+x) lists what's
 in it, with where it came from; return puts one back.
 `files/empty-trash` deletes it all, after you type yes.
 
@@ -833,7 +834,7 @@ typing gets end of input. Output and errors come together, without
 colour codes.
 
 **spc+sh** runs a command and waits. The display says "running" until
-it's done; spc+z stops it, along with anything it started. Then:
+it's done; spc+123456 stops it, along with anything it started. Then:
 
 - one line of output shows as a message, in computer braille;
 - more goes to `*Shell Output*`, which is shown (q leaves it);
@@ -873,8 +874,8 @@ with their text.
 
 # Stopwatch
 
-`stopwatch/start` (spc+123456, then stopwatch) gets the stopwatch ready:
-any key starts it (spc+z instead cancels), and the key does nothing
+`stopwatch/start` (spc+x, then stopwatch) gets the stopwatch ready:
+any key starts it (spc+123456 instead cancels), and the key does nothing
 else. It then shows the time going by, changing every second (the
 `stopwatch/refresh-interval` setting: 0.1 for tenths, 0.01 for
 hundredths). Any key stops it: the time, to a
@@ -903,7 +904,7 @@ replaces the word. From any line of the menu:
 | Full cell (dots 123456) | Skip it everywhere in this check |
 | a | Add it to your dictionary |
 | n | Type a correction, starting from the word as it is |
-| spc+z | Stop checking |
+| spc+123456 | Stop checking |
 
 The same four are the last lines of the menu, for return. Print
 buffers only.
@@ -919,7 +920,7 @@ exported; they save as they are, `.brf` for braille ASCII.
 
 # Viewing documents
 
-`document/view` (run by name, spc+123456) shows a document as braille to
+`document/view` (run by name, spc+x) shows a document as braille to
 read: Word, EPUB, HTML, Markdown, OpenDocument, RTF and whatever else
 [pandoc](https://pandoc.org) reads. Pandoc must be installed (`brew
 install pandoc`). `.docx`, `.odt`, `.epub`, `.rtf`, `.fb2` and `.pdf` files open

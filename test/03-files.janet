@@ -288,11 +288,31 @@
 
 (let [ed (editor-with "x")]
   (put (e/current ed) :file "/nonexistent/x.txt")
-  (send ed ;(type-braille "⠁⠀") (chord "12345"))
-  (check "quit asks about unsaved files" (and (not (ed :quit)) (ed :waiting)))
+  (send ed ;(type-braille "⠁⠀") (chord "12345") (typed "12345"))
+  (check "spc+q q asks whether to save each unsaved file" (and (not (ed :quit)) (ed :waiting)))
+  (send ed (typed "1345"))
+  (check "n leaves it, and then asks to really quit" (and (not (ed :quit)) (ed :waiting)))
   (send ed (typed "13456") (typed "8"))
   (check "and wants a whole word" (and (not (ed :quit)) (= "please type yes or no" (get-in ed [:message :text]))))
   (send ed ;(type-braille "⠽⠑⠎") (typed "8"))
   (check "yes quits" (ed :quit)))
+
+(let [root (string (os/getenv "TMPDIR" "/tmp") "/dot-quit")
+      f (string root "/q.txt")]
+  (os/mkdir root)
+  (spit f "old")
+  (def ed (editor-with "new"))
+  (put (e/current ed) :file f)
+  (put (e/current ed) :modified true)
+  (send ed (chord "12345") (typed "12345") (typed "13456"))
+  (check "y saves it, and with nothing left unsaved Dot quits"
+         (and (ed :quit) (= "new" (string/trim (slurp f)))))
+  (os/rm f) (os/rmdir root))
+
+(let [ed (editor-with "x")]
+  (put (e/current ed) :file "/nonexistent/x.txt")
+  (put (e/current ed) :modified true)
+  (send ed (chord "12345") (typed "1234578"))
+  (check "spc+q 1234578 quits at once, saving nothing" (and (ed :quit) (not (ed :waiting)))))
 
 (finish)

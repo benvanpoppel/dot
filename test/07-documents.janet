@@ -379,10 +379,10 @@ Table (block):
     (def ed5 (editor-with "teh"))
     (send ed5 (chord "16") (typed "24"))
     (check "other letters do nothing there" (and (ed5 :waiting) (string/has-prefix? "⠞⠑⠓" (prompt-text ed5))))
-    (send ed5 (chord "1356"))
+    (send ed5 (chord "123456"))
     (send ed (chord "16"))
-    (send ed (chord "1356"))
-    (check "spc+z stops" (and (nil? (ed :waiting)) (= "the quick\nthsi fox" (text-of ed))))
+    (send ed (chord "123456"))
+    (check "spc+123456 stops" (and (nil? (ed :waiting)) (= "the quick\nthsi fox" (text-of ed))))
     (s/set-global :writing/spell-program "aspell")
     (s/set-global :writing/spell-language "en_AU")))
 

@@ -151,12 +151,25 @@
     (buf :mark) (do (put buf :mark nil) (message ed "mark cleared"))
     nil))
 
-(defcommand quit "Leave Dot, asking first if files are unsaved." [ed]
-  (def unsaved (filter |(and ($ :modified) ($ :file)) (ed :buffers)))
-  (when (or (empty? unsaved)
-            (yes-or-no? ed (string "unsaved: " (string/join (map |($ :name) unsaved) ", ")
-                                   "; quit anyway?")))
+(defn- unsaved [ed] (filter |(and ($ :modified) ($ :file)) (ed :buffers)))
+
+(defcommand query-then-quit
+  "Leave Dot. For each file with unsaved changes, y saves it and n
+  leaves it; if any are still unsaved, asks yes or no before leaving." [ed]
+  (commit-composition ed)
+  (each buf (unsaved ed)
+    (when (y-or-n? ed (string "save " (buf :name) "?"))
+      (run-hooks :before-save ed buf)
+      (b/save-file buf)
+      (run-hooks :after-save ed buf)))
+  (def left (unsaved ed))
+  (when (or (empty? left)
+            (yes-or-no? ed (string "unsaved: " (string/join (map |($ :name) left) ", ")
+                                   "; really quit?")))
     (put ed :quit true)))
+
+(defcommand silently-quit "Leave Dot at once, saving nothing and asking nothing." [ed]
+  (put ed :quit true))
 
 # ------------------------------------------------------------------
 # Key bindings
@@ -188,8 +201,8 @@
       (chord "357") :delete-indentation
       (chord "12356") :insert-parentheses      # ( in computer braille
       (chord "23456") :move-past-close-and-reindent   # )
-      (chord "2346") :undo                     # the
-      (chord "23467") :redo                    # the, with dot 7
+      (chord "1356") :undo                     # z
+      (chord "2346") :redo                     # the
       # Mark, region and copy ring
       [:route-space] :set-mark-at-route
       (chord "36") :set-mark
@@ -197,7 +210,7 @@
       (chord "1457") :cut-line-up
       (chord "1458") :cut-line-down
       (chord "14") :copy                       # c
-      (chord "1346") :cut                      # x
+      (chord "2578") :cut
       (chord "1234") :paste                    # p
       (chord "12347") :paste-older
       (chord "12348") :paste-newer
@@ -205,10 +218,13 @@
       (chord "234") :isearch                   # s
       (chord "1235") :reverse-isearch          # r
       # Control
-      (chord "1356") :cancel                   # z
-      (chord "123456") :execute-command
+      (chord "123456") :cancel
+      (chord "1346") :execute-command          # x
       (chord "136") :universal-argument        # u
-      (chord "12345") :quit                    # q
+      (chord "12345")                          # q
+      (prefix-keymap "quit"
+        "12345" :query-then-quit               #   q
+        "1234578" :silently-quit)
       (chord "2356") :eval-last-form
       (chord "23568") :eval-print-last-form
       (chord "24") :buffer-info                # i

@@ -1,8 +1,8 @@
 # A stopwatch.
 #
-#   stopwatch/start (spc+123456, then stopwatch)
+#   stopwatch/start (spc+x, then stopwatch)
 #
-# It waits for a key to start (spc+z instead cancels). The display then
+# It waits for a key to start (spc+123456 instead cancels). The display then
 # shows the time going by, changing every
 # stopwatch/refresh-interval seconds. Any key stops it: the time, to a
 # thousandth of a second, is said as a message and put in the copy
@@ -42,7 +42,7 @@
 (defn- now [] (os/clock :monotonic))
 
 (defcommand stopwatch/start
-  "Get the stopwatch ready: any key starts it (spc+z instead cancels),
+  "Get the stopwatch ready: any key starts it (spc+123456 instead cancels),
   and any key then stops it, saying the time to a thousandth of a
   second and putting it in the copy ring." [ed]
   (commit-composition ed)

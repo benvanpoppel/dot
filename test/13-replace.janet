@@ -84,7 +84,7 @@
   (check "and stops at the first" (= [0 4] (b/point buf)))
   # From the keys: the name, the pattern in computer braille, return.
   (b/goto buf [0 0])
-  (send ed (chord "123456") ;(comp "re-search-forward") (typed "8") ;(comp "f.u") (typed "8"))
+  (send ed (chord "1346") ;(comp "re-search-forward") (typed "8") ;(comp "f.u") (typed "8"))
   (check "it runs by name, the regexp typed in computer braille" (= [2 0] (b/point buf))))
 
 (let [ed (editor-with "⠁⠃" :kind :braille)
@@ -178,7 +178,7 @@
   (check "replace-string works on braille" (= "⠉⠃⠉" (b/text buf)))
   (check "replace-regexp says it can't"
          (not (first (protect (e/call-command ed :replace-regexp "a" "b")))))
-  (send ed (chord "123456") ;(comp "replace-string") (typed "8")
+  (send ed (chord "1346") ;(comp "replace-string") (typed "8")
         ;(type-braille "⠃") (typed "8") ;(type-braille "⠙") (typed "8"))
   (check "in a braille buffer a string is typed as its cells" (= "⠉⠙⠉" (b/text buf))))
 

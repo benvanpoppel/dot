@@ -56,7 +56,7 @@
 
 # A prompt longer than the display pans.
 (let [ed (editor-with "abc")]
-  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "48") (chord "48") (chord "48"))
+  (send ed (chord "1346") ;(type-braille "⠎⠁⠧") (chord "48") (chord "48") (chord "48"))
   (def whole (prompt-text ed))
   (send ed ;(type-braille "⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭"))
   (def end-view (prompt-text ed))
@@ -68,7 +68,7 @@
   (check "spc+5 pans forward to the end again" (= end-view (prompt-text ed)))
   (send ed (chord "2") (typed "1"))
   (check "typing shows the end" (string/has-suffix? "⠭⠁⣀" (prompt-text ed)))
-  (send ed (chord "1356")))
+  (send ed (chord "123456")))
 
 # Braille that runs words together splits between them to fill the line.
 (let [cs (seq [c :in "aaaa bbbbccccdddd eeee"] (if (= c 32) 0 1))
@@ -156,12 +156,12 @@
 # Prompt and menu keys are keymaps; labels use the message table.
 (let [ed (editor-with "abc")]
   (e/bind (e/chord "13") :cancel e/prompt-keymap)
-  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "13"))
+  (send ed (chord "1346") ;(type-braille "⠎⠁⠧") (chord "13"))
   (check "a key bound to cancel in prompt-keymap cancels a prompt" (nil? (ed :waiting)))
   (put e/prompt-keymap (e/chord "13") nil)
-  (send ed (chord "123456") ;(type-braille "⠎⠁⠧") (chord "13"))
+  (send ed (chord "1346") ;(type-braille "⠎⠁⠧") (chord "13"))
   (check "and without the binding it doesn't" (truthy? (ed :waiting)))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   # A display's own key, bound to panning, steps through a menu.
   (e/bind [:key :left-scroll-down] :pan-forward)
   (e/start-command ed (fn [] (e/message ed (string (e/choose ed "pick" ["apple" "banana" "cherry"])))))
@@ -180,13 +180,13 @@
   (e/start-command ed (fn [] (e/read-string ed "the people")))
   (e/redraw ed)
   (def contracted (prompt-text ed))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (e/set-global :message-table "en-ueb-g1.ctb")
   (e/start-command ed (fn [] (e/read-string ed "the people")))
   (e/redraw ed)
   (check "a prompt's label is in the message table"
          (and (string/has-prefix? "⠮" contracted) (string/has-prefix? "⠞⠓⠑⠀⠏⠑⠕⠏⠇⠑" (prompt-text ed))))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (put e/global :message-table nil))
 
 # Folding a document.

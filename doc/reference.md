@@ -112,7 +112,7 @@ Keys: q, spc+f q.
 
 Back out one level: pending input, then the mark.
 
-Keys: spc+z.
+Keys: spc+123456.
 
 ## `change-setting`
 
@@ -252,13 +252,13 @@ Save Customise's changes for future sessions.
 
 Go up a group in Customise; from the top, leave it.
 
-Keys: spc+z in Customise mode.
+Keys: spc+123456 in Customise mode.
 
 ## `cut`
 
 Cut the region to the copy ring.
 
-Keys: spc+x.
+Keys: spc+2578.
 
 ## `cut-line-down`
 
@@ -424,7 +424,7 @@ Keys: spc+23568; spc+e in Janet mode.
 
 Run a command by name.
 
-Keys: spc+123456.
+Keys: spc+x.
 
 ## `files-mode`
 
@@ -948,11 +948,11 @@ A number given first with spc+u repeats it.
 
 Switch this buffer to Program mode: Program source. Lines are kept as they are, in computer braille, so every character shows exactly. The parent of the modes for particular languages.
 
-## `quit`
+## `query-then-quit`
 
-Leave Dot, asking first if files are unsaved.
+Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
 
-Keys: spc+q.
+Keys: spc+q q.
 
 ## `re-search-backward`
 
@@ -970,7 +970,7 @@ Asks for: pattern (regexp).
 
 Redo the last change undone.
 
-Keys: spc+23467.
+Keys: spc+the.
 
 A number given first with spc+u repeats it.
 
@@ -1118,9 +1118,15 @@ Say the time and the date.
 
 Keys: spc+t.
 
+## `silently-quit`
+
+Leave Dot at once, saving nothing and asking nothing.
+
+Keys: spc+q 1234578.
+
 ## `stopwatch/start`
 
-Get the stopwatch ready: any key starts it (spc+z instead cancels), and any key then stops it, saying the time to a thousandth of a second and putting it in the copy ring.
+Get the stopwatch ready: any key starts it (spc+123456 instead cancels), and any key then stops it, saying the time to a thousandth of a second and putting it in the copy ring.
 
 ## `switch-to-buffer`
 
@@ -1174,7 +1180,7 @@ Keys: spc+b t b.
 
 Undo the last change.
 
-Keys: spc+the.
+Keys: spc+z.
 
 A number given first with spc+u repeats it.
 
@@ -1634,8 +1640,8 @@ Parent: `list`.
 
 Keys:
 
+- spc+123456: `customise/up`
 - spc+i: `customise/describe`
-- spc+z: `customise/up`
 
 ### `document`
 
@@ -3274,7 +3280,7 @@ A prompt's label as shown: ending in a colon, unless it's a question.
 
 Function: `(read-cells ed lbl &opt tables completer initial history)`.
 
-Read cells typed after a print label until return. Dot 7 deletes, spc+z cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. The keys that pan show the earlier part of a line longer than the display. Returns the cells.
+Read cells typed after a print label until return. Dot 7 deletes, spc+123456 cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. The keys that pan show the earlier part of a line longer than the display. Returns the cells.
 
 #### `read-field`
 
@@ -3800,7 +3806,7 @@ The folder a buffer's shell commands run in.
 
 Function: `(shell/run-and-wait ed command dir)`.
 
-Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+z stops it (an error, as cancelling is).
+Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+123456 stops it (an error, as cancelling is).
 
 #### `shell/start-async`
 

@@ -164,7 +164,7 @@
 (defn at [ed pos] (b/goto (e/current ed) pos) (e/redraw ed) ed)
 
 (defn name-command [ed name & keys]
-  (send ed (chord "123456") ;(type-braille name) (typed "8") ;keys))
+  (send ed (chord "1346") ;(type-braille name) (typed "8") ;keys))
 
 (defn synced
   "Wait for a mail sync to finish and report."

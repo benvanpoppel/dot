@@ -35,7 +35,7 @@
   (check "with spc+u it joins the next line to this one" (= "one two three" (text-of ed)))
   (send ed (chord "357"))
   (check "on the first line it says so" (= "this is the first line" (get-in ed [:message :text])))
-  (send ed (chord "2346") (chord "2346"))
+  (send ed (chord "1356") (chord "1356"))
   (check "and it undoes" (= "one  \n   two\nthree" (text-of ed))))
 
 (let [ed (editor-with "(foo\n  )\n[a\n  b]\n\n  x" :mode :janet)]
@@ -166,10 +166,10 @@
   (check "no output says it's done" (= "done: true" (get-in ed [:message :text])))
   (send ed (chord "456") (chord "136") (chord "146") ;(comp "echo ' more'") (typed "8"))
   (check "with spc+u the output is inserted" (= "text more" (text-of ed)))
+  (send ed (chord "1356"))
+  (check "spc+z undoes" (= "text" (text-of ed)))
   (send ed (chord "2346"))
-  (check "spc+the undoes" (= "text" (text-of ed)))
-  (send ed (chord "23467"))
-  (check "spc+the with dot 7 redoes" (= "text more" (text-of ed)))
+  (check "spc+the redoes" (= "text more" (text-of ed)))
   # In the background.
   (send ed (chord "123467"))
   (check "spc+123467 says when nothing has run" (= "no background commands have run" (get-in ed [:message :text])))
@@ -191,11 +191,11 @@
   (check "k there stops what's running" (= "stopped: sleep 30" (get-in ed [:message :text])))
   # Stopping a command you're waiting for, as the event loop would see it.
   (put ed :channel (ev/chan 8))
-  (ev/spawn (ev/sleep 0.2) (ev/give (ed :channel) {:kind :chord :dots (d "1356")}))
+  (ev/spawn (ev/sleep 0.2) (ev/give (ed :channel) {:kind :chord :dots (d "123456")}))
   (def started (os/clock))
   (def stopped (protect (shell/run-and-wait ed "sleep 20; echo late" dir)))
   (put ed :channel nil)
-  (check "spc+z stops a command you're waiting for, and what it started"
+  (check "spc+123456 stops a command you're waiting for, and what it started"
          (and (deep= [false "stopped"] stopped) (< (- (os/clock) started) 5)))
   (check "colour codes and carriage returns are dropped"
          (= "red plain" (shell/tidy "\e[31mred\e[0m plain\r")))
@@ -264,7 +264,7 @@
   (check "and the whole key is bound" (= "spc+f x now runs beginning-of-buffer" (get-in ed [:message :text])))
   (send ed (chord "124") (typed "1346"))
   (check "it works" (deep= [0 0] (b/point buf)))
-  (send ed (chord "156") (chord "124") (chord "1346"))
+  (send ed (chord "156") (chord "124") (chord "2578"))
   (check "the chord after the prefix is another key, and does nothing" (deep= [2 5] (b/point buf)))
   # Any control can end a key: a chord and a thumb key as well as a letter.
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "124"))
@@ -284,16 +284,16 @@
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "234"))
   (check "a chord takes nothing from its letter: spc+f spc+s isn't spc+f s"
          (= (string (label-braille "bind spc+f spc+s to:") "⠀⣀") (prompt-text ed)))
-  (send ed (chord "1356"))
-  # The current binding is named; an unknown command changes nothing; spc+z cancels.
+  (send ed (chord "123456"))
+  # The current binding is named; an unknown command changes nothing; spc+123456 cancels.
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156"))
   (check "the prompt names what the key does now"
          (= (string (label-braille "bind spc+156 (end-of-buffer) to:") "⠀⣀") (prompt-text ed)))
   (send ed ;(type-braille "⠵⠵⠵") (typed "8"))
   (check "an unknown command is refused" (and (= "no command zzz" (get-in ed [:message :text]))
                                              (= :end-of-buffer (e/global-keymap (e/chord "156")))))
-  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "1356"))
-  (check "spc+z cancels" (and (nil? (ed :waiting)) (= :cancel (e/global-keymap (e/chord "1356")))))
+  (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "123456"))
+  (check "spc+123456 cancels" (and (nil? (ed :waiting)) (= :cancel (e/global-keymap (e/chord "123456")))))
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156") (typed "8"))
   (check "an empty answer takes the binding away"
          (and (= "spc+156 now does nothing" (get-in ed [:message :text])) (nil? (e/global-keymap (e/chord "156")))))
@@ -309,7 +309,7 @@
   (check "the rest of the prefix still works there" (= buf (e/current ed)))
   (send ed (chord "124") (typed "234"))
   (check "and elsewhere the key does what it did" (and (ed :waiting) (string/has-prefix? (label-braille "save as:") (prompt-text ed))))
-  (send ed (chord "1356"))
+  (send ed (chord "123456"))
   (put ed :buffer code) (e/redraw ed)
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") (typed "8"))
   (check "an empty answer locally gives the key back" (= "spc+f s is back to save" (get-in ed [:message :text])))
@@ -339,7 +339,7 @@
   (check "spc+12367 goes back" (= 1 (shell/current-console)))
   (send ed (chord "12367"))
   (check "and stops at the first" (and (= 1 (shell/current-console)) (= "this is the first console" (get-in ed [:message :text]))))
-  (send ed (chord "136") (typed "24") (chord "123456") ;(type-braille "⠎⠓⠑⠇⠇⠸⠌⠛⠕⠞⠕⠤⠉⠕⠝⠎⠕⠇⠑") (typed "8"))
+  (send ed (chord "136") (typed "24") (chord "1346") ;(type-braille "⠎⠓⠑⠇⠇⠸⠌⠛⠕⠞⠕⠤⠉⠕⠝⠎⠕⠇⠑") (typed "8"))
   (check "a refusal says why" (= "can't change console: chvt: not allowed" (get-in ed [:message :text])))
   (put shell/console :active (string dir "/nothing"))
   (send ed (chord "12368"))

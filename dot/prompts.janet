@@ -27,7 +27,7 @@
   :complete, :previous-history or :next-history. Other keys type, step
   through completions (completion-keymap), pan, or run their usual
   command. (bind (chord \"13\") :cancel prompt-keymap) changes one."
-  @{[:chord (cells/dots "1356")] :cancel            # spc+z
+  @{[:chord (cells/dots "123456")] :cancel          # spc+123456
     [:dots (cells/dots "7")] :delete
     [:chord (cells/dots "7")] :delete
     [:dots (cells/dots "8")] :accept
@@ -46,7 +46,7 @@
     [:dots (cells/dots "8")] :accept
     [:chord (cells/dots "8")] :finish
     [:chord (cells/dots "15")] :finish              # spc+e
-    [:chord (cells/dots "1356")] :cancel})
+    [:chord (cells/dots "123456")] :cancel})
 
 (defn- keymap-action [km ev] (when (event-key ev) (get km (event-key ev))))
 
@@ -163,7 +163,7 @@
 
 (defn read-cells
   "Read cells typed after a print label until return. Dot 7 deletes,
-  spc+z cancels, and with a `completer`, spc+45 completes (`tables`
+  spc+123456 cancels, and with a `completer`, spc+45 completes (`tables`
   translates between the cells and the completer's text). `initial`
   is text to start from; `history`, an array of earlier answers (oldest
   first), which spc+1 and spc+4 step back and forward through. With a
@@ -248,7 +248,7 @@
 #
 # A menu shows one line at a time: spc+1 and spc+4 (or the thumb keys)
 # move, a typed letter jumps to the next line starting with it, return
-# picks, spc+z cancels. Lines may be selectable or not (headings,
+# picks, spc+123456 cancels. Lines may be selectable or not (headings,
 # information).
 
 (defn- menu-item [x]

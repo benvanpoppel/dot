@@ -11,7 +11,7 @@
 #   anything else       opens an edit field after the colon, starting from
 #                       the value, with completion and history
 #
-# spc+z goes up a group, and leaves Customise from the top (asking
+# spc+123456 goes up a group, and leaves Customise from the top (asking
 # whether to save unsaved changes). spc+i describes the setting on the
 # line. Changes apply at once to every buffer; saving writes them to
 # custom.janet for future sessions.
@@ -135,7 +135,7 @@
 
 (defmode customise "Customise: groups and settings, one a line; return opens or changes one."
   :parent :list :title "Customise"
-  :bindings {(chord "1356") :customise/up          # spc+z
+  :bindings {(chord "123456") :customise/up        # spc+123456
              (chord "24") :customise/describe})    # spc+i
 
 (register-application "customise" :customise/open)

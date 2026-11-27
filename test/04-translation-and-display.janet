@@ -216,7 +216,7 @@
          (and (= 2 ((e/current ed) :line)) (nil? (ed :waiting))))
   (put e/arg-readers :colour (fn [ed p] (e/read-string ed p nil (fn [_] ["red" "green"]))))
   (e/defcommand pick "Pick a colour." [ed (c :colour "colour")] (e/message ed c))
-  (send ed (chord "123456") ;(type-braille "⠏⠊⠉⠅") (typed "8")
+  (send ed (chord "1346") ;(type-braille "⠏⠊⠉⠅") (typed "8")
         (typed "1245") (chord "45") (typed "8"))
   (check "new argument kinds can be added" (= "green" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
@@ -227,11 +227,11 @@
   (check "a command runs on top of a prompt"
          (string/has-prefix? "untitled, line 1" (get-in ed [:message :text])))
   (check "and the prompt carries on" (not (nil? (ed :waiting))))
-  (send ed (chord "123456") ;(type-braille "⠃⠥⠋⠋⠑⠗⠤⠊⠝⠋⠕") (typed "8"))
+  (send ed (chord "1346") ;(type-braille "⠃⠥⠋⠋⠑⠗⠤⠊⠝⠋⠕") (typed "8"))
   (check "even one that prompts itself (recursive prompt)"
          (and (string/has-prefix? "untitled" (get-in ed [:message :text])) (not (nil? (ed :waiting)))))
-  (send ed (chord "1356"))
-  (check "spc+z leaves the outer prompt" (nil? (ed :waiting))))
+  (send ed (chord "123456"))
+  (check "spc+123456 leaves the outer prompt" (nil? (ed :waiting))))
 
 (print "-- Janet keys, braille files, merging")
 

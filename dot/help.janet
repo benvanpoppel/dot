@@ -125,7 +125,7 @@
 # to what the key does everywhere.
 #
 # They have no keys of their own, on purpose: run them by name
-# (spc+123456). spc+z cancels, so it can't be rebound this way. What
+# (spc+x). spc+123456 cancels, so it can't be rebound this way. What
 # they change lasts until Dot quits; (bind ...) in init.janet is for
 # keeps.
 
@@ -227,7 +227,7 @@
 (defcommand where-is "Say which keys run a command." [ed (cmd :command "where is")]
   (def ks (keys-for ed cmd))
   (message ed (if (empty? ks)
-                (string cmd " is not on any key; run it with spc+123456")
+                (string cmd " is not on any key; run it with spc+x")
                 (string cmd " is on " (string/join ks ", ")))))
 
 (defcommand list-local-key-bindings "List the keys that work in this buffer." [ed]
