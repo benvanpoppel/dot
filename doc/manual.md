@@ -98,6 +98,7 @@ or without space.
 | spc+h c / f / k / m | Describe a command, Janet function, key, or this mode |
 | spc+h v | Describe a setting |
 | spc+h w | Where is: which keys run a command |
+| spc+h d d / l / j | Read this manual, Dot's licence, or the Janet reference |
 
 spc+j l and spc+j p use the numeric argument if there is one, so spc+u 12
 spc+j l goes to line 12; otherwise they ask.

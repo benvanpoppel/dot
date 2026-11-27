@@ -394,9 +394,17 @@ Show a document (Word, EPUB, HTML, Markdown...) as braille to read.
 
 Asks for: path (file).
 
+## `dot-licence`
+
+Read Dot's licence, the GNU General Public License.
+
+Keys: spc+h d l.
+
 ## `dot-manual`
 
 Read Dot's manual: its keys, its settings, and each thing it does.
+
+Keys: spc+h d d.
 
 ## `dot-reference`
 
@@ -547,6 +555,12 @@ Show the Janet interaction buffer.
 ## `janet-mode`
 
 Switch this buffer to Janet mode: Janet source code.
+
+## `janet-reference`
+
+Read the Janet reference: the language guide from janet-lang.org, then every function, macro and value Janet has, from its own documentation.
+
+Keys: spc+h d j.
 
 ## `janet/next-definition`
 

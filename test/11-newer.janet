@@ -270,6 +270,24 @@
          (and (= :document (buf :mode)) (< (b/line-count buf) 40)
               (some |(string/has-prefix? "⠠⠙⠑⠋⠁⠥⠇⠞⠀⠅⠑⠽⠎" (n/utf8-encode $)) (buf :lines)))))
 
+# spc+h d: Dot's documents.
+(let [ed (editor-with "")]
+  (send ed (chord "125") (typed "145") (typed "145"))
+  (settle ed)
+  (check "spc+h d d opens the manual" (= :document ((e/current ed) :mode)))
+  (send ed (chord "125") (typed "145") (typed "245"))
+  (settle ed)
+  (def buf (e/current ed))
+  (send ed (chord "125") (typed "145") (typed "123"))
+  (check "spc+h d l opens the licence, read-only"
+         (and ((e/current ed) :read-only)
+              (string/find "GNU GENERAL PUBLIC LICENSE" (b/text (e/current ed)))))
+  (e/show-buffer ed buf)
+  (send ed (typed "14"))
+  (check "spc+h d j opens the Janet reference, folded to its sections"
+         (and (= :document (buf :mode)) (< (b/line-count buf) 80)
+              (some |(string/has-prefix? "⠠⠎⠏⠑⠉⠊⠁⠇" (n/utf8-encode $)) (buf :lines)))))
+
 # The time.
 (let [ed (editor-with "abc")]
   (check "the time is said first, then the date"

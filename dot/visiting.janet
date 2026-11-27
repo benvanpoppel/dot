@@ -311,6 +311,17 @@
   from the descriptions in its source." [ed]
   (read-doc ed "reference.md" "no reference here; make reference writes it"))
 
+(defcommand janet-reference
+  "Read the Janet reference: the language guide from janet-lang.org, then
+  every function, macro and value Janet has, from its own documentation." [ed]
+  (read-doc ed "janet-reference.md" "no Janet reference here; make janet-reference writes it"))
+
+(defcommand dot-licence "Read Dot's licence, the GNU General Public License." [ed]
+  (def file (find os/stat [(string dot-root "/doc/COPYING") (string dot-root "/COPYING")]))
+  (unless file (error "the licence isn't here"))
+  (visit-text ed file)
+  (put (current ed) :read-only true))
+
 (defcommand open-file "Open a file." [ed (path :file "file")]
   (visit ed path))
 

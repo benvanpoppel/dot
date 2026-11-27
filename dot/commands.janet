@@ -280,7 +280,11 @@
         "13" :describe-key                     #   k
         "134" :describe-mode                   #   m
         "1236" :describe-setting               #   v
-        "2456" :where-is)                      #   w
+        "2456" :where-is                       #   w
+        "145" (prefix-keymap "documents"       #   d
+                "145" :dot-manual              #     d
+                "123" :dot-licence             #     l
+                "245" :janet-reference))       #     j
       # Display controls: outer thumb keys pan, inner ones move by line.
       [:route] :route-cursor
       [:key :thumb-previous] :pan-backward

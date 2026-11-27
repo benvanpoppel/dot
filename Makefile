@@ -46,7 +46,8 @@ install: build/dotnative.so
 	mkdir -p $(BINDIR) $(SHAREDIR)/dot $(LIBDIR)
 	cp dot.janet keylog.janet $(SHAREDIR)/
 	mkdir -p $(SHAREDIR)/doc
-	cp doc/reference.md doc/manual.md doc/hacking.md $(SHAREDIR)/doc/
+	cp doc/reference.md doc/janet-reference.md doc/manual.md doc/hacking.md $(SHAREDIR)/doc/
+	if [ -f COPYING ]; then cp COPYING $(SHAREDIR)/doc/; fi
 	rm -f $(SHAREDIR)/dot/*.janet
 	cp dot/*.janet $(SHAREDIR)/dot/
 	cp build/dotnative.so $(LIBDIR)/
@@ -65,7 +66,18 @@ reference: build/dotnative.so
 	mkdir -p doc
 	janet tools/reference.janet > doc/reference.md
 
+# The Janet reference: the janet-lang.org guide, read with mendoza, then
+# Janet's own documentation strings. Fetches both into build/ the first
+# time; make janet-reference again updates them.
+JANET_SITE = build/janet-lang.org
+MENDOZA = build/mendoza
+janet-reference:
+	if [ -d $(JANET_SITE) ]; then git -C $(JANET_SITE) pull -q --ff-only; else git clone -q --depth 1 https://github.com/janet-lang/janet-lang.org.git $(JANET_SITE); fi
+	if [ -d $(MENDOZA) ]; then git -C $(MENDOZA) pull -q --ff-only; else git clone -q --depth 1 https://github.com/bakpakin/mendoza.git $(MENDOZA); fi
+	janet tools/janet-reference.janet $(JANET_SITE) $(MENDOZA) > doc/janet-reference.md.new
+	mv doc/janet-reference.md.new doc/janet-reference.md
+
 clean:
 	rm -rf build
 
-.PHONY: test clean mail install uninstall reference
+.PHONY: test clean mail install uninstall reference janet-reference

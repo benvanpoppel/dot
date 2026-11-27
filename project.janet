@@ -4,4 +4,5 @@
 (declare-project
   :name "dot"
   :description "A braille notetaking environment."
+  :license "GPL-3.0-or-later"
   :dependencies ["spork"])

@@ -172,9 +172,11 @@ through computer braille).
 
 | File | What it is |
 | --- | --- |
-| `doc/manual.md` | Using Dot: keys, settings, files, mail, documents, stories and the rest. In Dot: `dot-manual` |
+| `doc/manual.md` | Using Dot: keys, settings, files, mail, documents, stories and the rest. In Dot: spc+h d d |
 | `doc/hacking.md` | Writing `init.janet`, apps and modes |
 | `doc/reference.md` | Every command, setting, mode and function, written out from the source. In Dot: `dot-reference` |
+| `doc/janet-reference.md` | The Janet guide from janet-lang.org, then every core function, from Janet's own documentation (`make janet-reference`). In Dot: spc+h d j |
+| `COPYING` | The GNU General Public License, version 3. In Dot: spc+h d l |
 | `doc/renames.md` | Names that changed in November 2026 |
 | `doc/audit.md` | A review of the code, and what was done about it |
 
@@ -273,3 +275,16 @@ Not yet tested on hardware:
 - Inserting a braille file into a print buffer (or the reverse) needs a
   translate step first.
 - Contracted composition commits on space and return, not on punctuation.
+
+## Licence
+
+Dot is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your
+option) any later version. It is distributed in the hope that it will
+be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See `COPYING`
+for the full text.
+
+`doc/janet-reference.md` includes the Janet guide from janet-lang.org,
+copyright Calvin Rose and contributors, under the MIT licence.
