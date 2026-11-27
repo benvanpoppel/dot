@@ -29,6 +29,18 @@
 
 
 
+# document/code-table: a table of its own for code, blocks and inline.
+# Contracted UEB shows it plainly: glutinous has IN and OU.
+(let [ed (editor-with "")]
+  (e/set-global :document/code-table "en-ueb-g2.ctb")
+  (doc/view ed sample)
+  (def ls (doc-lines ed))
+  (check "with document/code-table set, code within a line uses it"
+         (string/find "⠛⠇⠥⠞⠔⠳⠎" (in ls 2)))
+  (check "and so do code blocks"
+         (= (get (n/louis-translate "en-ueb-g2.ctb" "(def salad :crisp)") :braille) (in ls 20)))
+  (put e/global :document/code-table nil))
+
 (let [ed (editor-with "")]
   (def buf (doc/view ed sample))
   (def ls (doc-lines ed))

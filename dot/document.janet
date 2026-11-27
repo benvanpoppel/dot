@@ -98,6 +98,12 @@
   without emphasis indicators for now."
   :type :table :nullable true :group :documents :safe true)
 
+(defsetting document/code-table nil
+  "Table for code in documents, both code blocks and code within a line.
+  None uses the code-table setting for code blocks, and the document's
+  own table, uncontracted, for code within a line."
+  :type :table :nullable true :group :documents :safe true)
+
 (defsetting document/styles {}
   "Your changes to how elements look: {element {field value}}, e.g.
   {:heading-1 {:prefix \"⠿⠀\"} :quote {:indent 4}}. See document.janet."
@@ -252,7 +258,9 @@
                  (text (if double "”" "’")))
       "Code" (let [st (style buf :code)]
                (literal (st :before))
-               (text (in c 1) (bor tf (get st :typeform 0)))
+               (if-let [tbl (ctx :inline-code-table)]
+                 (array/push out {:cells (n/utf8-decode ((n/louis-translate tbl (in c 1)) :braille)) :link link})
+                 (text (in c 1) (bor tf (get st :typeform 0))))
                (literal (st :after)))
       "Math" (let [st (style buf :math)]
                (literal (st :before))
@@ -624,7 +632,9 @@
 (defn- start-render [buf tree]
   (def ctx @{:buf buf
              :table (table-for buf)
-             :code-table (setting buf :code-table)
+             :code-table (or (setting buf :document/code-table) (setting buf :code-table))
+             # Code within a line has a table of its own only if you set one.
+             :inline-code-table (setting buf :document/code-table)
              :lines @[] :meta @[] :spans @[] :breaks @{} :notes @[]
              :gap 0 :indent 0 :first-indent 0 :joined false})
   (when-let [title (get-in tree [:meta :title])]

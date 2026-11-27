@@ -1452,6 +1452,12 @@ Type: choice (left, right). Default: `:right`. Safe in files.
 
 Viewing documents.
 
+#### `document/code-table`
+
+Table for code in documents, both code blocks and code within a line. None uses the code-table setting for code blocks, and the document's own table, uncontracted, for code within a line.
+
+Type: table, or nothing. Default: `nil`. Safe in files.
+
 #### `document/emphasis`
 
 Whether italics, bold and underlining are shown with braille indicators.

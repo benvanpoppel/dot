@@ -1014,7 +1014,12 @@ The common choices are settings, in the documents group of Customise:
 | `document/emphasis` | Indicators on or off |
 | `document/tables` | `rows`, or `cells`: a cell a line, after its column's heading |
 | `document/table` | The translation table, if not your output table |
+| `document/code-table` | The table for code, both code blocks and code within a line. Unset, code blocks use `code-table` (computer braille) and code within a line is the document's table, uncontracted |
 | `document/styles` | Your own changes, as data (below) |
+
+Settings take effect when a document is next shown: `document/redisplay`
+shows this one again. Claude's answers are shown the same way, so these
+settings apply to them too.
 
 Every element has a style, a struct of fields: `:gap` (blank lines
 before), `:indent`, `:prefix`, `:before` and `:after` (around inline
