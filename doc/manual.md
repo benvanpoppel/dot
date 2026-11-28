@@ -580,11 +580,14 @@ old.txt, 2 k, 14 may 2025
 ```
 
 Folders come first. Marked entries start with `* `. Typed letters act;
-there's nothing to type into, so they need no space.
+there's nothing to type into, so they need no space. The buffer is named
+for the folder (`files: notes`), so moving between buffers says where it
+is.
 
 | Key | Action |
 | --- | --- |
 | return | Open the file (in the mode its name chooses), or go into the folder |
+| backspace (dot 7) | Up to the parent folder, the cursor on the one you were in |
 | c | Copy to a folder or a new name (completes on spc+45) |
 | m | Move |
 | r | Rename |
@@ -733,7 +736,7 @@ shown as text. The same letters act on it, and:
 | --- | --- |
 | n / p | Read the next / previous message |
 | v | Save its attachments, in `~/Downloads` (`mail/attachments-folder`) |
-| q | Close it and go back to the list |
+| q, or backspace (dot 7) | Close it and go back to the list |
 
 A message written as a web page usually lays itself out with tables.
 Where a table holds more than a line of text in a cell, its cells are

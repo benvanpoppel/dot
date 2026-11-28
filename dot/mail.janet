@@ -866,6 +866,8 @@ end
              (letter "1234") :mail/previous       # p
              (letter "1236") :mail/save-attachments   # v
              (letter "12345") :mail/close         # q
+             (letter "7") :mail/close             # backspace: back to the mailbox
+             (chord "7") :mail/close
              (letter "234") :mail/sync})
 
 (defmode mail-compose "A message being written: To, Cc, Subject, a blank line, your words."

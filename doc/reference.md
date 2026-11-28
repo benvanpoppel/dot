@@ -512,6 +512,12 @@ Unmark every entry.
 
 Keys: u in Files mode.
 
+## `files/up`
+
+Go up to the parent folder, the cursor on the one you were in.
+
+Keys: 7, spc+7 in Files mode.
+
 ## `files/visit`
 
 Open the file, or go into the folder, under the cursor.
@@ -658,7 +664,7 @@ Asks for: file (file).
 
 Close this message and go back to the mailbox (or, if that has been closed, to the buffer before).
 
-Keys: q in Message mode.
+Keys: 7, q, spc+7 in Message mode.
 
 ## `mail/compose`
 
@@ -1711,6 +1717,7 @@ Parent: `list`. Shows its files its own way.
 
 Keys:
 
+- 7: `files/up`
 - c: `files/copy`
 - d: `files/delete`
 - g: `files/refresh`
@@ -1719,6 +1726,7 @@ Keys:
 - n: `files/new-folder`
 - r: `files/rename`
 - s: `files/set-sort`
+- spc+7: `files/up`
 - u: `files/unmark-all`
 - x: `files/mark`
 - z: `archives/compress`
@@ -1791,6 +1799,7 @@ Parent: `text`. Loaded when first used, from `mail`.
 
 Keys:
 
+- 7: `mail/close`
 - a: `mail/reply-all`
 - c: `mail/compose`
 - d: `mail/delete`
@@ -1801,6 +1810,7 @@ Keys:
 - q: `mail/close`
 - r: `mail/reply`
 - s: `mail/sync`
+- spc+7: `mail/close`
 - t: `mail/toggle-flag`
 - u: `mail/toggle-unread`
 - v: `mail/save-attachments`

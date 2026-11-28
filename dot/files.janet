@@ -175,6 +175,10 @@
   [buf dir &opt on line]
   (def es (entries dir (setting buf :files/hidden) (setting buf :files/sort)))
   (put buf :directory dir)
+  # Named for its folder, so moving between buffers says where it is.
+  (put buf :name (string "files: " (cond (= dir "/") "/"
+                                         (= dir (os/getenv "HOME")) "~"
+                                         (path/basename dir))))
   (put buf :items es)
   (put buf :lines (map |(n/utf8-decode (line-of buf $)) es))
   (put buf :modified false)
@@ -207,7 +211,7 @@
   [ed dir]
   (def dir (absolute dir))
   (unless (dir? dir) (error (string dir " isn't a folder")))
-  (def old (find |(= ($ :name) "files") (ed :buffers)))
+  (def old (find |(= ($ :mode) :files) (ed :buffers)))
   (def buf (or old (add-buffer ed (b/new :name "files" :read-only true))))
   (show-buffer ed buf)
   (unless (= (buf :mode) :files)
@@ -232,6 +236,14 @@
     (e :dir) (let [buf (current ed) from (buf :directory)]
                (list-folder buf (e :path) (when (e :up) from)))
     (visit ed (e :path))))
+
+(defcommand files/up "Go up to the parent folder, the cursor on the one you were in." [ed]
+  (def buf (current ed))
+  (def from (buf :directory))
+  (def parent (folder-of from))
+  (if (or (= parent from) (empty? parent))
+    (error "this is the top folder")
+    (list-folder buf parent from)))
 
 (defcommand files/mark "Mark or unmark the entry under the cursor, and move on." [ed]
   (def e (entry-here ed))
@@ -358,7 +370,9 @@
   :parent :list :title "Files"
   :open open-folder
   :info where
-  :bindings {(letter "14") :files/copy           # c
+  :bindings {(letter "7") :files/up              # backspace
+             (chord "7") :files/up
+             (letter "14") :files/copy           # c
              (letter "134") :files/move          # m
              (letter "1235") :files/rename       # r
              (letter "145") :files/delete        # d

@@ -59,6 +59,13 @@
          (= (string "../\nsub/, 0 entries\na.txt, 10 bytes" today "\nb.txt, 3 bytes" today)
             (text-of ed)))
   (check "the buffer is in files mode" (= :files ((e/current ed) :mode)))
+  (check "and named for its folder" (= "files: here" ((e/current ed) :name)))
+  (send ed (typed "7"))
+  (check "backspace goes up to the parent folder, the cursor on the one it came from"
+         (and (= "files: dot-fm" ((e/current ed) :name))
+              (= "here/" (first (string/split "," (line-at-cursor ed))))))
+  # Back where it was, for what follows.
+  (fm/list-folder (e/current ed) dir)
   (check "spc+i says where and how much"
          (string/find (string dir ", 1 folder, 2 files, sorted by name")
                       (e/mode-line ed (e/current ed))))

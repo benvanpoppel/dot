@@ -85,7 +85,11 @@
   (e/show-buffer ed msg)
   (send ed (typed "12345"))
   (check "with the mailbox closed, it goes back to the buffer before"
-         (and (= other (e/current ed)) (not (index-of msg (ed :buffers))))))
+         (and (= other (e/current ed)) (not (index-of msg (ed :buffers)))))
+  (e/add-buffer ed lst)
+  (e/add-buffer ed msg)
+  (send ed (typed "7"))
+  (check "backspace goes back to the mailbox too" (and (= lst (e/current ed)) (not (index-of msg (ed :buffers))))))
 
 (let [ed (editor-with "")
       draft (b/new :name "draft" :text "To: a@x.org\nCc: \nSubject: Hi\n\nFirst line of words\nand the second.\n\nMore.")]
