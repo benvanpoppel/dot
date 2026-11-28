@@ -2878,6 +2878,44 @@ Function: `(json/splitter)`.
 
 A function that takes chunks of a stream of JSON values and returns an array of the complete values (as text) the chunks have finished.
 
+## `dot/keyboard.janet`
+
+#### `keyboard/find-keyboard`
+
+Function: `(keyboard/find-keyboard part)`.
+
+The first keyboard whose name has `part` in it, ignoring case.
+
+#### `keyboard/key-name`
+
+Function: `(keyboard/key-name code)`.
+
+A key code's name, or :code-N for one without.
+
+#### `keyboard/keyboards`
+
+Function: `(keyboard/keyboards)`.
+
+The keyboards Linux has: \[{:path :name}], leaving out BRLTTY's own.
+
+#### `keyboard/open`
+
+Function: `(keyboard/open path &opt grab)`.
+
+The device at `path` as a stream; with `grab`, for Dot alone.
+
+#### `keyboard/read-key`
+
+Function: `(keyboard/read-key s)`.
+
+The next key event from `s`: {:key :press :repeat :code}; nil when the device has gone.
+
+#### `keyboard/release`
+
+Function: `(keyboard/release s)`.
+
+Give a grabbed device back.
+
 ## `dot/keys.janet`
 
 #### `keys/chord-assembler`
@@ -4189,6 +4227,12 @@ Read one key event.
 Function: `(native/brlapi-write-dots h dots)`.
 
 Show dot patterns.
+
+#### `native/evdev-grab`
+
+Function: `(native/evdev-grab stream on?)`.
+
+Take an input device for this process alone, or give it back.
 
 #### `native/louis-version`
 

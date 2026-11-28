@@ -33,6 +33,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#ifdef __linux__
+#include <sys/ioctl.h>
+#include <linux/input.h>
+#endif
 
 /* ------------------------------------------------------------------ */
 /* UTF-8                                                               */
@@ -674,6 +679,28 @@ static Janet cfun_brl_close(int32_t argc, Janet *argv) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Keyboards (Linux input devices)                                     */
+/* ------------------------------------------------------------------ */
+
+/* (evdev-grab stream on?) - with on? true, take an input device opened
+ * with os/open for this process alone, so the console (and BRLTTY)
+ * don't see its keys as well; with false, give it back. Linux only;
+ * elsewhere an error. */
+static Janet cfun_evdev_grab(int32_t argc, Janet *argv) {
+    janet_fixarity(argc, 2);
+#ifdef __linux__
+    JanetStream *s = (JanetStream *) janet_getabstract(argv, 0, &janet_stream_type);
+    int on = janet_truthy(argv[1]);
+    if (ioctl((int) s->handle, EVIOCGRAB, on ? 1 : 0) < 0)
+        janet_panicf("cannot %s the keyboard: %s", on ? "take" : "release", strerror(errno));
+    return janet_wrap_true();
+#else
+    (void) argv;
+    janet_panic("keyboards are read only on Linux");
+#endif
+}
+
+/* ------------------------------------------------------------------ */
 /* Module                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -702,6 +729,8 @@ static const JanetReg cfuns[] = {
     {"brlapi-read-key", cfun_brl_read_key, "(brlapi-read-key h &opt timeout-ms)\n\nRead one key event."},
     {"brlapi-fd", cfun_brl_fd, "(brlapi-fd h)\n\nConnection file descriptor."},
     {"brlapi-close", cfun_brl_close, "(brlapi-close h)\n\nClose the connection."},
+    {"evdev-grab", cfun_evdev_grab,
+     "(evdev-grab stream on?)\n\nTake an input device for this process alone, or give it back."},
     {NULL, NULL, NULL}
 };
 

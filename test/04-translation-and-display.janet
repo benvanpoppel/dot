@@ -280,6 +280,28 @@
   (each f (os/dir (string home "/tables")) (os/rm (string home "/tables/" f)))
   (os/rmdir (string home "/tables")) (os/rmdir home))
 
+# A computer keyboard's events, as Linux sends them (struct input_event):
+# a timeval, then type, code and value.
+(import ../dot/keyboard :as kb)
+(let [[r w] (os/pipe)
+      size (if (index-of (os/arch) [:x64 :aarch64 :riscv64 :ppc64 :sparc]) 24 16)
+      event (fn [type code value]
+              (def b (buffer/new-filled size 0))
+              (def off (- size 8))
+              (put b off (band type 255)) (put b (+ off 2) (band code 255))
+              (put b (+ off 4) (band value 255))
+              b)]
+  (:write w (event 1 33 1))                       # f pressed
+  (:write w (event 0 0 0))                        # a sync, not a key
+  (:write w (event 1 57 1))                       # space pressed
+  (:write w (event 1 33 0))                       # f let go
+  (:write w (event 1 33 2))                       # f repeating
+  (:close w)
+  (def es (seq [_ :range [0 5] :let [e (kb/read-key r)] :while e] e))
+  (check "a keyboard's events are read as named keys, presses and releases, sync events skipped"
+         (deep= @[[:f true false] [:space true false] [:f false false] [:f true true]]
+                (map |[($ :key) ($ :press) ($ :repeat)] es))))
+
 # An error flashes every dot, then says what it was.
 (let [ed (editor-with "said> ")
       buf (e/current ed)

@@ -19,6 +19,7 @@
 # Inform) live in ~/.dot.d/autoload and load the same way.
 
 (import ./display)
+(import ./keyboard)
 (import ./commands)
 (import ./customise)
 (import ./janet)
