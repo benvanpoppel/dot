@@ -1,3 +1,17 @@
+# Makefile - building the native shim, installing Dot, and writing its
+# references
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
 # Dot - build the native shim.
 #
 # Override PREFIX or the pkg-config names if your libraries live elsewhere,

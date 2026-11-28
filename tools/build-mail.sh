@@ -1,4 +1,18 @@
 #!/bin/sh
+# tools/build-mail.sh - builds Himalaya and Neverest, the programs Dot's
+# mail uses
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
 # Build the two programs Dot's mail uses, at the versions Dot was written
 # against: Himalaya (reads and changes the local mail store) and Neverest
 # (syncs the store with your mail server). They go in build/bin, where Dot

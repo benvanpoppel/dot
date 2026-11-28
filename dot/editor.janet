@@ -1,3 +1,17 @@
+# dot/editor.janet - the editor core: running commands, redrawing, and
+# the event loop
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
 # The Dot editor core: running commands, and the event loop. Its state
 # and keymaps are in session.janet and prompts in prompts.janet; both
 # are passed on from here. The commands themselves are in commands.janet

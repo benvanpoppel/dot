@@ -1,4 +1,18 @@
 #!/usr/bin/env janet
+# tools/write-timing.janet - times how long the display takes to show a
+# line
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
 # How long BRLTTY takes to show a line on the display: writes a few
 # patterns of random dots, half a second apart, and says how long each
 # write held things up. Run it with Dot closed, as Dot holds the display.

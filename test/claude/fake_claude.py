@@ -1,4 +1,17 @@
 #!/usr/bin/env python3
+# test/claude/fake_claude.py - a stand-in for Claude Code, for the tests
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
 """Stands in for Claude Code in the tests: reads what was said on its
 input and prints the events `claude -p --output-format stream-json`
 would, a line each. What it does depends on what was said."""

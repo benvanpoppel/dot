@@ -1,3 +1,17 @@
+# dot/evaluation.janet - evaluating Janet from a buffer, and the
+# environment it runs in
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
 # Evaluating Janet from a buffer, and the environment it runs in, which
 # is init.janet's too: every Dot module's names by module, and
 # completion of names.

@@ -1,3 +1,16 @@
+# dot/cells.janet - dot patterns, Unicode braille and BRF
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
 # Dot patterns, Unicode braille and BRF (North American ASCII braille).
 #
 # A dot pattern is an integer: bit 0 = dot 1 ... bit 7 = dot 8.

@@ -1,3 +1,16 @@
+# dot/tables.janet - translation tables for modes, and your own rules
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
 # Translation tables for modes, and user rules.
 #
 # Each mode has base tables for input, output and isearch. For input and
