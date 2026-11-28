@@ -28,7 +28,7 @@
   (case (fiber/status f)
     :pending (put ed :waiting {:fiber f :render (v :render)})
     :error (do (put ed :waiting nil)
-               (unless (= v :cancelled) (message ed (string v))))
+               (unless (= v :cancelled) (error-message ed (string v))))
     (put ed :waiting nil)))
 
 (defn start-command
@@ -154,7 +154,7 @@
   "Tell the reader that the key just pressed (the last of `names`, after
   any prefixes) does nothing."
   [ed names &opt why]
-  (message ed (string (string/join names " ") " is not bound" (if why (string "; " why) ""))))
+  (error-message ed (string (string/join names " ") " is not bound" (if why (string "; " why) ""))))
 
 # Following a key through prefix keymaps is done in two places, for
 # keys pressed in the ordinary way (handle-event, one event at a time)
@@ -187,7 +187,7 @@
       (cond (keyword? v) (call-command ed v)
             (function? v) (v ed)
             (not (empty? names)) (say-unbound ed names))
-      ([err] (unless (= err :cancelled) (message ed (string err)))))))
+      ([err] (unless (= err :cancelled) (error-message ed (string err)))))))
 
 # ------------------------------------------------------------------
 # Events
@@ -253,7 +253,7 @@
               (say-unbound ed names
                            (when (and (= (ev :kind) :dots) (not prefix))
                              (string (buf :name) " is read-only"))))))
-        ([err] (message ed (string err))))
+        ([err] (error-message ed (string err))))
       # A key that ended a modal state or a numeric argument runs again
       # on its own.
       (when-let [again (ed :replay)]
@@ -319,8 +319,12 @@
   (def width (d :width))
   (def blink (or (not (d :blink)) (not (ed-setting ed :cursor-blink)) (ed :blink-on)))
   (put ed :text-offset 0)
+  (def flashing (when-let [u (ed :flash-until)]
+                  (if (< (os/clock :monotonic) u) true (do (put ed :flash-until nil) false))))
   (def dots
     (cond
+      # An error: every dot, for a moment (error-message).
+      flashing (buffer/new-filled width 0xFF)
       (ed :message) (let [m (ed :message)] (r/render-text (m :text) width (m :tables) (m :segment)))
       (ed :modal) ((get-in ed [:modal :render]) ed width blink)
       (ed :waiting) ((get-in ed [:waiting :render]) ed width blink)
@@ -356,7 +360,7 @@
   [ed]
   (def fs (get ed :posted @[]))
   (put ed :posted @[])
-  (each f fs (try (f ed) ([err] (message ed (string err)))))
+  (each f fs (try (f ed) ([err] (error-message ed (string err)))))
   (length fs))
 
 (defn run
@@ -374,7 +378,7 @@
     (case (e :kind)
       :eof (put ed :quit true)
       :reconnected (do (message ed "display reconnected") (redraw ed))
-      :call (do (try ((e :fn) ed) ([err] (message ed (string err)))) (redraw ed))
+      :call (do (try ((e :fn) ed) ([err] (error-message ed (string err)))) (redraw ed))
       (do (handle-event ed e) (redraw ed))))
   (each buf (ed :buffers) (run-hooks-safely :leave-buffer ed buf))
   (:close d))

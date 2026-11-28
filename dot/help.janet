@@ -70,14 +70,20 @@
   # paste-older works after a paste, and keeps any numeric argument.
   (def previous (ed :last-command))
   (def arg (ed :arg))
-  (def name (string/trim (string/ascii-lower (read-string ed "command" nil command-completer))))
+  # spc+1 and spc+4 step through the commands run before.
+  (def name (string/trim (string/ascii-lower (read-field ed "command" :completer command-completer
+                                                         :history :command))))
   (def matches (complete-command name))
+  (def hs (get-in ed [:histories :command]))
+  # What you typed is in the history; what it ran is more use there.
+  (when (and hs (= name (last hs))) (array/pop hs))
   (put ed :last-command previous)
   (put ed :arg arg)
   (case (length matches)
-    0 (message ed (string "no command " name))
+    0 (error-message ed (string "no command " name))
     1 (let [cmd (first matches)
             before (ed :message)]
+        (when (and hs (not= (string cmd) (last hs))) (array/push hs (string cmd)))
         (call-command ed cmd)
         # As Emacs does: if the command has a key, mention it, unless the
         # command said something itself.

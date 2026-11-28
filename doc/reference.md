@@ -1402,6 +1402,12 @@ The least time between lines written to the display, in seconds. While changes c
 
 Type: number. Default: `0`.
 
+#### `error-flash`
+
+When something goes wrong, the display shows every dot of every cell for this many seconds before saying what: a flash you feel. 0 for none.
+
+Type: number. Default: `0.10000000000000001`. Safe in files.
+
 #### `mark-blink`
 
 In mark region style: none keeps the mark steady; a number blinks it every that many half-second ticks.
@@ -3553,6 +3559,12 @@ A setting's value for the current buffer.
 Variable.
 
 The running editor, for hacking.
+
+#### `error-message`
+
+Function: `(error-message ed text)`.
+
+Say what went wrong: the display flashes every dot for error-flash seconds, then shows `text` as a message.
 
 #### `event-key`
 

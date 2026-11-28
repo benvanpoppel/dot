@@ -315,7 +315,10 @@
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   (def [[l1 c1] [l2 c2]] (ordered a b))
   (when-let [s (buf :input-start)]
-    (when (pos< [l1 c1] s) (error "only what you're typing can be changed here")))
+    (when (pos< [l1 c1] s)
+      # Backspacing past the start of what you're typing, or changing
+      # what's before it.
+      (error (if (= s [l2 c2]) "start of input" "read-only text"))))
   (def removed (slice-range buf a b))
   (def head (array/slice (line-at buf l1) 0 c1))
   (def tail (array/slice (line-at buf l2) c2))

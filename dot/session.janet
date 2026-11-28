@@ -126,6 +126,18 @@
                     :tables (or tables (ed-setting ed :message-table))
                     :time (os/clock)}))
 
+(defn error-message
+  "Say what went wrong: the display flashes every dot for error-flash
+  seconds, then shows `text` as a message."
+  [ed text]
+  (message ed text)
+  (def t (ed-setting ed :error-flash))
+  (when (and t (> t 0))
+    (put ed :flash-until (+ (os/clock :monotonic) t))
+    # Once it's over, the display is drawn again (a :call redraws).
+    (when-let [ch (ed :channel)]
+      (ev/spawn (ev/sleep t) (ev/give ch {:kind :call :fn (fn [ed] nil)})))))
+
 # ------------------------------------------------------------------
 # Commands
 

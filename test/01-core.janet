@@ -185,6 +185,19 @@
   (send ed (chord "7"))
   (check "in print, spc+7 is backspace too" (= "" (text-of ed))))
 
+# A buffer that takes typing only at its end (a conversation, a story).
+(let [ed (editor-with "said> ")
+      buf (e/current ed)]
+  (put buf :input-start [0 6])
+  (b/goto buf [0 6])
+  (send ed (typed "7"))
+  (check "backspacing past where typing starts says start of input"
+         (and (= "start of input" (get-in ed [:message :text])) (= "said> " (text-of ed))))
+  (b/goto buf [0 3])
+  (send ed (typed "7"))
+  (check "changing what's before it says read-only text"
+         (and (= "read-only text" (get-in ed [:message :text])) (= "said> " (text-of ed)))))
+
 (let [ed (editor-with "")]
   (e/set-local (e/current ed) :require-chord-for-backspace true)
   (send ed (typed "7"))
@@ -193,8 +206,15 @@
 
 (let [ed (editor-with "")]
   (send ed (chord "1346") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗⠁⠏") (typed "8"))
-  (check "spc+123456 runs a command by name (toggle-wrap)"
-         (= "wrap lines" (get-in ed [:message :text]))))
+  (check "spc+x runs a command by name (toggle-wrap)"
+         (= "wrap lines" (get-in ed [:message :text])))
+  # The start of a unique name runs it, and the history has the name.
+  (send ed (chord "1346") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗") (typed "8"))
+  (check "the start of a name will do" (= "wrap reflow" (get-in ed [:message :text])))
+  (send ed (chord "1346") (chord "1") (typed "8"))
+  (check "spc+1 at spc+x brings back the last command, by its full name"
+         (and (= "wrap lines" (get-in ed [:message :text]))
+              (deep= @["toggle-wrap"] (get-in ed [:histories :command])))))
 
 # ------------------------------------------------------------------
 (print "-- region, copy ring, cancel")

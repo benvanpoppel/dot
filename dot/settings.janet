@@ -492,6 +492,12 @@
   than catching up with where you were. 0 writes every change at once."
   :type :number :group :display :check |(<= 0 $ 2))
 
+(defsetting error-flash 0.1
+  "When something goes wrong, the display shows every dot of every cell
+  for this many seconds before saying what: a flash you feel. 0 for
+  none."
+  :type :number :group :display :safe true :check |(<= 0 $ 2))
+
 (defsetting status-cells []
   "The status cells showing now, at one end of the line."
   :type :set :choices [:modified :region :time] :group :status :safe true)

@@ -266,4 +266,27 @@
   (each f (os/dir (string home "/tables")) (os/rm (string home "/tables/" f)))
   (os/rmdir (string home "/tables")) (os/rmdir home))
 
+# An error flashes every dot, then says what it was.
+(let [ed (editor-with "said> ")
+      buf (e/current ed)
+      frames ((ed :display) :frames)
+      full (buffer/new-filled 40 0xFF)]
+  (e/set-global :error-flash 0.1)
+  (put buf :input-start [0 6])
+  (b/goto buf [0 6])
+  (send ed (typed "7"))
+  (check "an error flashes every dot of every cell" (deep= full (last frames)))
+  (ev/sleep 0.15)
+  (e/redraw ed)
+  (check "then the message shows" (and (not (deep= full (last frames)))
+                                       (= "start of input" (get-in ed [:message :text]))))
+  (send ed (chord "12345678"))
+  (check "a key that does nothing flashes too"
+         (and (deep= full (last frames)) (string/find "is not bound" (get-in ed [:message :text]))))
+  (ev/sleep 0.15)
+  (e/set-global :error-flash 0)
+  (send ed (typed "7"))
+  (check "with error-flash 0, no flash" (not (deep= full (last frames))))
+  (put e/global :error-flash nil))
+
 (finish)

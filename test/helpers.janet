@@ -31,6 +31,10 @@
 (os/mkdir test-home)
 (os/setenv "DOT_HOME" test-home)
 
+# An error's flash would stand where tests read the message; the test
+# of the flash turns it on.
+(put-in s/all-settings [:error-flash :default] 0)
+
 (var failures 0)
 (defn check [what ok]
   (unless ok (++ failures) (eprint "FAIL: " what))

@@ -377,6 +377,10 @@ field of your own, give it a function returning cells, then name it in
 (put status-field-functions :lines (fn [ed] ...))
 ```
 
+When something goes wrong, the display first shows every dot of every
+cell for a tenth of a second, a flash you feel, then says what it was.
+`error-flash` is how long, in seconds; 0 turns it off.
+
 # How things are named
 
 A name says where it lives. What belongs to Dot's core has a plain
