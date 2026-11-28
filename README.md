@@ -201,8 +201,6 @@ through computer braille).
 | `doc/reference.md` | Every command, setting, mode and function, written out from the source. In Dot: `dot-reference` |
 | `doc/janet-reference.md` | The Janet guide from janet-lang.org, then every core function, from Janet's own documentation (`make janet-reference`). In Dot: spc+h d j |
 | `COPYING` | The GNU General Public License, version 3. In Dot: spc+h d l |
-| `doc/renames.md` | Names that changed in November 2026 |
-| `doc/audit.md` | A review of the code, and what was done about it |
 
 All are Markdown, written to be read in Dot's own viewer, which folds
 them by heading.
