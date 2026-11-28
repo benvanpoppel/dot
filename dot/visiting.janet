@@ -309,9 +309,16 @@
       (open ed path)
       (visit-text ed path))))
 
+(defn doc-file
+  "Where Dot's document `name` is: beside its source (Dot run from its
+  repository), else in ~/.dot.d/doc, where make install puts them. Nil
+  if neither has it."
+  [name]
+  (find os/stat [(string dot-root "/doc/" name) (string (dot-home) "/doc/" name)]))
+
 (defn- read-doc [ed name missing]
-  (def file (string dot-root "/doc/" name))
-  (unless (os/stat file) (error missing))
+  (def file (doc-file name))
+  (unless file (error missing))
   (ensure-mode :document)
   ((get-in modes [:document :open]) ed file)
   (message ed "c folds it to sections, return opens one, o lists every heading"))
@@ -331,7 +338,7 @@
   (read-doc ed "janet-reference.md" "no Janet reference here; make janet-reference writes it"))
 
 (defcommand dot-licence "Read Dot's licence, the GNU General Public License." [ed]
-  (def file (find os/stat [(string dot-root "/doc/COPYING") (string dot-root "/COPYING")]))
+  (def file (or (doc-file "COPYING") (find os/stat [(string dot-root "/COPYING")])))
   (unless file (error "the licence isn't here"))
   (visit-text ed file)
   (put (current ed) :read-only true))

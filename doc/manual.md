@@ -1144,14 +1144,12 @@ or spc+b t o, completing with spc+45. Names are looked for as given,
 then in Dot's tables folder (`~/.dot.d/tables`), then among the
 tables installed with janet-braille.
 
-To install janet-braille, in its folder:
+janet-braille is a Janet library of its own, installed for the whole
+system. In its folder:
 
 ```
-make install
+sudo jpm install
 ```
-
-That puts it in `~/.dot.d/janet`, where Dot looks first, with no sudo.
-A copy installed for everyone with `jpm install` works too.
 
 Without it, Dot works as before with liblouis; only `.janet` tables
 report that janet-braille isn't installed.

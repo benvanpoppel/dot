@@ -25,16 +25,10 @@
 (import ../build/dotnative :as raw)
 (import ./paths)
 
-# What's installed for you alone, in ~/.dot.d, comes before what's
-# installed for everyone: Janet modules in ~/.dot.d/janet (janet-braille's
-# make install puts it there), liblouis tables in ~/.dot.d/tables (the
-# G3M tables' make install).
-(def- own-janet (string (paths/dot-home) "/janet"))
-(unless (find |(= $ [(string own-janet "/:all:.janet") :source]) module/paths)
-  (array/insert module/paths 0 [(string own-janet "/:all:.janet") :source]))
-#
-# liblouis looks no further than LOUIS_TABLEPATH once it's set, so its
-# own tables folder goes on the end.
+# Your own liblouis tables, in ~/.dot.d/tables, come before liblouis's:
+# a table you put there (G3M's, say) is found by name. liblouis looks no
+# further than LOUIS_TABLEPATH once it's set, so its own tables folder
+# goes on the end.
 (defn- louis-folder
   "liblouis's own tables folder: where it's usually installed, else
   where the tables it lists are."
@@ -51,15 +45,16 @@
     (os/setenv "LOUIS_TABLEPATH"
                (string/join (distinct [own-tables ;now ;(if louis [louis] [])]) ","))))
 
-# janet-braille is optional: without it, liblouis tables still work and
-# only .janet tables fail, with a message saying why.
+# janet-braille is optional, and installed for the whole system like any
+# Janet library: without it, liblouis tables still work and only .janet
+# tables fail, with a message saying why.
 (def engine
   "janet-braille's Dot interface (braille/compat), or nil if it isn't installed."
   (try (require "braille/compat") ([_] nil)))
 
 (defn- engine-fn [name]
   (unless engine
-    (error "janet-braille isn't installed: run make install in its folder"))
+    (error "janet-braille isn't installed: sudo jpm install in its folder"))
   (get-in engine [(symbol name) :value]))
 
 (defn cells->braille
@@ -74,12 +69,10 @@
 
 (defn janet-table-dirs
   "Where janet-braille tables are looked for by name: Dot's own tables
-  folder, then the tables installed with janet-braille, for you
-  (~/.dot.d/janet) or for everyone."
+  folder, then the tables installed with janet-braille."
   []
   (def sys (dyn :syspath))
-  [(string (paths/dot-home) "/tables") (string own-janet "/tables")
-   (string sys "/braille/tables") (string sys "/tables")])
+  [(string (paths/dot-home) "/tables") (string sys "/braille/tables") (string sys "/tables")])
 
 (defn resolve-janet-table
   "The path of a janet-braille table named `name`: as given if that

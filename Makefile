@@ -46,23 +46,27 @@ mail:
 #
 #   ~/.dot.d/bin/dot           the command (put ~/.dot.d/bin on your PATH),
 #                              and any mail programs built here
-#   ~/.dot.d/janet             Dot's Janet source and documents
+#   ~/.dot.d/janet             Dot's Janet source, and nothing else
+#   ~/.dot.d/doc               Dot's documents and its licence
 #   ~/.dot.d/lib               the native shim
 #
 # Dot looks for its shim in build/ beside its source, so janet/build is
 # a link to lib. Installing writes only these, and never your own files
-# (init.janet, custom.janet, autoload, claude, games...). DOT_HOME sets
-# another Dot folder.
+# (init.janet, custom.janet, autoload, tables, claude, games...).
+# DOT_HOME sets another Dot folder.
 DOT_HOME ?= $(HOME)/.dot.d
 OWN_JANET = $(DOT_HOME)/janet
+OWN_DOC = $(DOT_HOME)/doc
 OWN_LIB = $(DOT_HOME)/lib
 OWN_BIN = $(DOT_HOME)/bin
+DOCS = doc/reference.md doc/janet-reference.md doc/manual.md doc/hacking.md COPYING
 
 install: build/dotnative.so
-	mkdir -p $(OWN_BIN) $(OWN_JANET)/dot $(OWN_JANET)/doc $(OWN_LIB)
+	mkdir -p $(OWN_BIN) $(OWN_JANET)/dot $(OWN_DOC) $(OWN_LIB)
 	cp dot.janet keylog.janet $(OWN_JANET)/
-	cp doc/reference.md doc/janet-reference.md doc/manual.md doc/hacking.md $(OWN_JANET)/doc/
-	if [ -f COPYING ]; then cp COPYING $(OWN_JANET)/doc/; fi
+	cp $(DOCS) $(OWN_DOC)/
+	# The documents used to be in janet/doc.
+	rm -rf $(OWN_JANET)/doc
 	rm -f $(OWN_JANET)/dot/*.janet
 	cp dot/*.janet $(OWN_JANET)/dot/
 	cp build/dotnative.so $(OWN_LIB)/
@@ -76,7 +80,8 @@ install: build/dotnative.so
 # Only what make install put there.
 uninstall:
 	rm -f $(OWN_BIN)/dot $(OWN_JANET)/dot.janet $(OWN_JANET)/keylog.janet $(OWN_LIB)/dotnative.so
-	rm -rf $(OWN_JANET)/dot $(OWN_JANET)/doc $(OWN_JANET)/build
+	rm -rf $(OWN_JANET)/dot $(OWN_JANET)/build
+	cd $(OWN_DOC) 2>/dev/null && rm -f $(notdir $(DOCS)) || true
 
 # Dot used to install for everyone, under /usr/local; this takes that
 # copy away (sudo make uninstall-system), so ~/.dot.d/bin/dot is the one

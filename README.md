@@ -1,59 +1,31 @@
 # Dot
+A Braille-only editing, task and hacking environment.
 
-A braille notetaking environment for a computer with a refreshable braille
-display. Written in Janet, with BRLAPI (BRLTTY) for the display and liblouis
-for translation. Early days: enough to use on a BI40 and to grow from
-inside itself.
+Dot is still very much alpha, but it appears to keep its core promise already and do its core business very well. It has been tested on a Raspberry Pi 5 with a Humanware Brailliant BI40X. Expanding that franchise is one of Dot's many priorities.
 
-## What works
+Dot has a distinctly Emacs-like flavour, in the sense of having a layered command-driven interface with, buffers as the primary object the user cares about, and of being extensible programmatically. The aim is that the casual user can be just that however, and blithely unconcerned with history. Dot's choices should make intuitive sense to them as much as possible and, where they don't, the reasons *mst* make sense.
 
-- A C shim (`native/dotnative.c`) for Janet, wrapping BRLAPI (connect, take
-  the display, write dots, read raw keys) and liblouis (translate and
-  back-translate with both position maps, add rules, reload tables,
-  collect liblouis's messages).
-- Buffers with a canonical side in a source format (print text, or
-  Unicode braille; `.brf` files load and save as braille ASCII) and views
-  derived from it: the braille, or the print in computer braille.
-  Read-only list buffers serve menus and managers.
-- Word-boundary line breaking, a blinking dots 7-8 cursor and a steady
-  dots 7-8 region, and routing into contractions (park or expand).
-- Contracted input through a composition stage.
-- Your keymap, with nested prefix keys.
-- Undo and redo, a copy ring with a pointer, incremental search both ways,
-  a numeric argument, and commands by name.
-- Prompts that commands call like ordinary functions: `read-string`,
-  `read-number`, `y-or-n?`, `yes-or-no?`.
-- Help: describe key, command, function and mode, apropos, and a list of
-  the keys that work in the current buffer.
-- An application menu, a file manager and a buffer manager.
-- A document viewer: Word, EPUB, HTML and more as braille, through pandoc.
-- Mail that works offline, through Himalaya and Neverest.
-- Translation: copy a buffer into braille or back to print, set tables per
-  buffer, and add liblouis rules to a mode's tables from Dot.
-- A Janet interaction mode and an optional network REPL (`--repl PORT`).
-- Reconnection when BRLTTY loses the display and comes back.
-- Apps kept apart from Dot, each in a repository of its own, loading when
-  first used: interactive fiction (dot-intfiction) and Inform 7
-  (dot-inform). See "Loading an app only when it's used" in
-  `doc/hacking.md`.
+The guiding principle is that it unburdens Braille-users by being direct and immediate. It should not require "navigation" in the screen-reader sense, and when the user issues a coppand, the result should be where they expect to find it. Even dedicated Braille note-takers commonly defy this principle, and opt to treat emulating a gui-style application structure on a 40-character line of Braille as some kind of gold standard.
+
+Dot should just work. The things you want to do in Dot should just work. That's why I already love using it, anyway.
+
+Dot is largely written in Janet (excepting some c code to coordinate Braille translation and communicating with the display). Coding has generally been delegated to an AI agent, without which the horizon would be as close as Dot ever got.
+
+Editing buffers are either cannonical Braille buffers, where no translation to or from print occurs, or text buffers, where print and Braille content is kept synchronised. The environment self-documents, using a stable of commands to find out what things do, where they are, and where you are. Janet, like Lisp, is homoiconic, so forms in a buffer can be arbitrarily evaluated. 
 
 ## Building
 
-You need Janet with jpm, liblouis and BRLTTY's BRLAPI library and headers.
+You will need Janet (I just use the main branch of the janet-lang repository on GitHub). Jpm, Janet's project manager, can be built at the same step. liblouis and BRLTTY's BRLAPI library and headers are also needed. Testing has been done with builds from git, but any tollerably recent version should work.
 
 ```
 jpm deps        # installs spork, Janet's library of extras (may need sudo)
 make            # builds build/dotnative.so
 make test       # runs the tests (janet test/run.janet 07 runs one file)
+make install       installs per user off the directory ~/.dot.d
 ```
 
-`janet dot.janet --help` lists the command-line options. Each has a short
-form (`-d terminal -w 20`); a wrong option or value says what's wrong and
-stops.
+`janet dot.janet --help` lists the command-line options, noting that many are for testing purposes.
 
-The Makefile assumes `/usr/local`. On macOS with Homebrew, try
-`make PREFIX=/opt/homebrew`. On Debian or Ubuntu, the packages are `janet`,
-`libjanet-dev`, `liblouis-dev` and `libbrlapi-dev`, if your release has them.
 
 ### Installing
 
@@ -62,7 +34,8 @@ The Makefile assumes `/usr/local`. On macOS with Homebrew, try
 | Path | Holds |
 | --- | --- |
 | `~/.dot.d/bin/dot` | The command: `dot [options] [file ...]`; and any mail programs you built with `make mail` |
-| `~/.dot.d/janet` | Dot's Janet source and documents |
+| `~/.dot.d/janet` | Dot's Janet source, and nothing else |
+| `~/.dot.d/doc` | Dot's documents and its licence |
 | `~/.dot.d/lib` | The native shim |
 
 Put `~/.dot.d/bin` on your PATH once, for example with this line in
@@ -73,23 +46,22 @@ PATH="$HOME/.dot.d/bin:$PATH"
 ```
 
 Run `make install` again after pulling to update; `make uninstall`
-removes what it put there. Installing writes only those three places
-and never your own files (init.janet, custom.janet, your apps, games
+removes what it put there. Installing writes only those places and
+never your own files (init.janet, custom.janet, your tables, apps, games
 and conversations). `DOT_HOME=... make install` installs for another
 Dot folder.
 
-What else Dot uses installs into the same folder, also without sudo:
+Dot's apps (dot-intfiction, dot-inform, dot-nethack, dot-web) install
+into the same folder, also without sudo: each app in
+`~/.dot.d/autoload`, and the programs it builds in `~/.dot.d/bin`.
 
-| From | `make install` puts |
-| --- | --- |
-| janet-braille | the library, its tables and word lists in `~/.dot.d/janet`, and the `braille` command in `~/.dot.d/bin` |
-| g3m | the G3M liblouis tables in `~/.dot.d/tables` |
-| dot-intfiction, dot-inform | the app in `~/.dot.d/autoload`, and their programs in `~/.dot.d/bin` |
-
-Dot looks in `~/.dot.d/janet` for Janet modules before Janet's own, and
-has liblouis look in `~/.dot.d/tables` before its own tables. Janet,
-jpm, spork, liblouis, BRLTTY and pandoc stay installed for everyone, as
-the system's packages or with sudo.
+Everything else Dot uses is installed for the whole system, as the
+system's packages or with sudo: Janet, jpm, spork, liblouis, BRLTTY and
+pandoc, and janet-braille if you want `.janet` tables (`sudo jpm
+install` in its folder). Dot has liblouis look in `~/.dot.d/tables`
+before its own tables, so a liblouis table you put there yourself, such
+as G3M's, is found by name; one in liblouis's own tables folder works
+too.
 
 Dot used to install under `/usr/local`. If you installed it that way,
 `sudo make uninstall-system` removes that copy, so the `dot` you run is
