@@ -28,38 +28,48 @@ test: build/dotnative.so
 mail:
 	tools/build-mail.sh
 
-# Install Dot for everyone on the machine:
+# Install Dot for you, in your Dot folder, with no sudo:
 #
-#   $(PREFIX)/bin/dot          the command
-#   $(PREFIX)/share/dot        Dot's Janet source
-#   $(PREFIX)/lib/dot          the native shim, and under bin/ any
-#                              mail programs built here
+#   ~/.dot.d/bin/dot           the command (put ~/.dot.d/bin on your PATH),
+#                              and any mail programs built here
+#   ~/.dot.d/janet             Dot's Janet source and documents
+#   ~/.dot.d/lib               the native shim
 #
-# Dot looks for its shim and helper programs in build/ beside its
-# source, so share/dot/build is a link to lib/dot.
-# DESTDIR, if set, is put in front of it all, for packaging.
-BINDIR = $(DESTDIR)$(PREFIX)/bin
-SHAREDIR = $(DESTDIR)$(PREFIX)/share/dot
-LIBDIR = $(DESTDIR)$(PREFIX)/lib/dot
+# Dot looks for its shim in build/ beside its source, so janet/build is
+# a link to lib. Installing writes only these, and never your own files
+# (init.janet, custom.janet, autoload, claude, games...). DOT_HOME sets
+# another Dot folder.
+DOT_HOME ?= $(HOME)/.dot.d
+OWN_JANET = $(DOT_HOME)/janet
+OWN_LIB = $(DOT_HOME)/lib
+OWN_BIN = $(DOT_HOME)/bin
 
 install: build/dotnative.so
-	mkdir -p $(BINDIR) $(SHAREDIR)/dot $(LIBDIR)
-	cp dot.janet keylog.janet $(SHAREDIR)/
-	mkdir -p $(SHAREDIR)/doc
-	cp doc/reference.md doc/janet-reference.md doc/manual.md doc/hacking.md $(SHAREDIR)/doc/
-	if [ -f COPYING ]; then cp COPYING $(SHAREDIR)/doc/; fi
-	rm -f $(SHAREDIR)/dot/*.janet
-	cp dot/*.janet $(SHAREDIR)/dot/
-	cp build/dotnative.so $(LIBDIR)/
-	if [ -d build/bin ]; then mkdir -p $(LIBDIR)/bin && cp build/bin/* $(LIBDIR)/bin/; fi
-	rm -rf $(SHAREDIR)/build
-	ln -s ../../lib/dot $(SHAREDIR)/build
-	printf '#!/bin/sh\nexec janet "%s/share/dot/dot.janet" "$$@"\n' "$(PREFIX)" > $(BINDIR)/dot
-	chmod 755 $(BINDIR)/dot
+	mkdir -p $(OWN_BIN) $(OWN_JANET)/dot $(OWN_JANET)/doc $(OWN_LIB)
+	cp dot.janet keylog.janet $(OWN_JANET)/
+	cp doc/reference.md doc/janet-reference.md doc/manual.md doc/hacking.md $(OWN_JANET)/doc/
+	if [ -f COPYING ]; then cp COPYING $(OWN_JANET)/doc/; fi
+	rm -f $(OWN_JANET)/dot/*.janet
+	cp dot/*.janet $(OWN_JANET)/dot/
+	cp build/dotnative.so $(OWN_LIB)/
+	# Only the mail programs make mail builds: the apps install their own.
+	for p in neverest himalaya; do if [ -f build/bin/$$p ]; then cp build/bin/$$p $(OWN_BIN)/; fi; done
+	rm -rf $(OWN_JANET)/build
+	ln -s ../lib $(OWN_JANET)/build
+	printf '#!/bin/sh\nexec janet "%s/dot.janet" "$$@"\n' "$(OWN_JANET)" > $(OWN_BIN)/dot
+	chmod 755 $(OWN_BIN)/dot
 
+# Only what make install put there.
 uninstall:
-	rm -f $(BINDIR)/dot
-	rm -rf $(SHAREDIR) $(LIBDIR)
+	rm -f $(OWN_BIN)/dot $(OWN_JANET)/dot.janet $(OWN_JANET)/keylog.janet $(OWN_LIB)/dotnative.so
+	rm -rf $(OWN_JANET)/dot $(OWN_JANET)/doc $(OWN_JANET)/build
+
+# Dot used to install for everyone, under /usr/local; this takes that
+# copy away (sudo make uninstall-system), so ~/.dot.d/bin/dot is the one
+# you run.
+uninstall-system:
+	rm -f $(PREFIX)/bin/dot
+	rm -rf $(PREFIX)/share/dot $(PREFIX)/lib/dot
 
 # Dot's reference, written out from the descriptions in its source.
 reference: build/dotnative.so
@@ -80,4 +90,4 @@ janet-reference:
 clean:
 	rm -rf build
 
-.PHONY: test clean mail install uninstall reference janet-reference
+.PHONY: test clean mail install uninstall uninstall-system reference janet-reference

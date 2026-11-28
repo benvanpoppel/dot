@@ -3126,7 +3126,7 @@ janet-braille's Dot interface (braille/compat), or nil if it isn't installed.
 
 Function: `(native/janet-table-dirs)`.
 
-Where janet-braille tables are looked for by name: Dot's own tables folder, then the tables installed with janet-braille.
+Where janet-braille tables are looked for by name: Dot's own tables folder, then the tables installed with janet-braille, for you (~/.dot.d/janet) or for everyone.
 
 #### `native/janet-table?`
 

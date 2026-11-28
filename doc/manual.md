@@ -4,6 +4,32 @@ title: Dot manual
 
 How to use Dot: its keys, its settings, and each of the things it does. In Dot, the command `dot-manual` opens this; c folds it to its sections, return opens the one you are on, and o lists every heading. Building and running Dot are in the README; writing code for it is in `doc/hacking.md`; every command, setting and function is listed in `doc/reference.md` (`dot-reference`).
 
+# Introduction
+
+This is the user guide for Dot, the free, extensible, Braille-only editing, task and hacking environment that you never knew you were missing.
+
+If you are reading this guide from inside Dot, congratulations! Use c to collapse all the sections, o to open them all, or enter to open the section under the cursor.
+
+## Overview
+
+A Braille user interface (BUI) is … well, it's not very much, actually. You read what's on the display, you write some stuff or you fiddle with the other controls, then you read the display again to see what happened. This doesn't have to be a bad thing. When it becomes a bad thing is when that cycle stops doing useful or pleasing things. When we use a Braille display to drive a screen-reader, most of what we do is euphemistically called "navigation". That is, we're getting to the part of the screen that we're interestined in, or exploring the screen to find something interesting in the first place and to get it to do what we need. There's a cost to our energy, our attention and our enjoyment every time we are forced to navigate excessively or unnecessarily.
+
+Dot tries to not waste the effort we go to. When we interact with the display, it should be to do something necessary or enjoyable in the real world. When we go back and read the display, the thing we asked for should be right there, where we expect it to be. That way you can focus on what you want to do, not the arcane and arbitrary steps you need to take to do it.
+
+Dot is playground, desktop and sanctuary. You shouldn't have to fight with it. It should serve you. As Larry Wall once put it, it should "make the easy things easy and the hard things possible".
+
+And the playground is not locked. Most Braille note-takers come as a sealed black box. You can'that add to what they do, and you can only change the things the manufacturer decided to allow you to change. That's the price for having the device in the first place. Manufacturers might be receptive to feedback or not. They might have the capacity to act on feedback or not. Either way, you are a hostage that manufacturer's budget, priorities and gdwill. Dot isn't like that.
+
+Dot can be customised and extended using a programming language called Janet. Janet is not "built in" to Dot. Dot is itself written almost entirely in Janet. This guide does not teach you how to do that those. See the Janet language reference (spc+h d j from inside Dot) and the Dot Programmers' Guide (spc⠰ffh d p from inside Dot).
+
+Lastly you are free to copy Dot and share it with others. You are also free to change, improve and extend it, and to share those changes, improvements and extensions with others as well. They get the same freedoms you did. You aren't allowed to deny anyone those freedoms, and neither are they.
+
+One caution: Dot will not protect you from yourself. You can do anything with it you like, including break it … and fix it again.
+
+Dot does not (yet) run inside a self-contained device. Instead you run it on a computer with a Braille display attached. This may change one day, but would require either the cooperation of manufacturers or a lot of risky (and possibly illegal) trial and error.
+
+ 
+
 # Default keys
 
 "spc+" means chorded with space. Letters stand for their dots: spc+c is
@@ -1112,8 +1138,11 @@ tables installed with janet-braille.
 To install janet-braille, in its folder:
 
 ```
-jpm install
+make install
 ```
+
+That puts it in `~/.dot.d/janet`, where Dot looks first, with no sudo.
+A copy installed for everyone with `jpm install` works too.
 
 Without it, Dot works as before with liblouis; only `.janet` tables
 report that janet-braille isn't installed.

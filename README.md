@@ -57,19 +57,43 @@ The Makefile assumes `/usr/local`. On macOS with Homebrew, try
 
 ### Installing
 
-`sudo make install` puts Dot where everyone on the machine can run it
-as `dot`:
+`make install`, with no sudo, puts Dot in your Dot folder, `~/.dot.d`:
 
 | Path | Holds |
 | --- | --- |
-| `/usr/local/bin/dot` | The command: `dot [options] [file ...]` |
-| `/usr/local/share/dot` | Dot's Janet source |
-| `/usr/local/lib/dot` | The native shim, and in `bin/` any mail programs you built with `make mail` |
+| `~/.dot.d/bin/dot` | The command: `dot [options] [file ...]`; and any mail programs you built with `make mail` |
+| `~/.dot.d/janet` | Dot's Janet source and documents |
+| `~/.dot.d/lib` | The native shim |
 
-`make install PREFIX=/opt/dot` installs somewhere else, and `DESTDIR`
-works as usual for packaging. Run it again after pulling to update;
-`sudo make uninstall` removes it all. Janet and spork still need to be
-installed for whoever runs it, and your own files stay in `~/.dot.d`.
+Put `~/.dot.d/bin` on your PATH once, for example with this line in
+`~/.profile`:
+
+```
+PATH="$HOME/.dot.d/bin:$PATH"
+```
+
+Run `make install` again after pulling to update; `make uninstall`
+removes what it put there. Installing writes only those three places
+and never your own files (init.janet, custom.janet, your apps, games
+and conversations). `DOT_HOME=... make install` installs for another
+Dot folder.
+
+What else Dot uses installs into the same folder, also without sudo:
+
+| From | `make install` puts |
+| --- | --- |
+| janet-braille | the library, its tables and word lists in `~/.dot.d/janet`, and the `braille` command in `~/.dot.d/bin` |
+| g3m | the G3M liblouis tables in `~/.dot.d/tables` |
+| dot-intfiction, dot-inform | the app in `~/.dot.d/autoload`, and their programs in `~/.dot.d/bin` |
+
+Dot looks in `~/.dot.d/janet` for Janet modules before Janet's own, and
+has liblouis look in `~/.dot.d/tables` before its own tables. Janet,
+jpm, spork, liblouis, BRLTTY and pandoc stay installed for everyone, as
+the system's packages or with sudo.
+
+Dot used to install under `/usr/local`. If you installed it that way,
+`sudo make uninstall-system` removes that copy, so the `dot` you run is
+the one in `~/.dot.d/bin`.
 
 ## Running on the BI40
 
