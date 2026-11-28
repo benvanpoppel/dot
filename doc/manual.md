@@ -232,6 +232,8 @@ made with spc+b t b is in it. `braille-mode` (by name) switches an empty
 buffer, or one already in braille, to it; a buffer of print is refused,
 since calling print braille would not make it so. It has no print view;
 `text-mode` on the same buffer keeps the braille and allows spc+b v.
+An empty buffer, though (the notes buffer, with `translate-notes-buffer`
+off), becomes print with `text-mode`, so what you type is translated.
 
 # Wrapping
 

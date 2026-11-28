@@ -1152,7 +1152,7 @@ Asks for: buf (buffer).
 
 ## `text-mode`
 
-Switch this buffer to Text mode: Print text: prose and notes. Paragraphs reflow.
+Switch this buffer to text mode: print, typed through your input table. An empty buffer that held braille becomes print; one with braille in it keeps its braille (spc+b v shows its print, spc+b t b makes a print copy).
 
 ## `toggle-region-style`
 

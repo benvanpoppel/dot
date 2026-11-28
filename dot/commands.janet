@@ -300,6 +300,28 @@
 (defmode text "Print text: prose and notes. Paragraphs reflow."
   :title "Text")
 
+(defn- empty-buffer? [buf] (all |(all cells/blank? $) (buf :lines)))
+
+# The command defmode made would leave a buffer's own format as it was:
+# an empty braille buffer (the notes buffer in braille mode) would go on
+# taking braille.
+(defcommand text-mode
+  "Switch this buffer to text mode: print, typed through your input table.
+  An empty buffer that held braille becomes print; one with braille in
+  it keeps its braille (spc+b v shows its print, spc+b t b makes a print
+  copy)." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def was-braille (f/braille-canonical? buf))
+  (set-major-mode ed buf :text)
+  (cond
+    (not was-braille) (message ed "text mode")
+    (empty-buffer? buf)
+    (do (kill-local buf :source-format)
+        (put buf :view nil)
+        (message ed "text mode"))
+    (message ed "text mode; this buffer holds braille: spc+b v shows its print, spc+b t b makes a print copy")))
+
 (defmode braille
   "Braille and nothing else: the buffer holds braille cells, shows them
   as they are, and takes what you type as the cells you typed. No

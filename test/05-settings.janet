@@ -521,6 +521,11 @@
   (def after (e/current ed))
   (check "with translate-notes-buffer off, closing the last buffer gives braille notes"
          (and (= "notes" (after :name)) (= :braille (after :mode)) (f/braille-canonical? after)))
+  (send ed (chord "1346") ;(type-braille "⠞⠑⠭⠞⠤⠍⠕⠙⠑") (typed "8"))
+  (check "text-mode makes the empty braille notes print"
+         (and (= :text (after :mode)) (not (f/braille-canonical? after))))
+  (send ed ;(type-braille "⠮⠀"))
+  (check "so what's typed is translated" (= "the " (text-of ed)))
   (put e/global :translate-notes-buffer nil))
 
 (finish)
