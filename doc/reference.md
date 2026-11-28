@@ -2428,6 +2428,12 @@ Function: `(document/view ed path &opt table)`.
 
 Show the document in file `path` as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
 
+#### `document/view-tree`
+
+Function: `(document/view-tree ed name tree &named source table mode)`.
+
+Show a document as braille, in a new read-only buffer called `name`: `tree` is the document as pandoc's JSON has it (read), or a function of the new buffer that gives it. A long document appears at once and fills in behind you. Options: :source, what it was made from (a file, a web address), so showing the same again replaces it; :table, the table for this showing; :mode, a major mode whose parent is document.
+
 ## `dot/editing.janet`
 
 #### `close-brackets`

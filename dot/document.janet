@@ -1100,23 +1100,24 @@
 
 (def- slice-seconds 0.03)
 
-(defn view
-  "Show the document in file `path` as braille, in a new read-only
-  buffer. A long document appears at once and fills in behind you.
-  `table`, if given, is the table for this showing of it."
-  [ed path &opt table]
-  (def path (expand-home path))
-  (unless (os/stat path) (error (string "no file " path)))
-  (def name (path/basename path))
-  (def buf (b/new :name name :format :braille :mode :document :read-only true))
-  (set-major-mode ed buf :document)
+(defn view-tree
+  "Show a document as braille, in a new read-only buffer called `name`:
+  `tree` is the document as pandoc's JSON has it (read), or a function of
+  the new buffer that gives it. A long document appears at once and
+  fills in behind you. Options: :source, what it was made from (a file,
+  a web address), so showing the same again replaces it; :table, the
+  table for this showing; :mode, a major mode whose parent is document."
+  [ed name tree &named source table mode]
+  (def path source)
+  (def buf (b/new :name name :format :braille :mode (or mode :document) :read-only true))
+  (set-major-mode ed buf (or mode :document))
   (when table (set-local buf :document/table table))
   # A book is a big tree; collecting garbage less often while it's
   # read and rendered makes that several times quicker.
   (def gc (gcinterval))
   (gcsetinterval (max gc 0x8000000))
   (defer (gcsetinterval gc)
-    (def tree (read buf path))
+    (def tree (if (function? tree) (tree buf) tree))
     (def blocks (get tree :blocks []))
     (def ctx (start-render buf tree))
     (def shown @{:lines (ctx :lines) :meta (ctx :meta) :spans (ctx :spans) :notes @[]
@@ -1166,11 +1167,20 @@
           :goto (fn [buf l c] (goto-line buf l c))
           # Where display lines may start inside runs of joined words.
           :breaks (fn [buf l] (get-in buf [:document :breaks (true-line buf l)]))}))
-  (when-let [old (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (ed :buffers))]
+  (when-let [old (and path (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (ed :buffers)))]
     (remove-buffer ed old))
   (add-buffer ed buf)
   (run-hooks :after-visit ed buf)
   buf)
+
+(defn view
+  "Show the document in file `path` as braille, in a new read-only
+  buffer. A long document appears at once and fills in behind you.
+  `table`, if given, is the table for this showing of it."
+  [ed path &opt table]
+  (def path (expand-home path))
+  (unless (os/stat path) (error (string "no file " path)))
+  (view-tree ed (path/basename path) (fn [buf] (read buf path)) :source path :table table))
 
 
 (defcommand document/view
@@ -1248,8 +1258,11 @@
       (let [url (get-in s [:link :url])
             target (when (string/has-prefix? "#" url)
                      (find |(= (get (last $) :id) (string/slice url 1)) (headings buf)))]
-        (if target
-          (goto-line buf (first target))
+        (cond
+          target (goto-line buf (first target))
+          # A buffer can say what following a link means (a web page
+          # opens it); otherwise it's only said.
+          (buf :follow-link) ((buf :follow-link) ed buf url)
           (message ed url)))
       (b/goto buf [vl c]))))
 
@@ -1280,11 +1293,19 @@
                  (string "still loading, " (math/floor (* 100 (get shown :progress 0))) " percent"))])
       ", ")))
 
+(defn- reshow
+  "Show a document again, with `table`: from its file, or as its
+  buffer's :reshow says (a web page is fetched again)."
+  [ed buf table]
+  (if-let [f (buf :reshow)]
+    (f ed buf table)
+    (view ed (get-in buf [:document :source]) table)))
+
 (defcommand document/redisplay
   "Show this document again from its file, as the settings are now:
   after changing how elements look, or if the file has changed." [ed]
   (def buf (doc-buffer ed))
-  (view ed (get-in buf [:document :source]) (get-in buf [:locals :document/table])))
+  (reshow ed buf (get-in buf [:locals :document/table])))
 
 (defcommand document/set-table
   "Show this document with another translation table (spc+u first: use
@@ -1292,7 +1313,7 @@
   [ed (table-name :table "document table")]
   (def buf (doc-buffer ed))
   (when (ed :arg) (set-global :document/table table-name))
-  (def shown (view ed (get-in buf [:document :source]) table-name))
+  (def shown (reshow ed buf table-name))
   (message ed (string "shown with " (table-for shown))))
 
 (defmode document "A document shown as braille to read."
