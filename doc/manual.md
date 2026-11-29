@@ -728,10 +728,10 @@ kept on the server, and are done with once a command has used them.
 | Key | In the list | 
 | --- | --- |
 | return | Read the message ("more", at the end, fetches older ones) |
-| space | Mark or unmark the message, and move to the next |
+| space | Mark or unmark the message |
 | c | Write a new message |
 | r / a / f | Reply / reply to everyone / forward |
-| d | Mark for deletion, or unmark if all are |
+| d | Mark for deletion and move to the next message, or, if all are marked so, unmark them and stay |
 | x | Move every message marked for deletion to the trash |
 | m | Move to another mailbox |
 | b | Show another mailbox |
@@ -748,7 +748,7 @@ shown as text. The same letters act on it, and:
 | Key | In a message |
 | --- | --- |
 | n / p | Read the next / previous message |
-| d / x | Mark this message for deletion / move what's marked to the trash |
+| d / x | Mark this message for deletion and read the next / move what's marked to the trash |
 | v | Save its attachments, in `~/Downloads` (`mail/attachments-folder`) |
 | q, or backspace (dot 7) | Close it and go back to the list |
 

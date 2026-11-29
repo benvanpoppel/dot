@@ -698,7 +698,7 @@ Keys: c in Mail mode; c in Message mode.
 
 ## `mail/delete`
 
-Mark messages for deletion (x then moves them to the trash), or, if they all are, unmark them: the marked messages, the region's, or this one.
+Mark messages for deletion (x then moves them to the trash) and move on to the next, or, if they all are, unmark them and stay: the marked messages, the region's, or this one. The - at the start of a line shows it.
 
 Keys: d in Mail mode; d in Message mode.
 
@@ -800,7 +800,7 @@ Keys: t in Mail mode; t in Message mode.
 
 ## `mail/toggle-mark`
 
-Mark the message under the cursor, or unmark it, and move to the next: commands then act on the marked messages.
+Mark the message under the cursor, or unmark it: commands then act on the marked messages. The + at the start of its line shows it.
 
 Keys: space in Mail mode.
 

@@ -575,23 +575,21 @@ end
     (when (= lb (current ed)) (put lb :mark nil))))
 
 (defcommand mail/toggle-mark
-  "Mark the message under the cursor, or unmark it, and move to the
-  next: commands then act on the marked messages." [ed]
+  "Mark the message under the cursor, or unmark it: commands then act on
+  the marked messages. The + at the start of its line shows it." [ed]
   (def buf (current ed))
   (unless (= (buf :mode) :mail) (error "messages are marked in the mailbox"))
   (def env (get-in buf [:items (buf :line)]))
   (unless (and env (env :id)) (error "no message here"))
   (unless (buf :marked) (put buf :marked @{}))
-  (def on (not (get-in buf [:marked (env :id)])))
-  (put-in buf [:marked (env :id)] (if on true nil))
-  (redraw-line buf (buf :line))
-  (when (< (buf :line) (dec (length (buf :items)))) (b/goto buf [(inc (buf :line)) 0]))
-  (message ed (string (if on "marked" "unmarked") ", " (length (keys (buf :marked))) " marked")))
+  (put-in buf [:marked (env :id)] (if (get-in buf [:marked (env :id)]) nil true))
+  (redraw-line buf (buf :line)))
 
 (defcommand mail/delete
-  "Mark messages for deletion (x then moves them to the trash), or, if
-  they all are, unmark them: the marked messages, the region's, or this
-  one." [ed]
+  "Mark messages for deletion (x then moves them to the trash) and move
+  on to the next, or, if they all are, unmark them and stay: the marked
+  messages, the region's, or this one. The - at the start of a line
+  shows it." [ed]
   (def [ts from-marks] (targets ed))
   (def lb (or (list-buffer-of ed) (error "the mailbox isn't open")))
   (unless (lb :doomed) (put lb :doomed @{}))
@@ -599,8 +597,12 @@ end
   (each t ts (put-in lb [:doomed (t :id)] (if all-doomed nil true)))
   (redraw-marks lb)
   (used-marks ed from-marks)
-  (message ed (string (how-many ts "this message") (if all-doomed " no longer marked for deletion"
-                                                       " marked for deletion; x deletes"))))
+  # Marking moves on, in the list or in a message being read; at the
+  # last message there's nowhere to go, which is no matter.
+  (unless all-doomed
+    (if (= lb (current ed))
+      (when (< (lb :line) (dec (length (lb :items)))) (b/goto lb [(inc (lb :line)) 0]))
+      (protect (step-message ed 1)))))
 
 (defcommand mail/expunge "Move the messages marked for deletion to the trash." [ed]
   (def lb (or (list-buffer-of ed) (error "the mailbox isn't open")))

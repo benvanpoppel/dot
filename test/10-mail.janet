@@ -108,16 +108,28 @@
   (e/call-command ed :mail/open)
   (def buf (e/current ed))
   (check "the mailbox opens on the stand-in" (and (= :mail (buf :mode)) (= 3 (length (filter |($ :id) (buf :items))))))
-  (send ed (typed "") (typed ""))
-  (check "space marks a message and moves on"
+  (put ed :message nil)
+  (send ed (typed ""))
+  (check "space marks a message, staying on it, and says nothing"
          (and (string/has-prefix? "+ " (n/utf8-encode (in (buf :lines) 0)))
-              (string/has-prefix? "+ " (n/utf8-encode (in (buf :lines) 1)))
-              (= 2 (buf :line))))
+              (= 0 (buf :line)) (nil? (ed :message))))
+  (send ed (typed ""))
+  (check "space again unmarks it, staying put"
+         (and (not (string/has-prefix? "+ " (n/utf8-encode (in (buf :lines) 0)))) (= 0 (buf :line))))
+  (send ed (typed "") (chord "4") (typed ""))
   (send ed (typed "145"))
-  (check "d marks the marked messages for deletion, and the marks are done with"
+  (check "d marks the marked messages for deletion, the marks done with, and moves on, saying nothing"
          (and (string/has-prefix? "- " (n/utf8-encode (in (buf :lines) 0)))
               (string/has-prefix? "- " (n/utf8-encode (in (buf :lines) 1)))
-              (not (string/find "+ " (n/utf8-encode (in (buf :lines) 0))))))
+              (not (string/find "+ " (n/utf8-encode (in (buf :lines) 0))))
+              (= 2 (buf :line)) (nil? (ed :message))))
+  (send ed (chord "1"))
+  (send ed (typed "145"))
+  (check "d on a message marked for deletion unmarks it, and stays"
+         (and (not (string/has-prefix? "- " (n/utf8-encode (in (buf :lines) 1)))) (= 1 (buf :line))))
+  (send ed (typed "145"))
+  (check "and d again marks it, moving on" (and (string/has-prefix? "- " (n/utf8-encode (in (buf :lines) 1)))
+                                                 (= 2 (buf :line))))
   (send ed (typed "1346"))
   (check "x sends what's marked for deletion to the trash, in one go"
          (deep= @[@["message" "delete" "-m" "INBOX" "3" "2"]] (asked-to ["message" "delete"])))
