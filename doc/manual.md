@@ -73,7 +73,12 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+q 1234578 | Quit at once, saving nothing |
 | spc+2356 | Evaluate the Janet form before the cursor, show the result |
 | spc+23568 | Evaluate it and insert the result |
-| spc+i | Where you are: name, line, column, state, modes, and what the modes add |
+| spc+i spc+i, or spc+i i | Where you are: name, line, column, state (modified, read-only, narrowed), modes, and what the modes add |
+| spc+i l / c | The line, of how many; the column, of how long the line is |
+| spc+i a | How far into the buffer, in characters (within any narrowing) |
+| spc+i 17 | The same, counting the whole buffer however it's narrowed |
+| spc+i w | Words, characters and lines in the buffer, or the region |
+| spc+134578 / spc+245678 | Narrow to the region / widen again. Narrowed, every command works within the region; saving still writes the whole file |
 | spc+t | The time and the date: 16:31, Sunday 22 November 2026 |
 | spc+23 / spc+56 | The buffer you looked at before this (again: further back) / forward again |
 | spc+25 | Toggle routing: park on a contraction or expand the word |
@@ -479,10 +484,10 @@ of minor modes. Modes are defined in Janet:
 (defmode salad "Salad notes."
   :parent :text                 # inherits its keys and settings
   :files [".salad"]             # files that open in it
-  :title "Salad"                # its name in spc+i
+  :title "Salad"                # its name in spc+i spc+i
   :bindings {(chord "1256") :end-of-buffer}
   :settings {:route-style :expand}
-  :info (fn [ed buf] "3 leaves"))   # added to spc+i
+  :info (fn [ed buf] "3 leaves"))   # added to spc+i spc+i
 
 (defminor croutons "Crunchy." :title "crunchy" :settings {:status-side :left})
 ```
@@ -600,7 +605,7 @@ is.
 | g | List again |
 | z | Compress or decompress (below) |
 | spc+s | Find a name |
-| spc+i | Where you are: folder, counts, marked, sort |
+| spc+i spc+i | Where you are: folder, counts, marked, sort |
 
 c, m and d act on the marked entries, or else the one under the
 cursor. Copying or moving onto an existing name asks first. Going up
@@ -631,7 +636,7 @@ a `.tar.gz`. The originals are kept.
 
 Return on a tar archive looks inside it, like a folder: return goes
 into a folder or opens a file as a copy to read, `../` goes up and, at
-the top, back to the file manager; z unpacks the whole archive; spc+i
+the top, back to the file manager; z unpacks the whole archive; spc+i spc+i
 says where you are in it.
 
 This uses `tar`, `zip`, `unzip`, `gzip`, `bzip2` and `xz` from your
@@ -726,7 +731,7 @@ ones with `! `.
 | / | Find messages by words in them, their subject or their people |
 | g | List the mailbox again (leaving a search) |
 | s | Sync now |
-| spc+i | The mailbox, how many unread, when it last synced, how many are waiting to go |
+| spc+i spc+i | The mailbox, how many unread, when it last synced, how many are waiting to go |
 
 A message opens on its words, with From, To, Date, Subject and any
 attachments on the lines above. A message written as a web page is
@@ -793,7 +798,7 @@ can only be read; at the end is what you are typing.
 | spc+m n | A new conversation, working in the folder of the buffer you were in |
 | spc+b t o | Show the conversation with another table |
 | spc+m c | Your conversations, newest first; return opens one |
-| spc+i | The folder it is working in, and whether it is answering |
+| spc+i spc+i | The folder it is working in, and whether it is answering |
 
 What you type is braille, read with your input table when you send it.
 Print pasted in, such as a shell command's output, shows in computer
@@ -811,7 +816,7 @@ whatever buffer you are.
 A file attached with spc+m a goes with the next thing you send: its
 whole text, after your words, with its path, so Claude can read it
 without being allowed into its folder. Attach several if you like; the
-same file twice counts once, and spc+i says how many are waiting. The
+same file twice counts once, and spc+i spc+i says how many are waiting. The
 conversation notes each one on a ⠒ line, not its text. A file must be
 text, and no bigger than the `claude/attach-limit` setting (200,000
 bytes to start with). You can send files with nothing typed.
@@ -991,7 +996,7 @@ document shows it with another table, for that document; with spc+u
 first, for every document from then on. A janet-braille table (a name
 ending `.janet`) works, but italics, bold and uncontracted code aren't
 marked with it yet: emphasis is only passed to liblouis. A long book appears at once
-and fills in behind you; spc+i says how far it has got.
+and fills in behind you; spc+i spc+i says how far it has got.
 
 | Keys | Action |
 | --- | --- |
@@ -1004,14 +1009,14 @@ and fills in behind you; spc+i says how far it has got.
 | t | Show it with another translation table (spc+b t o does the same here); empty for the usual one |
 | g | Show it again from its file, as the settings are now |
 | routing | On a link: where it goes, or go there if it's inside the document. On a note's number: read the note |
-| spc+i | The heading you're under, which of how many, and what this line is |
+| spc+i spc+i | The heading you're under, which of how many, and what this line is |
 | spc+f a | Save as Unicode braille (`.brf` for braille ASCII); the buffer becomes that file, editable |
 
 Folding works as Org's does. A heading's section runs to the next
 heading of its level or higher; folding hides lines and changes
 nothing. A heading with something folded away under it ends in ⠲⠲⠲
 (the `:folded` style's `:after`, to change with `document/define-style`), and
-spc+i says how many lines are out of sight. spc+35 and spc+26 move
+spc+i spc+i says how many lines are out of sight. spc+35 and spc+26 move
 among the headings on show. The outline, the links, links inside the
 document and bookmarks still reach everything, and unfold what they
 need to get there; your place and bookmarks are kept in the document's

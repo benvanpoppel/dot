@@ -31,7 +31,7 @@
 #                    document); on a note number, the note
 #   t                show it with another translation table (also spc+b t o)
 #   g                show it again, as the settings are now
-#   spc+i            the heading you're under, and what this line is
+#   spc+i spc+i      the heading you're under, and what this line is
 #   spc+f a          save the braille as a file, which makes it editable
 #
 # Everything starts in cell 1. Blocks are separated by a blank line.

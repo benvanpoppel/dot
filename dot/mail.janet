@@ -34,7 +34,7 @@
 #   s        sync now
 #
 # In a message the same letters act on it, and n / p read the next and
-# previous one; v saves its attachments; q closes it, back to the list. spc+i says where things stand:
+# previous one; v saves its attachments; q closes it, back to the list. spc+i spc+i says where things stand:
 # the mailbox, how many are unread, when it last synced, how many
 # messages are waiting to go.
 #

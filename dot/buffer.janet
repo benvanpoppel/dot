@@ -255,9 +255,125 @@
 (defn line-string "Line `i` as a string." [buf i] (n/utf8-encode (line-at buf i)))
 
 (defn text
-  "The whole buffer as a string (Unicode braille for braille buffers)."
+  "The buffer as a string (Unicode braille for braille buffers): what
+  shows, so only the narrowed part if it is narrowed."
   [buf]
   (string/join (map n/utf8-encode (buf :lines)) "\n"))
+
+# ------------------------------------------------------------------
+# Narrowing
+#
+# Narrowed to a region, a buffer holds only the region as its lines, so
+# every command works within it as on any buffer; the rest is set aside
+# in :narrowed - {:before :head :tail :after}, the lines before, the
+# start of the first line, the end of the last, the lines after - with
+# the undo history from before. Widening puts it back, turning the
+# changes made while narrowed into changes to the whole, so undo goes
+# on through both. Saving writes the whole.
+
+(defn narrowed? "Whether the buffer shows only part of itself (narrow)." [buf] (truthy? (buf :narrowed)))
+
+(defn- to-whole
+  "Position [l c] in the narrowed part, counted in the whole buffer."
+  [n [l c]]
+  [(+ l (length (n :before))) (if (= l 0) (+ c (length (n :head))) c)])
+
+(defn- joined-lines
+  "Every line of the buffer, narrowed part and the rest together, as new
+  arrays."
+  [buf]
+  (def n (buf :narrowed))
+  (if (nil? n)
+    (map array/slice (buf :lines))
+    (do
+      (def mid (map array/slice (buf :lines)))
+      (put mid 0 (array/concat (array/slice (n :head)) (in mid 0)))
+      (def last-i (dec (length mid)))
+      (put mid last-i (array/concat (in mid last-i) (n :tail)))
+      (array/concat (map array/slice (n :before)) mid (map array/slice (n :after))))))
+
+(defn whole-text
+  "The whole buffer as a string, whatever it is narrowed to: what saving
+  writes."
+  [buf]
+  (string/join (map n/utf8-encode (joined-lines buf)) "\n"))
+
+(defn offset-of
+  "How many characters come before position [l c] (a newline counts
+  one); with `whole`, counted in the whole buffer if it's narrowed."
+  [buf [l c] &opt whole]
+  (def n (buf :narrowed))
+  (def [l c] (if (and whole n) (to-whole n [l c]) [l c]))
+  (def lines (if (and whole n) (joined-lines buf) (buf :lines)))
+  (var k c)
+  (for i 0 l (+= k (inc (length (in lines i)))))
+  k)
+
+(defn size
+  "How many characters the buffer has; with `whole`, the whole of it if
+  it's narrowed."
+  [buf &opt whole]
+  (def lines (if whole (joined-lines buf) (buf :lines)))
+  (+ (sum (map length lines)) (dec (length lines))))
+
+(defn widen
+  "Show the whole buffer again. Changes made while narrowed join the undo
+  history from before."
+  [buf]
+  (when-let [n (buf :narrowed)]
+    (def conv |(to-whole n $))
+    (def p (conv [(buf :line) (buf :col)]))
+    (def m (when-let [mk (buf :mark)] (conv mk)))
+    (def moved (map (fn [group]
+                      (map (fn [e]
+                             (match e
+                               [:insert s en cps] [:insert (conv s) (conv en) cps]
+                               [:delete s cps] [:delete (conv s) cps]))
+                           group))
+                    (buf :undo)))
+    (put buf :lines (joined-lines buf))
+    (put buf :narrowed nil)
+    # Redo from before still holds if nothing was changed while narrowed.
+    (put buf :redo (if (empty? moved) (n :redo) @[]))
+    (put buf :undo (array/concat (n :undo) moved))
+    (put buf :undo-open false)
+    (goto buf p)
+    (put buf :mark m))
+  buf)
+
+(defn narrow
+  "Show only the text between positions `a` and `b`; narrowed already,
+  narrow further."
+  [buf a b]
+  (def [[l1 c1] [l2 c2]] (ordered a b))
+  (if-let [n (buf :narrowed)]
+    (let [wa (to-whole n [l1 c1]) wb (to-whole n [l2 c2])]
+      (widen buf)
+      (narrow buf wa wb))
+    (do
+      (def lines (buf :lines))
+      (def [pl pc] [(buf :line) (buf :col)])
+      (def mid
+        (if (= l1 l2)
+          @[(array/slice (in lines l1) c1 c2)]
+          (array/concat @[(array/slice (in lines l1) c1)]
+                        (map array/slice (array/slice lines (inc l1) l2))
+                        @[(array/slice (in lines l2) 0 c2)])))
+      (put buf :narrowed @{:before (array/slice lines 0 l1)
+                           :head (array/slice (in lines l1) 0 c1)
+                           :tail (array/slice (in lines l2) c2)
+                           :after (array/slice lines (inc l2))
+                           :undo (buf :undo) :redo (buf :redo)})
+      (put buf :lines mid)
+      (put buf :undo @[])
+      (put buf :redo @[])
+      (put buf :undo-open false)
+      (put buf :mark nil)
+      # The cursor stays where it was if that's in the region.
+      (goto buf (if (and (not (pos< [pl pc] [l1 c1])) (not (pos< [l2 c2] [pl pc])))
+                  [(- pl l1) (if (= pl l1) (- pc c1) pc)]
+                  [0 0]))))
+  buf)
 
 # ------------------------------------------------------------------
 # Editing
@@ -573,13 +689,14 @@
   [buf &opt path]
   (def p (or path (buf :file)))
   (assert p "buffer has no file")
+  # The whole of it, however it's narrowed.
   (def out
     (if (and (= (source-format buf) :braille) (brf-file? p))
       (string/join
         (map (fn [line] (string/from-bytes ;(map |(cells/cell->brf (or (cells/cp->cell $) 0)) line)))
-             (buf :lines))
+             (joined-lines buf))
         "\n")
-      (text buf)))
+      (whole-text buf)))
   (spit p out)
   (put buf :file p)
   (put buf :modified false)

@@ -26,7 +26,7 @@
 #   h        hidden files on or off             g   list again
 #
 # c, m and d act on the marked entries, or the one under the cursor.
-# spc+s finds a name. spc+i says where you are and how much is here.
+# spc+s finds a name. spc+i spc+i says where you are and how much is here.
 # restore-from-trash and empty-trash look after the trash, in
 # ~/.dot.d/trash.
 

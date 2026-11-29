@@ -233,6 +233,45 @@
 # ------------------------------------------------------------------
 (print "-- region, copy ring, cancel")
 
+# Narrowing, and spc+i's own keys.
+(let [ed (editor-with "one two three\nfour five six\nseven")
+      buf (e/current ed)
+      file (string (os/getenv "TMPDIR" "/tmp") "/dot-narrow.txt")]
+  (send ed (chord "134578"))
+  (check "narrowing with no region says so" (= "no region" (get-in ed [:message :text])))
+  (put buf :mark [0 4])
+  (b/goto buf [1 4])
+  (send ed (chord "134578"))
+  (check "spc+134578 narrows to the region" (= "two three\nfour" (text-of ed)))
+  (send ed (chord "24") (chord "24"))
+  (check "spc+i twice says so, among the rest" (string/find "narrowed" (get-in ed [:message :text])))
+  (b/goto buf [1 2])
+  (send ed (chord "24") (typed "1"))
+  (check "spc+i a: how far in, within the narrowing" (= "character 13 of 14" (get-in ed [:message :text])))
+  (send ed (chord "24") (typed "17"))
+  (check "spc+i 17: how far in the whole buffer" (= "character 17 of 33 in all" (get-in ed [:message :text])))
+  (send ed (chord "24") (typed "123"))
+  (check "spc+i l: the line" (= "line 2 of 2" (get-in ed [:message :text])))
+  (send ed (chord "24") (typed "14"))
+  (check "spc+i c: the column" (= "column 3 of 4" (get-in ed [:message :text])))
+  (send ed (chord "24") (typed "2456"))
+  (check "spc+i w: the words" (string/has-prefix? "3 words" (get-in ed [:message :text])))
+  (b/goto buf [0 0])
+  (b/insert-string buf "big ")
+  (put buf :file file)
+  (b/save-file buf)
+  (check "saving while narrowed writes the whole"
+         (= "one big two three\nfour five six\nseven" (string (slurp file))))
+  (os/rm file)
+  (send ed (chord "245678"))
+  (check "spc+245678 widens, keeping what was done"
+         (and (= "one big two three\nfour five six\nseven" (text-of ed))
+              (not (string/find "narrowed" (e/mode-line ed buf)))))
+  (send ed (chord "1356"))
+  (check "and undo carries on across it" (= "one two three\nfour five six\nseven" (text-of ed)))
+  (send ed (chord "245678"))
+  (check "widening what isn't narrowed says so" (= "not narrowed" (get-in ed [:message :text]))))
+
 
 (let [ed (editor-with "one two three")]
   (send ed (route 0 true))

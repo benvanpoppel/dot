@@ -94,7 +94,7 @@ Switch this buffer to braille mode: braille cells in, braille cells out, no tran
 
 Say where you are and what the buffer is: its name, position, state, modes, and whatever the modes add (like Emacs's mode line).
 
-Keys: spc+i.
+Keys: spc+i i, spc+i spc+i.
 
 ## `buffer-manager`
 
@@ -534,6 +534,30 @@ A number given first with spc+u repeats it.
 
 Indent this line as its mode says it should be.
 
+## `info-column`
+
+Say which column the cursor is in, and how long the line is.
+
+Keys: spc+i c.
+
+## `info-line`
+
+Say which line the cursor is on, and how many there are.
+
+Keys: spc+i l.
+
+## `info-position`
+
+Say how far into the buffer the cursor is, in characters: into the narrowed part, if it's narrowed.
+
+Keys: spc+i a.
+
+## `info-whole-position`
+
+Say how far into the buffer the cursor is, in characters, counting the whole of it, whatever it's narrowed to.
+
+Keys: spc+i 17.
+
 ## `insert-file`
 
 Insert a file's contents at the cursor.
@@ -795,6 +819,12 @@ Keys: spc+b t j.
 Move past the next closing bracket, bringing it up to the text before it if it was on a line of its own, then start a new, indented line.
 
 Keys: spc+23456.
+
+## `narrow-to-region`
+
+Show only the region, until widen: every command then works within it, and saving still writes the whole. Narrowed already, narrow further.
+
+Keys: spc+134578.
 
 ## `newline`
 
@@ -1222,6 +1252,12 @@ Keys: spc+h w.
 
 Asks for: cmd (command).
 
+## `widen`
+
+Show the whole buffer again, after narrow-to-region.
+
+Keys: spc+245678.
+
 ## `writing/check-spelling`
 
 Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know you are shown it where it stands, with the suggestions on the lines after: return on one replaces the word. From any line, s skips it, the full cell skips it everywhere, a adds it to your dictionary and n asks for a correction.
@@ -1232,7 +1268,7 @@ Keys: spc+16.
 
 Count the words, characters and lines in the region, or in the whole buffer if there is no mark.
 
-Keys: spc+f w.
+Keys: spc+f w, spc+i w.
 
 ## `writing/export`
 
@@ -2034,11 +2070,29 @@ Function: `(buffer/mode-for-file path &opt text)`.
 
 The major mode a file opens in, from what it says about itself: a \#! line (the mode for its interpreter, or program mode), then content a mode recognises, then its name; :text otherwise. (Its own dot: line and folder settings, which come first, are read with its settings.)
 
+#### `buffer/narrow`
+
+Function: `(buffer/narrow buf a b)`.
+
+Show only the text between positions `a` and `b`; narrowed already, narrow further.
+
+#### `buffer/narrowed?`
+
+Function: `(buffer/narrowed? buf)`.
+
+Whether the buffer shows only part of itself (narrow).
+
 #### `buffer/new`
 
 Function: `(buffer/new &named name format mode text file read-only)`.
 
 Make a buffer. :format, if given, sets its source format (:text, :braille); :mode is its major mode (see modes.janet), :text if not given.
+
+#### `buffer/offset-of`
+
+Function: `(buffer/offset-of buf [l c] &opt whole)`.
+
+How many characters come before position \[l c] (a newline counts one); with `whole`, counted in the whole buffer if it's narrowed.
 
 #### `buffer/ordered`
 
@@ -2094,6 +2148,12 @@ Function: `(buffer/search-forward buf needle from)`.
 
 Find code points `needle` at or after `from`; returns \[line col] or nil. Print text is matched case-insensitively for ASCII.
 
+#### `buffer/size`
+
+Function: `(buffer/size buf &opt whole)`.
+
+How many characters the buffer has; with `whole`, the whole of it if it's narrowed.
+
 #### `buffer/slice-range`
 
 Function: `(buffer/slice-range buf a b)`.
@@ -2116,7 +2176,7 @@ The table list a buffer uses for :in, :out or :isearch: its setting, else the mo
 
 Function: `(buffer/text buf)`.
 
-The whole buffer as a string (Unicode braille for braille buffers).
+The buffer as a string (Unicode braille for braille buffers): what shows, so only the narrowed part if it is narrowed.
 
 #### `buffer/undo`
 
@@ -2141,6 +2201,18 @@ Which line, of all of them, buffer line `l` (default: the cursor's) is.
 Function: `(buffer/whole-lines buf)`.
 
 Every line of what the buffer shows: its own lines, unless it is showing only some of them (a folded document).
+
+#### `buffer/whole-text`
+
+Function: `(buffer/whole-text buf)`.
+
+The whole buffer as a string, whatever it is narrowed to: what saving writes.
+
+#### `buffer/widen`
+
+Function: `(buffer/widen buf)`.
+
+Show the whole buffer again. Changes made while narrowed join the undo history from before.
 
 #### `buffer/word-backward`
 

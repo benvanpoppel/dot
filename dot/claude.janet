@@ -43,7 +43,7 @@
 #   spc+m n                   a new conversation
 #   spc+m c                   your conversations; return opens one
 #   spc+b t o                 show it all with another table
-#   spc+i                     where it is working, and whether it's busy
+#   spc+i spc+i               where it is working, and whether it's busy
 #
 # A file attached (spc+m a) is sent whole after your words, in a code
 # block with its path, so Claude needn't be allowed to read it; the

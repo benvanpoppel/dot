@@ -237,7 +237,7 @@
   (check "help shows argument names" (string/has-prefix? "pick (c): Pick" (get-in ed [:message :text]))))
 
 (let [ed (editor-with "abc")]
-  (send ed (chord "124") (typed "135") (chord "24"))
+  (send ed (chord "124") (typed "135") (chord "24") (chord "24"))
   (check "a command runs on top of a prompt"
          (string/has-prefix? "untitled, line 1" (get-in ed [:message :text])))
   (check "and the prompt carries on" (not (nil? (ed :waiting))))

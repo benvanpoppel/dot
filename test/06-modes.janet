@@ -63,7 +63,7 @@
   (check "settings are inherited from the parent mode" (= "salad mode" (e/setting-source buf :route-style)))
   (send ed (chord "1256"))
   (check "and keys" (= 7 (buf :col)))
-  (send ed (chord "24"))
+  (send ed (chord "24") (chord "24"))
   (check "spc+i gives the mode line, with what the mode adds"
          (string/find "Caesar, fresh" (get-in ed [:message :text])))
   (check "files open in a mode by suffix, the longest suffix first"
@@ -73,7 +73,7 @@
   (send ed (chord "1346") ;(type-braille "⠉⠗⠕⠥⠞⠕⠝⠎⠤⠍⠕⠙⠑") (typed "8"))
   (check "a minor mode switches on" (and (= "crunchy on" (get-in ed [:message :text]))
                                         (= :left (e/setting buf :status-side))))
-  (send ed (chord "24"))
+  (send ed (chord "24") (chord "24"))
   (check "and shows in the mode line" (string/find "Caesar crunchy, fresh, 3 croutons" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "134"))
   (check "spc+h m describes the mode and its parents" (and (string/find "Caesar mode: Caesar salad notes." (text-of ed))
@@ -111,7 +111,7 @@
   (check "spc+46 goes to the next definition" (deep= [3 0] (b/point buf)))
   (send ed (chord "4") (chord "4"))
   (b/goto buf [5 4])
-  (send ed (chord "24"))
+  (send ed (chord "24") (chord "24"))
   (check "spc+i says which definition and how deep"
          (string/find "Janet, in defn render, depth 3" (get-in ed [:message :text])))
   (send ed (chord "236"))
@@ -130,7 +130,7 @@
 (let [ed (editor-with "")]
   (e/call-command ed :open-file "dot/render.janet")
   (send ed (chord "46") (chord "46") (chord "46"))
-  (send ed (chord "24"))
+  (send ed (chord "24") (chord "24"))
   (check "Dot's own source opens in Janet mode and reads by definition"
          (and (= :janet ((e/current ed) :mode))
               (string/find "in import" (get-in ed [:message :text])))))

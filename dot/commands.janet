@@ -241,7 +241,19 @@
         "1234578" :silently-quit)
       (chord "2356") :eval-last-form
       (chord "23568") :eval-print-last-form
-      (chord "24") :buffer-info                # i
+      (chord "24")                             # i
+      (let [km (prefix-keymap "info"
+                 "24" :buffer-info               #   i: the summary
+                 "123" :info-line                #   l
+                 "14" :info-column               #   c
+                 "1" :info-position              #   a: within any narrowing
+                 "17" :info-whole-position       #   17: of the whole buffer
+                 "2456" :writing/count-words)]   #   w: buffer, or region
+        # spc+i twice: the summary.
+        (put km (chord "24") :buffer-info)
+        km)
+      (chord "134578") :narrow-to-region
+      (chord "245678") :widen
       (chord "2345") :show-time                # t
       (chord "23") :previous-buffer
       (chord "56") :next-buffer

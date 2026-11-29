@@ -106,7 +106,7 @@
   (check "including keys under a prefix" (string/has-prefix? "save:" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "13") (chord "12") (typed "2345") (typed "134"))
   (check "and under nested prefixes" (string/has-prefix? "set-message-table (table-name):" (get-in ed [:message :text])))
-  (send ed (chord "24"))
+  (send ed (chord "24") (chord "24"))
   (check "spc+i gives buffer info" (string/has-prefix? "untitled, line 1 of 1" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "12"))
   (check "spc+h b lists bindings in a buffer"

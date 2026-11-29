@@ -378,6 +378,48 @@
 # that instead, replacing what was just pasted if the previous command
 # was a paste.
 
+(defcommand narrow-to-region
+  "Show only the region, until widen: every command then works within it,
+  and saving still writes the whole. Narrowed already, narrow further." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (unless (buf :mark) (error "no region"))
+  # Buffers whose lines Dot manages itself (a folded document, a story or
+  # a conversation taking input at its end) aren't narrowed.
+  (when (or (buf :whole) (buf :input-start)) (error "this buffer can't be narrowed"))
+  (b/narrow buf (buf :mark) (b/point buf))
+  (message ed "narrowed"))
+
+(defcommand widen "Show the whole buffer again, after narrow-to-region." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (unless (b/narrowed? buf) (error "not narrowed"))
+  (b/widen buf)
+  (message ed "widened"))
+
+(defn- of-text [what k n] (string what " " k " of " n))
+
+(defcommand info-line "Say which line the cursor is on, and how many there are." [ed]
+  (def buf (current ed))
+  (message ed (of-text "line" (inc (b/whole-line buf)) (length (b/whole-lines buf)))))
+
+(defcommand info-column "Say which column the cursor is in, and how long the line is." [ed]
+  (def buf (current ed))
+  (message ed (of-text "column" (inc (buf :col)) (b/line-length buf (buf :line)))))
+
+(defcommand info-position
+  "Say how far into the buffer the cursor is, in characters: into the
+  narrowed part, if it's narrowed." [ed]
+  (def buf (current ed))
+  (message ed (of-text "character" (inc (b/offset-of buf (b/point buf))) (b/size buf))))
+
+(defcommand info-whole-position
+  "Say how far into the buffer the cursor is, in characters, counting
+  the whole of it, whatever it's narrowed to." [ed]
+  (def buf (current ed))
+  (message ed (string (of-text "character" (inc (b/offset-of buf (b/point buf) true)) (b/size buf true))
+                      (if (b/narrowed? buf) " in all" ""))))
+
 (defcommand set-mark-at-route "Set the mark at the routed cell." [ed]
   (commit-composition ed)
   (when-let [p (route-pos ed)]

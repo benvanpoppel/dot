@@ -474,6 +474,7 @@
              (string "column " (inc (buf :col)))
              (when (buf :modified) "modified")
              (when (buf :read-only) "read-only")
+             (when (buf :narrowed) "narrowed")
              (when (buf :mark) "mark set")
              (string/join (array/concat @[(mode-title (buf :mode))]
                                         (map |(get-in minor-modes [$ :title] (string $)) (buf :minor-modes)))
