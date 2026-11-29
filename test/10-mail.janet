@@ -91,6 +91,49 @@
   (send ed (typed "7"))
   (check "backspace goes back to the mailbox too" (and (= lst (e/current ed)) (not (index-of msg (ed :buffers))))))
 
+# Marking, and which messages a command acts on, against a stand-in for
+# Himalaya that notes what it's asked.
+(let [log (string (os/getenv "TMPDIR" "/tmp") "/dot-fake-himalaya.log")
+      maildir (string (os/getenv "DOT_HOME") "/mail")]
+  (when (os/stat log) (os/rm log))
+  (os/setenv "FAKE_HIMALAYA_LOG" log)
+  (sh/create-dirs maildir)
+  (spit (string maildir "/himalaya.toml") "[accounts.test]\n")
+  (spit (string maildir "/neverest.toml") "")
+  (s/set-global :mail/himalaya-program (string (os/cwd) "/test/mail/fake_himalaya.py"))
+  (s/set-global :mail/neverest-program "true")
+  (defn asked [] (map |(json/decode $) (filter |(not (empty? $)) (string/split "\n" (string (slurp log))))))
+  (defn asked-to [what] (filter |(= what (take 2 $)) (asked)))
+  (def ed (editor-with ""))
+  (e/call-command ed :mail/open)
+  (def buf (e/current ed))
+  (check "the mailbox opens on the stand-in" (and (= :mail (buf :mode)) (= 3 (length (filter |($ :id) (buf :items))))))
+  (send ed (typed "") (typed ""))
+  (check "space marks a message and moves on"
+         (and (string/has-prefix? "+ " (n/utf8-encode (in (buf :lines) 0)))
+              (string/has-prefix? "+ " (n/utf8-encode (in (buf :lines) 1)))
+              (= 2 (buf :line))))
+  (send ed (typed "145"))
+  (check "d marks the marked messages for deletion, and the marks are done with"
+         (and (string/has-prefix? "- " (n/utf8-encode (in (buf :lines) 0)))
+              (string/has-prefix? "- " (n/utf8-encode (in (buf :lines) 1)))
+              (not (string/find "+ " (n/utf8-encode (in (buf :lines) 0))))))
+  (send ed (typed "1346"))
+  (check "x sends what's marked for deletion to the trash, in one go"
+         (deep= @[@["message" "delete" "-m" "INBOX" "3" "2"]] (asked-to ["message" "delete"])))
+  (put buf :mark [0 0])
+  (b/goto buf [2 0])
+  (send ed (typed "2345"))
+  (check "with no marks, t acts on the region: flags them all, as not all are"
+         (deep= @["flag" "add" "-m" "INBOX" "-f" "flagged" "3" "2" "1"] (last (asked-to ["flag" "add"]))))
+  (b/goto buf [0 0])
+  (send ed (typed "136"))
+  (check "with neither, u acts on the message under the cursor"
+         (deep= @["flag" "add" "-m" "INBOX" "-f" "seen" "3"] (last (asked-to ["flag" "add"]))))
+  (s/set-global :mail/himalaya-program "himalaya")
+  (s/set-global :mail/neverest-program "neverest")
+  (os/rm log))
+
 (let [ed (editor-with "")
       draft (b/new :name "draft" :text "To: a@x.org\nCc: \nSubject: Hi\n\nFirst line of words\nand the second.\n\nMore.")]
   (e/add-buffer ed draft)
@@ -269,9 +312,10 @@
       (send ed ;(type-braille "⠁") (typed "8"))
       (check "and shows it" (and (= "Archive" (get-in lst [:mailbox :name]))
                                         (string/has-prefix? "* Grace, Fresh arrival" (text-of ed))))
-      (send ed (typed "145"))
-      (check "d moves a message to the trash" (and (= "moved to the trash" (get-in ed [:message :text]))
-                                                    (= "no messages" (text-of ed))))
+      (send ed (typed "145") (typed "1346"))
+      (check "d marks a message for deletion, and x moves it to the trash"
+             (and (= "a message moved to the trash" (get-in ed [:message :text]))
+                  (= "no messages" (text-of ed))))
       # A new message.
       (send ed (typed "14"))
       (def fresh (e/current ed))

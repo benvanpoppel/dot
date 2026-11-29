@@ -698,9 +698,15 @@ Keys: c in Mail mode; c in Message mode.
 
 ## `mail/delete`
 
-Move this message to the trash.
+Mark messages for deletion (x then moves them to the trash), or, if they all are, unmark them: the marked messages, the region's, or this one.
 
 Keys: d in Mail mode; d in Message mode.
+
+## `mail/expunge`
+
+Move the messages marked for deletion to the trash.
+
+Keys: x in Mail mode; x in Message mode.
 
 ## `mail/forward`
 
@@ -716,7 +722,7 @@ Keys: b in Mail mode.
 
 ## `mail/move`
 
-Move this message to another mailbox.
+Move messages to another mailbox: the marked ones, the region's, or this one.
 
 Keys: m in Mail mode; m in Message mode.
 
@@ -788,13 +794,19 @@ Keys: s in Mail mode; s in Message mode.
 
 ## `mail/toggle-flag`
 
-Flag this message, or take its flag off.
+Flag messages, or take their flags off: the marked ones, the region's, or this one.
 
 Keys: t in Mail mode; t in Message mode.
 
+## `mail/toggle-mark`
+
+Mark the message under the cursor, or unmark it, and move to the next: commands then act on the marked messages.
+
+Keys: space in Mail mode.
+
 ## `mail/toggle-unread`
 
-Mark this message unread, or read.
+Mark messages unread, or read: the marked ones, the region's, or this one.
 
 Keys: u in Mail mode; u in Message mode.
 
@@ -1813,8 +1825,10 @@ Keys:
 - m: `mail/move`
 - r: `mail/reply`
 - s: `mail/sync`
+- space: `mail/toggle-mark`
 - t: `mail/toggle-flag`
 - u: `mail/toggle-unread`
+- x: `mail/expunge`
 
 ### `mail-compose`
 
@@ -1850,6 +1864,7 @@ Keys:
 - t: `mail/toggle-flag`
 - u: `mail/toggle-unread`
 - v: `mail/save-attachments`
+- x: `mail/expunge`
 
 ### `markdown`
 

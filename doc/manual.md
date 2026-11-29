@@ -717,17 +717,25 @@ mail, and opens it when it has come. `neverest -c
 
 spc+f m m, or mail on the spc+13478 menu. The list is a mailbox, newest
 first: who, the subject, when. Unread messages start with `* `, flagged
-ones with `! `.
+ones with `! `, ones you've marked with `+ `, and ones marked for
+deletion with `- `.
+
+d, x, m, u and t act on the messages you've marked with space, if there
+are any; else on those in the region (spc+36 at one end, the cursor at
+the other); else on the one under the cursor. Marks are Dot's own, not
+kept on the server, and are done with once a command has used them.
 
 | Key | In the list | 
 | --- | --- |
 | return | Read the message ("more", at the end, fetches older ones) |
+| space | Mark or unmark the message, and move to the next |
 | c | Write a new message |
 | r / a / f | Reply / reply to everyone / forward |
-| d | Delete: move to the trash |
+| d | Mark for deletion, or unmark if all are |
+| x | Move every message marked for deletion to the trash |
 | m | Move to another mailbox |
 | b | Show another mailbox |
-| u / t | Mark unread or read / flag or unflag |
+| u / t | Mark unread or read / flag or unflag: all of them, or if all already are, none |
 | / | Find messages by words in them, their subject or their people |
 | g | List the mailbox again (leaving a search) |
 | s | Sync now |
@@ -740,6 +748,7 @@ shown as text. The same letters act on it, and:
 | Key | In a message |
 | --- | --- |
 | n / p | Read the next / previous message |
+| d / x | Mark this message for deletion / move what's marked to the trash |
 | v | Save its attachments, in `~/Downloads` (`mail/attachments-folder`) |
 | q, or backspace (dot 7) | Close it and go back to the list |
 

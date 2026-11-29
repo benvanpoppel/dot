@@ -23,20 +23,24 @@
 #   spc+f m m, or mail on the spc+m menu
 #
 # The list shows a mailbox, newest first: who, the subject, when.
-# Unread messages start with "* ", flagged ones with "! ".
+# Unread messages start with "* ", flagged ones with "! ", ones you've
+# marked with "+ ", and ones marked for deletion with "- ".
 #
 #   return   read the message          c   write a new one
+#   space    mark or unmark            d   mark for deletion
+#   x        delete what's so marked   f   forward
 #   r        reply                     a   reply to everyone
-#   f        forward                   d   delete (to the trash)
 #   m        move to another mailbox   b   show another mailbox
 #   u        mark unread or read       t   flag or unflag
 #   /        find messages             g   list again
 #   s        sync now
 #
-# In a message the same letters act on it, and n / p read the next and
-# previous one; v saves its attachments; q closes it, back to the list. spc+i spc+i says where things stand:
-# the mailbox, how many are unread, when it last synced, how many
-# messages are waiting to go.
+# d, x, m, u and t act on the marked messages, else the region's, else
+# the one under the cursor (see "Which messages a command acts on"). In
+# a message the same letters act on it, and n / p read the next and
+# previous one; v saves its attachments; q closes it, back to the list.
+# spc+i spc+i says where things stand: the mailbox, how many are unread,
+# when it last synced, how many messages are waiting to go.
 #
 # A message you're writing is an ordinary buffer: To, Cc, Subject and
 # Attach lines, a blank line, then what you have to say.
@@ -218,7 +222,11 @@
 (defn- envelope-line [buf env]
   (def people (if (buf :show-recipients) (env :to) (env :from)))
   (def t (parse-date (env :date)))
-  (string (if (has-flag? env "seen") "" "* ")
+  # - marked for deletion, + marked (Dot's own marks, not the server's),
+  # * unread, ! flagged.
+  (string (if (get-in buf [:doomed (env :id)]) "- " "")
+          (if (get-in buf [:marked (env :id)]) "+ " "")
+          (if (has-flag? env "seen") "" "* ")
           (if (has-flag? env "flagged") "! " "")
           (let [who (string/join (map person (or people [])) ", ")] (if (empty? who) "nobody" who))
           ", " (if (empty? (or (env :subject) "")) "no subject" (env :subject))
@@ -271,6 +279,9 @@
                  (put nb :activate (fn [ed item] (call-command ed :mail/read)))
                  nb)))
   (put buf :mailbox box)
+  # Marks belong to the mailbox they were made in.
+  (put buf :marked @{})
+  (put buf :doomed @{})
   (put buf :show-recipients (sent-box? box))
   (put buf :search nil)
   (put buf :pages 1)
@@ -508,41 +519,126 @@ end
 (defcommand mail/previous "Read the previous message in the list." [ed] (step-message ed -1))
 
 (defn- after-change
-  "A message was changed: show it in the store and the list, and leave
+  "Messages were changed: show it in the store and the list, and leave
   a message that's gone."
   [ed target gone]
   (protect (drain))
   (when (and gone (get (current ed) :mail)) (remove-buffer ed (current ed)))
-  (refresh-list ed (unless gone (target :id))))
+  (refresh-list ed (unless gone (get target :id))))
 
-(defcommand mail/delete "Move this message to the trash." [ed]
-  (def target (current-message ed))
-  (himalaya "message" "delete" "-m" (target :mailbox) (target :id))
-  (after-change ed target true)
-  (message ed "moved to the trash"))
+# ------------------------------------------------------------------
+# Which messages a command acts on
+#
+# Space marks messages in the list (Dot's own marks, not the server's:
+# + on the line). A command acts on the marked messages, if there are
+# any; else on those in the region (spc+36 and the cursor); else on the
+# one under the cursor, or the one being read. d marks for deletion (-
+# on the line) and x sends what's so marked to the trash at once.
 
-(defcommand mail/move "Move this message to another mailbox." [ed]
-  (def target (current-message ed))
-  (def boxes (filter |(not= ($ :id) (target :mailbox)) (mailboxes)))
-  (def box (choose ed "move to" (map |{:text ($ :name) :value $} boxes)))
+(defn- redraw-line
+  "Show item `i` of the list again, with its marks."
+  [buf i]
+  (when-let [env (get-in buf [:items i])]
+    (when (env :id) (put-in buf [:lines i] (n/utf8-decode (envelope-line buf env))))))
+
+(defn- redraw-marks [buf] (for i 0 (length (buf :items)) (redraw-line buf i)))
+
+(defn- targets
+  "The messages a command acts on: [{:id :mailbox :envelope}], and
+  whether they were the marked ones (marks are cleared once used)."
+  [ed]
+  (def buf (current ed))
+  (defn of [env] {:id (env :id) :mailbox (get-in buf [:mailbox :id]) :envelope env})
+  (cond
+    (buf :mail) [[(buf :mail)] false]
+    (= (buf :mode) :mail)
+    (let [items (filter |($ :id) (buf :items))
+          marked (filter |(get-in buf [:marked ($ :id)]) items)]
+      (cond
+        (not (empty? marked)) [(map of marked) true]
+        (buf :mark)
+        (let [[a z] (sorted [(first (buf :mark)) (buf :line)])
+              in-region (filter |($ :id) (array/slice (buf :items) a (inc z)))]
+          (when (empty? in-region) (error "no message in the region"))
+          [(map of in-region) false])
+        [[(current-message ed)] false]))
+    (error "no message here")))
+
+(defn- how-many [ts one] (if (= 1 (length ts)) one (string (length ts) " messages")))
+
+(defn- used-marks
+  "After a command acted on marked messages or a region: the marks and
+  the region are done with."
+  [ed from-marks]
+  (when-let [lb (list-buffer-of ed)]
+    (when from-marks (put lb :marked @{}) (redraw-marks lb))
+    (when (= lb (current ed)) (put lb :mark nil))))
+
+(defcommand mail/toggle-mark
+  "Mark the message under the cursor, or unmark it, and move to the
+  next: commands then act on the marked messages." [ed]
+  (def buf (current ed))
+  (unless (= (buf :mode) :mail) (error "messages are marked in the mailbox"))
+  (def env (get-in buf [:items (buf :line)]))
+  (unless (and env (env :id)) (error "no message here"))
+  (unless (buf :marked) (put buf :marked @{}))
+  (def on (not (get-in buf [:marked (env :id)])))
+  (put-in buf [:marked (env :id)] (if on true nil))
+  (redraw-line buf (buf :line))
+  (when (< (buf :line) (dec (length (buf :items)))) (b/goto buf [(inc (buf :line)) 0]))
+  (message ed (string (if on "marked" "unmarked") ", " (length (keys (buf :marked))) " marked")))
+
+(defcommand mail/delete
+  "Mark messages for deletion (x then moves them to the trash), or, if
+  they all are, unmark them: the marked messages, the region's, or this
+  one." [ed]
+  (def [ts from-marks] (targets ed))
+  (def lb (or (list-buffer-of ed) (error "the mailbox isn't open")))
+  (unless (lb :doomed) (put lb :doomed @{}))
+  (def all-doomed (all |(get-in lb [:doomed ($ :id)]) ts))
+  (each t ts (put-in lb [:doomed (t :id)] (if all-doomed nil true)))
+  (redraw-marks lb)
+  (used-marks ed from-marks)
+  (message ed (string (how-many ts "this message") (if all-doomed " no longer marked for deletion"
+                                                       " marked for deletion; x deletes"))))
+
+(defcommand mail/expunge "Move the messages marked for deletion to the trash." [ed]
+  (def lb (or (list-buffer-of ed) (error "the mailbox isn't open")))
+  (def ids (filter |(get-in lb [:doomed $]) (map |($ :id) (filter |($ :id) (lb :items)))))
+  (when (empty? ids) (error "nothing is marked for deletion"))
+  (himalaya "message" "delete" "-m" (get-in lb [:mailbox :id]) ;ids)
+  (put lb :doomed @{})
+  (each id ids (put-in lb [:marked id] nil))
+  (after-change ed nil (truthy? (index-of (get-in (current ed) [:mail :id]) ids)))
+  (message ed (string (how-many ids "a message") " moved to the trash")))
+
+(defcommand mail/move "Move messages to another mailbox: the marked ones, the region's, or this one." [ed]
+  (def [ts from-marks] (targets ed))
+  (def box-id ((first ts) :mailbox))
+  (def boxes (filter |(not= ($ :id) box-id) (mailboxes)))
+  (def box (choose ed (string "move " (how-many ts "it") " to") (map |{:text ($ :name) :value $} boxes)))
   (when box
-    (himalaya "message" "move" "--from" (target :mailbox) "--to" (box :id) (target :id))
-    (after-change ed target true)
-    (message ed (string "moved to " (box :name)))))
+    (himalaya "message" "move" "--from" box-id "--to" (box :id) ;(map |($ :id) ts))
+    (used-marks ed from-marks)
+    (after-change ed (first ts) true)
+    (message ed (string (how-many ts "moved") (if (= 1 (length ts)) " to " " moved to ") (box :name)))))
 
-(defn- toggle-flag [ed flag on-text off-text]
-  (def target (current-message ed))
+(defn- toggle-flag
+  "Give messages `flag`, or, if they all have it, take it off."
+  [ed flag on-text off-text]
+  (def [ts from-marks] (targets ed))
   (def lb (list-buffer-of ed))
-  (def env (or (and lb (find |(= ($ :id) (target :id)) (lb :items))) (target :envelope) {}))
-  (def has (has-flag? env flag))
-  (himalaya "flag" (if has "remove" "add") "-m" (target :mailbox) "-f" flag (target :id))
-  (after-change ed target false)
-  (message ed (if has off-text on-text)))
+  (defn env-of [t] (or (and lb (find |(= ($ :id) (t :id)) (lb :items))) (t :envelope) {}))
+  (def has (all |(has-flag? (env-of $) flag) ts))
+  (himalaya "flag" (if has "remove" "add") "-m" ((first ts) :mailbox) "-f" flag ;(map |($ :id) ts))
+  (used-marks ed from-marks)
+  (after-change ed (first ts) false)
+  (message ed (string (if (= 1 (length ts)) "" (string (length ts) " messages ")) (if has off-text on-text))))
 
-(defcommand mail/toggle-unread "Mark this message unread, or read." [ed]
+(defcommand mail/toggle-unread "Mark messages unread, or read: the marked ones, the region's, or this one." [ed]
   (toggle-flag ed "seen" "marked read" "marked unread"))
 
-(defcommand mail/toggle-flag "Flag this message, or take its flag off." [ed]
+(defcommand mail/toggle-flag "Flag messages, or take their flags off: the marked ones, the region's, or this one." [ed]
   (toggle-flag ed "flagged" "flagged" "flag removed"))
 
 (defcommand mail/save-attachments "Save this message's attachments." [ed]
@@ -842,7 +938,9 @@ end
              (letter "1235") :mail/reply          # r
              (letter "1") :mail/reply-all         # a
              (letter "124") :mail/forward         # f
-             (letter "145") :mail/delete          # d
+             (letter "145") :mail/delete          # d: mark for deletion
+             (letter "1346") :mail/expunge        # x: delete what's so marked
+             (letter "") :mail/toggle-mark        # space
              (letter "134") :mail/move            # m
              (letter "12") :mail/mailboxes        # b
              (letter "136") :mail/toggle-unread   # u
@@ -859,6 +957,7 @@ end
              (letter "1") :mail/reply-all
              (letter "124") :mail/forward
              (letter "145") :mail/delete
+             (letter "1346") :mail/expunge        # x
              (letter "134") :mail/move
              (letter "136") :mail/toggle-unread
              (letter "2345") :mail/toggle-flag
