@@ -505,7 +505,7 @@
 
 # Dot itself starts without mail or Claude, and loads each when asked.
 (let [script (string "(import ./dot/startup) (import ./dot/commands :as e)"
-                     "(assert (deep= @[\"claude\" \"mail\" \"stopwatch\"] (map |($ :name) (e/lazy-modules))))"
+                     "(assert (deep= @[\"bluetooth\" \"claude\" \"mail\" \"stopwatch\" \"wifi\"] (map |($ :name) (e/lazy-modules))))"
                      "(assert (empty? (e/index-modules)))"
                      "(assert (nil? (e/modes :claude))) (assert (nil? (e/modes :mail)))"
                      "(assert (get-in e/commands [:claude/open :autoload]))"
@@ -513,7 +513,7 @@
                      "(e/command-entry :claude/open) (e/ensure-mode :mail-compose)"
                      "(assert (e/modes :claude)) (assert (e/modes :mail))"
                      "(assert (nil? (get-in e/commands [:mail/open :autoload])))"
-                     "(assert (deep= @[\"stopwatch\"] (map |($ :name) (e/lazy-modules))))"
+                     "(assert (deep= @[\"bluetooth\" \"stopwatch\" \"wifi\"] (map |($ :name) (e/lazy-modules))))"
                      "(print \"lazy ok\")")
       out (sh/exec-slurp "janet" "-e" script)]
   (check "mail and Claude are found, and load when first used, into the same Dot" (string/find "lazy ok" out))

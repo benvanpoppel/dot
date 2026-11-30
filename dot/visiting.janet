@@ -256,6 +256,37 @@
       (os/spawn args :pe (merge (os/environ) env redirect))
       (os/spawn args :p redirect))))
 
+(defn program-result
+  "Run a program to its end and return {:status :out :err}, whatever its
+  status. `input`, if given, is put on its standard input, which other
+  users can't see as they can its arguments. It waits without holding
+  anything else up when called in a fiber of its own (ev/spawn)."
+  [args &opt input]
+  (def [ok proc] (protect (spawn-program args :in (when input :pipe))))
+  (unless ok (error (string "can't run " (first args))))
+  (def out @"")
+  (def err @"")
+  (ev/gather
+    (when input
+      (protect (:write (proc :in) input))
+      (protect (:close (proc :in))))
+    (while (:read (proc :out) 4096 out))
+    (while (:read (proc :err) 4096 err)))
+  (def status (os/proc-wait proc))
+  (protect (:close proc))
+  {:status status :out (string out) :err (string err)})
+
+(defn set-list-items
+  "Show other items in list buffer `buf`, keeping the cursor on the item
+  it was on, as `key-of` knows it, if that's still there."
+  [buf items line-of key-of]
+  (def line (buf :line))
+  (def here (when-let [it (get (buf :items) line)] (key-of it)))
+  (put buf :items (array ;items))
+  (put buf :lines (if (empty? items) @[@[]] (map |(array ;(n/utf8-decode (line-of $))) items)))
+  (def at (or (find-index |(= here (key-of $)) items) (min line (max 0 (dec (length items))))))
+  (b/goto buf [at 0]))
+
 (defn stop-program
   "Stop a process and everything it started: a shell command is often
   a shell with the real work running under it."

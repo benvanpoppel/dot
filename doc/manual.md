@@ -952,6 +952,47 @@ thousandth of a second, is said as a message, "stopwatch: 1:05.432",
 and put in the copy ring, so spc+p pastes it. The key does nothing
 else.
 
+# WiFi
+
+`wifi` on the spc+13478 menu (or `wifi/networks`) lists the networks in
+range, strongest first, then those saved but not in range. A * marks the
+one joined. It needs NetworkManager.
+
+| Keys | Action |
+| --- | --- |
+| return (dot 8) | Join the network, asking for its passphrase if it's new; on the one joined, leave it |
+| d / x | Mark a saved network to be forgotten / forget those marked |
+| g | Look again |
+| h | Join a network that hides its name |
+| o | WiFi off, or on again |
+
+A passphrase is typed in computer braille (your code table). Dot gives
+it to NetworkManager in private and doesn't keep it. A network that
+can't be joined isn't saved. Those that need a login (802.1X) can't be
+joined from Dot yet.
+
+# Bluetooth
+
+`bluetooth` on the spc+13478 menu (or `bluetooth/devices`) lists the
+devices connected, those paired, and any others found. A * marks those
+connected. It needs BlueZ.
+
+| Keys | Action |
+| --- | --- |
+| return (dot 8) | Connect the device, pairing first if it's new; on one connected, disconnect it |
+| d / x | Mark a paired device to be forgotten / forget those marked |
+| g | Look for devices, for `bluetooth/scan-seconds` (10) |
+| o | Bluetooth off, or on again |
+
+Pairing may ask whether the device shows a certain code, ask for a code,
+or tell you one to type on the device.
+
+Your braille display may be on Bluetooth too. Dot won't disconnect or
+forget the one BRLTTY was told to use, nor turn Bluetooth off while it's
+connected. BRLTTY can also find displays by itself, so anything else
+connected that could be one, a keyboard say, is only disconnected or
+forgotten once you've typed yes.
+
 # Writing tools
 
 | Keys | Action |

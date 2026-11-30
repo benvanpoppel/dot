@@ -86,6 +86,10 @@ Change what a key does everywhere: press the key, then name the command. An empt
 
 Change what a key does in this buffer's mode: press the key, then name the command. An empty answer gives the key back what it does everywhere.
 
+## `bluetooth/devices`
+
+List Bluetooth devices. Return connects one, pairing first if it's new, or disconnects one connected (a \* marks it); d marks a paired one to be forgotten and x forgets those marked; g looks for devices; o turns Bluetooth off or on. Your braille display is never disconnected.
+
 ## `braille-mode`
 
 Switch this buffer to braille mode: braille cells in, braille cells out, no translation. For an empty buffer or one already in braille; a print buffer has spc+b t b to make a braille copy.
@@ -1270,6 +1274,10 @@ Show the whole buffer again, after narrow-to-region.
 
 Keys: spc+245678.
 
+## `wifi/networks`
+
+List WiFi networks. Return joins one, or leaves the one joined (a \* marks it); d marks a saved one to be forgotten and x forgets those marked; g looks again; h joins one that hides its name; o turns WiFi off or on.
+
 ## `writing/check-spelling`
 
 Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know you are shown it where it stands, with the suggestions on the lines after: return on one replaces the word. From any line, s skips it, the full cell skips it everywhere, a adds it to your dictionary and n asks for a correction.
@@ -1313,6 +1321,22 @@ Type: string. Default: `"pandoc"`.
 Whether the notes buffer Dot starts with, or opens when the last buffer is closed, is print, translated (text mode), or braille and nothing else (braille mode).
 
 Type: boolean. Default: `true`.
+
+## Bluetooth
+
+Bluetooth.
+
+#### `bluetooth/program`
+
+BlueZ's program, which Dot sets Bluetooth up through.
+
+Type: string. Default: `"bluetoothctl"`.
+
+#### `bluetooth/scan-seconds`
+
+How long to look for devices, in seconds.
+
+Type: number. Default: `10`.
 
 ## Braille
 
@@ -1664,6 +1688,16 @@ How often the stopwatch's display changes, in seconds: 1 shows whole seconds, 0.
 
 Type: number. Default: `1`.
 
+## Wifi
+
+WiFi.
+
+#### `wifi/program`
+
+NetworkManager's program, which Dot sets WiFi up through.
+
+Type: string. Default: `"nmcli"`.
+
 ## Writing
 
 Tools for writing.
@@ -1932,6 +1966,26 @@ Pack `names` (files and folders in folder `dir`) in `fmt` (:zip, :gz, :bz2 or :x
 Function: `(archives/unpack archive dir)`.
 
 Unpack a packed file into folder `dir`, replacing nothing. Returns the path of what appeared: a file or a folder.
+
+## `dot/bluetooth.janet`
+
+#### `bluetooth/brltty-says`
+
+Variable.
+
+What BRLTTY was started with and its configuration, where a display's address may be. A function, so tests can stand in for it.
+
+#### `bluetooth/devices`
+
+Function: `(bluetooth/devices)`.
+
+The devices BlueZ knows of, connected ones first, then paired ones: \[{:address :name :paired :connected :icon :battery}]. Those that don't say a name are left out unless they're paired.
+
+#### `bluetooth/plain`
+
+Function: `(bluetooth/plain text)`.
+
+bluetoothctl's output without its colours and prompt redrawing.
 
 ## `dot/buffer.janet`
 
@@ -4161,6 +4215,12 @@ Function: `(path-typed text)`.
 
 The path meant by what was typed after a folder already there: a second start (// or /~/) begins again from the root or the home folder, so the folder needn't be deleted first.
 
+#### `program-result`
+
+Function: `(program-result args &opt input)`.
+
+Run a program to its end and return {:status :out :err}, whatever its status. `input`, if given, is put on its standard input, which other users can't see as they can its arguments. It waits without holding anything else up when called in a fiber of its own (ev/spawn).
+
 #### `read-path`
 
 Function: `(read-path ed lbl &opt completer)`.
@@ -4184,6 +4244,12 @@ Take the item at `index` out of list buffer `buf`, leaving the cursor on the one
 Function: `(run-program args needed-for)`.
 
 Run a program (args: its name, then its arguments) and return what it printed; an error if it failed. `needed-for` finishes the message when the program isn't there: "to view documents".
+
+#### `set-list-items`
+
+Function: `(set-list-items buf items line-of key-of)`.
+
+Show other items in list buffer `buf`, keeping the cursor on the item it was on, as `key-of` knows it, if that's still there.
 
 #### `short-home`
 
@@ -4226,6 +4292,20 @@ Show a file: as text in a new buffer, or the way its mode's :open says.
 Function: `(visit-text ed path)`.
 
 Show a file as text in a new buffer, reporting any folder or file settings that were ignored.
+
+## `dot/wifi.janet`
+
+#### `wifi/networks`
+
+Function: `(wifi/networks fresh)`.
+
+The networks in range, the joined one first, then by strength, then those saved but not in range: \[{:ssid :signal :security :joined :uuid}]. With `fresh`, NetworkManager looks again first.
+
+#### `wifi/split-fields`
+
+Function: `(wifi/split-fields line)`.
+
+The fields of a line of nmcli's terse output: colons between, and a backslash before a colon or backslash within one.
 
 ## `dot/writing.janet`
 
