@@ -41,7 +41,8 @@
 #   spc+m a                   attach a file to what you send next
 #   spc+m s                   stop Claude answering
 #   spc+m n                   a new conversation
-#   spc+m c                   your conversations; return opens one
+#   spc+m c                   your conversations; return opens one,
+#                             d marks for deletion, x deletes those marked
 #   spc+b t o                 show it all with another table
 #   spc+i spc+i               where it is working, and whether it's busy
 #
@@ -680,18 +681,67 @@
             (message ed "your last conversation; spc+m n starts a new one"))
         (call-command ed :claude/new)))))
 
-(defcommand claude/conversations "List your conversations with Claude, newest first; return opens one." [ed]
+(defn- conversation-line
+  "How conversation `id` shows in the list; a - marks it for deletion."
+  [list-buf id c]
+  (def title (string/join (filter |(not (empty? $)) (string/split "\n" (get c :title ""))) " "))
+  (string (if (get-in list-buf [:doomed id]) "- " "")
+          (if (> (length title) 60) (string (string/slice title 0 60) "...") title)
+          ", " (time-text (get c :time 0)) ", in " (short-home (get c :folder ""))))
+
+(defn- open-conversation? [ed id]
+  (find |(= id (get-in $ [:claude :id])) (ed :buffers)))
+
+(defn- doom-conversation
+  "Mark the conversation at `i` for deletion and move on to the next, or
+  unmark it and stay."
+  [ed buf id i]
+  (unless (buf :doomed) (put buf :doomed @{}))
+  (def was (get-in buf [:doomed id]))
+  # It would be kept again at the end of its next turn.
+  (when (and (not was) (open-conversation? ed id))
+    (error "that conversation is open; close it first"))
+  (put-in buf [:doomed id] (if was nil true))
+  (put-in buf [:lines i] (n/utf8-decode (conversation-line buf id (get (conversations) id {}))))
+  (b/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
+
+(defn- expunge-conversations
+  "Delete Dot's copies of the conversations marked for deletion. Claude
+  Code's own records of them aren't touched."
+  [ed buf]
+  (def ids (filter |(get-in buf [:doomed $]) (buf :items)))
+  (when (empty? ids) (error "nothing is marked for deletion"))
+  # One may have been opened since it was marked.
+  (when (some |(open-conversation? ed $) ids)
+    (error "a conversation marked for deletion is open; close it first"))
+  (def index (conversations))
+  (each id ids
+    (def file (transcript-file id))
+    (when (os/stat file) (os/rm file))
+    (put index id nil))
+  (save-index index)
+  (put buf :doomed @{})
+  # The cursor stays on its conversation, or goes to the next one kept.
+  (def here (buf :line))
+  (def before (count |(index-of $ ids) (array/slice (buf :items) 0 here)))
+  (each id ids (remove-list-item buf (index-of id (buf :items))))
+  (if (empty? (buf :items))
+    (do (remove-buffer ed buf) (message ed "no conversations left"))
+    (b/goto buf [(min (- here before) (dec (length (buf :items)))) 0])))
+
+(defcommand claude/conversations
+  "List your conversations with Claude, newest first; return opens one,
+  d marks one for deletion (a - at the start of its line shows it), x
+  deletes those marked." [ed]
   (commit-composition ed)
   (def index (conversations))
   (def ids (sort-by |(- (get-in index [$ :time] 0)) (keys index)))
   (when (empty? ids) (error "no conversations yet"))
   (list-buffer ed "conversations" ids
-               (fn [id]
-                 (def c (index id))
-                 (def title (string/join (filter |(not (empty? $)) (string/split "\n" (get c :title ""))) " "))
-                 (string (if (> (length title) 60) (string (string/slice title 0 60) "...") title)
-                         ", " (time-text (c :time)) ", in " (short-home (get c :folder ""))))
-               (fn [ed id] (open-conversation ed id (get-in index [id :folder] (start-folder ed))))))
+               (fn [id] (conversation-line nil id (index id)))
+               (fn [ed id] (open-conversation ed id (get-in index [id :folder] (start-folder ed))))
+               :keys {(letter "145") (fn [ed id i] (doom-conversation ed (current ed) id i))      # d
+                      (letter "1346") (fn [ed id i] (expunge-conversations ed (current ed)))}))   # x
 
 (defcommand claude/resume
   "Carry on a Claude Code conversation by its id: one begun outside Dot,

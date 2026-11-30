@@ -806,7 +806,7 @@ can only be read; at the end is what you are typing.
 | spc+m s | Stop Claude answering |
 | spc+m n | A new conversation, working in the folder of the buffer you were in |
 | spc+b t o | Show the conversation with another table |
-| spc+m c | Your conversations, newest first; return opens one |
+| spc+m c | Your conversations, newest first; return opens one, d marks for deletion, x deletes those marked |
 | spc+i spc+i | The folder it is working in, and whether it is answering |
 
 What you type is braille, read with your input table when you send it.
@@ -834,6 +834,11 @@ bytes to start with). You can send files with nothing typed.
 one you had, else starts one. Claude Code keeps each conversation, so
 it remembers what was said; Dot keeps its own copy of the words in
 `~/.dot.d/claude` to show them again.
+
+In the list of conversations, d marks one for deletion and moves to the
+next; d on a marked one unmarks it. A - at the start of the line shows
+the mark. x deletes Dot's copies of those marked, for good. One that is
+open has to be closed first. Claude Code's own record is left alone.
 
 ## What it may do
 

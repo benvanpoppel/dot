@@ -150,7 +150,7 @@ Asks for: file (file).
 
 ## `claude/conversations`
 
-List your conversations with Claude, newest first; return opens one.
+List your conversations with Claude, newest first; return opens one, d marks one for deletion (a - at the start of its line shows it), x deletes those marked.
 
 Keys: spc+m c in Claude mode.
 
