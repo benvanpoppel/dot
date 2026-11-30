@@ -265,6 +265,8 @@
            (and (= "mcp__dot__permit" (get args (inc (index-of "--permission-prompt-tool" args))))
                 (string/find "claude-permit.janet" (get args (inc (index-of "--mcp-config" args)))))))
   (check "what Claude wants to do is asked, y or n" (asked))
+  (e/redraw ed)
+  (check "and no message hides the question" (nil? (ed :message)))
   (send ed (typed "13456"))
   (until-idle ed buf)
   (check "y allows it, unchanged"

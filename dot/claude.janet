@@ -361,6 +361,8 @@
             (ask-next ed)
             (do
               (set asking a)
+              # A message would hide the question.
+              (put ed :message nil)
               (start-command ed
                 (fn []
                   (put a :fiber (fiber/current))
