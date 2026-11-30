@@ -5,13 +5,13 @@ Dot is still very much alpha, but it appears to keep its core promise already an
 
 Dot has a distinctly Emacs-like flavour, in the sense of having a layered command-driven interface with buffers as the primary object the user cares about, and of being extensible programmatically. The aim is that the casual user can be just that however, and blithely unconcerned with history. Dot's choices should make intuitive sense to that user as much as possible and, where they don't, the reasons *must* make sense.
 
-Dot's réson d'être is to unburden Braille-users by providing an environment that is direct and immediate. It should not require "navigation" in the screen-reader sense. The user does not select, they command. When they do, the result should be where they expect to find it. Even dedicated Braille note-takers commonly defy this principle, and opt to treat emulating a gui-style application structure on a 40-character line of Braille as some kind of gold standard. This just ensures that navigation fatigue follows that user wherever they go. their effort still gets split between getting to and from where they want to be, and doing the thing they went there for.
+Dot's raison d'être is to unburden Braille-users by providing an environment that is direct and immediate. It should not require "navigation" in the screen-reader sense. The user does not select, they command. When they do, the result should be where they expect to find it. Even dedicated Braille note-takers commonly defy this principle, and opt to treat emulating a gui-style application structure on a 40-character line of Braille as some kind of gold standard. This just ensures that navigation fatigue follows that user wherever they go. Their effort still gets split between getting to and from where they want to be, and doing the thing they went there for.
 
 Dot should just work. The things you want to do in Dot should just work. That's why I already love using it, anyway.
 
 Dot is largely written in the Janet language (excepting some c code to coordinate Braille translation and communication with the display). Coding has generally been delegated to an AI agent, without which the horizon would be as close as Dot ever got, so I'm disinclined to apologise.
 
-Buffers are either canonical Braille buffers, where no translation to or from print occurs, or print buffers, where print and Braille content is kept synchronised. The environment self-documents, using a suite of commands to find out what things do, where they are, and where you are. Janet, like Lisp, is homoiconic, so forms in a buffer can be arbitrarily evaluated, allowing modification from within by the initiated. 
+Buffers are either canonical Braille buffers, where no translation to or from print occurs, or print buffers, where print and Braille content is kept synchronised. The environment self-documents, using a suite of commands to find out what things do, where they are, and where you are. Janet, like Lisp, is homoiconic, so forms in a buffer can be arbitrarily evaluated, allowing modification from within by the initiated.
 
 ## What You Need
 You will need a Braille display (at this stage, one with an integrated Perkins keyboard) and a computer to connect it to. Dot has been tested on a Raspberry Pi 5 with a Humanware Brailliant BI40X. Expanding that franchise is one of Dot's many priorities. If another display works, you should be able to drive Dot with chorded commands (space with Braille dots) in the short term, until you bind its other controls to something useful.
@@ -26,18 +26,18 @@ You will need the following installed/built on your system:
 - Optionally, the janet-braille translation engine written to work with Dot itself.  At the moment, mainly useful people who want to read and write in Grade 3 Modern (G3M) English Braille.
 - Pandoc - this provides all the file conversion utilities so documents can be viewed in a WYSIWYG fashion, not just as source.
 - Himalaya and Neverest, if you want to use Dot's email client. These can be fetched and built with `make mail`, provided you have Rust and Cargo installed on your system.
-- Claude Code, if you wish to run Claude sessions from inside Dot. There is no make command for these as they require some manual setup at this stage before they can be got working.
+- Claude Code, if you wish to run Claude sessions from inside Dot. There is no make command for this as it requires some manual setup at this stage before it can be got working.
 
 ```
 jpm deps        # installs spork, Janet's library of extras (may need sudo)
 make            # builds the C-to-Janet shim for BRLAPI, Liblouis and UTF8 handling into build/dotnative.so
 make test       # runs the tests (janet test/run.janet 07 runs one file)
-make install       installs per user off the directory ~/.dot.d
+make install    # installs per user off the directory ~/.dot.d
 ```
 
 ## Installing
 
-`make install`, with no sudo, puts Dot in your Dot folder, `~/.dot.d`:
+`make install`, with no sudo, puts Dot in your Dot folder, `~/.dot.d`.
 
 Ensure your user belongs to the brlapi group, to enable Dot to grab the display away from BRLTTY on whatever console you are logged in on. Alternatives are to add your username to the auth API parameter in brltty.conf or, possibly, simply to chown the brlapi.key file so it belongs to you. The first is the most seamless solution.
 
@@ -73,9 +73,9 @@ The following key commands should be enough to get you exploring. Many of these 
 - Spc+h f: describe a Janet function;
 - Spc+h d d: view the Dot manual;
 - Spc+h d j: view the collated Janet language reference;
-- Spc+h d l: view Dot's license.
+- Spc+h d l: view Dot's licence.
 
-The manual, a hacking guide, the Dot user manual and the complete reference of Dot's API, such as it is, are all under .dot.d/docs. Most of these are largely auto-generated and are in desperate need of human love. Watch this space. In the meantime, I hope Dot becomes playground, sanctuary and productive workhorse for you, whatever you choose to do with it!
+A hacking guide, the Dot user manual and the complete reference of Dot's API, such as it is, are all under `~/.dot.d/doc`. Most of these are largely auto-generated and are in desperate need of human love. Watch this space. In the meantime, I hope Dot becomes playground, sanctuary and productive workhorse for you, whatever you choose to do with it!
 
 ## Licence
 
