@@ -106,6 +106,16 @@
          (deep= [:pan-backward :pan-forward :previous-line :next-line]
                 (tuple ;(map |(get e/global-keymap [:key $])
                              [:left-scroll-up :left-scroll-down :right-scroll-up :right-scroll-down]))))
+  # From BRLTTY's names for the Focus 80's keys, all the way to commands.
+  (let [names ["PanLeft" "PanRight" "LeftBumperUp" "LeftBumperDown" "RightBumperUp" "RightBumperDown"
+               "LeftRockerUp" "LeftRockerDown" "RightRockerUp" "RightRockerDown"]
+        [km _] (keys/keymap-for "FreedomScientific" "focus80"
+                                [;(seq [i :range [0 (length names)]] [0 (+ 40 i) (in names i)])
+                                 [0 0 "Dot1"] [0 15 "Space"] [1 255 "RoutingKey"] [2 255 "NavrowKey"]])]
+    (check "the Focus's pan buttons, bumpers and rockers pan and move by line"
+           (deep= @[:pan-backward :pan-forward :pan-backward :pan-forward :pan-backward :pan-forward
+                    :previous-line :next-line :previous-line :next-line]
+                  (seq [i :range [0 (length names)]] (get e/global-keymap (tuple ;(get-in km [:groups 0 (+ 40 i)])))))))
   (e/bind [:key :thumb-left (d "14")] :end-of-buffer)
   (send ed {:kind :key :name :thumb-left :space false :dots (d "14")})
   (check "a thumb key with dots is a key of its own" (deep= [2 3] (b/point (e/current ed))))

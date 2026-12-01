@@ -327,6 +327,18 @@
       [:key :left-scroll-down] :pan-forward
       [:key :right-scroll-up] :previous-line
       [:key :right-scroll-down] :next-line
+      # The Focus: its pan buttons, and the 80's bumpers, pan; the rockers
+      # move by line.
+      [:key :pan-left] :pan-backward
+      [:key :pan-right] :pan-forward
+      [:key :left-bumper-up] :pan-backward
+      [:key :left-bumper-down] :pan-forward
+      [:key :right-bumper-up] :pan-backward
+      [:key :right-bumper-down] :pan-forward
+      [:key :left-rocker-up] :previous-line
+      [:key :left-rocker-down] :next-line
+      [:key :right-rocker-up] :previous-line
+      [:key :right-rocker-down] :next-line
       # F3 with a letter is a mode's own command (defmode's :mode-keys);
       # F4 with one is left for you.
       [:key :f3] :previous-heading
