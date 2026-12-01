@@ -148,7 +148,7 @@ Switch this buffer to Claude mode: A conversation with Claude: what was said, an
 
 Attach a text file to what you send next: it goes to Claude whole, after your words. Attaching the same file again replaces it.
 
-Keys: spc+m a in Claude mode.
+Keys: f3+a, spc+m a in Claude mode.
 
 Asks for: file (file).
 
@@ -156,13 +156,13 @@ Asks for: file (file).
 
 List your conversations with Claude, newest first; return opens one, d marks one for deletion (a - at the start of its line shows it), x deletes those marked.
 
-Keys: spc+m c in Claude mode.
+Keys: f3+c, spc+m c in Claude mode.
 
 ## `claude/new`
 
 Start a new conversation with Claude, working in this buffer's folder (or the claude/folder setting's).
 
-Keys: spc+m n in Claude mode.
+Keys: f3+n, spc+m n in Claude mode.
 
 ## `claude/next-reply`
 
@@ -208,7 +208,7 @@ Asks for: table-name (table).
 
 Stop Claude answering.
 
-Keys: spc+m s in Claude mode.
+Keys: f3+s, spc+m s in Claude mode.
 
 ## `complete-symbol`
 
@@ -684,7 +684,7 @@ Switch this buffer to Mail mode: A mailbox: one message a line, newest first.
 
 Attach a file to the message you're writing.
 
-Keys: spc+m a in Writing mail mode.
+Keys: f3+a, spc+m a in Writing mail mode.
 
 Asks for: file (file).
 
@@ -788,7 +788,7 @@ Asks for: words (string).
 
 Send the message you're writing.
 
-Keys: spc+m s in Writing mail mode.
+Keys: f3+s, spc+m s in Writing mail mode.
 
 ## `mail/sync`
 
@@ -874,7 +874,7 @@ Show the next completion of the name before the cursor.
 
 Move to the next heading.
 
-Keys: spc+35 in Document mode; spc+35 in Markdown mode.
+Keys: f4; spc+35 in Document mode; spc+35 in Markdown mode.
 
 A number given first with spc+u repeats it.
 
@@ -984,7 +984,7 @@ Show the previous completion of the name before the cursor.
 
 Move to this heading, or the one before.
 
-Keys: spc+26 in Document mode; spc+26 in Markdown mode.
+Keys: f3; spc+26 in Document mode; spc+26 in Markdown mode.
 
 A number given first with spc+u repeats it.
 
@@ -1749,6 +1749,10 @@ Parent: `text`. Loaded when first used, from `claude`. Settings: `:wrap :lines`.
 Keys:
 
 - 8: `claude/send`
+- f3+a: `claude/attach`
+- f3+c: `claude/conversations`
+- f3+n: `claude/new`
+- f3+s: `claude/stop`
 - spc+26: `claude/previous-reply`
 - spc+35: `claude/next-reply`
 - spc+8: `claude/send`
@@ -1872,6 +1876,8 @@ Parent: `text`. Files: `.draft`. Loaded when first used, from `mail`.
 
 Keys:
 
+- f3+a: `mail/attach`
+- f3+s: `mail/send`
 - spc+m a: `mail/attach`
 - spc+m s: `mail/send`
 
@@ -3254,6 +3260,12 @@ Minor modes: name -> description table.
 Table or value.
 
 Modes whose module loads when first used: mode -> module.
+
+#### `mode-control-key`
+
+Function: `(mode-control-key dots)`.
+
+The one-press key for what's after spc+m: F3 held with the letter's dots (the eMotion's Control key is F3).
 
 #### `mode-info`
 

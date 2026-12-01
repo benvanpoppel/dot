@@ -188,4 +188,29 @@
               (string/find "spc+m s end-of-buffer" (text-of ed))))
   (each m [:soup :broth] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/commands (keyword m "-mode") nil)))
 
+# F3 with a letter is what's after spc+m, each a binding of its own.
+(let [ed (editor-with "notes")
+      f3 (fn [m] {:kind :key :name :f3 :space false :dots (d m)})
+      f4 {:kind :key :name :f4 :space false :dots 0}]
+  (e/define-command :test/one @{:doc "" :repeat false :args [] :arg-names [] :fn (fn [ed] (e/message ed "one"))})
+  (e/define-command :test/two @{:doc "" :repeat false :args [] :arg-names [] :fn (fn [ed] (e/message ed "two"))})
+  (e/define-mode :held "Held keys." :parent :text :mode-keys {"135" :test/one "2345" :test/two "1" :test/one}
+                 :bindings {[:key :f3 (d "1")] :test/two})
+  (e/define-mode :held-child "More." :parent :held :mode-keys {"135" :test/two})
+  (defn say [ev] (put ed :message nil) (send ed ev) (get-in ed [:message :text]))
+  (e/set-major-mode ed (e/current ed) :held)
+  (check "F3 with a letter is spc+m then the letter" (= ["one" "two"] [(say (f3 "135")) (say (f3 "2345"))]))
+  (check "a mode's own binding for it comes first" (= "two" (say (f3 "1"))))
+  (check "spc+m still works" (do (send ed (chord "134")) (= "one" (say (typed "135")))))
+  (e/bind [:key :f3 (d "135")] nil (e/mode-keymaps :held))
+  (check "one can be taken away, leaving the rest and spc+m"
+         (and (= "f3+o is not bound" (say (f3 "135"))) (= "two" (say (f3 "2345")))
+              (do (send ed (chord "134")) (= "one" (say (typed "135"))))))
+  (e/set-major-mode ed (e/current ed) :held-child)
+  (check "a mode built on it has its own, and the rest of its parent's"
+         (= ["two" "two"] [(say (f3 "135")) (say (f3 "2345"))]))
+  (check "F3 and F4 alone are the headings either way"
+         (= [:previous-heading :next-heading] [(e/global-keymap [:key :f3]) (e/global-keymap [:key :f4])]))
+  (check "F4 with a letter is free" (= "f4+o is not bound" (say {:kind :key :name :f4 :space false :dots (d "135")}))))
+
 (finish)

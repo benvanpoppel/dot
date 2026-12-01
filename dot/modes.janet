@@ -32,6 +32,7 @@
 #                                        #   kept for a mode's own commands:
 #                                        #   spc+m e here. Dot strings are
 #                                        #   typed letters; any key works.
+#                                        #   F3 with e is bound to it too.
 #     :settings {:route-style :expand}
 #     :tables {:in "en-us-comp8-ext.utb"  # its translation tables, for
 #              :out "en-us-comp8-ext.utb" #   typing, showing and search;
@@ -84,6 +85,12 @@
   Nothing global is bound to it. A mode puts its commands after it
   with defmode's :mode-keys, and spc+m spc+h lists them."
   (chord "134"))
+
+(defn mode-control-key
+  "The one-press key for what's after spc+m: F3 held with the letter's
+  dots (the eMotion's Control key is F3)."
+  [dots]
+  [:key :f3 dots])
 
 (def mode-syntax
   "Structure functions by major mode: mode -> table, from defmode's
@@ -385,7 +392,14 @@
     (def own @{:name (string/ascii-lower (or title (string name)))})
     (def inherited (and parent (get (mode-keymaps parent) mode-prefix-key)))
     (when (table? inherited) (table/setproto own inherited))
-    (eachp [k v] mode-keys (put own (if (string? k) (letter k) k) v))
+    (eachp [k v] mode-keys
+      (def key (if (string? k) (letter k) k))
+      (put own key v)
+      # The same with F3 held, in one press: bindings of their own, to be
+      # changed or taken away one by one. The mode's :bindings come first.
+      (when (= :dots (first key))
+        (def held (mode-control-key (last key)))
+        (unless (get bindings held) (put km held v))))
     (put km mode-prefix-key own))
   (eachp [k v] (or settings {}) (set-for-mode name k v))
   (when tables (put tables/base-tables name (merge-into @{} tables)))

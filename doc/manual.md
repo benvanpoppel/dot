@@ -84,6 +84,8 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+25 | Toggle routing: park on a contraction or expand the word |
 | spc+13478 | Application menu |
 | spc+m | Kept for the current mode's own commands; spc+m spc+h lists them |
+| F3 with a letter | The same as spc+m then that letter, on a display with an F3 |
+| F3 / F4 | Previous / next heading |
 | spc+45 | Complete (at prompts; in Janet buffers, the name before the cursor) |
 | Outer thumb keys | The same as spc+2 / spc+5, on displays that have them |
 | Inner thumb keys | Previous / next line (see Wrapping) |
@@ -474,6 +476,20 @@ These changes last until Dot quits. To keep one, put it in
 (bind (chord "156") :end-of-buffer (mode-keymaps :janet))  # in Janet mode
 (bind (letter "1346") :writing/count-words (global-keymap (chord "124")))   # spc+f x
 ```
+
+On a display with an F3 (the eMotion's Control), F3 pressed with a letter
+does what spc+m and then the letter does. Each is a binding of its own,
+in the mode it belongs to, so any of them can be changed or taken away
+and the rest stay. F4 with other keys is left for you:
+
+```janet
+(ensure-mode :claude)                                                 # load the mode
+(bind [:key :f3 (cells/dots "234")] nil (mode-keymaps :claude))       # F3+s: nothing
+(bind [:key :f4 (cells/dots "234")] :save-buffer)                     # F4+s, everywhere
+```
+
+A key added after spc+m by your own `bind` gets no F3 key unless you bind
+that too; those in a `defmode`'s `:mode-keys` do.
 
 # Modes
 

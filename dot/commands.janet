@@ -322,7 +322,11 @@
       [:key :left-scroll-up] :pan-backward
       [:key :left-scroll-down] :pan-forward
       [:key :right-scroll-up] :previous-line
-      [:key :right-scroll-down] :next-line}))
+      [:key :right-scroll-down] :next-line
+      # F3 with a letter is a mode's own command (defmode's :mode-keys);
+      # F4 with one is left for you.
+      [:key :f3] :previous-heading
+      [:key :f4] :next-heading}))
 
 (install-global-keymap)
 
