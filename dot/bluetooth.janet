@@ -23,7 +23,7 @@
 #
 # BlueZ's bluetoothctl does the work. The braille display may itself be
 # on Bluetooth, and losing it would leave no way to get it back. So what
-# BRLTTY was told to use is never disconnected or forgotten from here,
+# BRLTTY is using, or was told to use, is never disconnected or forgotten from here,
 # and nor is Bluetooth turned off while it's connected. Anything else
 # that could be a display is left alone unless you type yes.
 
@@ -115,10 +115,17 @@
 # The display
 
 (var brltty-says
-  "What BRLTTY was started with and its configuration, where a display's
-  address may be. A function, so tests can stand in for it."
+  "What BRLTTY says it's using now, what it was started with and its
+  configuration, where a display's address may be. A function, so tests
+  can stand in for it."
   (fn []
     (def out @"")
+    # A connection of its own, so the display's isn't disturbed.
+    (protect
+      (do
+        (def h (n/brlapi-open))
+        (defer (n/brlapi-close h)
+          (buffer/push out (or (n/brlapi-device h) "") "\n"))))
     (each pid (filter scan-number (os/dir "/proc"))
       (def [ok name] (protect (string/trim (slurp (string "/proc/" pid "/comm")))))
       (when (and ok (= name "brltty"))
@@ -132,7 +139,7 @@
     (string out)))
 
 (defn- display?
-  "Whether BRLTTY was told to use this device."
+  "Whether BRLTTY is using this device, or was told to."
   [dev]
   (def said (string/ascii-lower (brltty-says)))
   (def a (string/ascii-lower (dev :address)))

@@ -570,6 +570,25 @@ static Janet cfun_brl_driver_keys(int32_t argc, Janet *argv) {
 #endif
 }
 
+/* (brlapi-device h) -> how the connected display is reached, as BRLTTY
+ * names it ("bluetooth:address=...", "usb:..."), or nil if it can't say. */
+static Janet cfun_brl_device(int32_t argc, Janet *argv) {
+    janet_fixarity(argc, 1);
+    DotBrl *b = getbrl(argv, 0);
+#ifdef BRLAPI_PARAMF_GLOBAL
+    size_t len = 0;
+    char *id = brlapi__getParameterAlloc(
+        b->h, BRLAPI_PARAM_DEVICE_IDENTIFIER, 0, BRLAPI_PARAMF_GLOBAL, &len);
+    if (!id) return janet_wrap_nil();
+    Janet out = janet_stringv((const uint8_t *) id, (int32_t) len);
+    free(id);
+    return out;
+#else
+    (void) b;
+    return janet_wrap_nil();
+#endif
+}
+
 /* (brlapi/enter-tty h &opt tty raw?)
  * tty nil  -> take the display at the root of the tty tree, on every
  *             console (a headless BRLTTY, or over SSH), via
@@ -721,6 +740,8 @@ static const JanetReg cfuns[] = {
      "(louis-back-translate tables braille &opt cursor modes)\n\nBack-translate Unicode braille to print."},
     {"brlapi-open", cfun_brl_open, "(brlapi-open &opt host auth)\n\nConnect to BRLTTY."},
     {"brlapi-info", cfun_brl_info, "(brlapi-info h)\n\nDriver, model and display size."},
+    {"brlapi-device", cfun_brl_device,
+     "(brlapi-device h)\n\nHow the connected display is reached, as BRLTTY names it (bluetooth:address=..., usb:...). Nil if BRLTTY can't say."},
     {"brlapi-driver-keys", cfun_brl_driver_keys,
      "(brlapi-driver-keys h)\n\nThe keys the display's driver defines, as [group number name] with BRLTTY's name for each; a whole group (routing keys) has number 255. Nil if BRLTTY can't say."},
     {"brlapi-enter-tty", cfun_brl_enter_tty, "(brlapi-enter-tty h &opt tty raw?)\n\nTake the display."},

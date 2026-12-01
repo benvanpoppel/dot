@@ -988,10 +988,9 @@ Pairing may ask whether the device shows a certain code, ask for a code,
 or tell you one to type on the device.
 
 Your braille display may be on Bluetooth too. Dot won't disconnect or
-forget the one BRLTTY was told to use, nor turn Bluetooth off while it's
-connected. BRLTTY can also find displays by itself, so anything else
-connected that could be one, a keyboard say, is only disconnected or
-forgotten once you've typed yes.
+forget the one BRLTTY is using, or was told to use, nor turn Bluetooth
+off while it's connected. Anything else that could be a display, a
+keyboard say, is only disconnected or forgotten once you've typed yes.
 
 # Writing tools
 

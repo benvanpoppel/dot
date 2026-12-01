@@ -1973,7 +1973,7 @@ Unpack a packed file into folder `dir`, replacing nothing. Returns the path of w
 
 Variable.
 
-What BRLTTY was started with and its configuration, where a display's address may be. A function, so tests can stand in for it.
+What BRLTTY says it's using now, what it was started with and its configuration, where a display's address may be. A function, so tests can stand in for it.
 
 #### `bluetooth/devices`
 
@@ -4358,6 +4358,12 @@ Stop a spelling program started by start-speller.
 Function: `(native/brlapi-close h)`.
 
 Close the connection.
+
+#### `native/brlapi-device`
+
+Function: `(native/brlapi-device h)`.
+
+How the connected display is reached, as BRLTTY names it (bluetooth:address=..., usb:...). Nil if BRLTTY can't say.
 
 #### `native/brlapi-driver-keys`
 

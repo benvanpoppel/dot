@@ -69,6 +69,8 @@ install: build/dotnative.so
 	rm -rf $(OWN_JANET)/doc
 	rm -f $(OWN_JANET)/dot/*.janet
 	cp dot/*.janet $(OWN_JANET)/dot/
+	# A Dot that's running has the old one in use: replaced, not written over.
+	rm -f $(OWN_LIB)/dotnative.so
 	cp build/dotnative.so $(OWN_LIB)/
 	# Only the mail programs make mail builds: the apps install their own.
 	for p in neverest himalaya; do if [ -f build/bin/$$p ]; then cp build/bin/$$p $(OWN_BIN)/; fi; done

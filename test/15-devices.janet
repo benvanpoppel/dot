@@ -112,6 +112,14 @@
   (check "nor forgotten" (= "Display is the braille display; Dot won't forget it" (get-in ed [:message :text])))
   (send ed (typed "135"))
   (check "nor Bluetooth turned off under it" (string/find "won't turn Bluetooth off" (get-in ed [:message :text])))
+  # BRLTTY may have found another by itself, and be using that.
+  (def says (get-in (module-of "bluetooth") ['brltty-says :ref 0]))
+  (put-in (module-of "bluetooth") ['brltty-says :ref 0] (fn [] "bluetooth:address=aa-aa-aa-aa-aa-03+channel=1"))
+  (item ed "* Keys")
+  (send ed (typed "8"))
+  (check "one BRLTTY is using won't be disconnected"
+         (= "Keys is the braille display; Dot won't disconnect it" (get-in ed [:message :text])))
+  (put-in (module-of "bluetooth") ['brltty-says :ref 0] says)
   (item ed "* Keys")
   (send ed (typed "8") ;(comp "no") (typed "8"))
   (settle ed)
