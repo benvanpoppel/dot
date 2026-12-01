@@ -182,7 +182,7 @@
   (e/redraw ed)
   (send ed {:kind :key :name :left-scroll-down :space false :dots 0} (typed "8"))
   (check "a key bound to panning moves through a menu" (= "banana" (get-in ed [:message :text])))
-  (put e/global-keymap [:key :left-scroll-down] nil)
+  (e/bind [:key :left-scroll-down] :pan-forward)
   (e/bind (e/chord "13") :next e/menu-keymap)
   (e/start-command ed (fn [] (e/message ed (string (e/choose ed "pick" ["apple" "banana" "cherry"])))))
   (e/redraw ed)

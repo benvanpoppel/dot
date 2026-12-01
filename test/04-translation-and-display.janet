@@ -102,6 +102,10 @@
 (let [ed (editor-with "one\n\ntwo")]
   (send ed {:kind :key :name :thumb-right :space false :dots 0})
   (check "inner thumb keys move by line" (= 1 ((e/current ed) :line)))
+  (check "scroll keys pan and move by line, unless bound to something else"
+         (deep= [:pan-backward :pan-forward :previous-line :next-line]
+                (tuple ;(map |(get e/global-keymap [:key $])
+                             [:left-scroll-up :left-scroll-down :right-scroll-up :right-scroll-down]))))
   (e/bind [:key :thumb-left (d "14")] :end-of-buffer)
   (send ed {:kind :key :name :thumb-left :space false :dots (d "14")})
   (check "a thumb key with dots is a key of its own" (deep= [2 3] (b/point (e/current ed))))

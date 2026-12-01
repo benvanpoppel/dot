@@ -882,7 +882,7 @@ A number given first with spc+u repeats it.
 
 Move to the next line: the next display line when paragraphs are reflowed, the next line of text when lines matter (the wrap setting).
 
-Keys: spc+4, thumb-right.
+Keys: right-scroll-down, spc+4, thumb-right.
 
 A number given first with spc+u repeats it.
 
@@ -912,7 +912,7 @@ Asks for: path (file).
 
 Show the previous display line.
 
-Keys: spc+2, thumb-previous.
+Keys: left-scroll-up, spc+2, thumb-previous.
 
 A number given first with spc+u repeats it.
 
@@ -920,7 +920,7 @@ A number given first with spc+u repeats it.
 
 Show the next display line.
 
-Keys: spc+5, thumb-next.
+Keys: left-scroll-down, spc+5, thumb-next.
 
 A number given first with spc+u repeats it.
 
@@ -992,7 +992,7 @@ A number given first with spc+u repeats it.
 
 Move to the previous line: the previous display line when paragraphs are reflowed, the previous line of text when lines matter.
 
-Keys: spc+a, thumb-left.
+Keys: right-scroll-up, spc+a, thumb-left.
 
 A number given first with spc+u repeats it.
 

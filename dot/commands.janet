@@ -316,7 +316,13 @@
       [:key :thumb-previous] :pan-backward
       [:key :thumb-next] :pan-forward
       [:key :thumb-left] :previous-line
-      [:key :thumb-right] :next-line}))
+      [:key :thumb-right] :next-line
+      # Displays with a scroll pair at each end (HIMS): the left one
+      # pans, the right one moves by line.
+      [:key :left-scroll-up] :pan-backward
+      [:key :left-scroll-down] :pan-forward
+      [:key :right-scroll-up] :previous-line
+      [:key :right-scroll-down] :next-line}))
 
 (install-global-keymap)
 
