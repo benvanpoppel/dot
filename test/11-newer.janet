@@ -92,7 +92,7 @@
   (put breaks 9 true) (put breaks 13 true)
   (check "unless it may be split between its words, which fills the line"
          (deep= @[[0 13] [13 22]] (r/segments cs 14 breaks))))
-(let [ed (editor-with "it is up to go by the way to go and by the river to go on by the sea" :width 20)]
+(let [ed (editor-with "we came and the man and the boy of the house and the dog with the cat for the day and the rest of the" :width 20)]
   (def buf (e/current ed))
   (e/set-local buf :output-table "en-us-g2.ctb")
   (def joined (r/layout-block buf [0 0] 20))
@@ -110,7 +110,7 @@
 
 # A joined word in the lower dots never ends a line: there it would read
 # as punctuation. (With the G3M table, if it is installed.)
-(let [ed (editor-with (string/join (seq [_ :range [0 12]] "want to go by him") " "))
+(let [ed (editor-with (string/join (seq [_ :range [0 12]] "want to go by him, at the end. To see the") " "))
       buf (e/current ed)]
   (e/set-local buf :output-table "en-g3m.ctb")
   (def [there] (protect (n/louis-translate "en-g3m.ctb" "to")))
@@ -121,15 +121,15 @@
       (def dls (r/layout-block buf [0 0] width))
       (for k 0 (dec (length dls))
         (def cs ((in dls k) :cells))
-        (when (and (> (length cs) 1) (= (d "235") (last cs)) (not= 0 (in cs (- (length cs) 2)))) (++ bad))
+        (when (and (> (length cs) 1) (or (= (d "235") (last cs)) (= (d "3") (last cs)))) (++ bad))
         (when (= (d "235") (first ((in dls (inc k)) :cells))) (++ began))))
-    (check "a joined to never ends a line" (= 0 bad))
+    (check "a joined to or at never ends a line, even after a space" (= 0 bad))
     (check "it starts the next one" (> began 0))))
 
 # The same in a document being viewed, whose buffer is braille already.
 (let [ed (editor-with "" :width 20)
       file (string (os/getenv "TMPDIR" "/tmp") "/dot-sequence.md")]
-  (spit file "# Joined\n\nIt is up to go by the way to go and by the river to go on by the sea.\n")
+  (spit file "# Joined\n\nWe came and the man and the boy of the house and the dog with the cat for the day.\n")
   (e/set-global :document/table "en-us-g2.ctb")
   (def buf (doc/view ed file))
   (def l (find-index |(> (length $) 30) (buf :lines)))

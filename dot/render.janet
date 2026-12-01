@@ -172,10 +172,11 @@
   out)
 
 (defn- keep-low-words
-  "Break marks `marks`, less those straight after a joined word written
-  all in the lower dots. Left at the end of a line it would read as
-  punctuation (G3M's TO, 235, as an exclamation mark; IS, ARE and others
-  as colons, full stops...), so it goes to the next line with the word
+  "Break marks `marks`, less those straight after a word written all in
+  the lower dots and joined to the next. Left at the end of a line it
+  would read as punctuation (G3M's TO, 235, as an exclamation mark, AT,
+  3, as an apostrophe; IS, ARE and others as colons, full stops...),
+  whether or not it's joined to the word before too. So it goes to the next line with the word
   it's joined to. Returns a new array."
   [cs marks]
   (def out (array ;marks))
@@ -183,7 +184,7 @@
   (var start 0)
   (for i 0 (length cs)
     (when (get marks i)
-      (when (and (> i start) (get marks start)
+      (when (and (> i start)
                  (all |(= 0 (band $ 2r11001001)) (array/slice cs start i)))
         (put out i false))
       (set start i))
