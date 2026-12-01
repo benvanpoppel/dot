@@ -108,6 +108,24 @@
                joined))
   (check "and the lines are at least as full" (<= (length joined) (length whole))))
 
+# A joined word in the lower dots never ends a line: there it would read
+# as punctuation. (With the G3M table, if it is installed.)
+(let [ed (editor-with (string/join (seq [_ :range [0 12]] "want to go by him") " "))
+      buf (e/current ed)]
+  (e/set-local buf :output-table "en-g3m.ctb")
+  (def [there] (protect (n/louis-translate "en-g3m.ctb" "to")))
+  (when there
+    (var bad 0)
+    (var began 0)
+    (for width 8 40
+      (def dls (r/layout-block buf [0 0] width))
+      (for k 0 (dec (length dls))
+        (def cs ((in dls k) :cells))
+        (when (and (> (length cs) 1) (= (d "235") (last cs)) (not= 0 (in cs (- (length cs) 2)))) (++ bad))
+        (when (= (d "235") (first ((in dls (inc k)) :cells))) (++ began))))
+    (check "a joined to never ends a line" (= 0 bad))
+    (check "it starts the next one" (> began 0))))
+
 # The same in a document being viewed, whose buffer is braille already.
 (let [ed (editor-with "" :width 20)
       file (string (os/getenv "TMPDIR" "/tmp") "/dot-sequence.md")]

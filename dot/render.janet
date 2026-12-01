@@ -171,6 +171,25 @@
       (put out i true)))
   out)
 
+(defn- keep-low-words
+  "Break marks `marks`, less those straight after a joined word written
+  all in the lower dots. Left at the end of a line it would read as
+  punctuation (G3M's TO, 235, as an exclamation mark; IS, ARE and others
+  as colons, full stops...), so it goes to the next line with the word
+  it's joined to. Returns a new array."
+  [cs marks]
+  (def out (array ;marks))
+  # Where the word being looked at began: a mark, or after a blank.
+  (var start 0)
+  (for i 0 (length cs)
+    (when (get marks i)
+      (when (and (> i start) (get marks start)
+                 (all |(= 0 (band $ 2r11001001)) (array/slice cs start i)))
+        (put out i false))
+      (set start i))
+    (when (= 0 (in cs i)) (set start (inc i))))
+  out)
+
 (defn layout-block
   "Display lines for block [a z], wrapped to `width`: an array of
   {:cells @[...] :positions @[[line col] per cell] :start pos}.
@@ -196,16 +215,18 @@
                       :start (in positions s)})
          (segments cs width
                    (when (s/setting buf :split-sequences)
-                     (cond
-                       (not (f/braille-canonical? buf))
-                       (word-breaks cs (r :input-pos) (n/utf8-decode text))
-                       # Braille made from print elsewhere (a document
-                       # being viewed) says itself where words begin.
-                       (and (get-in buf [:whole :breaks]) (= a z))
-                       (when-let [at ((get-in buf [:whole :breaks]) buf a)]
-                         (def marks (array/new-filled (length cs) false))
-                         (each i at (when (< 0 i (length cs)) (put marks i true)))
-                         marks)))))))
+                   (when-let [marks
+                              (cond
+                                (not (f/braille-canonical? buf))
+                                (word-breaks cs (r :input-pos) (n/utf8-decode text))
+                                # Braille made from print elsewhere (a document
+                                # being viewed) says itself where words begin.
+                                (and (get-in buf [:whole :breaks]) (= a z))
+                                (when-let [at ((get-in buf [:whole :breaks]) buf a)]
+                                  (def marks (array/new-filled (length cs) false))
+                                  (each i at (when (< 0 i (length cs)) (put marks i true)))
+                                  marks))]
+                     (keep-low-words cs marks)))))))
 
 (defn- cell-of
   "Cell of display line `dl` showing position `pos`: the cell for it, or
