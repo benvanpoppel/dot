@@ -870,6 +870,11 @@ one you had, else starts one. Claude Code keeps each conversation, so
 it remembers what was said; Dot keeps its own copy of the words in
 `~/.dot.d/claude` to show them again.
 
+A long conversation opens at its end, and the rest is filled in above
+while you carry on. Changing its table works the same way: it goes on
+showing as it was until all of it is ready. spc+i spc+i says how far
+along it is. A slow table may take some minutes over a very long one.
+
 In the list of conversations, d marks one for deletion and moves to the
 next; d on a marked one unmarks it. A - at the start of the line shows
 the mark. x deletes Dot's copies of those marked, for good. One that is

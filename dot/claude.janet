@@ -278,11 +278,15 @@
                          :from 0 :to (length (in (shown :lines) row))}))))
   out)
 
+(var- showing 0)
+
 (defn- markdown-shown
   "Markdown shown as a document is: {:lines :files}, the lines of braille
   and where they name files."
   [buf text]
-  (def tmp (string (store-dir) "/showing.md"))
+  # A file of its own: another entry may be being read in the background.
+  (++ showing)
+  (def tmp (string (store-dir) "/showing-" (os/getpid) "-" showing ".md"))
   (sh/create-dirs (store-dir))
   (spit tmp text)
   (def found @[])
@@ -291,6 +295,7 @@
       (let [tree (document/read buf tmp)
             shown (document/render buf (link-files buf tree found))]
         {:lines (shown :lines) :files (files-shown buf tree shown found)})))
+  (protect (os/rm tmp))
   (if ok
     res
     # Without pandoc, the words as they are.
@@ -328,13 +333,13 @@
 
 (defn- show-entry
   "Add an entry to the conversation, above what is being typed. Returns
-  the line it starts on."
-  [buf entry]
+  the line it starts on. `ready` is how it shows, if that's known."
+  [buf entry &opt ready]
   (def st (state buf))
   (array/push (st :entries) entry)
   (def at (input-line buf))
   # A blank line between entries, but not before the first.
-  (def {:lines shown :files files} (entry-shown buf entry))
+  (def {:lines shown :files files} (or ready (entry-shown buf entry)))
   (def lines (array/concat (if (> at 0) @[@[]] @[]) shown))
   (array/insert (buf :lines) at ;lines)
   (put buf :input-start [(+ at (length lines)) 0])
@@ -356,19 +361,22 @@
 
 (defn- redraw
   "Show the whole conversation again, as the settings are now (after a
-  change of table). What you're typing, and where you are, are kept."
-  [buf]
+  change of table). What you're typing, and where you are, are kept.
+  `ready` is how each entry shows, as far as that's known."
+  [buf &opt ready]
   (def st (state buf))
   (def at (input-line buf))
   (def typed (array/slice (buf :lines) at))
   # Where the cursor is: in what you're typing, or a line of an entry.
   (def [line col] [(buf :line) (buf :col)])
   (def entries (st :entries))
-  # A buffer from before entries' starts were kept has none to go by.
-  (def old-starts (if (= (length (get st :starts [])) (length entries)) (st :starts) @[]))
+  # Only the last of a long conversation may be showing so far.
+  (def old-starts (get st :starts @[]))
+  (def unshown (- (length entries) (length old-starts)))
   (def in-entry (when (< line at)
                   (find-index |(<= $ line) (reverse old-starts))))
   (def entry-index (when in-entry (- (length old-starts) 1 in-entry)))
+  (def turn-open (st :turn-open))
   (def follow (st :follow))
   (put buf :lines @[@[]])
   (put buf :input-start [0 0])
@@ -380,9 +388,11 @@
   (put st :replies @[])
   (put st :follow false)
   # As a conversation opened again: a turn opens at each thing you said.
-  (each entry entries
+  (eachp [i entry] entries
     (when (= (entry :who) :you) (put st :turn-open true))
-    (show-entry buf entry))
+    (show-entry buf entry (get ready i)))
+  # An answer may be on its way.
+  (put st :turn-open (and (st :busy) turn-open))
   (put st :follow follow)
   (def new-at (input-line buf))
   (array/remove (buf :lines) new-at (- (b/line-count buf) new-at))
@@ -395,10 +405,49 @@
             # The same line of the same entry (its last, if it got
             # shorter), from the line's start: columns don't carry over
             # between tables.
-            (let [start (starts entry-index)
+            (let [old-start (old-starts entry-index)
+                  entry-index (+ entry-index unshown)
+                  start (starts entry-index)
                   # An entry ends before the blank line ahead of the next.
                   last-line (if-let [next (get starts (inc entry-index))] (- next 2) (dec new-at))]
-              [(min (+ start (- line (old-starts entry-index))) (max start last-line)) 0]))))
+              [(min (+ start (- line old-start)) (max start last-line)) 0]))))
+
+(def- at-once 40)
+
+(defn- redraw-soon
+  "Show the whole conversation again without holding anything up: how
+  each entry shows is worked out between your keys, and the buffer
+  changes when all are done. Then `done` is called. A later call puts an
+  earlier one off. Without an event loop, or with little to do, at once."
+  [ed buf done]
+  (def st (state buf))
+  (def job @{})
+  (put st :redrawing job)
+  (defn finish [ready]
+    (when (and (not (buf :closed)) (= job (st :redrawing)))
+      (put st :redrawing nil)
+      (redraw buf ready)
+      (done)))
+  (if (or (nil? (ed :channel)) (<= (length (st :entries)) at-once))
+    (finish nil)
+    (do
+      (put job :percent 0)
+      (ev/spawn
+        (def ready @[])
+        (def [ok err]
+          (protect
+            # Entries that come meanwhile are done too.
+            (while (and (< (length ready) (length (st :entries)))
+                        (= job (st :redrawing)) (not (buf :closed)))
+              (array/push ready (entry-shown buf (in (st :entries) (length ready))))
+              (put job :percent (math/floor (* 100 (/ (length ready) (length (st :entries))))))
+              # Keys come first.
+              (ev/sleep 0.005))))
+        (post ed (fn [ed]
+                   (if ok
+                     (finish ready)
+                     (do (when (= job (st :redrawing)) (put st :redrawing nil))
+                         (error-message ed (string "couldn't show the conversation again: " err))))))))))
 
 (defn- new-buffer [ed folder &opt id]
   (when-let [old (find |($ :claude) (ed :buffers))] (remove-buffer ed old))
@@ -881,8 +930,15 @@
   (def buf (chat-buffer ed))
   (when (ed :arg) (set-global :document/table table-name))
   (set-local buf :document/table table-name)
-  (redraw buf)
-  (message ed (string "shown with " (document/table-for buf))))
+  (def later (and (ed :channel) (> (length (get-in buf [:claude :entries])) at-once)))
+  (when later
+    (message ed "this will take a while; carry on, and it will change when it's ready"))
+  (redraw-soon ed buf
+    (fn []
+      (def said (string "shown with " (document/table-for buf)))
+      # You may be somewhere else by now, or in the middle of typing.
+      (when (or (not later) (and (= buf (current ed)) (empty? (buf :composition)) (not (ed :waiting))))
+        (message ed said)))))
 
 # ------------------------------------------------------------------
 # Conversations
@@ -897,11 +953,16 @@
   (def buf (new-buffer ed folder id))
   (def st (state buf))
   (put st :follow false)
-  (each entry (read-transcript id)
+  # The last of it now; the rest of a long one while you read.
+  (def entries (array ;(read-transcript id)))
+  (def from (if (ed :channel) (max 0 (- (length entries) at-once)) 0))
+  (each entry (array/slice entries from)
     (when (= (entry :who) :you) (put st :turn-open true))
     (show-entry buf entry))
   (put st :turn-open false)
+  (put st :entries entries)
   (b/goto buf (buf :input-start))
+  (when (> from 0) (redraw-soon ed buf (fn [])))
   buf)
 
 (defcommand claude/new
@@ -1017,6 +1078,7 @@
   (when-let [st (state buf)]
     (string "working in " (short-home (st :folder)) ", "
             (if (st :busy) "answering" "waiting for you") ", "
+            (if-let [pc (get-in st [:redrawing :percent])] (string "showing it all, " pc " percent, ") "")
             (length (st :replies)) (if (= 1 (length (st :replies))) " answer" " answers")
             (let [n (length (get st :attachments []))]
               (case n 0 "" 1 ", 1 file attached" (string ", " n " files attached"))))))

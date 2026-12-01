@@ -306,6 +306,60 @@
   (s/set-global :claude/ask-permission true)
   (sh/rm work))
 
+# A long conversation is shown in the background, with Dot still there.
+(os/mkdir work)
+(let [ed (editor-with "notes")
+      index (claude/conversations)
+      dir (string (paths/dot-home) "/claude/")]
+  (s/set-global :claude/folder work)
+  (spit (string dir "long.md")
+        (string/join (seq [i :range [0 120]] (string "<!-- " (if (even? i) "you" "claude") " -->\nthe entry " i "\n")) "\n"))
+  (spit (string dir "conversations.jdn")
+        (string/format "%j" (put (claude/conversations) "long" {:title "long" :folder work :time (+ 1000 (os/time))})))
+  (each b (filter |($ :claude) (ed :buffers)) (e/remove-buffer ed b))
+  # With an event loop, as in use: what's posted arrives here.
+  (def ch (ev/chan 1000))
+  (put ed :channel ch)
+  (defn pump [secs ok?]
+    (def until (+ (os/clock) secs))
+    (while (and (not (ok?)) (< (os/clock) until))
+      (ev/sleep 0.01)
+      (while (> (ev/count ch) 0) (def m (ev/take ch)) (when (= :call (m :kind)) ((m :fn) ed)))))
+  (e/call-command ed :claude/open)
+  (def buf (e/current ed))
+  (def st (buf :claude))
+  (check "a long conversation opens at once, at its end"
+         (and (st :redrawing) (= 40 (length (st :starts))) (= 120 (length (st :entries)))))
+  (b/goto buf [(in (st :starts) 39) 0])
+  (pump 60 |(nil? (st :redrawing)))
+  (check "the rest is filled in" (= 120 (length (st :starts)) (length (st :entries))))
+  (check "with the cursor still on the same entry" (= (last (st :starts)) (buf :line)))
+  # A change of table, with an entry coming and something typed meanwhile.
+  (def before (array/slice (buf :lines)))
+  (b/goto buf [(in (st :starts) 60) 0])
+  (e/call-command ed :claude/set-table "en-ueb-g1.ctb")
+  (check "a change of table doesn't hold Dot up" (and (st :redrawing) (deep= before (buf :lines))))
+  (ev/sleep 0.05)
+  ((get-in (require "../dot/claude") ['show-entry :value]) buf {:who :note :text "came meanwhile"})
+  (array/concat (last (buf :lines)) [0x2801 0x2803])
+  (pump 60 |(nil? (st :redrawing)))
+  (check "it changes when all of it is ready" (not (deep= before (array/slice (buf :lines) 0 (length before)))))
+  (check "with what came meanwhile, what you typed, and your place"
+         (and (= 121 (length (st :starts)) (length (st :entries)))
+              (= "⠁⠃" (n/utf8-encode (last (buf :lines))))
+              (= (in (st :starts) 60) (buf :line))))
+  # Closing it part way stops it.
+  (e/call-command ed :claude/set-table "en-ueb-g2.ctb")
+  (e/remove-buffer ed buf)
+  (pump 1 |false)
+  (check "closing it part way does no harm" (not (index-of buf (ed :buffers))))
+  (check "and leaves no files behind" (empty? (filter |(string/has-prefix? "showing" $) (os/dir dir))))
+  (os/rm (string dir "long.md"))
+  (def index (claude/conversations))
+  (put index "long" nil)
+  (spit (string dir "conversations.jdn") (string/format "%j" index))
+  (sh/rm work))
+
 # Files it names, and files it gives you.
 (os/mkdir work)
 (os/mkdir (string work "/sub"))
