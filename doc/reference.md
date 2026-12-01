@@ -196,11 +196,15 @@ Carry on a Claude Code conversation by its id: one begun outside Dot, or brought
 
 Asks for: id (code).
 
+## `claude/return`
+
+On a line of the conversation that names a file or folder, open it (or save it, if it's one Claude has for you); anywhere else, send what you've typed.
+
+Keys: 8, spc+8 in Claude mode.
+
 ## `claude/send`
 
 Send Claude what you've typed, with any files attached.
-
-Keys: 8, spc+8 in Claude mode.
 
 ## `claude/set-table`
 
@@ -894,7 +898,7 @@ A number given first with spc+u repeats it.
 
 Move to the next line: the next display line when paragraphs are reflowed, the next line of text when lines matter (the wrap setting).
 
-Keys: right-scroll-down, spc+4, thumb-right.
+Keys: left-rocker-down, right-rocker-down, right-scroll-down, spc+4, thumb-right.
 
 A number given first with spc+u repeats it.
 
@@ -924,7 +928,7 @@ Asks for: path (file).
 
 Show the previous display line.
 
-Keys: left-scroll-up, spc+2, thumb-previous.
+Keys: left-bumper-up, left-scroll-up, pan-left, right-bumper-up, spc+2, thumb-previous.
 
 A number given first with spc+u repeats it.
 
@@ -932,7 +936,7 @@ A number given first with spc+u repeats it.
 
 Show the next display line.
 
-Keys: left-scroll-down, spc+5, thumb-next.
+Keys: left-bumper-down, left-scroll-down, pan-right, right-bumper-down, spc+5, thumb-next.
 
 A number given first with spc+u repeats it.
 
@@ -1004,7 +1008,7 @@ A number given first with spc+u repeats it.
 
 Move to the previous line: the previous display line when paragraphs are reflowed, the previous line of text when lines matter.
 
-Keys: right-scroll-up, spc+a, thumb-left.
+Keys: left-rocker-up, right-rocker-up, right-scroll-up, spc+a, thumb-left.
 
 A number given first with spc+u repeats it.
 
@@ -1760,14 +1764,14 @@ Parent: `text`. Loaded when first used, from `claude`. Settings: `:wrap :lines`.
 
 Keys:
 
-- 8: `claude/send`
+- 8: `claude/return`
 - f3+a: `claude/attach`
 - f3+c: `claude/conversations`
 - f3+n: `claude/new`
 - f3+s: `claude/stop`
 - spc+26: `claude/previous-reply`
 - spc+35: `claude/next-reply`
-- spc+8: `claude/send`
+- spc+8: `claude/return`
 - spc+b t o: `claude/set-table`
 - spc+m a: `claude/attach`
 - spc+m c: `claude/conversations`

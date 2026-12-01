@@ -35,7 +35,8 @@
 # (headings, lists, code uncontracted), in the table for documents. What
 # you type is braille, read with your input table when you send it.
 #
-#   return (dot 8 or spc+8)   send what you've typed
+#   return (dot 8 or spc+8)   send what you've typed; on a line naming a
+#                             file, open it
 #   spc+e                     a new line in what you're typing
 #   spc+35 / spc+26           the next / previous answer
 #   spc+m a                   attach a file to what you send next
@@ -181,17 +182,119 @@
   [buf text]
   (n/utf8-decode (get (n/louis-translate (document/table-for buf) text) :braille "")))
 
-(defn- markdown-lines
-  "Markdown shown as a document is: an array of lines of braille."
+# ------------------------------------------------------------------
+# Files spoken of
+#
+# Where an answer names a file or folder that's there, the line it's on
+# remembers it, and return on the line opens it. Files Claude has for
+# you are put in a folder of their own, claude/files in your Dot folder,
+# and offered to you when the turn ends.
+
+(defn- outbox [] (string (store-dir) "/files"))
+
+(defn- named-file
+  "The file or folder `text` names, {:path :line}, if it's there: whole,
+  from the home folder (~/), or within the conversation's folder; :line
+  is the number after a colon at its end."
+  [buf text]
+  (def text (string/trim text))
+  (defn there [t]
+    (def p (cond (or (= t "~") (string/has-prefix? "~/" t)) (expand-home t)
+                 (string/has-prefix? "/" t) t
+                 (string (get-in buf [:claude :folder] (os/cwd)) "/" t)))
+    (def mode (os/stat p :mode))
+    (when (or (= mode :file) (= mode :directory)) p))
+  (unless (or (empty? text) (> (length text) 1000) (string/find "\n" text) (string/find "\0" text)
+              # A word alone is a word, even if a folder has its name.
+              (not (or (string/find "/" text) (string/find "." text)))
+              (index-of text ["/" "." ".."]))
+    (if-let [p (there text)]
+      {:path p}
+      (when-let [[t line] (peg/match ~(* (<- (some (if-not (* ":" (some (range "09")) -1) 1)))
+                                         ":" (number (some (range "09"))) -1) text)
+                 p (there t)]
+        {:path p :line line}))))
+
+(defn- link-files
+  "A document with each file it names made a link to it, so that where
+  it's shown is known. `found` collects them; a link's address is its
+  place there."
+  [buf tree found]
+  (defn link [el file]
+    (array/push found file)
+    {:t "Link" :c [["" [] []] [el] [(string "dot-file:" (dec (length found))) ""]]})
+  (defn walk [v]
+    (cond
+      (indexed? v) (map walk v)
+      (dictionary? v)
+      (case (v :t)
+        "Code" (if-let [f (named-file buf (get-in v [:c 1]))] (link v f) v)
+        "Str" (let [s (v :c)
+                    bare (string/trimr s ".,;:!?)")]
+                (if-let [f (and (or (string/has-prefix? "~/" s) (string/has-prefix? "/" s))
+                                (or (named-file buf s) (named-file buf bare)))]
+                  (link v f)
+                  v))
+        "Link" (if-let [f (named-file buf (get-in v [:c 2 0] ""))]
+                 (do (array/push found f)
+                     {:t "Link" :c [(get-in v [:c 0]) (get-in v [:c 1])
+                                    [(string "dot-file:" (dec (length found))) ""]]})
+                 v)
+        "CodeBlock" v
+        (if (v :c) (merge v {:c (walk (v :c))}) v))
+      v))
+  (merge tree {:blocks (walk (get tree :blocks []))}))
+
+(defn- code-lines
+  "The lines of a document's code blocks, in the order they're shown."
+  [tree]
+  (def out @[])
+  (defn walk [v]
+    (cond
+      (indexed? v) (each e v (walk e))
+      (dictionary? v) (case (v :t)
+                        "CodeBlock" (array/concat out (string/split "\n" (get-in v [:c 1])))
+                        # A table's cells are shown in lines of its own.
+                        "Table" nil
+                        (walk (v :c)))))
+  (walk (get tree :blocks []))
+  out)
+
+(defn- files-shown
+  "Where a document as rendered names files: [{:line :from :to :path}]."
+  [buf tree shown found]
+  (def out @[])
+  (each s (shown :spans)
+    (when-let [i (peg/match '(* "dot-file:" (number :d+) -1) (get-in s [:link :url] ""))]
+      (array/push out (merge (in found (first i)) {:line nil :row (s :line) :from (s :from) :to (s :to)
+                                                   :goto (get (in found (first i)) :line)}))))
+  # Each line of a code block that is nothing but a file's name.
+  (def texts (code-lines tree))
+  (def rows (filter |(= :code (get-in shown [:meta $ :kind])) (range (length (shown :lines)))))
+  (when (= (length texts) (length rows))
+    (eachp [i row] rows
+      (when-let [f (named-file buf (in texts i))]
+        (array/push out {:path (f :path) :goto (f :line) :row row
+                         :from 0 :to (length (in (shown :lines) row))}))))
+  out)
+
+(defn- markdown-shown
+  "Markdown shown as a document is: {:lines :files}, the lines of braille
+  and where they name files."
   [buf text]
   (def tmp (string (store-dir) "/showing.md"))
   (sh/create-dirs (store-dir))
   (spit tmp text)
-  (def [ok lines] (protect ((document/render buf (document/read buf tmp)) :lines)))
+  (def found @[])
+  (def [ok res]
+    (protect
+      (let [tree (document/read buf tmp)
+            shown (document/render buf (link-files buf tree found))]
+        {:lines (shown :lines) :files (files-shown buf tree shown found)})))
   (if ok
-    lines
+    res
     # Without pandoc, the words as they are.
-    (map |(cells-of buf $) (string/split "\n" text))))
+    {:lines (map |(cells-of buf $) (string/split "\n" text)) :files []}))
 
 (defn- prefixed [buf prefix-setting lines]
   (def prefix (n/utf8-decode (setting buf prefix-setting)))
@@ -199,13 +302,24 @@
     @[(array ;prefix)]
     (array/concat @[(array/concat (array ;prefix) (first lines))] (array/slice lines 1))))
 
-(defn- entry-lines
-  "The lines an entry of the conversation shows as."
+(defn- entry-shown
+  "What an entry of the conversation shows as: {:lines :files}."
   [buf entry]
+  (defn with-prefix [setting-name {:lines lines :files files}]
+    (def by (length (n/utf8-decode (setting buf setting-name))))
+    {:lines (prefixed buf setting-name lines)
+     :files (map |(if (= 0 ($ :row)) (merge $ {:from (+ by ($ :from)) :to (+ by ($ :to))}) $) files)})
   (case (entry :who)
-    :you (prefixed buf :claude/your-prefix (markdown-lines buf (entry :text)))
-    :note (prefixed buf :claude/note-prefix @[(cells-of buf (entry :text))])
-    (markdown-lines buf (entry :text))))
+    :you (with-prefix :claude/your-prefix (markdown-shown buf (entry :text)))
+    # A note's file is what follows its first colon.
+    :note (let [text (entry :text)
+                cells (cells-of buf text)
+                at (string/find ": " text)
+                f (when at (named-file buf (string/slice text (+ 2 at))))]
+            (with-prefix :claude/note-prefix
+                         {:lines @[cells]
+                          :files (if f [{:path (f :path) :goto (f :line) :row 0 :from 0 :to (length cells)}] [])}))
+    (markdown-shown buf (entry :text))))
 
 (defn- input-line [buf] (first (buf :input-start)))
 
@@ -220,7 +334,8 @@
   (array/push (st :entries) entry)
   (def at (input-line buf))
   # A blank line between entries, but not before the first.
-  (def lines (array/concat (if (> at 0) @[@[]] @[]) (entry-lines buf entry)))
+  (def {:lines shown :files files} (entry-shown buf entry))
+  (def lines (array/concat (if (> at 0) @[@[]] @[]) shown))
   (array/insert (buf :lines) at ;lines)
   (put buf :input-start [(+ at (length lines)) 0])
   (when (>= (buf :line) at) (put buf :line (+ (buf :line) (length lines))))
@@ -228,6 +343,8 @@
   (def start (+ at (if (> at 0) 1 0)))
   (unless (st :starts) (put st :starts @[]))
   (array/push (st :starts) start)
+  (unless (st :files) (put st :files @[]))
+  (each f files (array/push (st :files) (merge f {:row (+ start (f :row))})))
   # A turn's first words from Claude are where spc+35 and spc+26 stop.
   (when (and (= (entry :who) :claude) (st :turn-open))
     (put st :turn-open false)
@@ -259,6 +376,7 @@
   (put buf :col 0)
   (put st :entries @[])
   (put st :starts @[])
+  (put st :files @[])
   (put st :replies @[])
   (put st :follow false)
   # As a conversation opened again: a turn opens at each thing you said.
@@ -489,6 +607,93 @@
         (show-entry buf {:who :note :text (string "claude: " (ev :result))})))
     nil))
 
+# What Claude is told, so that a file you ask for reaches you. Claude
+# Code keeps what a conversation was first told, so one begun before this
+# isn't told it until it's next compacted.
+(defn- told []
+  (string "You are being used from Dot, a braille editor. To give the user a file (one they asked you to fetch, "
+          "make or export, rather than one that belongs in the project), put it, under the name it should have, "
+          "in the folder " (outbox) " and not in their home folder. When your turn ends Dot asks the user whether "
+          "and where to save it. Whenever you mention a file, give its path in backticks, whole or starting with ~/ "
+          "if it's outside the working folder: the user can press return on that line to open it."))
+
+(defn- outbox-files
+  "The plain files in the folder for what Claude gives you, name -> when
+  last changed and how big. Links aren't followed."
+  []
+  (def dir (outbox))
+  (tabseq [f :in (if (= :directory (os/stat dir :mode)) (os/dir dir) [])
+           :let [st (os/lstat (string dir "/" f))]
+           :when (and st (= :file (st :mode)))]
+    f [(st :modified) (st :size)]))
+
+(defn- printable [text] (string/from-bytes ;(map |(if (or (< $ 32) (= $ 127)) 32 $) (string/bytes text))))
+
+(defn- free-path
+  "`path`, or, if something has that name, the same with a number."
+  [p]
+  (var out p)
+  (def ext (path/ext p))
+  (def base (if (and ext (not (empty? ext))) (string/slice p 0 (- (length p) (length ext))) p))
+  (var k 2)
+  (while (os/lstat out) (set out (string base " " k (or ext ""))) (++ k))
+  out)
+
+(defn- save-given
+  "Ask where to save file `name` of those Claude has given you, and move
+  it there."
+  [ed buf name]
+  (def from (string (outbox) "/" name))
+  (unless (= :file (os/lstat from :mode)) (error (string (printable name) " isn't there any more")))
+  (def start (short-home (free-path (string (os/getenv "HOME") "/" name))))
+  (def typed (path-typed (read-field ed "save as:" :tables (ed-setting ed :code-table) :initial start
+                                     :completer file-completer :history :file)))
+  (def to (absolute (if (or (empty? typed) (string/has-suffix? "/" typed) (= :directory (os/stat typed :mode)))
+                      (string (if (empty? typed) (os/getenv "HOME") (string/trimr typed "/")) "/" name)
+                      typed)))
+  (when (= :directory (os/stat to :mode)) (error (string (short-home to) " is a folder")))
+  (unless (= :directory (os/stat (path/dirname to) :mode))
+    (error (string "no folder " (short-home (path/dirname to)))))
+  (when (and (os/lstat to) (not (y-or-n? ed (string (short-home to) " is there; replace it?")))) (cancelled))
+  # Not a plain rename: it may be going to another disk.
+  (def r (program-result ["mv" "-f" "--" from to]))
+  (unless (= 0 (r :status)) (error (string "couldn't save it: " (string/trim (r :err)))))
+  (unless (buf :closed)
+    (show-entry buf {:who :note :text (string "saved: " (short-home to))})
+    (save-transcript (state buf)))
+  (message ed (string "saved " (short-home to))))
+
+(var- offer-files nil)
+(set offer-files
+  # Ask about each file given, once nothing else is being asked; not if
+  # you're in the middle of typing, when a letter would be an answer.
+  (fn [ed buf names]
+    (cond
+      (or (buf :closed) (empty? names)) nil
+      (ed :waiting) (ev/spawn (ev/sleep 0.5) (post ed (fn [ed] (offer-files ed buf names))))
+      (or (not (empty? ((current ed) :composition))) (ed :prefix) (and (= buf (current ed)) (typing? buf)))
+      (message ed "claude has a file for you; return on its line saves it")
+      (do
+        (put ed :message nil)
+        (start-command ed
+          (fn []
+            (each name names
+              (def [ok err]
+                (protect (when (y-or-n? ed (string "save " (printable name) "?")) (save-given ed buf name))))
+              (unless (or ok (= err :cancelled)) (error-message ed (string err))))))))))
+
+(defn- files-given
+  "A turn is over: note the files it left for you, and ask about them."
+  [ed buf]
+  (def st (state buf))
+  (def before (get st :outbox @{}))
+  (def now (outbox-files))
+  (def names (sort (filter |(not (deep= (now $) (before $))) (keys now))))
+  (put st :outbox now)
+  (each name names
+    (show-entry buf {:who :note :text (string "for you: " (short-home (string (outbox) "/" name)))}))
+  names)
+
 (defn- finish
   "The program has ended: the turn is over."
   [ed buf status err]
@@ -503,10 +708,12 @@
                                    (let [said (last (filter |(not (empty? $)) (string/split "\n" (string/trim err))))]
                                      (if said (string ": " said) ""))
                                    (if (= status 127) "; is Claude Code installed? See Claude in the manual" ""))}))
+  (def given (files-given ed buf))
   (save-transcript st)
   (if (= buf (current ed))
     (message ed (if (st :stopped) "stopped" "claude has answered"))
-    (message ed "claude has answered; it's in the claude buffer")))
+    (message ed "claude has answered; it's in the claude buffer"))
+  (offer-files ed buf given))
 
 (defn- start-turn
   "Send `text` to Claude and follow what it does."
@@ -521,6 +728,9 @@
   (when (st :id) (array/concat args ["--resume" (st :id)]))
   (unless (empty? allowed) (array/concat args ["--allowedTools" allowed]))
   (when-let [m (setting buf :claude/model)] (array/concat args ["--model" m]))
+  (sh/create-dirs (outbox))
+  (put st :outbox (outbox-files))
+  (array/concat args ["--add-dir" (outbox) "--append-system-prompt" (told)])
   (when (setting buf :claude/ask-permission)
     (array/concat args (permit-args ed buf)))
   (def proc (spawn-program args :in :pipe :dir (st :folder)))
@@ -602,6 +812,38 @@
   (start-turn ed buf (with-attachments text attached))
   # Kept if Claude couldn't be started, to go with the next try.
   (put st :attachments @[]))
+
+(defn- open-named [ed buf file]
+  (def p (file :path))
+  (unless (os/stat p) (error (string (short-home p) " isn't there any more")))
+  (def given (and (= (path/dirname p) (path/dirname (string (outbox) "/x")))
+                  (= :file (os/lstat p :mode))))
+  # One of those Claude has given you is still to be saved.
+  (def what (if given (choose ed (printable (path/basename p)) [:save :open]) :open))
+  (if (= what :save)
+    (save-given ed buf (path/basename p))
+    (do (visit ed p)
+        (when-let [l (file :goto)]
+          (b/goto (current ed) [(max 0 (min (dec l) (dec (b/line-count (current ed))))) 0])))))
+
+(defcommand claude/return
+  "On a line of the conversation that names a file or folder, open it (or
+  save it, if it's one Claude has for you); anywhere else, send what
+  you've typed." [ed]
+  (def buf (chat-buffer ed))
+  (def [l col] (b/point buf))
+  (def files (if (< l (input-line buf))
+               (filter |(= l ($ :row)) (get (state buf) :files []))
+               []))
+  (def here (find |(and (<= ($ :from) col) (< col ($ :to))) files))
+  (def paths (distinct (map |($ :path) files)))
+  (cond
+    (empty? files) (call-command ed :claude/send)
+    (and here (> col 0)) (open-named ed buf here)
+    (= 1 (length paths)) (open-named ed buf (first files))
+    (open-named ed buf
+                (let [p (choose ed "open" (map |{:text (short-home $) :value $} paths))]
+                  (find |(= p ($ :path)) files)))))
 
 (defcommand claude/attach
   "Attach a text file to what you send next: it goes to Claude whole,
@@ -783,8 +1025,8 @@
   :parent :text :title "Claude"
   :info where
   :settings {:wrap :lines}
-  :bindings {[:dots (cells/dots "8")] :claude/send
-             (chord "8") :claude/send
+  :bindings {[:dots (cells/dots "8")] :claude/return
+             (chord "8") :claude/return
              (chord "26") :claude/previous-reply
              (chord "35") :claude/next-reply}
   :mode-keys {"1" :claude/attach                 # a

@@ -94,6 +94,17 @@ if said == "ask":
         text("I wasn't allowed to clean up.")
     out({"type": "result", "subtype": "success", "is_error": False, "result": "done",
          "session_id": session, "num_turns": 1, "permission_denials": denials})
+elif said == "give":
+    folder = args[args.index("--add-dir") + 1]
+    with open(os.path.join(folder, "jeeves.txt"), "w") as fh:
+        fh.write("What ho!")
+    os.symlink("/etc/hostname", os.path.join(folder, "link.txt"))
+    text("It's in `jeeves.txt`.")
+    out({"type": "result", "subtype": "success", "is_error": False, "result": "x", "session_id": session})
+elif said == "name":
+    text("See `plan.txt:2`, or the word plan alone.\n\nBoth `plan.txt` and `sub/more.txt` on a line.\n\n```\n"
+         + os.getcwd() + "/sub/more.txt\nnot a file\n```\n\nAnd `gone.txt`.")
+    out({"type": "result", "subtype": "success", "is_error": False, "result": "x", "session_id": session})
 elif said == "slow":
     text("Thinking about it.")
     time.sleep(60)

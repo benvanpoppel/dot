@@ -816,7 +816,7 @@ can only be read; at the end is what you are typing.
 
 | Keys | Action |
 | --- | --- |
-| return (dot 8 or spc+8) | Send what you've typed |
+| return (dot 8 or spc+8) | Send what you've typed; on a line above that names a file, open it |
 | spc+e | A new line in what you're typing |
 | spc+35 / spc+26 | The next / previous answer |
 | spc+m a | Attach a file to what you send next |
@@ -846,6 +846,22 @@ same file twice counts once, and spc+i spc+i says how many are waiting. The
 conversation notes each one on a ⠒ line, not its text. A file must be
 text, and no bigger than the `claude/attach-limit` setting (200,000
 bytes to start with). You can send files with nothing typed.
+
+Return on a line of the conversation that names a file or folder opens
+it, as spc+f o would: `notes.txt` in the conversation's folder, a whole
+path, or one starting with ~/. With a line number after it
+(`dot/mail.janet:40`) it opens there. If a line names several, the one
+at the cursor opens, or a menu asks which. Only names of things that
+were there when the line was shown count; on any other line return sends
+what you've typed.
+
+A file Claude has for you, one you asked it to fetch or make, goes in
+`~/.dot.d/claude/files`, and when Claude has finished Dot asks whether
+to save it, and where (your home folder, unless you change it). It has a
+line of its own in the conversation, `for you:`, and return there saves
+or opens it later if you said n, or were typing when it came. Claude is
+told of this when a conversation begins; one begun before Dot could do
+it may put files elsewhere until it's told.
 
 `claude/open` goes back to the conversation that is open, else the last
 one you had, else starts one. Claude Code keeps each conversation, so
