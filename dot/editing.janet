@@ -98,6 +98,31 @@
     (display-line-move ed :backward)
     (do (commit-composition ed) (b/line-backward (current ed)))))
 
+(defn- line-ends
+  "Where the line the cursor is on starts and ends, a line being what
+  next-line moves by. What's typed in an input area (a shell's, a
+  story's) starts after its prompt."
+  [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def here (b/point buf))
+  (def [l _] here)
+  (def [start end] (if (= :reflow (r/wrap-mode buf))
+                     (r/display-line-ends buf here (text-width ed))
+                     [[l 0] [l (b/line-length buf l)]]))
+  (def input (buf :input-start))
+  [(if (and input (b/pos< start input) (not (b/pos< here input))) input start) end])
+
+(defcommand beginning-of-line
+  "Move to the start of the line: the display line when paragraphs are
+  reflowed, the line of text when lines matter (the wrap setting)." [ed]
+  (b/goto (current ed) (first (line-ends ed))))
+
+(defcommand end-of-line
+  "Move to the end of the line: the display line when paragraphs are
+  reflowed, the line of text when lines matter (the wrap setting)." [ed]
+  (b/goto (current ed) (last (line-ends ed))))
+
 # ------------------------------------------------------------------
 # Jumps
 

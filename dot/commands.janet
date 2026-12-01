@@ -199,8 +199,12 @@
       (chord "5") :pan-forward
       (chord "3") :previous-character
       (chord "6") :next-character
-      (chord "13") :previous-paragraph         # k
-      (chord "46") :next-paragraph
+      (chord "13") :beginning-of-line          # k
+      (chord "46") :end-of-line
+      # At a prompt, and straight after completing a name, these step
+      # through completions (completion-keymap).
+      (chord "17") :previous-paragraph
+      (chord "48") :next-paragraph
       (chord "123") :beginning-of-buffer       # l
       (chord "456") :end-of-buffer
       # Editing

@@ -274,7 +274,7 @@
   # A key after a prefix.
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124"))
   (check "a prefix waits for the next press" (and (ed :waiting) (= (label-braille "bind key: spc+f -") (prompt-text ed))))
-  (send ed (typed "1346") ;(type-braille "⠃⠑⠛") (chord "45") (typed "8"))
+  (send ed (typed "1346") ;(type-braille "⠃⠑⠛⠊⠝⠝⠊⠝⠛⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
   (check "and the whole key is bound" (= "spc+f x now runs beginning-of-buffer" (get-in ed [:message :text])))
   (send ed (chord "124") (typed "1346"))
   (check "it works" (deep= [0 0] (b/point buf)))
@@ -292,7 +292,7 @@
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") {:kind :key :name :thumb-left})
   (check "a thumb key after a prefix is a key too"
          (= (string (label-braille "bind spc+f thumb-left to:") "⠀⣀") (prompt-text ed)))
-  (send ed ;(type-braille "⠃⠑⠛") (chord "45") (typed "8"))
+  (send ed ;(type-braille "⠃⠑⠛⠊⠝⠝⠊⠝⠛⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
   (send ed (chord "124") {:kind :key :name :thumb-left})
   (check "and runs its command" (deep= [0 0] (b/point buf)))
   (name-command ed "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "234"))

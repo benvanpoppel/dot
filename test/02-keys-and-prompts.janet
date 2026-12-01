@@ -41,10 +41,10 @@
 (print "-- prefixes, arguments, help")
 
 (let [ed (editor-with "one\ntwo\n\nthree\nfour\n\nfive")]
-  (send ed (chord "46"))
-  (check "spc+46 moves to the next paragraph" (deep= [3 0] (b/point (e/current ed))))
-  (send ed (chord "46") (chord "13"))
-  (check "spc+k moves back a paragraph" (deep= [3 0] (b/point (e/current ed))))
+  (send ed (chord "48"))
+  (check "spc+48 moves to the next paragraph" (deep= [3 0] (b/point (e/current ed))))
+  (send ed (chord "48") (chord "17"))
+  (check "spc+17 moves back a paragraph" (deep= [3 0] (b/point (e/current ed))))
   (send ed (chord "245"))
   (check "a prefix key shows its name" (string/has-prefix? "⠚⠥⠍⠏⠀⠤" (braille-of (last ((ed :display) :frames)))))
   (send ed (typed "123") ;(type-braille "⠼⠑") (typed "8"))
@@ -210,7 +210,7 @@
   (check "spc+17 the one before" (= "(string/triml" (text-of ed)))
   (send ed (chord "3") (chord "17"))
   (check "after anything else, spc+17 is whatever else it's bound to"
-         (and (= "(string/triml" (text-of ed)) (= "spc+17 is not bound" (get-in ed [:message :text])))))
+         (and (= "(string/triml" (text-of ed)) (deep= [0 0] (b/point (e/current ed))))))
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-here")]
   (sh/rm dir)

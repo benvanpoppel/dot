@@ -78,6 +78,12 @@ Move to the start of the buffer.
 
 Keys: spc+l.
 
+## `beginning-of-line`
+
+Move to the start of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+
+Keys: spc+k.
+
 ## `bind-key-globally`
 
 Change what a key does everywhere: press the key, then name the command. An empty answer takes the binding away.
@@ -420,6 +426,12 @@ Move to the end of the buffer.
 
 Keys: spc+456.
 
+## `end-of-line`
+
+Move to the end of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+
+Keys: spc+46.
+
 ## `eval-last-form`
 
 Evaluate the Janet form before the cursor and show the result.
@@ -600,7 +612,7 @@ Keys: spc+h d j.
 
 Move to the start of the next top-level form.
 
-Keys: spc+46 in Janet mode.
+Keys: spc+48 in Janet mode.
 
 A number given first with spc+u repeats it.
 
@@ -608,7 +620,7 @@ A number given first with spc+u repeats it.
 
 Move to the start of this top-level form, or the one before.
 
-Keys: spc+k in Janet mode.
+Keys: spc+17 in Janet mode.
 
 A number given first with spc+u repeats it.
 
@@ -890,7 +902,7 @@ A number given first with spc+u repeats it.
 
 Move to the start of the next paragraph.
 
-Keys: spc+46.
+Keys: spc+48.
 
 A number given first with spc+u repeats it.
 
@@ -1000,7 +1012,7 @@ A number given first with spc+u repeats it.
 
 Move to the start of this or the previous paragraph.
 
-Keys: spc+k.
+Keys: spc+17.
 
 A number given first with spc+u repeats it.
 
@@ -1825,13 +1837,13 @@ Parent: `program`. Files: `.janet` `.jdn`.
 
 Keys:
 
+- spc+17: `janet/previous-definition`
 - spc+236: `janet/up-form`
 - spc+26: `backward-form`
 - spc+35: `forward-form`
 - spc+45: `complete-symbol`
-- spc+46: `janet/next-definition`
+- spc+48: `janet/next-definition`
 - spc+e: `eval-print-last-form`
-- spc+k: `janet/previous-definition`
 
 ### `list`
 
@@ -3620,6 +3632,12 @@ A replacement for regexp `re`: code points and \[group] references. \0 to \9 are
 Function: `(render/block-of buf l)`.
 
 The block holding line `l`: \[first last] line numbers. A buffer's :line-alone? (fn \[buf l]), if it has one, keeps lines it says so out of any paragraph even when paragraphs reflow (a message's headers).
+
+#### `render/display-line-ends`
+
+Function: `(render/display-line-ends buf pos width)`.
+
+Where the display line showing `pos` starts and ends: \[start end]. The end of one that wraps is the space it breaks at (or its last character, broken within a word); of the last of a block, the end of its text.
 
 #### `render/layout-block`
 

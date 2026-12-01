@@ -43,9 +43,10 @@ keys that can follow it, each with its command; return on a line runs it.
 | --- | --- |
 | spc+1 / spc+4 | Previous / next line |
 | spc+2 / spc+5 | Previous / next display line; pan a message, prompt or completion longer than the display |
-| spc+17 / spc+48 | Previous / next completion, at a prompt or straight after completing a name; free for other bindings the rest of the time |
+| spc+17 / spc+48 | Previous / next completion, at a prompt or straight after completing a name; previous / next paragraph the rest of the time |
 | spc+3 / spc+6 | Previous / next character |
-| spc+k / spc+46 | Previous / next paragraph |
+| spc+k / spc+46 | Beginning / end of line: the display line where paragraphs are reflowed, else the line of text |
+| spc+17 / spc+48 | Previous / next paragraph |
 | spc+l / spc+456 | Beginning / end of buffer |
 | Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line; in braille, spc+7 / spc+8 type dots 7 and 8. With `require-chord-for-backspace` on, only spc+7 / spc+8, and dots 7 and 8 alone are typed |
 | spc+e | New line (in lists: act on the item; in Janet buffers: evaluate and insert) |
@@ -434,8 +435,8 @@ Prompt labels, menus and the time in the status cells are shown in your
 
 Those two keys are in a keymap of their own, `completion-keymap`, that
 is in force only at a prompt that completes and straight after
-completing a name. The rest of the time spc+17 and spc+48 are free to
-bind to anything. To step with other keys:
+completing a name. The rest of the time spc+17 and spc+48 are ordinary
+keys: they move by paragraph, unless you bind them to something else. To step with other keys:
 `(bind (chord "5") :next-completion completion-keymap)`.
 
 A prompt's label ends in a colon. A prompt for a file starts with the
@@ -1171,7 +1172,7 @@ For reading and writing Janet, Dot's own source included:
 
 | Keys | Action |
 | --- | --- |
-| spc+k / spc+46 | Previous / next top-level form (a definition) |
+| spc+17 / spc+48 | Previous / next top-level form (a definition) |
 | spc+26 / spc+35 | Back / forward a form |
 | spc+236 | Up to the start of the form holding the cursor |
 | spc+e | Evaluate the form before the cursor, insert the result |

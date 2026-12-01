@@ -253,6 +253,21 @@
     (> a 0) ((last (layout-block buf (block-of buf (dec a)) width)) :start)
     nil))
 
+(defn display-line-ends
+  "Where the display line showing `pos` starts and ends: [start end]. The
+  end of one that wraps is the space it breaks at (or its last character,
+  broken within a word); of the last of a block, the end of its text."
+  [buf pos width]
+  (def loc (locate buf pos width))
+  (def [_ z] (loc :block))
+  (def lines (loc :lines))
+  (def k (loc :k))
+  [((in lines k) :start)
+   (if (< (inc k) (length lines))
+     (let [[l c] ((in lines (inc k)) :start)]
+       (if (> c 0) [l (dec c)] [(dec l) (b/line-length buf (dec l))]))
+     [z (b/line-length buf z)])])
+
 # ------------------------------------------------------------------
 # Frames
 

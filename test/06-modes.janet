@@ -107,8 +107,8 @@
   (def buf (e/current ed))
   (check "Janet buffers use computer braille and keep lines"
          (and (= "en-us-comp8-ext.utb" (b/table-for buf :out)) (= :lines (r/wrap-mode buf))))
-  (send ed (chord "46"))
-  (check "spc+46 goes to the next definition" (deep= [3 0] (b/point buf)))
+  (send ed (chord "48"))
+  (check "spc+48 goes to the next definition" (deep= [3 0] (b/point buf)))
   (send ed (chord "4") (chord "4"))
   (b/goto buf [5 4])
   (send ed (chord "24") (chord "24"))
@@ -120,8 +120,8 @@
   (check "spc+35 moves past a form" (deep= [5 18] (b/point buf)))
   (send ed (chord "26"))
   (check "spc+26 moves back over one" (deep= [4 7] (b/point buf)))
-  (send ed (chord "13") (chord "13"))
-  (check "spc+k goes back a definition" (deep= [0 0] (b/point buf)))
+  (send ed (chord "17") (chord "17"))
+  (check "spc+17 goes back a definition" (deep= [0 0] (b/point buf)))
   (b/goto buf [6 6])
   (send ed (chord "125") (typed "124"))
   (send ed (typed "8"))
@@ -129,7 +129,7 @@
 
 (let [ed (editor-with "")]
   (e/call-command ed :open-file "dot/render.janet")
-  (send ed (chord "46") (chord "46") (chord "46"))
+  (send ed (chord "48") (chord "48") (chord "48"))
   (send ed (chord "24") (chord "24"))
   (check "Dot's own source opens in Janet mode and reads by definition"
          (and (= :janet ((e/current ed) :mode))

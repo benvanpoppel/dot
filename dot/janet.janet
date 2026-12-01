@@ -15,7 +15,7 @@
 #
 # Built on program mode (lines kept, computer braille). It adds:
 #
-#   spc+k / spc+46      previous / next top-level form (a definition)
+#   spc+17 / spc+48     previous / next top-level form (a definition)
 #   spc+26 / spc+35     back / forward a form
 #   spc+236             up to the start of the enclosing form
 #   spc+e               evaluate the form before the cursor, insert the result
@@ -341,8 +341,8 @@
   :syntax janet-syntax
   :bindings {(chord "45") :complete-symbol        # complete the name
              (chord "15") :eval-print-last-form    # spc+e: evaluate, insert
-             (chord "13") :janet/previous-definition     # spc+k
-             (chord "46") :janet/next-definition
+             (chord "17") :janet/previous-definition
+             (chord "48") :janet/next-definition
              (chord "26") :backward-form
              (chord "35") :forward-form
              (chord "236") :janet/up-form})
