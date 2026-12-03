@@ -366,7 +366,7 @@ Keys: 8, f, spc+8 in Document mode.
 
 List the document's links; return goes to one.
 
-Keys: l in Document mode.
+Keys: l in Document mode; f3+l, spc+m l in Web mode.
 
 ## `document/outline`
 
@@ -549,6 +549,14 @@ Move past the next form.
 Keys: spc+35 in Janet mode.
 
 A number given first with spc+u repeats it.
+
+## `gutenberg/find`
+
+Find books at Project Gutenberg, by author (a) or title (t); return in the list saves one.
+
+## `gutenberg/refresh`
+
+Fetch Gutenberg's catalogue again now.
 
 ## `indent-line`
 
@@ -1276,6 +1284,92 @@ Keys: spc+u.
 
 Show recent messages in a buffer.
 
+## `web-field-mode`
+
+Switch this buffer to Web field mode: A field of a web page, several lines long, being filled in.
+
+## `web-mode`
+
+Switch this buffer to Web mode: A web page, read as a document.
+
+## `web/activate`
+
+Follow the link, or use the field or button, at the cursor; elsewhere, fold or unfold the section.
+
+Keys: 8, spc+8 in Web mode.
+
+## `web/address`
+
+Say this page's address.
+
+Keys: f3+a, spc+m a in Web mode.
+
+## `web/back`
+
+Back to the page before this one.
+
+Keys: 7, spc+7 in Web mode.
+
+## `web/controls`
+
+List the page's fields and buttons; return goes to one.
+
+Keys: f3+f, spc+m f in Web mode.
+
+## `web/main`
+
+Move to the page's main content.
+
+Keys: m in Web mode.
+
+## `web/next-control`
+
+Move to the page's next field or button.
+
+Keys: n in Web mode.
+
+A number given first with spc+u repeats it.
+
+## `web/open`
+
+Open a web address, or search for words.
+
+Keys: f3+o, spc+m o in Web mode.
+
+Asks for: text (string).
+
+## `web/previous-control`
+
+Move to the field or button before this.
+
+Keys: p in Web mode.
+
+A number given first with spc+u repeats it.
+
+## `web/put-field`
+
+Put this in the page's field, and go back to the page.
+
+Keys: f3+s, spc+m s in Web field mode.
+
+## `web/reload`
+
+Fetch this page again.
+
+Keys: f3+g, g, spc+m g in Web mode.
+
+## `web/search`
+
+Search the web.
+
+Asks for: text (string).
+
+## `web/submit`
+
+Press Enter in the field at the cursor, which sends most forms.
+
+Keys: f3+s, spc+m s in Web mode.
+
 ## `where-is`
 
 Say which keys run a command.
@@ -1628,6 +1722,34 @@ How the file manager sorts: by name, size (largest first) or date (newest first)
 
 Type: choice (name, size, date). Default: `:name`. Safe in files.
 
+## Gutenberg
+
+Project Gutenberg's books.
+
+#### `gutenberg/days`
+
+How many days old the catalogue may be before it's fetched again.
+
+Type: number. Default: `30`.
+
+#### `gutenberg/folder`
+
+The folder a book is saved in unless you say otherwise.
+
+Type: string. Default: `"~"`.
+
+#### `gutenberg/languages`
+
+The languages of the books listed, by their codes, separated by spaces: "en fr". Empty for every language.
+
+Type: string. Default: `"en"`.
+
+#### `gutenberg/mirror`
+
+Where the catalogue and the books come from: a mirror of Project Gutenberg that has its cache folder.
+
+Type: string. Default: `"https://gutenberg.pglaf.org"`.
+
 ## Known
 
 Remembering where you were.
@@ -1703,6 +1825,28 @@ The stopwatch.
 How often the stopwatch's display changes, in seconds: 1 shows whole seconds, 0.1 tenths, 0.01 hundredths.
 
 Type: number. Default: `1`.
+
+## Web
+
+The web.
+
+#### `web/program`
+
+Chromium, to read pages with: chromium-headless-shell, or chromium (the whole browser, which a few sites treat better).
+
+Type: string. Default: `"chromium-headless-shell"`.
+
+#### `web/search`
+
+Where plain words are searched for: an address the words go on the end of.
+
+Type: string. Default: `"https://html.duckduckgo.com/html/?q="`.
+
+#### `web/timeout`
+
+Seconds to wait for a page before giving up on it.
+
+Type: number. Default: `30`.
 
 ## Wifi
 
@@ -1952,6 +2096,46 @@ Keys:
 ### `text`
 
 Print text: prose and notes. Paragraphs reflow.
+
+### `web`
+
+A web page, read as a document.
+
+Parent: `document`. Loaded when first used, from `web`.
+
+Keys:
+
+- 7: `web/back`
+- 8: `web/activate`
+- f3+a: `web/address`
+- f3+f: `web/controls`
+- f3+g: `web/reload`
+- f3+l: `document/links`
+- f3+o: `web/open`
+- f3+s: `web/submit`
+- g: `web/reload`
+- m: `web/main`
+- n: `web/next-control`
+- p: `web/previous-control`
+- spc+7: `web/back`
+- spc+8: `web/activate`
+- spc+m a: `web/address`
+- spc+m f: `web/controls`
+- spc+m g: `web/reload`
+- spc+m l: `document/links`
+- spc+m o: `web/open`
+- spc+m s: `web/submit`
+
+### `web-field`
+
+A field of a web page, several lines long, being filled in.
+
+Parent: `text`. Loaded when first used, from `web`.
+
+Keys:
+
+- f3+s: `web/put-field`
+- spc+m s: `web/put-field`
 
 # Functions, macros and tables
 
@@ -2930,6 +3114,38 @@ The view a buffer is shown in: its :view, if its format has it, else the format'
 Function: `(formats/view-of buf)`.
 
 The buffer's current view of its format.
+
+## `dot/gutenberg.janet`
+
+#### `gutenberg/author-text`
+
+Function: `(gutenberg/author-text authors)`.
+
+Authors as they're spoken of: the dates, and what a name's initials stand for, left out.
+
+#### `gutenberg/convert`
+
+Function: `(gutenberg/convert csv)`.
+
+The lines kept of the catalogue, from its CSV: number, languages, authors and title, and the last two folded, with tabs between. Only texts: some of its works are recordings. Gives way to other things as it goes, if it can.
+
+#### `gutenberg/file-name`
+
+Function: `(gutenberg/file-name title)`.
+
+A name for a book's file: its title, without what a name can't have, cut at a word if it's very long.
+
+#### `gutenberg/fold`
+
+Function: `(gutenberg/fold text)`.
+
+Text without capitals or accents, for comparing.
+
+#### `gutenberg/search`
+
+Function: `(gutenberg/search by words)`.
+
+Books with every one of `words` in their author or title (`by`), in order of title: \[{:id :authors :title}].
 
 ## `dot/help.janet`
 
@@ -4326,6 +4542,26 @@ Show a file: as text in a new buffer, or the way its mode's :open says.
 Function: `(visit-text ed path)`.
 
 Show a file as text in a new buffer, reporting any folder or file settings that were ignored.
+
+## `dot/web.janet`
+
+#### `web/ax->document`
+
+Function: `(web/ax->document nodes)`.
+
+A document, as pandoc's JSON has it, from Chromium's accessibility tree (its nodes, a list). With it: :controls, the page's controls by the address they have in the document, and :live, what its alerts and status lines say.
+
+#### `web/call`
+
+Function: `(web/call method params &opt session secret)`.
+
+Send Chromium a command and wait for its answer (in a fiber of its own: it waits). With `secret`, what's sent isn't logged.
+
+#### `web/open`
+
+Function: `(web/open ed text)`.
+
+Open `text` (an address, or words to search for) in a new page.
 
 ## `dot/wifi.janet`
 

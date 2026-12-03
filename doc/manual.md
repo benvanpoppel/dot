@@ -1032,6 +1032,96 @@ forget the one BRLTTY is using, or was told to use, nor turn Bluetooth
 off while it's connected. Anything else that could be a display, a
 keyboard say, is only disconnected or forgotten once you've typed yes.
 
+# The web
+
+Dot reads web pages through Chromium, run without a window. For each page
+it asks for the accessibility tree, the page as a screen reader sees it,
+and shows it with the document viewer: headings to fold and jump
+between, links to follow, lists, tables and images by their
+descriptions. It needs `sudo apt install chromium-headless-shell`;
+`web/program` names another Chromium, such as the whole browser
+(`chromium`), which a few sites treat better.
+
+Choose web on the spc+13478 menu, or run `web/open`, and give an address
+(`example.com` will do) or words to search for (`web/search` searches
+too, with `web/search`'s address, DuckDuckGo to start with). The page
+opens as a document:
+
+| Keys | |
+| --- | --- |
+| spc+35 / spc+26 | Next / previous heading; return folds a section |
+| routing key on a link | Follow it, in the same buffer |
+| backspace (dot 7) | Back to the page before |
+| spc+m l | The page's links, to pick one |
+| m | The page's main content, where reading starts |
+| spc+m o | Open another address, or search |
+| spc+m g | Fetch the page again |
+| spc+m a | Say the page's address |
+
+Chromium keeps its cookies and logins in `~/.dot.d/web/profile`, and
+stops when the last page is closed. `DOT_WEB_LOG=file` logs everything
+said with Chromium, for finding what went wrong.
+
+A page that says where its main content is opens there, at its top
+heading; what comes before is still above. A page on the web can't lead
+to this machine's own files.
+
+## Fields and buttons
+
+They read as what they are, their name, and what they hold: `field:
+Name: Ben`, `checkbox: Agree: off`, `button: Send`.
+
+| Keys | |
+| --- | --- |
+| return (dot 8), or a routing key | Use the field or button (elsewhere, return folds) |
+| n / p | The next / previous field or button |
+| spc+m f | The page's fields and buttons, to pick one |
+| spc+m s | Press Enter in the field, which sends most forms |
+
+A button, checkbox or the like is pressed. A field asks for what goes in
+it, starting from what it holds (a password starts empty); a choice is a
+menu. A field of several lines opens in a buffer: spc+m s puts it in the
+page, and closing the buffer leaves the page as it was. A date is typed
+as 2026-11-30.
+
+After each, the page is read again and shown as it is now, with your
+place kept; folds open again. What its status lines or alerts then say
+comes as a message, and a question it asks (a confirm box, say) is asked
+at a prompt. A window it opens comes to the same buffer, with backspace
+to go back.
+
+Still to come: pages that change by themselves as you read (spc+m g
+fetches one again), and frames that Chromium keeps in another process,
+as it may with those from other sites.
+
+# Project Gutenberg
+
+Project Gutenberg's books, found by author or title and saved as epubs
+to read in Dot. It needs curl and gzip.
+
+Choose gutenberg on the spc+13478 menu, or run `gutenberg/find`. Press a
+for author or t for title, then type some words of it: every one must be
+there, in any order, capitals and accents aside. `wodehouse p` or `jeeves`
+will do.
+
+The books that match are listed by title. Return on one asks where to
+save it, with a name ready, and fetches it while you carry on.
+
+Nothing you look for leaves your computer. Gutenberg publishes its
+catalogue for programs to use; the app fetches it the first time (under
+6 MB), searches its own copy, and fetches a new one when that is a month
+old. `gutenberg/refresh` does so at once. Recordings are left out.
+
+| Setting | What it does |
+| --- | --- |
+| `gutenberg/languages` | Codes of the languages to list, `en`; empty for all |
+| `gutenberg/folder` | Where books are saved unless you say otherwise, `~` |
+| `gutenberg/days` | How old the catalogue may get, 30 |
+| `gutenberg/mirror` | The mirror it all comes from |
+
+Gutenberg's books are free of copyright in the USA. Elsewhere it depends
+on where you are, often on how long ago the author died.
+
 # Writing tools
 
 | Keys | Action |

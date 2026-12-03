@@ -26,6 +26,8 @@ You will need the following installed/built on your system:
 - Optionally, the janet-braille translation engine written to work with Dot itself.  At the moment, mainly useful people who want to read and write in Grade 3 Modern (G3M) English Braille.
 - Pandoc - this provides all the file conversion utilities so documents can be viewed in a WYSIWYG fashion, not just as source.
 - Himalaya and Neverest, if you want to use Dot's email client. These can be fetched and built with `make mail`, provided you have Rust and Cargo installed on your system.
+- chromium-headless-shell, if you want to read web pages in Dot (`sudo apt install chromium-headless-shell`).
+- curl and gzip, for fetching books from Project Gutenberg; most systems already have them.
 - Claude Code, if you wish to run Claude sessions from inside Dot. There is no make command for this as it requires some manual setup at this stage before it can be got working.
 
 ```

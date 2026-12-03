@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Form</title></head>
+<body>
+<nav><a href="second.html">Second</a></nav>
+<main>
+<h1>Form</h1>
+<form action="second.html">
+<label for="n">Name</label> <input id="n" name="who" value="Ben" oninput="echo.value = this.value">
+<label><input type="checkbox"> Agree</label>
+<label>Colour <select><option>Red</option><option selected>Blue</option></select></label>
+<input type="password" aria-label="Secret" value="abc">
+<input id="echo" aria-label="Echo">
+<input aria-label="Locked" value="fixed" readonly>
+<textarea aria-label="Notes">one
+two</textarea>
+<input type="date" aria-label="When" onchange="dateecho.value = this.value">
+<input id="dateecho" aria-label="Date echo">
+<button>Send</button>
+</form>
+<details><summary>More</summary><button>Inside</button></details>
+<p><a href="javascript:void(say.textContent = 'scripted')">Script link</a></p>
+<button onclick="say.textContent = 'added one'">Add</button>
+<button onclick="say.textContent = 'you said ' + confirm('Sure?')">Ask</button>
+<button onclick="window.open('second.html')">Window</button>
+<iframe title="frame" srcdoc="<button onclick=&quot;this.textContent = 'Pressed'&quot;>Framed</button>"></iframe>
+<div id="say" role="status"></div>
+</main>
+</body>
+</html>
