@@ -59,7 +59,14 @@
   them. Each may have :names, BRLTTY key name -> Dot key name (a
   keyword), and :numbers, {:groups {group {number key}} :routing-group
   g}, for a BRLTTY that can't name the keys."
-  @{"HumanWare"
+  @{# The eMotion over USB. Over Bluetooth it says it's a Braille Edge,
+    # and BRLTTY names the same keys as the Edge's: the thumb keys F7, F8,
+    # F1 and F2, left to right, and the two beside the space bar F3 and
+    # F4. These give it those names by USB too, so its keys do the same
+    # whichever way it's connected (F3 with a letter, say).
+    "HIMS/emotion"
+    {:names {"F1" :f7 "F2" :f8 "F3" :f1 "F4" :f2 "Control" :f3 "Alt" :f4}}
+    "HumanWare"
     # Drivers/Braille/HumanWare/brldefs-hw.h. Group 0 is navigation
     # keys, group 1 routing keys (number = cell).
     {:numbers

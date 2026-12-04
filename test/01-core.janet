@@ -49,7 +49,8 @@
                [0 0 "Dot1"] [0 1 "Dot2"] [0 2 "Dot3"] [0 3 "Dot4"] [0 4 "Dot5"] [0 5 "Dot6"] [0 6 "Dot7"] [0 7 "Dot8"]
                [0 8 "Space"] [0 16 "LeftScrollUp"] [0 19 "LeftScrollDown"] [0 17 "RightScrollUp"] [0 18 "RightScrollDown"]
                [0 11 "Control"] [0 12 "Alt"] [0 22 "F1"] [0 23 "F2"] [0 9 "F3"] [0 10 "F4"]]
-      [km how] (keys/keymap-for "HIMS" "emotion" emotion)
+      # A model with no table of Dot's own.
+      [km how] (keys/keymap-for "HIMS" "sample" emotion)
       asm (keys/chord-assembler km)
       press (fn [g n] (asm {:press true :group g :number n}))
       release (fn [g n] (asm {:press false :group g :number n}))]
@@ -69,6 +70,13 @@
          (deep= {:kind :key :name :left-scroll-up :space false :dots 0} (release 0 16)))
   (press 0 22)
   (check "numbers that mean something else on other models are this model's" (= :f1 ((release 0 22) :name)))
+  # The eMotion by USB: its keys get the names they have by Bluetooth.
+  (def [kmu howu] (keys/keymap-for "HIMS" "emotion" emotion))
+  (def asmu (keys/chord-assembler kmu))
+  (defn name-of [num] (asmu {:press true :group 0 :number num}) ((asmu {:press false :group 0 :number num}) :name))
+  (check "the eMotion by USB names its keys as it does by Bluetooth"
+         (and (= howu :table) (deep= @[:f7 :f8 :f1 :f2 :f3 :f4] (map name-of [22 23 9 10 11 12]))))
+  (def saved-emotion (keys/tables "HIMS/emotion"))
   # A table of Dot's own gives keys the names the default bindings use.
   (put keys/tables "HIMS/emotion" {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
   (def [km2 how2] (keys/keymap-for "HIMS" "emotion" emotion))
@@ -76,10 +84,10 @@
   (asm2 {:press true :group 0 :number 16})
   (check "a table for the model renames keys"
          (and (= how2 :table) (= :thumb-previous ((asm2 {:press false :group 0 :number 16}) :name))))
-  (put keys/tables "HIMS/emotion" nil)
+  (put keys/tables "HIMS/emotion" saved-emotion)
   (put keys/tables "HIMS" {:names {"F1" :display1}})
   (check "a table for the driver serves its models"
-         (= [:key :display1] (get-in (first (keys/keymap-for "HIMS" "emotion" emotion)) [:groups 0 22])))
+         (= [:key :display1] (get-in (first (keys/keymap-for "HIMS" "sample" emotion)) [:groups 0 22])))
   (put keys/tables "HIMS" nil)
   (check "a BRLTTY that can't name keys falls back on a table's numbers"
          (let [[km how] (keys/keymap-for "HumanWare" "BI40" nil)]
