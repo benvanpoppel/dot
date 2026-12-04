@@ -72,7 +72,7 @@
   folder, then the tables installed with janet-braille."
   []
   (def sys (dyn :syspath))
-  [(string (paths/dot-home) "/tables") (string sys "/braille/tables") (string sys "/tables")])
+  [(string (paths/dot-home) "/tables") (string sys "/braille/tables")])
 
 (defn resolve-janet-table
   "The path of a janet-braille table named `name`: as given if that
