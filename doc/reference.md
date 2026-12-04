@@ -124,6 +124,10 @@ Back out one level: pending input, then the mark.
 
 Keys: spc+123456.
 
+## `cd`
+
+Change the folder this buffer works in: where shell commands run, and where spc+f o and the like start. In the file manager, show that folder.
+
 ## `change-setting`
 
 Change a setting for this buffer (spc+u first: for every buffer). The value is typed as Janet data, e.g. :expand, 5, \[:modified :time].

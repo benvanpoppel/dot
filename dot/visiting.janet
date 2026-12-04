@@ -177,14 +177,16 @@
              (not (y-or-n? ed (string (buf :name) " is modified; close anyway?"))))
     (cancelled))
   (remove-buffer ed buf)
-  (message ed (string "closed " (buf :name))))
+  # Where you are now, as when switching.
+  (message ed ((current ed) :name)))
 
 (defcommand bury-buffer
   "Leave this buffer without closing it, and go back to the one you
   were looking at before." [ed]
   (commit-composition ed)
   (def buf (current ed))
-  (unless (bury-buffer ed buf) (error "there's no other buffer")))
+  (unless (bury-buffer ed buf) (error "there's no other buffer"))
+  (message ed ((current ed) :name)))
 
 (defn buffer-folder
   "The folder a buffer is about: the one it shows, or its file's, or
@@ -213,6 +215,25 @@
                           :completer (or completer file-completer)
                           :initial (if (string/has-suffix? "/" here) here (string here "/"))
                           :history :file)))
+
+(defcommand cd
+  "Change the folder this buffer works in: where shell commands run,
+  and where spc+f o and the like start. In the file manager, show that
+  folder." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (when (buf :claude)
+    (error "a conversation's folder can't change; spc+m n starts one in another"))
+  (def typed (read-path ed "cd:"))
+  (when (empty? typed) (cancelled))
+  (def dir (string/trimr (if (string/has-prefix? "/" typed) typed (path/join (buffer-folder buf) typed)) "/"))
+  (def dir (if (empty? dir) "/" dir))
+  (unless (= :directory (os/stat dir :mode)) (error (string "no folder " (short-home dir))))
+  (def dir (os/realpath dir))
+  (if (= :files (buf :mode))
+    ((get-in modes [:files :open]) ed dir)
+    (do (put buf :directory dir)
+        (message ed (short-home dir)))))
 
 (defn visit-text
   "Show a file as text in a new buffer, reporting any folder or file

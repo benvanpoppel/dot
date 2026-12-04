@@ -336,4 +336,35 @@
   (send ed (chord "12345") (typed "1234578"))
   (check "spc+q 1234578 quits at once, saving nothing" (and (ed :quit) (not (ed :waiting)))))
 
+# cd: the folder a buffer works in.
+(let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-cd")
+      ed (editor-with "notes")]
+  (sh/rm dir)
+  (sh/create-dirs (string dir "/inner"))
+  (def buf (e/current ed))
+  # Typed after the folder offered: a second / starts again from the top.
+  (defn cd [where]
+    (put ed :message nil)
+    (e/start-command ed (fn [] (e/call-command ed :cd)))
+    (send ed ;(comp where) (typed "8")))
+  (cd (string "/" dir))
+  (check "cd sets the folder a buffer works in" (= (os/realpath dir) (e/buffer-folder buf)))
+  (check "and says where" (string/has-suffix? "/dot-cd" (get-in ed [:message :text])))
+  (cd "inner")
+  (check "a folder within it is taken from there" (= (os/realpath (string dir "/inner")) (e/buffer-folder buf)))
+  (cd "nowhere")
+  (check "one that isn't there is refused" (and (string/find "no folder" (get-in ed [:message :text]))
+                                                (string/has-suffix? "/inner" (e/buffer-folder buf))))
+  (sh/rm dir))
+
+# Closing or leaving a buffer says where you are now.
+(let [ed (editor-with "one")
+      first-name ((e/current ed) :name)]
+  (e/add-buffer ed (b/new :name "two" :text "two"))
+  (e/call-command ed :kill-buffer)
+  (check "closing a buffer names the one you're in now" (= first-name (get-in ed [:message :text])))
+  (e/add-buffer ed (b/new :name "three" :text "three"))
+  (e/call-command ed :bury-buffer)
+  (check "and so does leaving one" (= first-name (get-in ed [:message :text]))))
+
 (finish)

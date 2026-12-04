@@ -938,7 +938,8 @@ with it here doesn't appear in the cloud session.
 
 Both kinds run with your shell (`$SHELL`, or `sh`) in the folder of the
 current buffer: its file's folder, or the folder the file manager is
-showing. They have nothing to read from, so a command that waits for
+showing. `cd` (spc+x, then cd) changes that folder for the buffer
+you're in; in the file manager, it shows the folder you give. They have nothing to read from, so a command that waits for
 typing gets end of input. Output and errors come together, without
 colour codes.
 
