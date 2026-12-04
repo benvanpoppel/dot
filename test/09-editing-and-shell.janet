@@ -361,4 +361,66 @@
   (merge-into shell/console real)
   (sh/rm dir))
 
+# Small utilities.
+(let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-utils")
+      ed (editor-with "")]
+  (sh/rm dir)
+  (os/mkdir dir)
+  (def file (string dir "/notes.txt"))
+  (spit file "one\ntwo\nthree\n")
+  (e/call-command ed :open-file file)
+  (def buf (e/current ed))
+  (b/goto buf [1 2])
+  (b/insert-string buf "XX")
+  (spit file "one\ntwo\nthree\nfour\n")
+  (e/start-command ed (fn [] (e/call-command ed :revert-buffer)))
+  (check "revert-buffer asks before throwing away changes" (ed :waiting))
+  (send ed (typed "13456"))
+  (check "then reads the file again, keeping the cursor's place"
+         (and (= "one\ntwo\nthree\nfour\n" (text-of ed)) # The cursor was after XX, past what line 2 now has.
+              (deep= [1 3] (b/point (e/current ed)))
+              (not ((e/current ed) :modified)) (= 1 (length (filter |(= ($ :file) file) (ed :buffers))))))
+  (e/call-command ed :copy-file-name)
+  (check "copy-file-name puts the path in the copy ring"
+         (= (os/realpath file) (n/utf8-encode (first (ed :copy-ring)))))
+  # Two files with changes: save-some-buffers asks about each.
+  (b/insert-string (e/current ed) "A")
+  (def other (string dir "/other.txt"))
+  (spit other "x")
+  (e/call-command ed :open-file other)
+  (b/insert-string (e/current ed) "B")
+  (e/start-command ed (fn [] (e/call-command ed :save-some-buffers)))
+  (send ed (typed "13456") (typed "1345"))
+  (check "save-some-buffers saves those you say y to, and leaves the rest"
+         (and (= 1 (length (filter |(string/find "A" $) [(slurp file) (slurp other)])))
+              (= "1 file saved" (get-in ed [:message :text]))))
+  (e/start-command ed (fn [] (e/call-command ed :rename-buffer)))
+  (send ed ;(type-braille "⠀⠼⠃") (typed "8"))
+  (check "rename-buffer renames it" (string/has-suffix? " 2" ((e/current ed) :name)))
+  (sh/rm dir))
+
+(let [ed (editor-with "")]
+  (e/call-command ed :insert-date)
+  (check "insert-date puts today's date in"
+         (string/find (string ((os/date nil true) :year)) (text-of ed)))
+  (check "with the day's name first" (peg/match '(* (+ "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday" "Sunday") " ") (text-of ed))))
+
+(let [ed (editor-with "a\n\n\n\nb\n\nc" :mode :program)]
+  (def buf (e/current ed))
+  (b/goto buf [2 0])
+  (e/call-command ed :delete-blank-lines)
+  (check "on a blank line, the blank lines around it go, but one" (= "a\n\nb\n\nc" (text-of ed)))
+  (b/goto buf [1 0])
+  (e/call-command ed :delete-blank-lines)
+  (check "one alone goes" (= "a\nb\n\nc" (text-of ed)))
+  (b/goto buf [1 0])
+  (e/call-command ed :delete-blank-lines)
+  (check "on a line with text, those after it go" (= "a\nb\nc" (text-of ed)))
+  (b/goto buf [0 0])
+  (put ed :message nil)
+  (check "with none, it says so"
+         (= "no blank lines here" (last (protect (e/call-command ed :delete-blank-lines)))))
+  (e/call-command ed :undo)
+  (check "and undo puts back what it took" (string/find "\n\n" (text-of ed))))
+
 (finish)

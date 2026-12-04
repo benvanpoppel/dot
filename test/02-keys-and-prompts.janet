@@ -171,7 +171,7 @@
   (check "then spc+45 cycles through the others"
          (string/has-suffix? "⠎⠁⠧⠑⠤⠁⠎⣀" (prompt-text ed)))
   (send ed (chord "45"))
-  (check "to the next one" (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text ed)))
+  (check "to the next one" (string/has-suffix? "⠎⠁⠧⠑⠤⠎⠕⠍⠑⠤⠃⠥⠋⠋⠑⠗⠎⣀" (prompt-text ed)))
   (send ed (chord "123456") (chord "1346") ;(type-braille "⠟⠟⠟") (chord "45"))
   (check "no match says so" (= "no completions" (get-in ed [:message :text])))
   (send ed (typed "7") (chord "123456")))

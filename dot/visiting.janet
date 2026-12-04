@@ -235,6 +235,11 @@
     (do (put buf :directory dir)
         (message ed (short-home dir)))))
 
+(defcommand pwd
+  "Say the folder this buffer works in: where shell commands run, and
+  where spc+f o and the like start." [ed]
+  (message ed (short-home (buffer-folder (current ed)))))
+
 (defn visit-text
   "Show a file as text in a new buffer, reporting any folder or file
   settings that were ignored."
@@ -397,6 +402,48 @@
 
 (defcommand open-file "Open a file." [ed (path :file "file")]
   (visit ed path))
+
+(defcommand revert-buffer
+  "Read this buffer's file again, as it is now, after asking if you've
+  changes that would be lost. The cursor stays where it was, as near as
+  it can." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (cond
+    # A document is shown afresh from its file.
+    (buf :document) (call-command ed :document/redisplay)
+    (nil? (buf :file)) (error "this buffer has no file")
+    (do
+      (def path (buf :file))
+      (unless (os/stat path) (error (string (short-home path) " isn't there any more")))
+      (when (and (buf :modified)
+                 (not (y-or-n? ed (string "throw away your changes to " (buf :name) "?"))))
+        (cancelled))
+      (def at (b/point buf))
+      (remove-buffer ed buf)
+      (visit ed path)
+      (def new (current ed))
+      (b/goto new at)
+      (message ed (string "read " (new :name) " again")))))
+
+(defcommand copy-file-name
+  "Put the whole path of this buffer's file (or the folder it shows) in
+  the copy ring, for spc+p." [ed]
+  (def buf (current ed))
+  (def p (or (when-let [f (or (buf :file) (get-in buf [:document :source]))] (absolute f))
+             (buf :directory)
+             (error "this buffer has no file")))
+  (ring-push ed (n/utf8-decode p))
+  (message ed (string "copied " (short-home p))))
+
+(defcommand rename-buffer "Give this buffer another name. Its file keeps its own." [ed]
+  (def buf (current ed))
+  (def name (string/trim (read-field ed "new name:" :initial (buf :name))))
+  (when (empty? name) (cancelled))
+  (when (find |(and (not= $ buf) (= name ($ :name))) (ed :buffers))
+    (error (string "there's a buffer called " name " already")))
+  (put buf :name name)
+  (message ed name))
 
 (defcommand insert-file "Insert a file's contents at the cursor." [ed (path :file "insert file")]
   (unless (os/stat path) (error (string "no file " path)))

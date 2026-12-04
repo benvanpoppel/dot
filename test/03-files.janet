@@ -352,6 +352,8 @@
   (check "and says where" (string/has-suffix? "/dot-cd" (get-in ed [:message :text])))
   (cd "inner")
   (check "a folder within it is taken from there" (= (os/realpath (string dir "/inner")) (e/buffer-folder buf)))
+  (e/call-command ed :pwd)
+  (check "pwd says which" (string/has-suffix? "/dot-cd/inner" (get-in ed [:message :text])))
   (cd "nowhere")
   (check "one that isn't there is refused" (and (string/find "no folder" (get-in ed [:message :text]))
                                                 (string/has-suffix? "/inner" (e/buffer-folder buf))))

@@ -162,6 +162,32 @@
   (commit-composition ed)
   (b/delete-forward (current ed)))
 
+(defcommand delete-blank-lines
+  "On a blank line, delete the blank lines around it but one (or that one,
+  if it's alone); on a line with text, delete the blank lines after it." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (defn blank? [l] (and (< -1 l (b/line-count buf))
+                        (all |(or (= $ 32) (= $ 9) (= $ 0x2800)) (b/line-at buf l))))
+  (def here (buf :line))
+  (def [first-blank last-blank]
+    (if (blank? here)
+      (do (var a here) (while (blank? (dec a)) (-- a))
+          (var z here) (while (blank? (inc z)) (++ z))
+          # One kept, unless it was alone.
+          (if (= a z) [a z] [(inc a) z]))
+      (do (var z here) (while (blank? (inc z)) (++ z))
+          [(inc here) z])))
+  (when (> first-blank last-blank) (error "no blank lines here"))
+  (def n (inc (- last-blank first-blank)))
+  # From the end of the line before them to the end of the last.
+  (if (> first-blank 0)
+    (b/delete-range buf [(dec first-blank) (b/line-length buf (dec first-blank))]
+                    [last-blank (b/line-length buf last-blank)])
+    (b/delete-range buf [0 0] [(min (inc last-blank) (dec (b/line-count buf))) 0]))
+  (b/goto buf [(min (max 0 (dec first-blank)) (dec (b/line-count buf))) 0])
+  (message ed (if (= n 1) "1 blank line deleted" (string n " blank lines deleted"))))
+
 (defcommand newline "Start a new line." :repeat [ed]
   (commit-composition ed)
   (b/insert (current ed) [10]))

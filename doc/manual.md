@@ -938,8 +938,8 @@ with it here doesn't appear in the cloud session.
 
 Both kinds run with your shell (`$SHELL`, or `sh`) in the folder of the
 current buffer: its file's folder, or the folder the file manager is
-showing. `cd` (spc+x, then cd) changes that folder for the buffer
-you're in; in the file manager, it shows the folder you give. They have nothing to read from, so a command that waits for
+showing. `pwd` (spc+x, then pwd) says what that folder is, and
+`cd` changes it for the buffer you're in; in the file manager, it shows the folder you give. They have nothing to read from, so a command that waits for
 typing gets end of input. Output and errors come together, without
 colour codes.
 
@@ -1122,6 +1122,21 @@ old. `gutenberg/refresh` does so at once. Recordings are left out.
 
 Gutenberg's books are free of copyright in the USA. Elsewhere it depends
 on where you are, often on how long ago the author died.
+
+# Small utilities
+
+Run by name, with spc+x:
+
+| Command | What it does |
+| --- | --- |
+| `pwd` | Say the folder this buffer works in |
+| `cd` | Change it (see Shell commands) |
+| `revert-buffer` | Read the buffer's file again, after asking if you've changes that would be lost |
+| `save-some-buffers` | Save the files with changes, asking about each |
+| `insert-date` | Put today's date at the cursor (Thursday 4 December 2026); with spc+u first, the time too |
+| `copy-file-name` | Put the whole path of the buffer's file in the copy ring, for spc+p |
+| `rename-buffer` | Give the buffer another name; its file keeps its own |
+| `delete-blank-lines` | On a blank line, delete those around it but one, or that one if it's alone; on a line with text, those after it |
 
 # Writing tools
 

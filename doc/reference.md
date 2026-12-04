@@ -236,6 +236,10 @@ Copy the region to the copy ring.
 
 Keys: spc+c.
 
+## `copy-file-name`
+
+Put the whole path of this buffer's file (or the folder it shows) in the copy ring, for spc+p.
+
 ## `create-buffer`
 
 Make a new empty buffer.
@@ -297,6 +301,10 @@ Delete the character at the cursor.
 Keys: spc+d.
 
 A number given first with spc+u repeats it.
+
+## `delete-blank-lines`
+
+On a blank line, delete the blank lines around it but one (or that one, if it's alone); on a line with text, delete the blank lines after it.
 
 ## `delete-indentation`
 
@@ -589,6 +597,10 @@ Keys: spc+i a.
 Say how far into the buffer the cursor is, in characters, counting the whole of it, whatever it's narrowed to.
 
 Keys: spc+i 17.
+
+## `insert-date`
+
+Put today's date at the cursor; with spc+u first, the time too. In a braille buffer it goes in as braille, in your output table.
 
 ## `insert-file`
 
@@ -1042,6 +1054,10 @@ A number given first with spc+u repeats it.
 
 Switch this buffer to Program mode: Program source. Lines are kept as they are, in computer braille, so every character shows exactly. The parent of the modes for particular languages.
 
+## `pwd`
+
+Say the folder this buffer works in: where shell commands run, and where spc+f o and the like start.
+
 ## `query-then-quit`
 
 Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
@@ -1072,6 +1088,10 @@ A number given first with spc+u repeats it.
 
 Read this buffer's folder and file settings again.
 
+## `rename-buffer`
+
+Give this buffer another name. Its file keeps its own.
+
 ## `replace-regexp`
 
 Replace every match of a regexp in the buffer (spc+u first: in the region), both typed in computer braille. In the replacement, \0 is the match and \1 to \9 its groups. It is one change to undo.
@@ -1089,6 +1109,10 @@ Asks for: from (replace from), to (replace to).
 Search backward incrementally.
 
 Keys: spc+r.
+
+## `revert-buffer`
+
+Read this buffer's file again, as it is now, after asking if you've changes that would be lost. The cursor stays where it was, as near as it can.
 
 ## `route-cursor`
 
@@ -1109,6 +1133,10 @@ Save the buffer to a new file.
 Keys: spc+f a.
 
 Asks for: path (file).
+
+## `save-some-buffers`
+
+Save the files with unsaved changes: each, y saves it and n leaves it.
 
 ## `save-translation-rules`
 
@@ -3170,6 +3198,12 @@ Set a setting from a command: for this buffer, or for every buffer if a numeric 
 Function: `(complete-command name)`.
 
 The commands a typed `name` could mean: the command of that name; or, for the name of a module, its open command (mail is mail/open); or every command starting with it.
+
+#### `date-text`
+
+Function: `(date-text &opt time)`.
+
+Today's date as Dot writes it: Sunday 22 November 2026. With `time`, the time after it: Sunday 22 November 2026, 16:31.
 
 #### `keys-for`
 

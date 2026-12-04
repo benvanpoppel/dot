@@ -167,6 +167,20 @@
 
 (defn- unsaved [ed] (filter |(and ($ :modified) ($ :file)) (ed :buffers)))
 
+(defcommand save-some-buffers
+  "Save the files with unsaved changes: each, y saves it and n leaves it." [ed]
+  (commit-composition ed)
+  (def bufs (unsaved ed))
+  (when (empty? bufs) (error "nothing to save"))
+  (var saved 0)
+  (each buf bufs
+    (when (y-or-n? ed (string "save " (buf :name) "?"))
+      (run-hooks :before-save ed buf)
+      (b/save-file buf)
+      (run-hooks :after-save ed buf)
+      (++ saved)))
+  (message ed (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
+
 (defcommand query-then-quit
   "Leave Dot. For each file with unsaved changes, y saves it and n
   leaves it; if any are still unsaved, asks yes or no before leaving." [ed]

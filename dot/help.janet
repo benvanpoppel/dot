@@ -360,6 +360,24 @@
                  (in day-names (t :week-day)) (inc (t :month-day))
                  (in month-names (t :month)) (t :year)))
 
+(defn date-text
+  "Today's date as Dot writes it: Sunday 22 November 2026. With `time`,
+  the time after it: Sunday 22 November 2026, 16:31."
+  [&opt time]
+  (def t (os/date nil true))
+  (string (in day-names (t :week-day)) " " (inc (t :month-day)) " " (in month-names (t :month)) " " (t :year)
+          (if time (string/format ", %02d:%02d" (t :hours) (t :minutes)) "")))
+
+(defcommand insert-date
+  "Put today's date at the cursor; with spc+u first, the time too. In a
+  braille buffer it goes in as braille, in your output table." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (def text (date-text (ed :arg)))
+  (if (f/braille-canonical? buf)
+    (b/insert buf (n/utf8-decode (get (n/louis-translate (b/table-for buf :out) text) :braille)))
+    (b/insert-string buf text)))
+
 (defcommand show-time "Say the time and the date." [ed]
   (message ed (time-text)))
 
