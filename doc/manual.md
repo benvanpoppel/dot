@@ -1214,8 +1214,9 @@ and fills in behind you; spc+i spc+i says how far it has got.
 
 Folding works as Org's does. A heading's section runs to the next
 heading of its level or higher; folding hides lines and changes
-nothing. A heading with something folded away under it ends in ⠲⠲⠲
-(the `:folded` style's `:after`, to change with `document/define-style`), and
+nothing. A heading with something folded away under it ends in an ellipsis, as
+the document's table writes one: ⠲⠲⠲ in UEB, ⠄⠄⠄ in G3M (the `:folded`
+style's `:after`, to change with `document/define-style`), and
 spc+i spc+i says how many lines are out of sight. spc+35 and spc+26 move
 among the headings on show. The outline, the links, links inside the
 document and bookmarks still reach everything, and unfold what they
@@ -1231,7 +1232,7 @@ How elements look by default. Everything starts in cell 1:
 | Paragraph | One line, wrapped at words; a blank line between blocks |
 | Heading, levels 1 to 3 | A line of its own, a blank line before, its text straight after |
 | Heading, level 4 and deeper | Runs into its text after two blank cells |
-| Bullet list | ⠸⠲ before each item; a list inside a list is indented 2 cells |
+| Bullet list | A bullet (•) before each item, in the document's table: ⠸⠲ in UEB, ⢎⡱ in G3M; a list inside a list is indented 2 cells |
 | Numbered list | The number as written (1. a. iv.) |
 | Quotation | Indented 2 cells |
 | Code block | Lines kept, computer braille |

@@ -237,6 +237,13 @@
          (and (= (true-line-of buf) kinds)
               (= (b/line-count buf) (- total (- dressing kinds 1)))))
   (check "a folded heading is marked" (string/has-suffix? "⠀⠲⠲⠲" (line-text (buf :line))))
+  (when (first (protect (n/louis-translate "en-g3m.ctb" "…")))
+    (e/set-local buf :document/table "en-g3m.ctb")
+    (e/call-command ed :document/fold-section)
+    (e/call-command ed :document/fold-section)
+    (e/call-command ed :document/fold-section)
+    (check "in the document's own table's ellipsis" (string/has-suffix? "⠀⠄⠄⠄" (line-text (buf :line))))
+    (e/set-local buf :document/table nil))
   (check "the next line shown is the next heading at that level or above"
          (string/has-prefix? "⠠⠙⠗⠑⠎⠎" (line-text (inc (buf :line)))))
   (check "spc+i gives the line among all of them"

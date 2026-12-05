@@ -142,7 +142,7 @@
     :heading-6 {:gap 1 :join true :separator "⠀⠀"}
     :title {:gap 0 :join true}
     :list {:gap 1 :indent 2}
-    :bullet-item {:prefix "⠸⠲⠀"}
+    :bullet-item {:prefix "• "}
     :numbered-item {}
     :quote {:gap 1 :indent 2}
     :code-block {:gap 1}
@@ -971,9 +971,10 @@
 #   u              up to the heading this one is under
 #
 # A heading with something folded away under it ends in the :folded
-# style's :after (three full stops, ⠲⠲⠲, unless you change it).
+# style's :after: an ellipsis, as the document's table writes one (⠲⠲⠲ in
+# UEB, ⠄⠄⠄ in G3M), unless you change it.
 
-(put styles :folded {:after "⠀⠲⠲⠲"})
+(put styles :folded {:after " …"})
 
 (defn- outline-of
   "The shape of the document: for each heading {:line :level :end
