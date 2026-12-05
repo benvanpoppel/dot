@@ -448,17 +448,37 @@ Move to the end of the line: the display line when paragraphs are reflowed, the 
 
 Keys: spc+46.
 
+## `eval-buffer`
+
+Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
+
+## `eval-buffer-in-repl`
+
+Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+
+## `eval-expression`
+
+Type a Janet form, from any buffer, and see its result.
+
 ## `eval-last-form`
 
-Evaluate the Janet form before the cursor and show the result.
+Evaluate the Janet form before the cursor and show the result, after anything it printed.
 
 Keys: spc+2356.
 
 ## `eval-print-last-form`
 
-Evaluate the form before the cursor and insert the result.
+Evaluate the form before the cursor and insert what it printed, then the result.
 
 Keys: spc+23568; spc+e in Janet mode.
+
+## `eval-region`
+
+Evaluate the Janet forms in the region, and show the last one's result.
+
+## `eval-region-in-repl`
+
+Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
 
 ## `execute-command`
 
@@ -626,6 +646,10 @@ Keys: spc+s.
 
 Show the Janet interaction buffer.
 
+## `janet-backtrace`
+
+Show where the last Janet error came from: its stack trace.
+
 ## `janet-mode`
 
 Switch this buffer to Janet mode: Janet source code.
@@ -635,6 +659,32 @@ Switch this buffer to Janet mode: Janet source code.
 Read the Janet reference: the language guide from janet-lang.org, then every function, macro and value Janet has, from its own documentation.
 
 Keys: spc+h d j.
+
+## `janet-repl`
+
+Show the Janet REPL, starting it if need be.
+
+## `janet-repl-mode`
+
+Switch this buffer to Janet REPL mode: A Janet REPL: forms typed at the end are evaluated.
+
+## `janet-repl/next`
+
+Bring back what you typed after this.
+
+Keys: f3+n, spc+m n in Janet REPL mode.
+
+## `janet-repl/previous`
+
+Bring back what you typed before this.
+
+Keys: f3+p, spc+m p in Janet REPL mode.
+
+## `janet-repl/return`
+
+Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
+
+Keys: 8, spc+8, spc+e in Janet REPL mode.
 
 ## `janet/next-definition`
 
@@ -2025,6 +2075,22 @@ Keys:
 - spc+48: `janet/next-definition`
 - spc+e: `eval-print-last-form`
 
+### `janet-repl`
+
+A Janet REPL: forms typed at the end are evaluated.
+
+Parent: `janet`.
+
+Keys:
+
+- 8: `janet-repl/return`
+- f3+n: `janet-repl/next`
+- f3+p: `janet-repl/previous`
+- spc+8: `janet-repl/return`
+- spc+e: `janet-repl/return`
+- spc+m n: `janet-repl/next`
+- spc+m p: `janet-repl/previous`
+
 ### `list`
 
 A read-only list, one item a line: menus, file and buffer lists, help. Return acts on the item.
@@ -2963,11 +3029,23 @@ Status cell fields: name -> function of ed returning dot patterns. Each field ke
 
 ## `dot/evaluation.janet`
 
+#### `complete-source?`
+
+Function: `(complete-source? src)`.
+
+Whether Janet source `src` is whole: every bracket and string closed.
+
 #### `eval-env`
 
 Table or value.
 
 Environment for code evaluated from buffers and for init.janet. commands.janet puts everything the core defines within its reach.
+
+#### `evaluate`
+
+Function: `(evaluate src &opt file)`.
+
+Evaluate the forms of Janet source `src` in eval-env, in order: {:value (the last one's) :out (what they printed) :error :trace}. An error is caught and its stack trace kept, except cancelling a prompt, which goes on up. `file`, if given, is the file it's from, for imports relative to it. Evaluated code can prompt too: it runs in the command's fiber.
 
 #### `expose-modules`
 
@@ -2980,6 +3058,18 @@ Give evaluated code and init.janet every public name of every Dot module that is
 Function: `(last-form-start src)`.
 
 Byte index where the last complete top-level form in `src` starts, or nil.
+
+#### `read-forms`
+
+Function: `(read-forms src)`.
+
+The forms in Janet source `src`, in order; an error if it's not complete or can't be read.
+
+#### `report`
+
+Function: `(report ed r)`.
+
+Say how an evaluation went: what it printed, if anything, and its value; or the error, its stack trace kept for janet-backtrace.
 
 #### `special-forms`
 

@@ -133,14 +133,71 @@
     (when (parser/has-more p) (set last-start cand)))
   last-start)
 
+(defn read-forms
+  "The forms in Janet source `src`, in order; an error if it's not
+  complete or can't be read."
+  [src]
+  (def p (parser/new))
+  (parser/consume p src)
+  (parser/eof p)
+  (when (= :error (parser/status p)) (error (string "can't read it: " (parser/error p))))
+  (def out @[])
+  (while (parser/has-more p) (array/push out (parser/produce p)))
+  out)
+
+(defn complete-source?
+  "Whether Janet source `src` is whole: every bracket and string closed."
+  [src]
+  (def p (parser/new))
+  (parser/consume p src)
+  (and (not= :error (parser/status p)) (= "" ((parser/state p) :delimiters))
+       (not= :pending (parser/status p))))
+
+(defn evaluate
+  "Evaluate the forms of Janet source `src` in eval-env, in order:
+  {:value (the last one's) :out (what they printed) :error :trace}. An
+  error is caught and its stack trace kept, except cancelling a prompt,
+  which goes on up. `file`, if given, is the file it's from, for imports
+  relative to it. Evaluated code can prompt too: it runs in the
+  command's fiber."
+  [src &opt file]
+  (def out @"")
+  (var value nil)
+  (var problem nil)
+  (var trace nil)
+  (with-dyns [:out out :err out :current-file (or file (dyn :current-file))]
+    (try
+      (each form (read-forms src) (set value (eval form eval-env)))
+      ([err fib]
+        (when (= err :cancelled) (propagate err fib))
+        (set problem err)
+        (def tb @"")
+        (when fib (with-dyns [:err tb] (debug/stacktrace fib err "")))
+        (set trace (string tb)))))
+  {:value value :out (string out) :error problem :trace trace})
+
+(defn- one-line [text]
+  (string/join (filter |(not (empty? $)) (map string/trim (string/split "\n" text))) " "))
+
+(defn report
+  "Say how an evaluation went: what it printed, if anything, and its
+  value; or the error, its stack trace kept for janet-backtrace."
+  [ed r]
+  (def printed (one-line (r :out)))
+  (if (r :error)
+    (do (put ed :janet-trace (r :trace))
+        (error (string (if (empty? printed) "" (string printed " | "))
+                       "error: " (r :error) (if (r :trace) "; janet-backtrace says where" ""))))
+    (message ed (string (if (empty? printed) "" (string printed " => ")) (string/format "%q" (r :value)))
+             (ed-setting ed :code-table))))
+
 (defn- eval-before-cursor [ed]
   (commit-composition ed)
   (def buf (current ed))
   (def text (n/utf8-encode (b/slice-range buf [0 0] (b/point buf))))
   (def start (last-form-start text))
   (unless start (error "no complete form before the cursor"))
-  # Evaluated code can prompt too: it runs in the command's fiber.
-  (eval (parse (string/slice text start)) eval-env))
+  (evaluate (string/slice text start) (buf :file)))
 
 (defn- symbol-char? [c]
   (not (or (<= c 32) (index-of c (map |(in $ 0) ["(" ")" "[" "]" "{" "}" "\"" "'" "`" "," ";" "@" "|"])))))
@@ -199,10 +256,41 @@
   (commit-composition ed)
   (b/word-backward (current ed)))
 
-(defcommand eval-last-form "Evaluate the Janet form before the cursor and show the result." [ed]
-  (message ed (string/format "%q" (eval-before-cursor ed)) (ed-setting ed :code-table)))
+(defcommand eval-last-form
+  "Evaluate the Janet form before the cursor and show the result, after
+  anything it printed." [ed]
+  (report ed (eval-before-cursor ed)))
 
-(defcommand eval-print-last-form "Evaluate the form before the cursor and insert the result." [ed]
-  (def v (eval-before-cursor ed))
-  (b/insert-string (current ed) (string "\n" (string/format "%q" v) "\n")))
+(defcommand eval-print-last-form
+  "Evaluate the form before the cursor and insert what it printed, then
+  the result." [ed]
+  (def r (eval-before-cursor ed))
+  (when (r :error) (report ed r))
+  (b/insert-string (current ed) (string "\n" (r :out) (string/format "%q" (r :value)) "\n")))
+
+(defcommand eval-expression
+  "Type a Janet form, from any buffer, and see its result." [ed]
+  (def src (read-field ed "eval:" :tables (ed-setting ed :code-table) :history :janet-expression))
+  (when (empty? (string/trim src)) (cancelled))
+  (report ed (evaluate src)))
+
+(defcommand eval-region "Evaluate the Janet forms in the region, and show the last one's result." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (unless (buf :mark) (error "no region"))
+  (def [a z] (b/ordered (buf :mark) (b/point buf)))
+  (report ed (evaluate (n/utf8-encode (b/slice-range buf a z)) (buf :file))))
+
+(defcommand eval-buffer
+  "Evaluate the whole buffer as Janet: a module you're changing, say, so
+  that what it defines takes effect now." [ed]
+  (commit-composition ed)
+  (def buf (current ed))
+  (when (= :janet-repl (buf :mode))
+    (error "this is the REPL: type a form and press return; eval-buffer-in-repl sends another buffer here"))
+  (def r (evaluate (b/text buf) (when (buf :file) (absolute (buf :file)))))
+  (if (r :error)
+    (report ed r)
+    (message ed (string "evaluated " (buf :name)
+                        (let [p (one-line (r :out))] (if (empty? p) "" (string "; it printed " p)))))))
 

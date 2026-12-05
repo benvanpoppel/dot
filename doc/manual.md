@@ -1310,6 +1310,42 @@ For reading and writing Janet, Dot's own source included:
 | spc+45 | Complete the name before the cursor |
 | spc+h f | Describe a function, starting from the name under the cursor |
 
+Anywhere, by name with spc+x:
+
+| Command | What it does |
+| --- | --- |
+| `eval-expression` | Type a Janet form and see its result |
+| `eval-region` | Evaluate the forms in the region |
+| `eval-buffer` | Evaluate the whole buffer: a module you're changing, so what it defines takes effect now |
+| `janet-backtrace` | Show where the last error came from, its stack trace |
+| `eval-region-in-repl` / `eval-buffer-in-repl` | Evaluate the region, or this buffer, in the Janet REPL (below), where what it printed and its value are kept; the value is said where you are too |
+
+Whatever way a form is evaluated, what it prints comes first, then its
+value: evaluating `(do (print "hi") 42)` says `hi => 42`. An error is
+said in one line, and `janet-backtrace` shows the rest.
+
+## The Janet REPL
+
+`janet repl` on the spc+13478 menu (or `janet-repl`) is a buffer for
+trying Janet a form at a time. Type a form at the end and press return:
+if it's whole, it's evaluated, and what it printed and its value
+(`=> 3`) follow it; if not, return starts a new line of it. What's above
+can be read and copied, but not changed. spc+m p and spc+m n bring back
+what you typed before. `eval-buffer` refuses here, as the REPL's buffer is a
+record of what was said, not a program. It runs in the same environment as init.janet,
+with every Dot module's names, so it can look at and change Dot as it
+runs. The `janet` buffer (`janet`, by name) is for writing Janet to
+evaluate a form at a time with spc+e, as Emacs's `*scratch*` is.
+
+## From another computer, or a terminal
+
+`dot --repl 9365` also serves a REPL on that port, to this computer only,
+in the same environment. From another console:
+
+```
+janet -e '(import spork/netrepl) (netrepl/client "127.0.0.1" 9365)'
+```
+
 Three keys for brackets and lines work in any print buffer, and know
 Janet's structure here:
 

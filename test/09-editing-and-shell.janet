@@ -437,4 +437,73 @@
   (check "functions are as before"
          (do (e/call-command ed :describe-function "map") (string/has-prefix? "map\n" (text-of ed)))))
 
+# Evaluating Janet: what's printed, errors, and the ways in.
+(let [ed (editor-with "(do (print \"hi\") 42)" :mode :janet)]
+  (def buf (e/current ed))
+  (b/goto buf [0 (b/line-length buf 0)])
+  (e/call-command ed :eval-last-form)
+  (check "what a form prints is shown before its value" (= "hi => 42" (get-in ed [:message :text])))
+  (e/call-command ed :eval-print-last-form)
+  (check "and inserted before it" (string/find "\nhi\n42\n" (text-of ed)))
+  (b/goto buf [0 0])
+  (b/insert-string buf "(def from-region 7) ")
+  (put buf :mark [0 0])
+  (b/goto buf [0 19])
+  (e/call-command ed :eval-region)
+  (check "eval-region evaluates the region" (= 7 (get-in e/eval-env ['from-region :value])))
+  (let [ed2 (editor-with "(def whole-buffer 1)\n(print \"hi\")" :mode :janet)]
+    (e/call-command ed2 :eval-buffer)
+    (check "eval-buffer evaluates the whole buffer"
+           (and (= 1 (get-in e/eval-env ['whole-buffer :value]))
+                (string/find "it printed hi" (get-in ed2 [:message :text])))))
+  (e/start-command ed (fn [] (e/call-command ed :eval-expression)))
+  (send ed ;(comp "(+ 1 2)") (typed "8"))
+  (check "eval-expression evaluates what you type" (= "3" (get-in ed [:message :text])))
+  (e/start-command ed (fn [] (e/call-command ed :eval-expression)))
+  (send ed ;(comp "(error \"boom\")") (typed "8"))
+  (check "an error is said, with where to look" (string/find "error: boom; janet-backtrace" (get-in ed [:message :text])))
+  (e/call-command ed :janet-backtrace)
+  (check "and janet-backtrace shows its stack trace" (string/find "boom" (text-of ed))))
+
+(defn- text-of-buf [buf] (b/text buf))
+(defn- set-input-text [buf text]
+  (def end [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
+  (b/delete-range buf (buf :input-start) end)
+  (b/goto buf (buf :input-start))
+  (b/insert-string buf text))
+(let [ed (editor-with "")]
+  (e/call-command ed :janet-repl)
+  (def buf (e/current ed))
+  (defn type-in [text] (send ed ;(comp text) (typed "8")))
+  (type-in "(+ 1 2)")
+  (check "the REPL evaluates what's typed, and shows its value" (= "(+ 1 2)\n=> 3\n" (text-of ed)))
+  (type-in "(do (print \"x\")")
+  (check "an unfinished form gets a new line" (string/has-suffix? "(do (print \"x\")\n" (text-of ed)))
+  (type-in " :done)")
+  (check "and is evaluated when it's whole, its printing first"
+         (string/has-suffix? "\nx\n=> :done\n" (text-of ed)))
+  (type-in "(error \"bad\")")
+  (check "an error is shown in place" (string/has-suffix? "error: bad\n" (text-of ed)))
+  (send ed (chord "134") (typed "1234"))
+  (check "spc+m p brings back the last thing typed" (string/has-suffix? "(error \"bad\")" (text-of ed)))
+  (send ed (chord "134") (typed "1234") (chord "134") (typed "1345"))
+  (check "spc+m n goes forward again" (string/has-suffix? "\n(error \"bad\")" (text-of ed)))
+  (b/goto buf [0 0])
+  (def [ok _] (protect (b/insert-string buf "z")))
+  (check "what's above stays as it was" (string/has-prefix? "(+ 1 2)\n=> 3" (text-of ed)))
+  (def [ok err] (protect (e/call-command ed :eval-buffer)))
+  (check "eval-buffer refuses in the REPL" (and (not ok) (string/find "this is the REPL" err)))
+  # From another buffer, into the REPL, keeping what was being typed there.
+  (set-input-text buf "(half")
+  (def src (e/add-buffer ed (b/new :name "code.janet" :text "(def sent 5)\n(print \"sent\")\n(* sent 2)" :mode :janet)))
+  (e/call-command ed :eval-buffer-in-repl)
+  (check "eval-buffer-in-repl says the value where you are" (= "sent => 10" (get-in ed [:message :text])))
+  (check "and you stay there" (= src (e/current ed)))
+  (check "the REPL notes what came, then what it printed and its value"
+         (string/has-suffix? "# code.janet, 3 lines\nsent\n=> 10\n(half" (text-of-buf buf)))
+  (put src :mark [2 0])
+  (b/goto src [2 10])
+  (e/call-command ed :eval-region-in-repl)
+  (check "eval-region-in-repl sends the region" (= "10" (get-in ed [:message :text]))))
+
 (finish)

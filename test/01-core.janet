@@ -349,7 +349,7 @@
 
 (let [ed (editor-with "(error \"boom\")" :mode :janet)]
   (send ed (chord "456") (chord "2356"))
-  (check "errors become messages, not crashes" (= "boom" (get-in ed [:message :text]))))
+  (check "errors become messages, not crashes" (string/has-prefix? "error: boom" (get-in ed [:message :text]))))
 
 # ------------------------------------------------------------------
 (print "-- undo and redo")

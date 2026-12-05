@@ -261,6 +261,10 @@
                                        "The Janet reference (spc+h d j) describes it; make janet-reference writes it.")))
     (error (string "no function " name))))
 
+(defcommand janet-backtrace "Show where the last Janet error came from: its stack trace." [ed]
+  (def trace (or (ed :janet-trace) (error "no Janet error to trace")))
+  (text-buffer ed "backtrace" trace))
+
 (defcommand apropos "List commands whose name or description contains a word."
   [ed (word :string "apropos")]
   (def word (string/ascii-lower (string/trim word)))
