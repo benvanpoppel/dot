@@ -423,4 +423,18 @@
   (e/call-command ed :undo)
   (check "and undo puts back what it took" (string/find "\n\n" (text-of ed))))
 
+# describe-function knows special forms too.
+(let [ed (editor-with "")]
+  (e/call-command ed :describe-function "if")
+  (check "describe-function describes a special form, from the Janet reference"
+         (and (string/has-prefix? "if, a special form" (text-of ed))
+              (string/find "(if condition when-true when-false?)" (text-of ed))
+              (not (string/find "(splice" (text-of ed)))))
+  (e/call-command ed :describe-function "fn")
+  (check "including one whose section has code with # comments in it"
+         (string/find "Extra arguments are ignored" (text-of ed)))
+  (check "and the completer offers them" (index-of "upscope" (e/symbol-completer nil)))
+  (check "functions are as before"
+         (do (e/call-command ed :describe-function "map") (string/has-prefix? "map\n" (text-of ed)))))
+
 (finish)

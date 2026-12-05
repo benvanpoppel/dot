@@ -94,10 +94,17 @@
     (put eval-env (symbol (or prefix "") sym) binding))
   name)
 
+(def special-forms
+  "Janet's special forms: built into its compiler, so not in any
+  environment."
+  ["break" "def" "do" "fn" "if" "quasiquote" "quote" "set" "splice"
+   "unquote" "upscope" "var" "while"])
+
 (defn symbol-completer
-  "Names defined in the evaluation environment, Janet's core included."
+  "Names defined in the evaluation environment, Janet's core included,
+  and the special forms."
   [_]
-  (def out @[])
+  (def out (array ;special-forms))
   (var t eval-env)
   (while t
     (eachk k t (when (symbol? k) (array/push out (string k))))

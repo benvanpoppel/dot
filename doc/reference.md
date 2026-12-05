@@ -322,7 +322,7 @@ Asks for: cmd (command).
 
 ## `describe-function`
 
-Show the documentation of a Janet function or variable.
+Show the documentation of a Janet function, variable or special form.
 
 Keys: spc+h f.
 
@@ -2981,11 +2981,17 @@ Function: `(last-form-start src)`.
 
 Byte index where the last complete top-level form in `src` starts, or nil.
 
+#### `special-forms`
+
+Table or value.
+
+Janet's special forms: built into its compiler, so not in any environment.
+
 #### `symbol-completer`
 
 Function: `(symbol-completer _)`.
 
-Names defined in the evaluation environment, Janet's core included.
+Names defined in the evaluation environment, Janet's core included, and the special forms.
 
 #### `use-module`
 

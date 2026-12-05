@@ -228,11 +228,38 @@
 (defcommand describe-command "Say what a command does." [ed (cmd :command "command")]
   (message ed (describe-binding cmd)))
 
-(defcommand describe-function "Show the documentation of a Janet function or variable."
+(defn- special-form-text
+  "What the Janet reference says of special form `name`: its section,
+  from its heading to the next, or nil without the reference."
+  [name]
+  (when-let [file (doc-file "janet-reference.md")]
+    (def lines (string/split "\n" (slurp file)))
+    (def start (find-index |(string/has-prefix? (string "## `(" name) $) lines))
+    (when start
+      (def out @[(string/slice (in lines start) 3)])
+      # Up to the next heading, but not a # comment in a code block.
+      (var fenced false)
+      (var i (inc start))
+      (while (< i (length lines))
+        (def l (in lines i))
+        (when (string/has-prefix? "```" l) (set fenced (not fenced)))
+        (when (and (not fenced) (string/has-prefix? "#" l)) (break))
+        (array/push out l)
+        (++ i))
+      (string/trim (string/join out "\n")))))
+
+(defcommand describe-function
+  "Show the documentation of a Janet function, variable or special form."
   [ed (name :symbol "function")]
+  (def name (string/trim name))
   (def entry (get eval-env (symbol name)))
-  (unless entry (error (string "no function " name)))
-  (text-buffer ed "help" (string name "\n" (or (entry :doc) "no documentation"))))
+  (cond
+    entry (text-buffer ed "help" (string name "\n" (or (entry :doc) "no documentation")))
+    (index-of name special-forms)
+    (text-buffer ed "help" (string name ", a special form\n\n"
+                                   (or (special-form-text name)
+                                       "The Janet reference (spc+h d j) describes it; make janet-reference writes it.")))
+    (error (string "no function " name))))
 
 (defcommand apropos "List commands whose name or description contains a word."
   [ed (word :string "apropos")]
