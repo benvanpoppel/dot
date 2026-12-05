@@ -99,6 +99,11 @@
   (def opts (parse-args args))
   # Wrong options, or --help: usage has been printed.
   (unless opts (os/exit (if (or (index-of "--help" args) (index-of "-h" args)) 0 2)))
+  # Collect garbage after every 64 MB, not Janet's 4: each collection
+  # walks all that stays loaded (a G3M table and its word list make it
+  # 70 ms), and back-translating as you type would spend half its time
+  # there. Halves the lag for some 70 MB more at most.
+  (gcsetinterval (* 64 1024 1024))
   (def d (case (opts :display)
            "brlapi" (display/brlapi :host (opts :host) :tty (opts :tty) :raw true)
            "commands" (display/brlapi :host (opts :host) :tty (opts :tty) :raw false)
