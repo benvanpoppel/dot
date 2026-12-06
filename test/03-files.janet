@@ -25,6 +25,7 @@
 (import ../dot/formats :as f)
 (import ../dot/customise)
 (import ../dot/janet :as jm)
+(import ../dot/languages)
 (import ../dot/files :as fm)
 (import ../dot/archives :as ar)
 (import ../dot/document :as doc)
@@ -270,10 +271,11 @@
   (check "by extension" (= :janet (b/mode-for-file "x/y.janet")))
   (check "unknown names are text" (= :text (b/mode-for-file "notes")))
   (check "build files, source and configuration keep their lines"
-         (deep= @[:program :program :program :program :program :program :program :markdown :text]
+         (deep= @[:program :program :program :c :program :program :program :markdown :text]
                 (map b/mode-for-file ["/x/Makefile" "makefile" "rules.mk" "a.c" "conf.toml" "data.csv" "Makefile.in"
                                       "notes.md" "Makefiles and me.txt"])))
-  (check "a script with no mode of its own is a program" (= :program (b/mode-for-file "run" "#!/bin/sh\necho hi")))
+  (check "a script with no mode of its own is a program" (= :program (b/mode-for-file "run" "#!/usr/bin/perl\nprint 1")))
+  (check "a shell script opens in Shell mode by its #! line" (= :sh (b/mode-for-file "run" "#!/bin/sh\necho hi")))
   (check "by #! line" (= :janet (b/mode-for-file "tool" "#!/usr/bin/env janet\n(print 1)")))
   (check "#! with a path" (= :janet (b/mode-for-file "tool" "#!/usr/local/bin/janet -s\n")))
   (check "#! beats the name" (= :janet (b/mode-for-file "tool.txt" "#!/usr/bin/env janet\n")))

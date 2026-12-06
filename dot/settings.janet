@@ -444,6 +444,13 @@
   braille, or another format defined in formats.janet."
   :type :choice :choices [:text :braille] :group :braille :safe true :permanent true)
 
+(defsetting indent-display :blanks
+  "How a line's indentation shows where lines are kept (program source):
+  blanks shows it as it is; number shows how far it's indented as a
+  number at the left end of the display, and the line's text from its
+  first character."
+  :type :choice :choices [:blanks :number] :group :display :safe true)
+
 (defsetting wrap :auto
   "How text fills the display: reflow joins each paragraph (lines up to
   a blank line) and wraps it to fill every display line; lines keeps

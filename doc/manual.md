@@ -536,6 +536,7 @@ field a buffer may carry and which of them a mode or app may set.
 | braille | text | braille and nothing else: cells in, cells out, no translation table |
 | program | text | source code, build files, scripts, configuration: lines kept, computer braille |
 | Janet | program | `.janet` and `.jdn` files |
+| Python, YAML, C, Rust, Shell | program | `.py`, `.yaml`, `.c` and `.h`, `.rs`, `.sh` files (Language modes, below) |
 | list | text | menus, file and buffer lists, help |
 | files | list | the file manager |
 | archive | list | the inside of a tar archive |
@@ -573,9 +574,9 @@ function instead. That is how documents (`.docx`, `.epub`, `.pdf`),
 tar archives and stories open.
 
 Program mode claims the names where every line and character matters:
-`Makefile`, `*.mk`, `Dockerfile`, source files (`.c`, `.py`, `.sh`, `.rs`
-and so on), and configuration and data (`.json`, `.toml`, `.yaml`,
-`.ini`, `.csv`, `.html` and the like). A file in the wrong mode can be
+`Makefile`, `*.mk`, `Dockerfile`, source files in languages without a
+mode of their own (`.js`, `.go`, `.java` and so on), and configuration and
+data (`.json`, `.toml`, `.ini`, `.csv`, `.html` and the like). A file in the wrong mode can be
 switched by name: `program-mode` or `text-mode`.
 
 Markdown mode (`markdown-mode`) claims `.md` and `.markdown` files. It is
@@ -1374,6 +1375,44 @@ spc+i adds the definition holding the cursor and how deeply nested it
 is: "Janet, in defn render-buffer, depth 3". Strings, long strings and
 comments are skipped when moving by form, so a bracket inside them never
 misleads it.
+
+# Language modes
+
+Python, YAML, C, Rust and shell scripts each have a mode, a program mode
+that knows a little of the language: where its definitions are, what
+holds a line, and how far in a new line goes. They open by name (`.py`
+and `.pyw`; `.yaml` and `.yml`; `.c` and `.h`; `.rs`; `.sh` and `.bash`),
+and Python and shell scripts by their `#!` line too.
+
+| Keys | Action |
+| --- | --- |
+| spc+17 / spc+48 | Previous / next definition: a function, class, struct, impl and so on; in YAML, the previous / next key at this level or above |
+| spc+236 | Up to the line holding this one (the nearest line above indented less) |
+| return | A new line, indented: as far as the line above, a step further after a line that opens a block (`:` in Python and YAML, `{` in C and Rust, `then` or `do` in shell), a step less for one that closes it (`else`, `}`, `fi`) |
+| spc+m r | Run the file (not YAML): `python3`, `sh`, `cc` then the program, `cargo run` for Rust (in the crate); the output comes in `*Async Shell Output*` |
+
+A step is the smallest indentation the file already uses, else the
+language's usual one (four, two in YAML). `indent-line` (by name) indents
+the current line the same way.
+
+spc+i says what holds the cursor and how far the line is indented:
+"Python, in method save, in class Store, indent 8". In YAML it gives the
+path to the key: "server.ports[1].proto, indent 6".
+
+The `language-run-command` setting (group programs) replaces the way a
+file runs, for one file or a folder in its `.dot`: `%f` is the file,
+`%n` its name without the extension, for example `"make %n && ./%n"`.
+Dot offers to save the file first.
+
+## Indentation as a number
+
+Indentation shown as blank cells can take half the display. With the
+`indent-display` setting (group display) at `number`, a line kept as it
+is (program source of any kind) shows how far in it is as a number at the
+left end of the display, then a blank, then the line from its first
+character, as the isearch indicator shows on the left. Routing keys land
+where they should. A line with no indentation shows as it is. At
+`blanks`, the default, indentation is shown cell for cell.
 
 # Translation engines
 

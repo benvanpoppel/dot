@@ -348,11 +348,19 @@
             sw (if (empty? status) 0 (inc (length status)))
             left (= (ed-setting ed :status-side) :left)
             mark-on (if-let [n (ed-setting ed :mark-blink)] (even? (div (ed :ticks) n)) true)
-            f (r/render-buffer (current ed) (- width sw) blink mark-on)
+            buf (current ed)
+            # The line's indentation as a number at the left end, then a
+            # blank cell (indent-display number).
+            indent (r/indent-number buf (buf :line))
+            lead (if (and indent (> indent 0))
+                   (array/concat (seq [d :in (get (n/louis-translate (ed-setting ed :message-table) (string indent)) :dots)] d) @[0])
+                   @[])
+            f (r/render-buffer buf (- width sw (length lead)) blink mark-on)
             out (buffer/new-filled width 0)]
         (put ed :frame f)
-        (put ed :text-offset (if left sw 0))
-        (for k 0 (- width sw) (put out (+ k (ed :text-offset)) (in (f :dots) k)))
+        (put ed :text-offset (+ (if left sw 0) (length lead)))
+        (for k 0 (length lead) (put out (+ k (if left sw 0)) (in lead k)))
+        (for k 0 (- width sw (length lead)) (put out (+ k (ed :text-offset)) (in (f :dots) k)))
         (def start (if left 0 (inc (- width sw))))
         (for k 0 (length status) (put out (+ start k) (in status k)))
         out)))

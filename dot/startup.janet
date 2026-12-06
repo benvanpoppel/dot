@@ -23,6 +23,7 @@
 (import ./commands)
 (import ./customise)
 (import ./janet)
+(import ./languages)
 (import ./files)
 (import ./archives)
 (import ./document)

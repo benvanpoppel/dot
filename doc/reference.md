@@ -118,6 +118,10 @@ Leave this buffer without closing it, and go back to the one you were looking at
 
 Keys: q, spc+f q.
 
+## `c-mode`
+
+Switch this buffer to C mode: C source.
+
 ## `cancel`
 
 Back out one level: pending input, then the mark.
@@ -744,6 +748,42 @@ Drop this buffer's own value of a setting, so it inherits again.
 
 Asks for: name (setting).
 
+## `language/next-definition`
+
+Move to the next definition (in YAML, the next key at this level or above).
+
+Keys: spc+48 in C mode; spc+48 in Python mode; spc+48 in Rust mode; spc+48 in Shell mode; spc+48 in YAML mode.
+
+A number given first with spc+u repeats it.
+
+## `language/previous-definition`
+
+Move to the definition before this one (in YAML, the key).
+
+Keys: spc+17 in C mode; spc+17 in Python mode; spc+17 in Rust mode; spc+17 in Shell mode; spc+17 in YAML mode.
+
+A number given first with spc+u repeats it.
+
+## `language/return`
+
+Start a new line, indented as the language has it.
+
+Keys: 8, spc+8 in C mode; 8, spc+8 in Python mode; 8, spc+8 in Rust mode; 8, spc+8 in Shell mode; 8, spc+8 in YAML mode.
+
+## `language/run`
+
+Run this buffer's file, in its folder, its output in \*Async Shell Output\*: by language-run-command, else the language's own way.
+
+Keys: f3+r, spc+m r in C mode; f3+r, spc+m r in Python mode; f3+r, spc+m r in Rust mode; f3+r, spc+m r in Shell mode.
+
+## `language/up`
+
+Move to the line this one is inside: the nearest line above with text that is indented less.
+
+Keys: spc+236 in C mode; spc+236 in Python mode; spc+236 in Rust mode; spc+236 in Shell mode; spc+236 in YAML mode.
+
+A number given first with spc+u repeats it.
+
 ## `list-local-key-bindings`
 
 List the keys that work in this buffer.
@@ -1108,6 +1148,10 @@ Switch this buffer to Program mode: Program source. Lines are kept as they are, 
 
 Say the folder this buffer works in: where shell commands run, and where spc+f o and the like start.
 
+## `python-mode`
+
+Switch this buffer to Python mode: Python source.
+
 ## `query-then-quit`
 
 Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
@@ -1169,6 +1213,10 @@ Read this buffer's file again, as it is now, after asking if you've changes that
 Move the cursor to the routed cell.
 
 Keys: routing.
+
+## `rust-mode`
+
+Switch this buffer to Rust mode: Rust source.
 
 ## `save`
 
@@ -1237,6 +1285,10 @@ Set this buffer's output table (spc+u first: every buffer's); empty for the mode
 Keys: spc+b t o.
 
 Asks for: table-name (table).
+
+## `sh-mode`
+
+Switch this buffer to Shell mode: Shell scripts.
 
 ## `shell-output-mode`
 
@@ -1496,6 +1548,10 @@ Keys: spc+f g.
 
 Asks for: text (string).
 
+## `yaml-mode`
+
+Switch this buffer to YAML mode: YAML data.
+
 # Settings
 
 Change them in Customise, or from code with `(set-global :name value)`. Those marked safe may also be set in a file's `dot:` line or a folder's `.dot`.
@@ -1677,6 +1733,12 @@ Type: number. Default: `0`.
 When something goes wrong, the display shows every dot of every cell for this many seconds before saying what: a flash you feel. 0 for none.
 
 Type: number. Default: `0.10000000000000001`. Safe in files.
+
+#### `indent-display`
+
+How a line's indentation shows where lines are kept (program source): blanks shows it as it is; number shows how far it's indented as a number at the left end of the display, and the line's text from its first character.
+
+Type: choice (blanks, number). Default: `:blanks`. Safe in files.
 
 #### `mark-blink`
 
@@ -1888,6 +1950,16 @@ The longest a sync may take, in seconds, before it's stopped (to be picked up by
 
 Type: number. Default: `300`.
 
+## Programs
+
+Programming languages.
+
+#### `language-run-command`
+
+The shell command spc+m r runs for this buffer's file, in its folder: %f is the file, %n its name without the extension. None uses the language's own (python3 %f, sh %f, cargo run, or cc and the program it makes).
+
+Type: string, or nothing. Default: `nil`.
+
 ## Prompts
 
 Messages and prompts.
@@ -1981,6 +2053,22 @@ Keys:
 Braille and nothing else: the buffer holds braille cells, shows them as they are, and takes what you type as the cells you typed. No translation table has any part in it. Dots 7 and 8 alone are backspace and return, and spc+7 and spc+8 type them; require-chord-for-backspace on swaps them round.
 
 Parent: `text`. Files: `.brf`. Settings: `:source-format :braille`.
+
+### `c`
+
+C source.
+
+Parent: `program`. Files: `.c` `.h`.
+
+Keys:
+
+- 8: `language/return`
+- f3+r: `language/run`
+- spc+17: `language/previous-definition`
+- spc+236: `language/up`
+- spc+48: `language/next-definition`
+- spc+8: `language/return`
+- spc+m r: `language/run`
 
 ### `claude`
 
@@ -2179,7 +2267,55 @@ Keys:
 
 Program source. Lines are kept as they are, in computer braille, so every character shows exactly. The parent of the modes for particular languages.
 
-Parent: `text`. Files: `*.mak` `*.mk` `.awk` `.bash` `.c` `.cc` `.cfg` `.clj` `.conf` `.cpp` `.css` `.csv` `.diff` `.editorconfig` `.el` `.fish` `.gitattributes` `.gitignore` `.go` `.h` `.hpp` `.htm` `.html` `.inf` `.ini` `.java` `.js` `.json` `.lisp` `.lua` `.patch` `.pl` `.py` `.rb` `.rs` `.scm` `.sed` `.sh` `.sql` `.tex` `.toml` `.ts` `.tsv` `.xml` `.yaml` `.yml` `.zsh` `CMakeLists.txt` `Dockerfile` `GNUmakefile` `Makefile` `Makefile.*`. Settings: `:wrap :lines`.
+Parent: `text`. Files: `*.mak` `*.mk` `.awk` `.cc` `.cfg` `.clj` `.conf` `.cpp` `.css` `.csv` `.diff` `.editorconfig` `.el` `.fish` `.gitattributes` `.gitignore` `.go` `.hpp` `.htm` `.html` `.inf` `.ini` `.java` `.js` `.json` `.lisp` `.lua` `.patch` `.pl` `.rb` `.scm` `.sed` `.sql` `.tex` `.toml` `.ts` `.tsv` `.xml` `.zsh` `CMakeLists.txt` `Dockerfile` `GNUmakefile` `Makefile` `Makefile.*`. Settings: `:wrap :lines`.
+
+### `python`
+
+Python source.
+
+Parent: `program`. Files: `.py` `.pyw`.
+
+Keys:
+
+- 8: `language/return`
+- f3+r: `language/run`
+- spc+17: `language/previous-definition`
+- spc+236: `language/up`
+- spc+48: `language/next-definition`
+- spc+8: `language/return`
+- spc+m r: `language/run`
+
+### `rust`
+
+Rust source.
+
+Parent: `program`. Files: `.rs`.
+
+Keys:
+
+- 8: `language/return`
+- f3+r: `language/run`
+- spc+17: `language/previous-definition`
+- spc+236: `language/up`
+- spc+48: `language/next-definition`
+- spc+8: `language/return`
+- spc+m r: `language/run`
+
+### `sh`
+
+Shell scripts.
+
+Parent: `program`. Files: `.bash` `.sh`.
+
+Keys:
+
+- 8: `language/return`
+- f3+r: `language/run`
+- spc+17: `language/previous-definition`
+- spc+236: `language/up`
+- spc+48: `language/next-definition`
+- spc+8: `language/return`
+- spc+m r: `language/run`
 
 ### `shell-output`
 
@@ -2234,6 +2370,20 @@ Keys:
 
 - f3+s: `web/put-field`
 - spc+m s: `web/put-field`
+
+### `yaml`
+
+YAML data.
+
+Parent: `program`. Files: `.yaml` `.yml`.
+
+Keys:
+
+- 8: `language/return`
+- spc+17: `language/previous-definition`
+- spc+236: `language/up`
+- spc+48: `language/next-definition`
+- spc+8: `language/return`
 
 # Functions, macros and tables
 
@@ -3479,6 +3629,32 @@ Table or value.
 
 Dot's key tables, by "Driver/model" or "Driver" as BRLTTY names them. Each may have :names, BRLTTY key name -> Dot key name (a keyword), and :numbers, {:groups {group {number key}} :routing-group g}, for a BRLTTY that can't name the keys.
 
+## `dot/languages.janet`
+
+#### `languages/definitions`
+
+Function: `(languages/definitions buf)`.
+
+Every definition in `buf`: \[{:line :kind :name :end}], in order.
+
+#### `languages/indent-of`
+
+Function: `(languages/indent-of text)`.
+
+How far a line of text is indented, in columns: a tab goes to the next multiple of 8.
+
+#### `languages/languages`
+
+Table or value.
+
+The languages with modes of their own: mode -> description.
+
+#### `languages/yaml-path`
+
+Function: `(languages/yaml-path buf l)`.
+
+The path to line `l` in YAML: server.ports\[1].name.
+
 ## `dot/mail.janet`
 
 #### `mail/account`
@@ -3998,6 +4174,12 @@ Where the display line showing `pos` starts and ends: \[start end]. The end of o
 Function: `(render/fill cells positions width &opt marks split)`.
 
 Display lines of at most `width` cells, as \[cells positions] pairs, from `cells` and their `positions`. A line breaks after a blank cell where it can, or at a mark (`marks`, true where a word begins with no blank before it, in braille that runs words together). There the run of joined words is split in two, and `split` (fn \[i]) -> nil or {:start :end :left :right} says what it becomes: the run is cells start to end, and its words before i and from i are written again as the end and the start of a line, {:cells :positions} each. So the end of a display line ends a sequence, as the end of a line does: G3M's IS there is spelled out, not joined (influence is ⠔⠋⠇⠥⠰⠑ \| ⠊⠎⠀⠏⠓...). Each line is filled as far as it goes; a long word with nowhere to break is cut at the width.
+
+#### `render/indent-number`
+
+Function: `(render/indent-number buf l)`.
+
+How far line `l` is indented, in columns (a tab to the next multiple of 8), when indent-display shows it as a number there; else nil.
 
 #### `render/layout-block`
 
@@ -4853,3 +5035,12 @@ Function: `(native/utf8-length s)`.
 
 Number of code points in a UTF-8 string.
 
+# Not yet described
+
+Names code can reach that have no description in the source yet.
+
+- `languages/c-lang (dot/languages.janet)`
+- `languages/python-lang (dot/languages.janet)`
+- `languages/rust-lang (dot/languages.janet)`
+- `languages/sh-lang (dot/languages.janet)`
+- `languages/yaml-lang (dot/languages.janet)`

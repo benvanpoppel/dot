@@ -298,8 +298,16 @@
   (def cursor-index (when cursor (index-of cursor charpos (length charpos))))
   (def r (render-units buf text cursor-index))
   (def block-end [z (b/line-length buf z)])
-  (def positions (map |(get charpos $ block-end) (r :input-pos)))
-  (def cs (r :cells))
+  (var positions (map |(get charpos $ block-end) (r :input-pos)))
+  (var cs (r :cells))
+  # With indent-display number, a kept line shows from its first
+  # character; the number is shown beside it (indent-number).
+  (when (and (= a z) (= :number (s/setting buf :indent-display)) (= :lines (wrap-mode buf)))
+    (def lead (length (take-while |(or (= $ 32) (= $ 9)) (b/line-at buf a))))
+    (when (> lead 0)
+      (def k (length (take-while |(< (last $) lead) positions)))
+      (set cs (array/slice cs k))
+      (set positions (array/slice positions k))))
   (if (empty? cs)
     @[{:cells @[] :positions @[] :start [a 0]}]
     (let [split-ok (s/setting buf :split-sequences)
@@ -321,6 +329,16 @@
                     (braille-split buf a positions)))]
       (map (fn [[cells ps]] {:cells cells :positions ps :start (first ps)})
            (fill cs positions width marks split)))))
+
+(defn indent-number
+  "How far line `l` is indented, in columns (a tab to the next multiple
+  of 8), when indent-display shows it as a number there; else nil."
+  [buf l]
+  (when (and (= :number (s/setting buf :indent-display)) (= :lines (wrap-mode buf)))
+    (var col 0)
+    (each c (b/line-at buf l)
+      (case c 32 (++ col) 9 (set col (* 8 (inc (div col 8)))) (break)))
+    col))
 
 (defn- cell-of
   "Cell of display line `dl` showing position `pos`: the cell for it, or

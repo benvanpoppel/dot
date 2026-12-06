@@ -420,16 +420,17 @@
   every character shows exactly. The parent of the modes for particular
   languages."
   :parent :text :title "Program"
+  :info (fn [ed buf] (string "indent " (length (take-while |(= $ 32) (b/line-at buf (buf :line))))))
   # Files where every line and character matters: build files, scripts,
   # source in languages with no mode of their own, configuration, data.
   # (A file starting #! is a script whatever it's called; see
   # mode-for-file.)
   :files ["Makefile" "Makefile.*" "GNUmakefile" "*.mk" "*.mak" "CMakeLists.txt" "Dockerfile"
           ".gitignore" ".gitattributes" ".editorconfig"
-          ".sh" ".bash" ".zsh" ".fish" ".py" ".rb" ".pl" ".lua" ".awk" ".sed"
-          ".c" ".h" ".cc" ".cpp" ".hpp" ".rs" ".go" ".java" ".js" ".ts" ".css"
+          ".zsh" ".fish" ".rb" ".pl" ".lua" ".awk" ".sed"
+          ".cc" ".cpp" ".hpp" ".go" ".java" ".js" ".ts" ".css"
           ".el" ".lisp" ".scm" ".clj" ".sql" ".inf" ".tex"
-          ".html" ".htm" ".xml" ".json" ".yaml" ".yml" ".toml" ".ini" ".cfg" ".conf"
+          ".html" ".htm" ".xml" ".json" ".toml" ".ini" ".cfg" ".conf"
           ".csv" ".tsv" ".diff" ".patch"]
   :settings {:wrap :lines}
   :tables {:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"})
