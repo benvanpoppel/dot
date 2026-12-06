@@ -1128,6 +1128,39 @@ old. `gutenberg/refresh` does so at once. Recordings are left out.
 Gutenberg's books are free of copyright in the USA. Elsewhere it depends
 on where you are, often on how long ago the author died.
 
+# Man pages and info manuals
+
+The system's own documentation, read in Dot. Both are on the spc+13478
+menu, and by name.
+
+`man` asks for a page: a name (`ls`), a section then a name (`3 printf`),
+or `printf(3)`. It starts with the word under the cursor, and spc+45
+completes names. The page is man's own, with its indentation taken in
+(two cells a level) and each paragraph on one line, wrapped by the
+display. It reads in your text table, as prose does.
+
+`info` asks for a manual (`coreutils`) or a topic (`ls`, `sort`): a
+topic is found in the directory of manuals, else as a node called
+"ls invocation" or "Invoking ls" in any manual. Nothing at all gives the
+directory itself, every manual on the computer by section. Dot reads the
+`.info` files itself, so no info program is needed. It shows one node at
+a time, with paragraphs joined into one line each.
+
+| Keys | Man | Info |
+| --- | --- | --- |
+| return | Show the page named under the cursor (`dircolors(1)`) | Follow the reference under the cursor (a menu entry or `*note`) |
+| n / p | Next / previous reference | Next / previous reference |
+| spc+35 / spc+26 | Next / previous heading | Next / previous heading (and the menu) |
+| backspace | Back to the buffer before | Back to the node before, where you were in it |
+| f / b | | Next / previous node |
+| u | | Up to the node this is part of |
+| t / d | | The manual's first node / the directory |
+| l | | Back, as backspace |
+| spc+i | | Which manual and node this is |
+
+Each man page is a buffer of its own ("man ls"); info has one buffer,
+which remembers the way you came.
+
 # Small utilities
 
 Run by name, with spc+x:

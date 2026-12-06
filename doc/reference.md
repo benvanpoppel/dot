@@ -598,6 +598,10 @@ Fetch Gutenberg's catalogue again now.
 
 Indent this line as its mode says it should be.
 
+## `info`
+
+Read an info manual: its name (coreutils), or a topic in the directory of manuals; nothing for the directory itself.
+
 ## `info-column`
 
 Say which column the cursor is in, and how long the line is.
@@ -610,6 +614,10 @@ Say which line the cursor is on, and how many there are.
 
 Keys: spc+i l.
 
+## `info-mode`
+
+Switch this buffer to Info mode: A node of an info manual.
+
 ## `info-position`
 
 Say how far into the buffer the cursor is, in characters: into the narrowed part, if it's narrowed.
@@ -621,6 +629,64 @@ Keys: spc+i a.
 Say how far into the buffer the cursor is, in characters, counting the whole of it, whatever it's narrowed to.
 
 Keys: spc+i 17.
+
+## `info/back`
+
+Go back to the node you were reading before.
+
+Keys: 7, l in Info mode.
+
+## `info/directory`
+
+Go to the directory of every manual.
+
+Keys: d in Info mode.
+
+## `info/follow`
+
+Go where the reference under the cursor leads.
+
+Keys: 8, spc+8 in Info mode.
+
+## `info/next-node`
+
+Go to the next node.
+
+Keys: f in Info mode.
+
+## `info/next-reference`
+
+Go to the next reference.
+
+Keys: n in Info mode.
+
+## `info/previous-node`
+
+Go to the previous node.
+
+Keys: b in Info mode.
+
+## `info/previous-reference`
+
+Go to the previous reference.
+
+Keys: p in Info mode.
+
+## `info/top`
+
+Go to this manual's first node.
+
+Keys: t in Info mode.
+
+## `info/up`
+
+Go up to the node this one is part of.
+
+Keys: u in Info mode.
+
+## `info/where`
+
+Say which manual and node this is.
 
 ## `insert-date`
 
@@ -944,6 +1010,32 @@ Mark messages unread, or read: the marked ones, the region's, or this one.
 
 Keys: u in Mail mode; u in Message mode.
 
+## `man`
+
+Show a manual page: a name (ls), or a section then a name (3 printf). spc+45 completes the name.
+
+## `man-mode`
+
+Switch this buffer to Man mode: A manual page.
+
+## `man/follow`
+
+Show the page named under the cursor (ls(1)).
+
+Keys: 8, spc+8 in Man mode.
+
+## `man/next-reference`
+
+Go to the next reference to another page.
+
+Keys: n in Man mode.
+
+## `man/previous-reference`
+
+Go to the previous reference to another page.
+
+Keys: p in Man mode.
+
 ## `mark-whole-buffer`
 
 Make the whole buffer the region: the cursor at its start, the mark at its end.
@@ -1004,7 +1096,7 @@ Show the next completion of the name before the cursor.
 
 Move to the next heading.
 
-Keys: f4; spc+35 in Document mode; spc+35 in Markdown mode.
+Keys: f4; spc+35 in Document mode; spc+35 in Info mode; spc+35 in Man mode; spc+35 in Markdown mode.
 
 A number given first with spc+u repeats it.
 
@@ -1094,7 +1186,7 @@ Keys: spc+f r.
 
 Show the buffer you were looking at before this one; again goes further back.
 
-Keys: spc+23.
+Keys: spc+23; 7 in Man mode.
 
 A number given first with spc+u repeats it.
 
@@ -1114,7 +1206,7 @@ Show the previous completion of the name before the cursor.
 
 Move to this heading, or the one before.
 
-Keys: f3; spc+26 in Document mode; spc+26 in Markdown mode.
+Keys: f3; spc+26 in Document mode; spc+26 in Info mode; spc+26 in Man mode; spc+26 in Markdown mode.
 
 A number given first with spc+u repeats it.
 
@@ -2147,6 +2239,28 @@ Keys:
 - x: `files/mark`
 - z: `archives/compress`
 
+### `info`
+
+A node of an info manual.
+
+Parent: `text`. Loaded when first used, from `manuals`. Settings: `:wrap :lines`.
+
+Keys:
+
+- 7: `info/back`
+- 8: `info/follow`
+- b: `info/previous-node`
+- d: `info/directory`
+- f: `info/next-node`
+- l: `info/back`
+- n: `info/next-reference`
+- p: `info/previous-reference`
+- spc+26: `previous-heading`
+- spc+35: `next-heading`
+- spc+8: `info/follow`
+- t: `info/top`
+- u: `info/up`
+
 ### `janet`
 
 Janet source code.
@@ -2251,6 +2365,22 @@ Keys:
 - u: `mail/toggle-unread`
 - v: `mail/save-attachments`
 - x: `mail/expunge`
+
+### `man`
+
+A manual page.
+
+Parent: `text`. Loaded when first used, from `manuals`. Settings: `:wrap :lines`.
+
+Keys:
+
+- 7: `previous-buffer`
+- 8: `man/follow`
+- n: `man/next-reference`
+- p: `man/previous-reference`
+- spc+26: `previous-heading`
+- spc+35: `next-heading`
+- spc+8: `man/follow`
 
 ### `markdown`
 
