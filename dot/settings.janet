@@ -465,8 +465,11 @@
 (defsetting split-sequences true
   "Whether words the braille runs together with no space between them
   (grade 3's sequencing) may be split between words at the end of a
-  display line, to fill the line. Off, such a run moves whole to the
-  next line whenever it fits there, leaving the line before it short."
+  display line, to fill the line. The display line's end then ends the
+  sequence as a line's end does: the run is translated again as the end
+  of one line and the start of the next (G3M writes IS out there,
+  unjoined). Off, such a run moves whole to the next line whenever it
+  fits there, leaving the line before it short."
   :type :boolean :group :display :safe true)
 
 (defsetting route-style :park

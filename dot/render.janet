@@ -14,8 +14,8 @@
 # Rendering a buffer line onto the display.
 #
 # The cells for the cursor's line (from the buffer's view) are broken
-# into display-width segments at word boundaries, and the segment that
-# holds the cursor is shown. Dots 7-8 mark the cursor (blinking) and the
+# into display-width lines at word boundaries (see `fill`), and the one
+# that holds the cursor is shown. Dots 7-8 mark the cursor (blinking) and the
 # region (steady).
 
 (import ./native :as n)
@@ -55,6 +55,73 @@
   (or found
       (let [[s e] (last segs)]
         (if (and (= c e) (>= (- e s) width)) [e e] [s e]))))
+
+(defn fill
+  "Display lines of at most `width` cells, as [cells positions] pairs,
+  from `cells` and their `positions`. A line breaks after a blank cell
+  where it can, or at a mark (`marks`, true where a word begins with no
+  blank before it, in braille that runs words together). There the run
+  of joined words is split in two, and `split` (fn [i]) -> nil or
+  {:start :end :left :right} says what it becomes: the run is cells
+  start to end, and its words before i and from i are written again as
+  the end and the start of a line, {:cells :positions} each. So the end
+  of a display line ends a sequence, as the end of a line does: G3M's IS
+  there is spelled out, not joined (influence is ⠔⠋⠇⠥⠰⠑ | ⠊⠎⠀⠏⠓...).
+  Each line is filled as far as it goes; a long word with nowhere to
+  break is cut at the width."
+  [cells positions width &opt marks split]
+  (def out @[])
+  (var w (array ;cells))
+  (var p (array ;positions))
+  # Each cell's index in `cells`, nil for one written again.
+  (var o (seq [i :range [0 (length cells)]] i))
+  (defn mark? [i] (and marks (get o i) (get marks (in o i))))
+  (defn chain-start [i]
+    (var k i)
+    (while (and (> k 0) (not= 0 (in w (dec k)))) (-- k))
+    k)
+  (defn whole? [a z]
+    # Cells a to z of the line are still the original ones, in order.
+    (and (get o a) (get o (dec z)) (= (- (in o (dec z)) (in o a)) (- z a 1))))
+  (while (> (length w) width)
+    (def n (length w))
+    # The fullest line ending at a blank.
+    (var e width)
+    (while (and (> e 0) (not= 0 (in w (dec e)))) (-- e))
+    (var best (when (> e 0) @{:len e :at e}))
+    # A fuller one splitting a run of joined words, nearest the width first.
+    (var i (min (+ width 4) (dec n)))
+    (while (and (> i 0) (> i (if best (best :len) 0)))
+      (when (mark? i)
+        (if-let [sp (and split (split (in o i)))]
+          (let [a (chain-start i)
+                z (+ a (- (sp :end) (sp :start)))]
+            (when (and (= (get o a) (sp :start)) (<= z n) (whole? a z))
+              (def len (+ a (length (get-in sp [:left :cells]))))
+              (when (and (<= len width) (> len (if best (best :len) 0)))
+                (set best @{:len len :at i :split sp :a a :z z})
+                (break))))
+          (when (<= i width)
+            (set best @{:len i :at i})
+            (break))))
+      (-- i))
+    (cond
+      (nil? best)
+      (do (array/push out [(array/slice w 0 width) (array/slice p 0 width)])
+        (set w (array/slice w width)) (set p (array/slice p width)) (set o (array/slice o width)))
+      (best :split)
+      (let [{:split sp :a a :z z} best
+            {:left l :right r} sp]
+        (array/push out [(array/concat (array/slice w 0 a) (l :cells))
+                         (array/concat (array/slice p 0 a) (l :positions))])
+        (set w (array/concat (array ;(r :cells)) (array/slice w z)))
+        (set p (array/concat (array ;(r :positions)) (array/slice p z)))
+        (set o (array/concat (array/new-filled (length (r :cells)) nil) (array/slice o z))))
+      (let [at (best :at)]
+        (array/push out [(array/slice w 0 at) (array/slice p 0 at)])
+        (set w (array/slice w at)) (set p (array/slice p at)) (set o (array/slice o at)))))
+  (when (or (empty? out) (not (empty? w))) (array/push out [w p]))
+  out)
 
 # ------------------------------------------------------------------
 # Layout
@@ -171,25 +238,49 @@
       (put out i true)))
   out)
 
-(defn- keep-low-words
-  "Break marks `marks`, less those straight after a word written all in
-  the lower dots and joined to the next. Left at the end of a line it
-  would read as punctuation (G3M's TO, 235, as an exclamation mark, AT,
-  3, as an apostrophe; IS, ARE and others as colons, full stops...),
-  whether or not it's joined to the word before too. So it goes to the next line with the word
-  it's joined to. Returns a new array."
-  [cs marks]
-  (def out (array ;marks))
-  # Where the word being looked at began: a mark, or after a blank.
-  (var start 0)
-  (for i 0 (length cs)
-    (when (get marks i)
-      (when (and (> i start)
-                 (all |(= 0 (band $ 2r11001001)) (array/slice cs start i)))
-        (put out i false))
-      (set start i))
-    (when (= 0 (in cs i)) (set start (inc i))))
-  out)
+(defn- print-split
+  "For `fill`, in print rendered through the buffer's view: the run of
+  joined words holding cell i, its words before i and from i rendered
+  again each as a line of its own. `cps` is the block's print, `ip` each
+  cell's character in it, `pos-of` a character's position."
+  [buf cs ip cps pos-of]
+  (def n (length cs))
+  (fn [i]
+    (var a i)
+    (while (and (> a 0) (not= 0 (in cs (dec a)))) (-- a))
+    (var z i)
+    (while (and (< z n) (not= 0 (in cs z))) (++ z))
+    (def pa (get ip a))
+    (def pb (get ip i))
+    (def pz (if (< z n) (get ip z) (length cps)))
+    (when (and pa pb pz (< pa pb pz))
+      (defn piece [from to]
+        (var t to)
+        (while (and (> t from) (<= (in cps (dec t)) 32)) (-- t))
+        (when (> t from)
+          (def r (f/render-text buf (n/utf8-encode (array/slice cps from t))))
+          {:cells (r :cells) :positions (map |(pos-of (+ from $)) (r :input-pos))}))
+      (def l (piece pa pb))
+      (def r (piece pb pz))
+      (when (and l r) {:start a :end z :left l :right r}))))
+
+(defn- braille-split
+  "For `fill`, in a braille buffer whose lines say how their runs of
+  joined words split (a document being viewed: its :whole :split).
+  The pieces' cells take the positions of the cells they stand for."
+  [buf l positions]
+  (when-let [f (get-in buf [:whole :split])]
+    (fn [i]
+      (when-let [sp (f buf l i)]
+        (def a (- i (sp :before)))
+        (def z (+ i (sp :after)))
+        (defn piece [cps from to]
+          (def cs (keep cells/cp->cell cps))
+          {:cells cs
+           :positions (seq [k :range [0 (length cs)]] (in positions (min (+ from k) (dec to))))})
+        {:start a :end z
+         :left (piece (sp :left) a i)
+         :right (piece (sp :right) i z)}))))
 
 (defn layout-block
   "Display lines for block [a z], wrapped to `width`: an array of
@@ -211,23 +302,25 @@
   (def cs (r :cells))
   (if (empty? cs)
     @[{:cells @[] :positions @[] :start [a 0]}]
-    (map (fn [[s e]] {:cells (array/slice cs s e)
-                      :positions (array/slice positions s e)
-                      :start (in positions s)})
-         (segments cs width
-                   (when (s/setting buf :split-sequences)
-                   (when-let [marks
-                              (cond
-                                (not (f/braille-canonical? buf))
-                                (word-breaks cs (r :input-pos) (n/utf8-decode text))
-                                # Braille made from print elsewhere (a document
-                                # being viewed) says itself where words begin.
-                                (and (get-in buf [:whole :breaks]) (= a z))
-                                (when-let [at ((get-in buf [:whole :breaks]) buf a)]
-                                  (def marks (array/new-filled (length cs) false))
-                                  (each i at (when (< 0 i (length cs)) (put marks i true)))
-                                  marks))]
-                     (keep-low-words cs marks)))))))
+    (let [split-ok (s/setting buf :split-sequences)
+          print? (not (f/braille-canonical? buf))
+          marks (when split-ok
+                  (cond
+                    print? (word-breaks cs (r :input-pos) (n/utf8-decode text))
+                    # Braille made from print elsewhere (a document being
+                    # viewed) says itself where words begin.
+                    (and (get-in buf [:whole :breaks]) (= a z))
+                    (when-let [at ((get-in buf [:whole :breaks]) buf a)]
+                      (def marks (array/new-filled (length cs) false))
+                      (each i at (when (< 0 i (length cs)) (put marks i true)))
+                      marks)))
+          split (when marks
+                  (if print?
+                    (print-split buf cs (r :input-pos) (n/utf8-decode text)
+                                 |(get charpos $ block-end))
+                    (braille-split buf a positions)))]
+      (map (fn [[cells ps]] {:cells cells :positions ps :start (first ps)})
+           (fill cs positions width marks split)))))
 
 (defn- cell-of
   "Cell of display line `dl` showing position `pos`: the cell for it, or

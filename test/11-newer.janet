@@ -126,6 +126,44 @@
     (check "a joined to or at never ends a line, even after a space" (= 0 bad))
     (check "it starts the next one" (> began 0))))
 
+# The end of a display line ends a sequence, as the end of a line does:
+# a run of joined words split there is written again as the end of one
+# line and the start of the next. G3M's IS is then spelled out, never
+# left contracted at either end, and lines fill.
+(def watson "He smiled at my vehemence. “Perhaps you are right, Watson,” he said. “I suppose that its influence is physically a bad one.")
+(defn is-at-edges [dls]
+  (count |(let [cs ($ :cells)] (and (> (length cs) 0) (or (= (d "25") (first cs)) (= (d "25") (last cs))))) dls))
+(defn shown [dl] (n/utf8-encode (map cells/cell->cp (dl :cells))))
+(let [ed (editor-with watson)
+      buf (e/current ed)]
+  (e/set-local buf :output-table "en-g3m.ctb")
+  (def [there] (protect (n/louis-translate "en-g3m.ctb" "to")))
+  (when there
+    (check "IS never begins or ends a display line"
+           (= 0 (sum (seq [width :range [10 41]] (is-at-edges (r/layout-block buf [0 0] width))))))
+    (def dls (map shown (r/layout-block buf [0 0] 24)))
+    (check "a run split at a display line's end is written again as two lines"
+           (some |(and (string/has-suffix? "⠔⠋⠇⠥⠰⠑" (in dls $))
+                       (string/has-prefix? "⠊⠎⠀⠏⠓⠽⠎⠊⠉⠇⠸" (in dls (inc $))))
+                 (range (dec (length dls)))))))
+(let [ed (editor-with "" :width 24)
+      file (string (os/getenv "TMPDIR" "/tmp") "/dot-watson.md")]
+  (def [there] (protect (n/louis-translate "en-g3m.ctb" "to")))
+  (when there
+    (spit file (string "# Watson\n\n" watson "\n"))
+    (e/set-global :document/table "en-g3m.ctb")
+    (def buf (doc/view ed file))
+    (def l (find-index |(> (length $) 30) (buf :lines)))
+    (check "in a document too, IS never begins or ends a display line"
+           (= 0 (sum (seq [width :range [10 41]] (is-at-edges (r/layout-block buf [l l] width))))))
+    (def dls (map shown (r/layout-block buf [l l] 24)))
+    (check "and a run split there is written again"
+           (some |(and (string/has-suffix? "⠔⠋⠇⠥⠰⠑" (in dls $))
+                       (string/has-prefix? "⠊⠎⠀⠏⠓⠽⠎⠊⠉⠇⠸" (in dls (inc $))))
+                 (range (dec (length dls)))))
+    (e/set-global :document/table nil)
+    (os/rm file)))
+
 # The same in a document being viewed, whose buffer is braille already.
 (let [ed (editor-with "" :width 20)
       file (string (os/getenv "TMPDIR" "/tmp") "/dot-sequence.md")]

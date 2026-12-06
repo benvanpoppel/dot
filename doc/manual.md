@@ -266,9 +266,13 @@ Some braille runs words together with no space between them: grade 3's
 sequencing, or "to" and "by" joined to the next word in older English
 braille. Such a run may be split between its words at the end of a
 display line, so the line is filled; the next line then starts with the
-rest of the run. A line never ends in a joined word written all in the
-lower dots, which would read as punctuation there (G3M's "to" as an
-exclamation mark): it starts the next line instead. This works in text you are editing and in documents
+rest of the run. The end of a display line ends the sequence just as the
+end of a line does: the run is translated again as the end of one line
+and the start of the next, so the table writes each edge as it would at
+a line's. In G3M, "influence is physically" ends one display line
+⠔⠋⠇⠥⠰⠑ and starts the next ⠊⠎⠀⠏⠓⠽⠎⠊⠉⠇⠸, IS spelled out and unjoined,
+and TO and AT ending a display line are spelled out too, so none reads
+as punctuation. This works in text you are editing and in documents
 being viewed, but not in a braille file, which no longer has the print
 to say where its words begin. With the `split-sequences` setting off, a run is only
 split when it is longer than the display, and otherwise moves whole to

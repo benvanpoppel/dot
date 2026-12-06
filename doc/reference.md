@@ -1692,7 +1692,7 @@ Type: choice (block, mark). Default: `:block`. Safe in files.
 
 #### `split-sequences`
 
-Whether words the braille runs together with no space between them (grade 3's sequencing) may be split between words at the end of a display line, to fill the line. Off, such a run moves whole to the next line whenever it fits there, leaving the line before it short.
+Whether words the braille runs together with no space between them (grade 3's sequencing) may be split between words at the end of a display line, to fill the line. The display line's end then ends the sequence as a line's end does: the run is translated again as the end of one line and the start of the next (G3M writes IS out there, unjoined). Off, such a run moves whole to the next line whenever it fits there, leaving the line before it short.
 
 Type: boolean. Default: `true`. Safe in files.
 
@@ -3992,6 +3992,12 @@ The block holding line `l`: \[first last] line numbers. A buffer's :line-alone? 
 Function: `(render/display-line-ends buf pos width)`.
 
 Where the display line showing `pos` starts and ends: \[start end]. The end of one that wraps is the space it breaks at (or its last character, broken within a word); of the last of a block, the end of its text.
+
+#### `render/fill`
+
+Function: `(render/fill cells positions width &opt marks split)`.
+
+Display lines of at most `width` cells, as \[cells positions] pairs, from `cells` and their `positions`. A line breaks after a blank cell where it can, or at a mark (`marks`, true where a word begins with no blank before it, in braille that runs words together). There the run of joined words is split in two, and `split` (fn \[i]) -> nil or {:start :end :left :right} says what it becomes: the run is cells start to end, and its words before i and from i are written again as the end and the start of a line, {:cells :positions} each. So the end of a display line ends a sequence, as the end of a line does: G3M's IS there is spelled out, not joined (influence is ⠔⠋⠇⠥⠰⠑ \| ⠊⠎⠀⠏⠓...). Each line is filled as far as it goes; a long word with nowhere to break is cut at the width.
 
 #### `render/layout-block`
 
