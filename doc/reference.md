@@ -1274,6 +1274,10 @@ A number given first with spc+u repeats it.
 
 Read this buffer's folder and file settings again.
 
+## `reload-tables`
+
+Read every braille table again from its file, so changes to a table take effect without restarting Dot.
+
 ## `rename-buffer`
 
 Give this buffer another name. Its file keeps its own.

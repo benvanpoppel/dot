@@ -154,6 +154,18 @@
   (when (yes-or-no? (string "merge " mode " " dir " rules into one table?"))
     (message (string "merged into " (tables/merge-rules mode dir)))))
 
+(defcommand reload-tables
+  "Read every braille table again from its file, so changes to a table
+  take effect without restarting Dot." []
+  (tables/reload)
+  (def buf (current))
+  (def bad (find |(not (n/louis-check-table $))
+                 (distinct (filter truthy? (map |(b/table-for buf $) [:out :in])))))
+  (if bad
+    (error (string "bad table " bad ": "
+                   (first (string/split "\n" (string/trim (n/louis-messages))))))
+    (message "tables reloaded")))
+
 # ------------------------------------------------------------------
 # Control
 

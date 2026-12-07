@@ -153,6 +153,25 @@
   (each f (os/dir (string home "/tables")) (os/rm (string home "/tables/" f)))
   (os/rmdir (string home "/tables")) (os/rmdir home))
 
+(let [path (string (os/getenv "TMPDIR" "/tmp") "/dot-reload.ctb")
+      ed (editor-with "ab")]
+  (spit path "space \\s 0\nlowercase a 1\nlowercase b 12\n")
+  (e/set-local (e/current ed) :output-table path)
+  (put ed :message nil) (e/redraw ed)
+  (check "a table of one's own shows" (string/has-prefix? "⠁⠃" (line-shown ed)))
+  (spit path "space \\s 0\nlowercase a 1\nlowercase b 123\n")
+  (e/call-command ed :reload-tables)
+  (check "reload-tables says so" (= "tables reloaded" (get-in ed [:message :text])))
+  (put ed :message nil) (e/redraw ed)
+  (check "and the changed table shows at once" (string/has-prefix? "⠁⠇" (line-shown ed)))
+  (spit path "lowercase a 1\nnonsense b 12\n")
+  (check "a table that no longer loads is reported, with liblouis's reason"
+         (let [err (try (do (e/call-command ed :reload-tables) "") ([err] (string err)))]
+           (and (string/has-prefix? (string "bad table " path) err)
+                (string/find "nonsense" err))))
+  (os/rm path)
+  (tables/reload))
+
 (print "-- region styles and status cells")
 
 

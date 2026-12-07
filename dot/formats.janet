@@ -96,7 +96,7 @@
   "The cells for print character `cp` in a braille buffer: computer
   braille, by the code table, so print pasted in reads exactly."
   [tlist cp]
-  (def k [tlist cp])
+  (def k [(tables/state :generation) tlist cp])
   (or (print-cells-cache k)
       (let [cs (seq [d :in (get (n/louis-translate tlist (n/utf8-encode [cp])) :dots)] d)]
         (when (> (length print-cells-cache) 4000) (table/clear print-cells-cache))

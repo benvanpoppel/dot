@@ -1485,6 +1485,11 @@ whole paragraphs.
 Adding rules from Dot (spc+b t a) is liblouis's: janet-braille tables
 are Janet, and their rules go in the table file.
 
+Tables are read once and kept. After changing a table file, liblouis's
+or janet-braille's, run `reload-tables` (spc+x) to read every table
+again without restarting Dot. If the current buffer's table no longer
+loads, it says why.
+
 # Translation rules
 
 spc+b t a adds a liblouis rule, typed in computer braille, to the current
