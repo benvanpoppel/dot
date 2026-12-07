@@ -42,62 +42,62 @@
 
 (defcommand toggle-route-style
   "Switch between parking on a contraction and expanding the word under
-  the cursor (spc+u first: for every buffer)." [ed]
-  (def v (change-setting ed :route-style
-                         (if (= (ed-setting ed :route-style) :park) :expand :park)))
-  (message ed (string "routing " v)))
+  the cursor (spc+u first: for every buffer)." []
+  (def v (change-setting :route-style
+                         (if (= (ed-setting :route-style) :park) :expand :park)))
+  (message (string "routing " v)))
 
 (defcommand toggle-wrap
   "Reflow paragraphs to fill the display, or keep every line of text on
-  lines of its own (spc+u first: for every buffer)." [ed]
-  (def v (change-setting ed :wrap (if (= (r/wrap-mode (current ed)) :reflow) :lines :reflow)))
-  (message ed (string "wrap " v)))
+  lines of its own (spc+u first: for every buffer)." []
+  (def v (change-setting :wrap (if (= (r/wrap-mode (current)) :reflow) :lines :reflow)))
+  (message (string "wrap " v)))
 
 (defcommand toggle-region-style
   "Show the region as a block of dots 7-8, or only the mark's cell
-  (spc+u first: for every buffer)." [ed]
-  (def v (change-setting ed :region-style
-                         (if (= (ed-setting ed :region-style) :block) :mark :block)))
-  (message ed (string "region " v)))
+  (spc+u first: for every buffer)." []
+  (def v (change-setting :region-style
+                         (if (= (ed-setting :region-style) :block) :mark :block)))
+  (message (string "region " v)))
 
 (defcommand toggle-status-cells
   "Show or hide the status cells, everywhere. Which ones is the
-  status-fields setting." [ed]
-  (def on (empty? (ed-setting ed :status-cells)))
-  (set-global :status-cells (if on (ed-setting ed :status-fields) []))
-  (message ed (if on "status cells on" "status cells off")))
+  status-fields setting." []
+  (def on (empty? (ed-setting :status-cells)))
+  (set-global :status-cells (if on (ed-setting :status-fields) []))
+  (message (if on "status cells on" "status cells off")))
 
 (defcommand toggle-view
   "Show this buffer the other way: its braille, or its print in computer
   braille. Print derived from braille can be read and searched but not
-  typed into." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  typed into." []
+  (commit-composition)
+  (def buf (current))
   (when (index-of :braille (mode-chain (buf :mode)))
     (error "braille mode is braille only; text-mode gives this buffer a print view"))
   (def views (sort (keys ((f/format-of buf) :views))))
   (def now (f/view-name buf))
   (def next (in views (% (inc (index-of now views)) (length views))))
   (put buf :view next)
-  (message ed (string next " view")))
+  (message (string next " view")))
 
 (defcommand translate-buffer
   "Make a braille copy of a print buffer, or a print copy of a braille
-  buffer, using this buffer's tables." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  buffer, using this buffer's tables." []
+  (commit-composition)
+  (def buf (current))
   (if (not (f/braille-canonical? buf))
     (let [tl (b/table-for buf :out)
           lines (map |(get (n/louis-translate tl (n/utf8-encode $)) :braille) (buf :lines))]
-      (add-buffer ed (b/new :name (string (buf :name) " braille") :format :braille :mode :braille
-                                   :text (string/join lines "\n"))))
+      (add-buffer (b/new :name (string (buf :name) " braille") :format :braille :mode :braille
+                                :text (string/join lines "\n"))))
     (let [tl (tables/table-list :text :in)
           lines (map |(get (n/louis-back-translate tl (n/utf8-encode $)) :text) (buf :lines))]
-      (add-buffer ed (b/new :name (string (buf :name) " print")
-                                   :text (string/join lines "\n"))))))
+      (add-buffer (b/new :name (string (buf :name) " print")
+                                :text (string/join lines "\n"))))))
 
-(defn- read-table [ed lbl]
-  (def name (expand-home (string/trim (read-field ed lbl :tables (ed-setting ed :code-table)
+(defn- read-table [lbl]
+  (def name (expand-home (string/trim (read-field lbl :tables (ed-setting :code-table)
                                                   :completer table-completer :history :table))))
   (when (empty? name) (break nil))
   (unless (n/louis-check-table name)
@@ -106,93 +106,93 @@
 
 (defmacro- deftable-setter [name dir lbl]
   ~(defcommand ,name ,(string "Set this buffer's " lbl " table (spc+u first: every buffer's); empty for the mode's own.")
-     [ed (table-name :table ,lbl)]
-     (change-setting ed ,({:in :input-table :out :output-table :isearch :isearch-table} dir) table-name)
-     (message ed (string ,lbl " table " (b/table-for (current ed) ,dir)))))
+     [(table-name :table ,lbl)]
+     (change-setting ,({:in :input-table :out :output-table :isearch :isearch-table} dir) table-name)
+     (message (string ,lbl " table " (b/table-for (current) ,dir)))))
 
 (deftable-setter set-input-table :in "input")
 (deftable-setter set-output-table :out "output")
 (deftable-setter set-isearch-table :isearch "search")
 
-(defcommand set-message-table "Set the table used for messages." [ed (table-name :table "message")]
+(defcommand set-message-table "Set the table used for messages." [(table-name :table "message")]
   (if table-name (set-global :message-table table-name) (put global :message-table nil))
-  (message ed (string "message table " (ed-setting ed :message-table))))
+  (message (string "message table " (ed-setting :message-table))))
 
-(defn- rule-direction [ed]
-  (if (y-or-n? ed "output table? (n for input)") :out :in))
+(defn- rule-direction []
+  (if (y-or-n? "output table? (n for input)") :out :in))
 
 (defcommand add-translation-rule
   "Add a liblouis rule to this mode's output or input table. It takes
   effect at once and is kept until saved or discarded."
-  [ed (output :y-or-n "output table? (n for input)") (rule :code "rule")]
-  (def buf (current ed))
+  [(output :y-or-n "output table? (n for input)") (rule :code "rule")]
+  (def buf (current))
   (def dir (if output :out :in))
   (when (n/janet-table? (b/table-for buf dir))
     (error (string "this buffer uses " (b/table-for buf dir)
                    "; janet-braille rules go in the table file itself")))
   (def [ok msg] (tables/add-rule (buf :mode) dir rule))
   (if ok
-    (message ed "rule added")
+    (message "rule added")
     (error msg)))
 
-(defn- each-direction [ed f verb]
-  (def mode ((current ed) :mode))
+(defn- each-direction [f verb]
+  (def mode ((current) :mode))
   (def counts (map |(f mode $) [:out :in]))
-  (message ed (string verb " " (+ ;counts) " rules for " mode " mode")))
+  (message (string verb " " (+ ;counts) " rules for " mode " mode")))
 
-(defcommand save-translation-rules "Keep this mode's added rules for later sessions." [ed]
-  (each-direction ed tables/save-rules "saved"))
+(defcommand save-translation-rules "Keep this mode's added rules for later sessions." []
+  (each-direction tables/save-rules "saved"))
 
-(defcommand discard-translation-rules "Drop this mode's rules added since the last save." [ed]
-  (each-direction ed tables/discard-rules "discarded"))
+(defcommand discard-translation-rules "Drop this mode's rules added since the last save." []
+  (each-direction tables/discard-rules "discarded"))
 
 (defcommand merge-translation-rules
   "Fold this mode's saved rules into a table of its own that includes
-  the base table." [ed]
-  (def mode ((current ed) :mode))
-  (def dir (rule-direction ed))
-  (when (yes-or-no? ed (string "merge " mode " " dir " rules into one table?"))
-    (message ed (string "merged into " (tables/merge-rules mode dir)))))
+  the base table." []
+  (def mode ((current) :mode))
+  (def dir (rule-direction))
+  (when (yes-or-no? (string "merge " mode " " dir " rules into one table?"))
+    (message (string "merged into " (tables/merge-rules mode dir)))))
 
 # ------------------------------------------------------------------
 # Control
 
 (defcommand cancel
-  "Back out one level: pending input, then the mark." [ed]
-  (def buf (current ed))
+  "Back out one level: pending input, then the mark." []
+  (def buf (current))
   (cond
     (not (empty? (buf :composition))) (array/clear (buf :composition))
-    (buf :mark) (do (put buf :mark nil) (message ed "mark cleared"))
+    (buf :mark) (do (put buf :mark nil) (message "mark cleared"))
     nil))
 
 (defn- unsaved [ed] (filter |(and ($ :modified) ($ :file)) (ed :buffers)))
 
 (defcommand save-some-buffers
   "Save the files with unsaved changes: each, y saves it and n leaves it." [ed]
-  (commit-composition ed)
+  (commit-composition)
   (def bufs (unsaved ed))
   (when (empty? bufs) (error "nothing to save"))
   (var saved 0)
   (each buf bufs
-    (when (y-or-n? ed (string "save " (buf :name) "?"))
+    (when (y-or-n? (string "save " (buf :name) "?"))
       (run-hooks :before-save ed buf)
       (b/save-file buf)
       (run-hooks :after-save ed buf)
       (++ saved)))
-  (message ed (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
+  (message (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
 
 (defcommand query-then-quit
   "Leave Dot. For each file with unsaved changes, y saves it and n
   leaves it; if any are still unsaved, asks yes or no before leaving." [ed]
-  (commit-composition ed)
+  (commit-composition)
   (each buf (unsaved ed)
-    (when (y-or-n? ed (string "save " (buf :name) "?"))
+    (when (y-or-n? (string "save " (buf :name) "?"))
       (run-hooks :before-save ed buf)
       (b/save-file buf)
       (run-hooks :after-save ed buf)))
   (def left (unsaved ed))
   (when (or (empty? left)
-            (yes-or-no? ed (string "unsaved: " (string/join (map |($ :name) left) ", ")
+            (yes-or-no? (string "unsaved: " (string/join (map |($ :name) left) ", ")
                                    "; really quit?")))
     (put ed :quit true)))
 
@@ -375,18 +375,18 @@
   "Switch this buffer to text mode: print, typed through your input table.
   An empty buffer that held braille becomes print; one with braille in
   it keeps its braille (spc+b v shows its print, spc+b t b makes a print
-  copy)." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  copy)." []
+  (commit-composition)
+  (def buf (current))
   (def was-braille (f/braille-canonical? buf))
-  (set-major-mode ed buf :text)
+  (set-major-mode buf :text)
   (cond
-    (not was-braille) (message ed "text mode")
+    (not was-braille) (message "text mode")
     (empty-buffer? buf)
     (do (kill-local buf :source-format)
         (put buf :view nil)
-        (message ed "text mode"))
-    (message ed "text mode; this buffer holds braille: spc+b v shows its print, spc+b t b makes a print copy")))
+        (message "text mode"))
+    (message "text mode; this buffer holds braille: spc+b v shows its print, spc+b t b makes a print copy")))
 
 (defmode braille
   "Braille and nothing else: the buffer holds braille cells, shows them
@@ -403,24 +403,24 @@
 (defcommand braille-mode
   "Switch this buffer to braille mode: braille cells in, braille cells
   out, no translation. For an empty buffer or one already in braille; a
-  print buffer has spc+b t b to make a braille copy." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  print buffer has spc+b t b to make a braille copy." []
+  (commit-composition)
+  (def buf (current))
   (def print-here (some (fn [line] (some |(not (or (cells/braille-cp? $) (cells/blank? $))) line))
                         (buf :lines)))
   (when print-here
     (error "this buffer holds print; spc+b t b makes a braille copy of it"))
-  (set-major-mode ed buf :braille)
+  (set-major-mode buf :braille)
   (set-local buf :source-format :braille)
   (put buf :view nil)
-  (message ed "braille mode"))
+  (message "braille mode"))
 
 (defmode program
   "Program source. Lines are kept as they are, in computer braille, so
   every character shows exactly. The parent of the modes for particular
   languages."
   :parent :text :title "Program"
-  :info (fn [ed buf] (string "indent " (length (take-while |(= $ 32) (b/line-at buf (buf :line))))))
+  :info (fn [_ buf] (string "indent " (length (take-while |(= $ 32) (b/line-at buf (buf :line))))))
   # Files where every line and character matters: build files, scripts,
   # source in languages with no mode of their own, configuration, data.
   # (A file starting #! is a script whatever it's called; see
@@ -505,7 +505,7 @@
             (get parsed 1))
     :file (fn [ed p] (read-path ed p))
     :symbol (fn [ed p] (string/trim (read-string ed p (ed-setting ed :code-table) symbol-completer)))
-    :table (fn [ed p] (read-table ed p))
+    :table (fn [_ p] (read-table p))
     :command (fn [ed p]
                (def name (string/trim (string/ascii-lower (read-string ed p nil command-completer))))
                (def matches (complete-command name))

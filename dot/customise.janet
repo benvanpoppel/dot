@@ -60,10 +60,10 @@
 
 (defn- open-group [ed g &opt line]
   (def old (find |(= ($ :name) "customise") (ed :buffers)))
-  (when old (remove-buffer ed old))
-  (def buf (list-buffer ed "customise" (items-for g) line-for
+  (when old (remove-buffer old))
+  (def buf (list-buffer "customise" (items-for g) line-for
                         (fn [ed item] (call-command ed :customise/activate))))
-  (set-major-mode ed buf :customise)
+  (set-major-mode buf :customise)
   (put buf :customise-group g)
   (b/goto buf [(or line 0) 0])
   buf)
@@ -76,74 +76,74 @@
 
 (defn- new-value
   "Ask for setting `name`'s new value in the way its type calls for."
-  [ed name]
+  [name]
   (def s (all-settings name))
   (def v (setting nil name))
   (def lbl (string (words name) ":"))
-  (def code (ed-setting ed :code-table))
+  (def code (ed-setting :code-table))
   (case (s :type)
     :boolean (not v)
     :choice (let [cs (array/concat (array/slice (choices-of s))
                                    (if (and (s :nullable) (not (index-of nil (choices-of s)))) @[nil] @[]))]
               (if (<= (length cs) cycle-limit)
                 (in cs (% (inc (or (index-of v cs) -1)) (length cs)))
-                (choose ed lbl cs :initial v)))
-    :set (choose-many ed lbl (choices-of s) :chosen v)
-    :number (parse-or-nil s (read-field ed lbl :initial (if v (string v) "") :history name)
+                (choose lbl cs :initial v)))
+    :set (choose-many lbl (choices-of s) :chosen v)
+    :number (parse-or-nil s (read-field lbl :initial (if v (string v) "") :history name)
                           |(or (scan-number $) (error (string $ " isn't a number"))))
-    :string (parse-or-nil s (read-field ed lbl :tables code :initial (or v "") :history name)
+    :string (parse-or-nil s (read-field lbl :tables code :initial (or v "") :history name)
                           identity)
-    :keyword (parse-or-nil s (read-field ed lbl :tables code :initial (if v (string v) "") :history name)
+    :keyword (parse-or-nil s (read-field lbl :tables code :initial (if v (string v) "") :history name)
                            |(keyword (string/trimr (if (string/has-prefix? ":" $) (string/slice $ 1) $))))
-    :table (parse-or-nil s (read-field ed lbl :tables code :initial (or v "")
+    :table (parse-or-nil s (read-field lbl :tables code :initial (or v "")
                                        :completer table-completer :history name)
                          |(if (n/louis-check-table $) $
                             (error (string "bad table: "
                                            (first (string/split "\n" (n/louis-messages)))))))
     # :data and anything else: Janet data, read but never run.
-    (parse-or-nil s (read-field ed lbl :tables code :initial (string/format "%j" v) :history name)
+    (parse-or-nil s (read-field lbl :tables code :initial (string/format "%j" v) :history name)
                   |(let [[ok x] (protect (parse $))]
                      (if ok x (error (string "can't read " $)))))))
 
 (defcommand customise/activate "Open the group, or change the setting, on this line of Customise." [ed]
-  (def buf (current ed))
+  (def buf (current))
   (def item (get-in buf [:items (buf :line)]))
   (when item
     (case (item :kind)
-      :save (message ed (string "saved in " (config/save-custom)))
+      :save (message (string "saved in " (config/save-custom)))
       :group (open-group ed (item :name))
       :setting (let [name (item :name)]
-                 (config/customise-setting name (check-value name (new-value ed name)))))
-    (when (= buf (current ed)) (refresh buf))))
+                 (config/customise-setting name (check-value name (new-value name)))))
+    (when (= buf (current)) (refresh buf))))
 
 (defcommand customise/up "Go up a group in Customise; from the top, leave it." [ed]
-  (def buf (current ed))
+  (def buf (current))
   (def g (buf :customise-group))
   (def parent (get-in groups [g :parent]))
   (if parent
     (open-group ed parent (index-of g (map |($ :name) (items-for parent))))
     (do
       (when (and (> (config/state :unsaved) 0)
-                 (y-or-n? ed "save changes for future sessions?"))
+                 (y-or-n? "save changes for future sessions?"))
         (config/save-custom))
-      (remove-buffer ed buf))))
+      (remove-buffer buf))))
 
-(defcommand customise/describe "Describe the setting on this line of Customise." [ed]
-  (def item (get-in (current ed) [:items ((current ed) :line)]))
+(defcommand customise/describe "Describe the setting on this line of Customise." []
+  (def item (get-in (current) [:items ((current) :line)]))
   (if (= :setting (get item :kind))
-    (call-command ed :describe-setting (item :name))
-    (message ed (if item (get-in groups [(item :name) :doc] "") ""))))
+    (call-command :describe-setting (item :name))
+    (message (if item (get-in groups [(item :name) :doc] "") ""))))
 
-(defcommand customise/save "Save Customise's changes for future sessions." [ed]
-  (message ed (string "saved in " (config/save-custom))))
+(defcommand customise/save "Save Customise's changes for future sessions." []
+  (message (string "saved in " (config/save-custom))))
 
 (defcommand customise/open "Browse and change Dot's settings." [ed]
-  (commit-composition ed)
+  (commit-composition)
   # Every app's settings, whether or not it has been used yet.
-  (each problem (load-all-modules) (message ed problem))
+  (each problem (load-all-modules) (message problem))
   # What custom.janet has that still nothing knows of.
   (unless (empty? config/waiting)
-    (message ed (string "custom.janet: no setting called "
+    (message (string "custom.janet: no setting called "
                         (string/join (map string (sort (keys config/waiting))) ", "))))
   (open-group ed :dot))
 

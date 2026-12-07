@@ -32,22 +32,22 @@
 # Motion
 
 (defmacro- defmotion [name docstring f]
-  ~(defcommand ,name ,docstring :repeat [ed]
-     (commit-composition ed)
-     (,f (current ed))))
+  ~(defcommand ,name ,docstring :repeat []
+     (commit-composition)
+     (,f (current))))
 
 (defmotion previous-character "Move back one character." b/char-backward)
 (defmotion next-character "Move forward one character." b/char-forward)
 (defmotion previous-paragraph "Move to the start of this or the previous paragraph." b/paragraph-backward)
 (defmotion next-paragraph "Move to the start of the next paragraph." b/paragraph-forward)
 
-(defcommand beginning-of-buffer "Move to the start of the buffer." [ed]
-  (commit-composition ed)
-  (b/goto (current ed) [0 0]))
+(defcommand beginning-of-buffer "Move to the start of the buffer." []
+  (commit-composition)
+  (b/goto (current) [0 0]))
 
-(defcommand end-of-buffer "Move to the end of the buffer." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand end-of-buffer "Move to the end of the buffer." []
+  (commit-composition)
+  (def buf (current))
   (def l (dec (b/line-count buf)))
   (b/goto buf [l (b/line-length buf l)]))
 
@@ -56,7 +56,7 @@
   [ed]
   (get-in ed [:frame :width] ((ed :display) :width)))
 
-(defn route-pos
+(defed route-pos
   "The position of the text under the routing key just pressed, or nil."
   [ed]
   (def frame (ed :frame))
@@ -65,17 +65,17 @@
     (def cell (- (get-in ed [:event :cell]) (get ed :text-offset 0)))
     (when (>= cell 0) (r/route->pos frame cell))))
 
-(defcommand route-cursor "Move the cursor to the routed cell." [ed]
-  (commit-composition ed)
-  (when-let [p (route-pos ed)]
-    (b/goto (current ed) p)))
+(defcommand route-cursor "Move the cursor to the routed cell." []
+  (commit-composition)
+  (when-let [p (route-pos)]
+    (b/goto (current) p)))
 
 (defn- display-line-move
   "Move to the start of the next or previous display line. Returns false
   at either end of the buffer."
   [ed dir]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def f (if (= dir :forward) r/next-display-line r/previous-display-line))
   (if-let [p (f buf (b/point buf) (text-width ed))]
     (do (b/goto buf p) true)
@@ -87,24 +87,24 @@
 (defcommand next-line
   "Move to the next line: the next display line when paragraphs are
   reflowed, the next line of text when lines matter (the wrap setting)." :repeat [ed]
-  (if (= :reflow (r/wrap-mode (current ed)))
+  (if (= :reflow (r/wrap-mode (current)))
     (display-line-move ed :forward)
-    (do (commit-composition ed) (b/line-forward (current ed)))))
+    (do (commit-composition) (b/line-forward (current)))))
 
 (defcommand previous-line
   "Move to the previous line: the previous display line when paragraphs
   are reflowed, the previous line of text when lines matter." :repeat [ed]
-  (if (= :reflow (r/wrap-mode (current ed)))
+  (if (= :reflow (r/wrap-mode (current)))
     (display-line-move ed :backward)
-    (do (commit-composition ed) (b/line-backward (current ed)))))
+    (do (commit-composition) (b/line-backward (current)))))
 
 (defn- line-ends
   "Where the line the cursor is on starts and ends, a line being what
   next-line moves by. What's typed in an input area (a shell's, a
   story's) starts after its prompt."
   [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def here (b/point buf))
   (def [l _] here)
   (def [start end] (if (= :reflow (r/wrap-mode buf))
@@ -116,24 +116,24 @@
 (defcommand beginning-of-line
   "Move to the start of the line: the display line when paragraphs are
   reflowed, the line of text when lines matter (the wrap setting)." [ed]
-  (b/goto (current ed) (first (line-ends ed))))
+  (b/goto (current) (first (line-ends ed))))
 
 (defcommand end-of-line
   "Move to the end of the line: the display line when paragraphs are
   reflowed, the line of text when lines matter (the wrap setting)." [ed]
-  (b/goto (current ed) (last (line-ends ed))))
+  (b/goto (current) (last (line-ends ed))))
 
 # ------------------------------------------------------------------
 # Jumps
 
 (defcommand jump-to-line "Go to a line: the numeric argument, or ask."
-  [ed (l :number "line")]
-  (b/goto (current ed) [(dec l) 0]))
+  [(l :number "line")]
+  (b/goto (current) [(dec l) 0]))
 
 (defcommand jump-to-position
   "Go to a character position in the buffer, counting from 1: the
-  numeric argument, or ask." [ed (pos :number "position")]
-  (def buf (current ed))
+  numeric argument, or ask." [(pos :number "position")]
+  (def buf (current))
   (var left (dec pos))
   (var l 0)
   (while (and (< l (dec (b/line-count buf))) (> left (b/line-length buf l)))
@@ -141,9 +141,9 @@
     (++ l))
   (b/goto buf [l (max 0 left)]))
 
-(defcommand jump-to-mark "Swap the cursor and the mark." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand jump-to-mark "Swap the cursor and the mark." []
+  (commit-composition)
+  (def buf (current))
   (def m (buf :mark))
   (unless m (error "no mark set"))
   (put buf :mark (b/point buf))
@@ -152,21 +152,21 @@
 # ------------------------------------------------------------------
 # Editing
 
-(defcommand backspace "Delete the cell being composed, or the character before the cursor." :repeat [ed]
-  (def buf (current ed))
+(defcommand backspace "Delete the cell being composed, or the character before the cursor." :repeat []
+  (def buf (current))
   (if (empty? (buf :composition))
     (b/delete-backward buf)
     (array/pop (buf :composition))))
 
-(defcommand delete "Delete the character at the cursor." :repeat [ed]
-  (commit-composition ed)
-  (b/delete-forward (current ed)))
+(defcommand delete "Delete the character at the cursor." :repeat []
+  (commit-composition)
+  (b/delete-forward (current)))
 
 (defcommand delete-blank-lines
   "On a blank line, delete the blank lines around it but one (or that one,
-  if it's alone); on a line with text, delete the blank lines after it." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  if it's alone); on a line with text, delete the blank lines after it." []
+  (commit-composition)
+  (def buf (current))
   (defn blank? [l] (and (< -1 l (b/line-count buf))
                         (all |(or (= $ 32) (= $ 9) (= $ 0x2800)) (b/line-at buf l))))
   (def here (buf :line))
@@ -186,11 +186,11 @@
                     [last-blank (b/line-length buf last-blank)])
     (b/delete-range buf [0 0] [(min (inc last-blank) (dec (b/line-count buf))) 0]))
   (b/goto buf [(min (max 0 (dec first-blank)) (dec (b/line-count buf))) 0])
-  (message ed (if (= n 1) "1 blank line deleted" (string n " blank lines deleted"))))
+  (message (if (= n 1) "1 blank line deleted" (string n " blank lines deleted"))))
 
-(defcommand newline "Start a new line." :repeat [ed]
-  (commit-composition ed)
-  (b/insert (current ed) [10]))
+(defcommand newline "Start a new line." :repeat []
+  (commit-composition)
+  (b/insert (current) [10]))
 
 # In braille, dots 7 and 8 alone are cells like any other. While they
 # are backspace and return (require-chord-for-backspace off), the chords
@@ -202,16 +202,16 @@
 (defcommand chord-7
   "Backspace; in a braille buffer where dot 7 alone is backspace
   (require-chord-for-backspace off), type dot 7." :repeat [ed]
-  (if (chord-types-dot? (current ed))
+  (if (chord-types-dot? (current))
     (self-insert ed (cells/dots "7"))
-    (call-command ed :backspace)))
+    (call-command :backspace)))
 
 (defcommand chord-8
   "New line; in a braille buffer where dot 8 alone is return
   (require-chord-for-backspace off), type dot 8." :repeat [ed]
-  (if (chord-types-dot? (current ed))
+  (if (chord-types-dot? (current))
     (self-insert ed (cells/dots "8"))
-    (call-command ed :newline)))
+    (call-command :newline)))
 
 # ------------------------------------------------------------------
 # Lines and brackets
@@ -223,8 +223,8 @@
   (some |(get-in mode-syntax [$ key]) (mode-chain (buf :mode))))
 
 (defn- move-heading [ed dir]
-  (def f (syntax-fn (current ed) :move-heading))
-  (unless f (error (string (mode-title ((current ed) :mode)) " mode has no headings")))
+  (def f (syntax-fn (current) :move-heading))
+  (unless f (error (string (mode-title ((current) :mode)) " mode has no headings")))
   (f ed dir))
 
 (defcommand next-heading "Move to the next heading." :repeat [ed] (move-heading ed 1))
@@ -271,8 +271,8 @@
   "Join this line to the one before, leaving one space where they meet
   (none after an opening bracket or before a closing one). With a
   numeric argument, join the next line to this one." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def l (if (ed :arg) (inc (buf :line)) (buf :line)))
   (when (< l 1) (error "this is the first line"))
   (when (>= l (b/line-count buf)) (error "this is the last line"))
@@ -299,9 +299,9 @@
     (b/insert-string buf (string/repeat (f/separator buf) col)))
   (b/goto buf (if (= cl l) [l (max col (+ cc (- col have)))] [cl cc])))
 
-(defcommand indent-line "Indent this line as its mode says it should be." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand indent-line "Indent this line as its mode says it should be." []
+  (commit-composition)
+  (def buf (current))
   (when-let [col (line-indentation buf (buf :line))]
     (indent-line-to buf (buf :line) col)))
 
@@ -342,8 +342,8 @@
   numeric argument, put them around that many expressions after the
   cursor (words, where the mode has no expressions). A space is added
   before or after if they would otherwise run into a word." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (print-only buf "insert-parentheses")
   (def n (ed :arg))
   (def start (b/point buf))
@@ -368,9 +368,9 @@
 (defcommand move-past-close-and-reindent
   "Move past the next closing bracket, bringing it up to the text
   before it if it was on a line of its own, then start a new, indented
-  line." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  line." []
+  (commit-composition)
+  (def buf (current))
   (print-only buf "move-past-close-and-reindent")
   (var close (next-close buf (b/point buf)))
   (unless close (error "no closing bracket after the cursor"))
@@ -389,15 +389,15 @@
     (indent-line-to buf l col))
   (b/goto buf [l (first-text-col buf l)]))
 
-(defcommand undo "Undo the last change." :repeat [ed]
-  (def buf (current ed))
+(defcommand undo "Undo the last change." :repeat []
+  (def buf (current))
   (if (empty? (buf :composition))
     (unless (b/undo buf) (error "nothing to undo"))
     (array/clear (buf :composition))))
 
-(defcommand redo "Redo the last change undone." :repeat [ed]
-  (commit-composition ed)
-  (unless (b/redo (current ed)) (error "nothing to redo")))
+(defcommand redo "Redo the last change undone." :repeat []
+  (commit-composition)
+  (unless (b/redo (current)) (error "nothing to redo")))
 
 (defcommand universal-argument
   "Give the next command a number: 4, or 16 if pressed twice, or type
@@ -407,7 +407,7 @@
   (def digit-of {"1" 1 "12" 2 "14" 3 "145" 4 "15" 5 "124" 6 "1245" 7 "125" 8 "24" 9 "245" 0})
   (var done false)
   (while (not done)
-    (def ev (read-key ed (fn [ed width blink] (show-text ed (string "times " (or n mult)) width))))
+    (def ev (read-key (fn [ed width blink] (show-text ed (string "times " (or n mult)) width))))
     (def m (ev :dots))
     (def d (get digit-of (cells/dots->string m)))
     (cond
@@ -431,59 +431,59 @@
 
 (defcommand narrow-to-region
   "Show only the region, until widen: every command then works within it,
-  and saving still writes the whole. Narrowed already, narrow further." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  and saving still writes the whole. Narrowed already, narrow further." []
+  (commit-composition)
+  (def buf (current))
   (unless (buf :mark) (error "no region"))
   # Buffers whose lines Dot manages itself (a folded document, a story or
   # a conversation taking input at its end) aren't narrowed.
   (when (or (buf :whole) (buf :input-start)) (error "this buffer can't be narrowed"))
   (b/narrow buf (buf :mark) (b/point buf))
-  (message ed "narrowed"))
+  (message "narrowed"))
 
-(defcommand widen "Show the whole buffer again, after narrow-to-region." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand widen "Show the whole buffer again, after narrow-to-region." []
+  (commit-composition)
+  (def buf (current))
   (unless (b/narrowed? buf) (error "not narrowed"))
   (b/widen buf)
-  (message ed "widened"))
+  (message "widened"))
 
 (defn- of-text [what k n] (string what " " k " of " n))
 
-(defcommand info-line "Say which line the cursor is on, and how many there are." [ed]
-  (def buf (current ed))
-  (message ed (of-text "line" (inc (b/whole-line buf)) (length (b/whole-lines buf)))))
+(defcommand info-line "Say which line the cursor is on, and how many there are." []
+  (def buf (current))
+  (message (of-text "line" (inc (b/whole-line buf)) (length (b/whole-lines buf)))))
 
-(defcommand info-column "Say which column the cursor is in, and how long the line is." [ed]
-  (def buf (current ed))
-  (message ed (of-text "column" (inc (buf :col)) (b/line-length buf (buf :line)))))
+(defcommand info-column "Say which column the cursor is in, and how long the line is." []
+  (def buf (current))
+  (message (of-text "column" (inc (buf :col)) (b/line-length buf (buf :line)))))
 
 (defcommand info-position
   "Say how far into the buffer the cursor is, in characters: into the
-  narrowed part, if it's narrowed." [ed]
-  (def buf (current ed))
-  (message ed (of-text "character" (inc (b/offset-of buf (b/point buf))) (b/size buf))))
+  narrowed part, if it's narrowed." []
+  (def buf (current))
+  (message (of-text "character" (inc (b/offset-of buf (b/point buf))) (b/size buf))))
 
 (defcommand info-whole-position
   "Say how far into the buffer the cursor is, in characters, counting
-  the whole of it, whatever it's narrowed to." [ed]
-  (def buf (current ed))
-  (message ed (string (of-text "character" (inc (b/offset-of buf (b/point buf) true)) (b/size buf true))
+  the whole of it, whatever it's narrowed to." []
+  (def buf (current))
+  (message (string (of-text "character" (inc (b/offset-of buf (b/point buf) true)) (b/size buf true))
                       (if (b/narrowed? buf) " in all" ""))))
 
-(defcommand set-mark-at-route "Set the mark at the routed cell." [ed]
-  (commit-composition ed)
-  (when-let [p (route-pos ed)]
-    (put (current ed) :mark p)
-    (message ed "mark set")))
+(defcommand set-mark-at-route "Set the mark at the routed cell." []
+  (commit-composition)
+  (when-let [p (route-pos)]
+    (put (current) :mark p)
+    (message "mark set")))
 
 (defcommand set-mark
   "Set the mark at the cursor. If there was a mark already, pressing
   again straight away swaps the cursor and that mark instead: the
   region is as it was, with the cursor at its other end. Each further
   press swaps them back and forth." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def again (= (ed :last-command) :set-mark))
   (cond
     # The second press: the mark this command just replaced comes back
@@ -494,29 +494,29 @@
       (put buf :mark (b/point buf))
       (b/goto buf old)
       (put buf :swapping true)
-      (message ed "cursor and mark swapped"))
+      (message "cursor and mark swapped"))
     (and again (buf :swapping) (buf :mark))
     (let [here (b/point buf)]
       (b/goto buf (buf :mark))
       (put buf :mark here)
-      (message ed "cursor and mark swapped"))
+      (message "cursor and mark swapped"))
     (do (put buf :mark-before (buf :mark))
         (put buf :swapping nil)
         (put buf :mark (b/point buf))
-        (message ed "mark set"))))
+        (message "mark set"))))
 
 (defcommand mark-whole-buffer
   "Make the whole buffer the region: the cursor at its start, the mark
-  at its end." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  at its end." []
+  (commit-composition)
+  (def buf (current))
   (def end (dec (b/line-count buf)))
   (put buf :mark [end (b/line-length buf end)])
   (b/goto buf [0 0])
-  (message ed "whole buffer marked"))
+  (message "whole buffer marked"))
 
-(defn- region [ed]
-  (def buf (current ed))
+(defn- region []
+  (def buf (current))
   (unless (buf :mark) (error "no mark set"))
   [(buf :mark) (b/point buf)])
 
@@ -529,7 +529,7 @@
     (unless (ed :ring-braille) (put ed :ring-braille @{}))
     (put (ed :ring-braille) cps true)))
 
-(defn ring-push
+(defed ring-push
   "Put code points `cps` at the front of the copy ring, as copy does."
   [ed cps]
   (note-source ed cps (f/braille-canonical? (current ed)))
@@ -566,18 +566,18 @@
       (do (array/push out (in cps i)) (++ i))))
   out)
 
-(defcommand copy "Copy the region to the copy ring." [ed]
-  (commit-composition ed)
-  (def [a z] (region ed))
-  (ring-push ed (b/slice-range (current ed) a z))
-  (put (current ed) :mark nil)
-  (message ed "copied"))
+(defcommand copy "Copy the region to the copy ring." []
+  (commit-composition)
+  (def [a z] (region))
+  (ring-push (b/slice-range (current) a z))
+  (put (current) :mark nil)
+  (message "copied"))
 
-(defcommand cut "Cut the region to the copy ring." [ed]
-  (commit-composition ed)
-  (def [a z] (region ed))
-  (def buf (current ed))
-  (ring-push ed (b/delete-range buf a z))
+(defcommand cut "Cut the region to the copy ring." []
+  (commit-composition)
+  (def [a z] (region))
+  (def buf (current))
+  (ring-push (b/delete-range buf a z))
   (put buf :mark nil))
 
 (defn- cut-line
@@ -586,8 +586,8 @@
   (1). Lines cut one after another with the same command are one entry
   in the ring, in the order they were in the buffer."
   [ed dir name]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def l (buf :line))
   (def end (dec (b/line-count buf)))
   (def gone
@@ -607,7 +607,7 @@
                                  (f/braille-canonical? buf)))
       (put ring 0 joined)
       (put ed :ring-index 0))
-    (ring-push ed gone))
+    (ring-push gone))
   (def last-line (dec (b/line-count buf)))
   (b/goto buf [(max 0 (min last-line (if (< dir 0) (dec l) l))) 0]))
 
@@ -624,10 +624,10 @@
 (def- paste-commands [:paste :paste-older :paste-newer])
 
 (defn- paste-at-pointer [ed]
-  (commit-composition ed)
+  (commit-composition)
   (def ring (ed :copy-ring))
   (when (empty? ring) (error "copy ring is empty"))
-  (def buf (current ed))
+  (def buf (current))
   # Straight after a paste, replace what was pasted.
   (when (and (index-of (ed :last-command) paste-commands) (ed :last-paste))
     (def [a z] (ed :last-paste))
@@ -695,8 +695,8 @@
 (defn- isearch-start
   "Start an incremental search, :forward or :backward."
   [ed dir]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def start (b/point buf))
   # Positions below are in the search space's coordinates.
   (def space (search-space buf))
@@ -770,18 +770,18 @@
 # Plain strings are typed as you usually type in the buffer: through its
 # input table, or as the cells themselves in a braille buffer.
 
-(defn- read-plain [ed lbl history]
-  (def buf (current ed))
+(defn- read-plain [lbl history]
+  (def buf (current))
   (if (f/braille-canonical? buf)
-    (n/cells->braille (read-cells ed lbl))
-    (read-field ed lbl :tables (b/table-for buf :in) :history history)))
+    (n/cells->braille (read-cells lbl))
+    (read-field lbl :tables (b/table-for buf :in) :history history)))
 
 (merge-into arg-readers
   @{:regexp (fn [ed p] (read-field ed p :tables (ed-setting ed :code-table) :history :regexp))
     :regexp-replacement (fn [ed p] (read-field ed p :tables (ed-setting ed :code-table)
                                                :history :regexp-replacement))
-    :replace-from (fn [ed p] (read-plain ed p :replace-from))
-    :replace-to (fn [ed p] (read-plain ed p :replace-to))})
+    :replace-from (fn [_ p] (read-plain p :replace-from))
+    :replace-to (fn [_ p] (read-plain p :replace-to))})
 
 (defn- use-regexp
   "The compiled regexp for what was typed; nothing typed means the last
@@ -799,7 +799,7 @@
   where a run of searches began."
   [ed dir pattern]
   (def re (use-regexp ed pattern))
-  (def buf (current ed))
+  (def buf (current))
   (when (and (f/braille-canonical? buf) (= :braille ((f/view-of buf) :search)))
     (error "regexps search print: spc+b v shows this buffer as print"))
   (def start (b/point buf))
@@ -826,7 +826,7 @@
       (b/goto buf ((space :to-canon) hit))
       (unless again (put buf :mark start))
       (put ed :re-search-hit {:buf buf :pos (b/point buf)}))
-    (message ed (string "not found: " (ed :last-regexp)))))
+    (message (string "not found: " (ed :last-regexp)))))
 
 (defcommand re-search-forward
   "Go to the start of the next match of a regexp, typed in computer
@@ -842,10 +842,10 @@
   "Replace every match in the buffer, or with spc+u first in the region,
   as one change to undo. The cursor stays where it was."
   [ed re parts]
-  (def buf (current ed))
+  (def buf (current))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   (def end [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
-  (def [a0 z] (if (ed :arg) (b/ordered ;(region ed)) [[0 0] end]))
+  (def [a0 z] (if (ed :arg) (b/ordered ;(region)) [[0 0] end]))
   # Only what's being typed can change where there's an input area.
   (def a (if-let [s (buf :input-start)] (if (b/pos< a0 s) s a0) a0))
   (var [cl cc] (b/point buf))
@@ -866,7 +866,7 @@
     (-- l))
   (b/goto buf [cl cc])
   (b/undo-boundary buf)
-  (message ed (case total
+  (message (case total
                 0 "nothing to replace"
                 1 "1 replacement"
                 (string total " replacements"))))
@@ -883,7 +883,7 @@
   region), both typed in computer braille. In the replacement, \\0 is the
   match and \\1 to \\9 its groups. It is one change to undo."
   [ed (pattern :regexp "replace regexp") (to :regexp-replacement "with")]
-  (when (f/braille-canonical? (current ed))
+  (when (f/braille-canonical? (current))
     (error "regexps replace print, and this buffer is braille: use replace-string"))
   (def re (use-regexp ed pattern))
   (replace-all ed re (rx/template re to)))

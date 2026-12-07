@@ -190,7 +190,7 @@
 (defcommand archives/compress
   "Compress or decompress: unpack the packed file under the cursor
   here, or pack the marked entries (or this one)." [ed]
-  (def buf (current ed))
+  (def buf (current))
   (def dir (buf :directory))
   (def es (fm/targets ed))
   (def result
@@ -199,13 +199,13 @@
       (let [fmt (setting buf :archives/format)
             names (map |($ :name) es)
             name (when (> (length es) 1)
-                   (string/trim (read-field ed "archive name:" :tables (ed-setting ed :code-table)
-                                            :initial (path/basename dir))))]
+                   (string/trim (read-field "archive name:" :tables (ed-setting :code-table)
+                                         :initial (path/basename dir))))]
         (when (and name (or (empty? name) (string/find "/" name))) (error "a name, without slashes"))
         (pack dir names fmt name))))
   (table/clear (buf :marks))
   (fm/relist ed result)
-  (message ed (string "made " (path/basename result))))
+  (message (string "made " (path/basename result))))
 
 (bind (letter "1356") :archives/compress (mode-keymaps :files))           # z
 
@@ -257,7 +257,7 @@
   buf)
 
 (defcommand archives/open "Go into the folder, or open the file, under the cursor." [ed]
-  (def buf (current ed))
+  (def buf (current))
   (def a (buf :archive))
   (def e (get-in buf [:items (buf :line)]))
   (def inside (a :inside))
@@ -265,7 +265,7 @@
     (nil? e) nil
     (and (e :up) (empty? inside))
     # Out of the archive: back to the folder it's in, on it.
-    (do (remove-buffer ed buf)
+    (do (remove-buffer buf)
         (def files (fm/open-folder ed (folder-of (a :path))))
         (fm/list-folder files (files :directory) (a :path)))
     (e :up) (show-level buf (let [d (folder-of inside)] (if (= d ".") "" d)) (path/basename inside))
@@ -278,7 +278,7 @@
       (def target (path/join (a :tmp) (clean (e :member))))
       (unless (os/stat target)
         (run-program ["tar" "-xf" (a :path) "-C" (a :tmp) "--" (e :member)] "to read tar archives"))
-      (def opened (visit ed target))
+      (def opened (visit target))
       # A copy to read: not to be edited as if it were the real thing,
       # nor remembered as a place.
       (when (and opened (not= opened buf))
@@ -287,12 +287,12 @@
           (put opened :file nil)
           (put opened :read-only true))))))
 
-(defcommand archives/unpack "Unpack the whole archive into the folder it's in." [ed]
-  (def a ((current ed) :archive))
+(defcommand archives/unpack "Unpack the whole archive into the folder it's in." []
+  (def a ((current) :archive))
   (def result (unpack (a :path) (folder-of (a :path))))
-  (message ed (string "made " (path/basename result))))
+  (message (string "made " (path/basename result))))
 
-(defn- where [ed buf]
+(defn- where [_ buf]
   (when-let [a (buf :archive)]
     (def items (filter |(not ($ :up)) (get buf :items [])))
     (def folders (count |($ :dir) items))

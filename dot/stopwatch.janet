@@ -58,8 +58,8 @@
   "Get the stopwatch ready: any key starts it (spc+123456 instead cancels),
   and any key then stops it, saying the time to a thousandth of a
   second and putting it in the copy ring." [ed]
-  (commit-composition ed)
-  (def interval (ed-setting ed :stopwatch/refresh-interval))
+  (commit-composition)
+  (def interval (ed-setting :stopwatch/refresh-interval))
   # :start is nil until a key starts it.
   (def watch @{:start nil})
   (defn elapsed [] (- (now) (watch :start)))
@@ -70,7 +70,7 @@
       (ev/spawn
         (while (= (ed :modal) watch)
           (ev/sleep interval)
-          (when (= (ed :modal) watch) (post ed (fn [_] nil)))))))
+          (when (= (ed :modal) watch) (post (fn [_] nil)))))))
   (put ed :message nil)
   (put watch :render
        (fn [ed width blink]
