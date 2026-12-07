@@ -3151,7 +3151,7 @@ A document tree for plain text with no markup, such as pdftotext gives: lines up
 
 Function: `(document/view ed path &opt table)`.
 
-Show the document in file `path` as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
+Show the document in file `path` as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it. The editor may be left out.
 
 #### `document/view-tree`
 
@@ -3201,13 +3201,13 @@ Code points `cps` with each run of braille read as print with `buf`'s input tabl
 
 Function: `(ring-push ed cps)`.
 
-Put code points `cps` at the front of the copy ring, as copy does.
+Put code points `cps` at the front of the copy ring, as copy does. The editor may be left out.
 
 #### `route-pos`
 
 Function: `(route-pos ed)`.
 
-The position of the text under the routing key just pressed, or nil.
+The position of the text under the routing key just pressed, or nil. The editor may be left out.
 
 ## `dot/editor.janet`
 
@@ -3349,7 +3349,7 @@ The forms in Janet source `src`, in order; an error if it's not complete or can'
 
 Function: `(report ed r)`.
 
-Say how an evaluation went: what it printed, if anything, and its value; or the error, its stack trace kept for janet-backtrace.
+Say how an evaluation went: what it printed, if anything, and its value; or the error, its stack trace kept for janet-backtrace. The editor may be left out.
 
 #### `special-forms`
 
@@ -3387,7 +3387,7 @@ Whether path `p` is a folder.
 
 Function: `(files/entry-here ed)`.
 
-The entry on the cursor's line in the file manager.
+The entry on the cursor's line in the file manager. The editor may be left out.
 
 #### `files/list-folder`
 
@@ -3405,13 +3405,13 @@ Move a file or folder, copying across filesystems if need be.
 
 Function: `(files/open-folder ed dir)`.
 
-Show the file manager on folder `dir`.
+Show the file manager on folder `dir`. The editor may be left out.
 
 #### `files/relist`
 
 Function: `(files/relist ed &opt on)`.
 
-List the folder again, keeping the cursor on entry `on` if given.
+List the folder again, keeping the cursor on entry `on` if given. The editor may be left out.
 
 #### `files/size-text`
 
@@ -3423,7 +3423,7 @@ A size in bytes, said briefly: 300 bytes, 3 k, 2 m.
 
 Function: `(files/targets ed)`.
 
-The marked entries, or the one under the cursor.
+The marked entries, or the one under the cursor. The editor may be left out.
 
 #### `files/trash`
 
@@ -3585,13 +3585,13 @@ Today's date as Dot writes it: Sunday 22 November 2026. With `time`, the time af
 
 Function: `(keys-for ed command)`.
 
-Readable names of the keys that run `command` in the current buffer.
+Readable names of the keys that run `command` in the current buffer. The editor may be left out.
 
 #### `read-key-sequence`
 
 Function: `(read-key-sequence ed top lbl)`.
 
-Read a key from the display, following prefix keymaps from `top` until a press that isn't a prefix. Returns \[keys names]: the keys as keymaps hold them, and their names ("spc+f x").
+Read a key from the display, following prefix keymaps from `top` until a press that isn't a prefix. Returns \[keys names]: the keys as keymaps hold them, and their names ("spc+f x"). The editor may be left out.
 
 #### `time-text`
 
@@ -4129,7 +4129,7 @@ Every remembered place: path -> @{:line :col :total :time :bookmarks}.
 
 Function: `(places/remember ed buf)`.
 
-Note where the cursor is in `buf`, if it shows a file.
+Note where the cursor is in `buf`, if it shows a file. The editor may be left out.
 
 ## `dot/prompts.janet`
 
