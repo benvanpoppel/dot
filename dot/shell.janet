@@ -115,30 +115,30 @@
   "Run a shell command and wait for it. Its output is shown: one line
   as a message, more in *Shell Output*. With a numeric argument, the
   output is inserted at the cursor." [ed]
-  (commit-composition ed)
+  (commit-composition)
   (def insert (ed :arg))
-  (def buf (current ed))
-  (def command (string/trim (read-field ed "shell:" :tables (ed-setting ed :code-table)
+  (def buf (current))
+  (def command (string/trim (read-field "shell:" :tables (ed-setting :code-table)
                                         :completer file-completer :history :shell)))
   (when (empty? command) (cancelled))
   (when (and insert (buf :read-only)) (error (string (buf :name) " is read-only")))
-  (message ed (string "running " command))
+  (message (string "running " command))
   (redraw ed)
-  (def {:out out :status status} (run-and-wait ed command (folder-for buf)))
+  (def {:out out :status status} (run-and-wait command (folder-for buf)))
   (def text (string/trimr out))
   (cond
     insert (do (b/insert-string buf text)
-               (message ed (status-text command status)))
-    (empty? text) (message ed (status-text command status))
+               (message (status-text command status)))
+    (empty? text) (message (status-text command status))
     (and (not (string/find "\n" text)) (<= (length text) 200))
-    (message ed (if (= status 0) text (string text "; exit code " status))
-             (ed-setting ed :code-table))
+    (message (if (= status 0) text (string text "; exit code " status))
+             (ed-setting :code-table))
     (let [o (output-buffer ed output-buffer-name)]
       (put o :lines (map n/utf8-decode (string/split "\n" text)))
       (put o :directory (folder-for buf))
       (b/goto o [0 0])
-      (show-buffer ed o)
-      (unless (= status 0) (message ed (status-text command status))))))
+      (show-buffer o)
+      (unless (= status 0) (message (status-text command status))))))
 
 # ------------------------------------------------------------------
 # Commands in the background
@@ -171,7 +171,7 @@
       (def chunk (ev/read (proc :out) 4096))
       (unless chunk (break))
       (def text (tidy (string chunk)))
-      (post ed (fn [ed] (append-output out text))))
+      (post ed (fn [_] (append-output out text))))
     (def status (os/proc-wait proc))
     (:close proc)
     (post ed (fn [ed]
@@ -184,21 +184,21 @@
 
 (defcommand shell/async-command
   "Run a shell command in the background. Its output goes to *Async
-  Shell Output*; a message says when it's done." [ed]
-  (commit-composition ed)
-  (def command (string/trim (read-field ed "shell, in background:" :tables (ed-setting ed :code-table)
+  Shell Output*; a message says when it's done." []
+  (commit-composition)
+  (def command (string/trim (read-field "shell, in background:" :tables (ed-setting :code-table)
                                         :completer file-completer :history :shell)))
   (when (empty? command) (cancelled))
-  (start-async ed command (folder-for (current ed)))
-  (message ed (string "started " command)))
+  (start-async command (folder-for (current)))
+  (message (string "started " command)))
 
 (defcommand shell/show-async-output "Show *Async Shell Output*, if there is one." [ed]
-  (commit-composition ed)
+  (commit-composition)
   (def out (find |(= ($ :name) async-buffer-name) (ed :buffers)))
   (unless out (error "no background commands have run"))
-  (show-buffer ed out)
-  (message ed (let [k (length (get out :running []))]
-                (if (= k 0) "nothing running" (string k " running")))))
+  (show-buffer out)
+  (message (let [k (length (get out :running []))]
+             (if (= k 0) "nothing running" (string k " running")))))
 
 (defcommand shell/stop "Stop the background commands still running." [ed]
   (def out (find |(= ($ :name) async-buffer-name) (ed :buffers)))
@@ -239,18 +239,18 @@
                    (let [why (string/trim (res :err))] (if (empty? why) (string "exit code " (res :status)) why)))))
   k)
 
-(defn- step-console [ed step]
-  (commit-composition ed)
+(defn- step-console [step]
+  (commit-composition)
   (def now (or (current-console) (error "there are no consoles to change here")))
   (def to (+ now step))
   (when (< to 1) (error "this is the first console"))
   (switch-console to))
 
-(defcommand shell/next-console "Show the next Linux console." [ed] (step-console ed 1))
-(defcommand shell/previous-console "Show the previous Linux console." [ed] (step-console ed -1))
+(defcommand shell/next-console "Show the next Linux console." [] (step-console 1))
+(defcommand shell/previous-console "Show the previous Linux console." [] (step-console -1))
 
-(defcommand shell/goto-console "Show a Linux console by number." [ed (k :number "console")]
-  (commit-composition ed)
+(defcommand shell/goto-console "Show a Linux console by number." [(k :number "console")]
+  (commit-composition)
   (switch-console k))
 
 (bind (chord "12367") :shell/previous-console)

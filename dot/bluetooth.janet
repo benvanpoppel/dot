@@ -153,11 +153,11 @@
 (defn- guard
   "Stop `what` being done to a device that is the display, and ask about
   one that could be."
-  [ed dev what]
+  [dev what]
   (when (display? dev)
     (error (string (dev :name) " is the braille display; Dot won't " what " it")))
   (unless (harmless? dev)
-    (unless (yes-or-no? ed (string "if " (dev :name) " is your braille display, you'll lose it; " what " it?"))
+    (unless (yes-or-no? (string "if " (dev :name) " is your braille display, you'll lose it; " what " it?"))
       (cancelled))))
 
 # ------------------------------------------------------------------
@@ -306,7 +306,7 @@
   (def address (dev :address))
   (if (dev :connected)
     (do
-      (guard ed dev "disconnect")
+      (guard dev "disconnect")
       (attempt ed buf (string "disconnecting " name) (string name " disconnected")
                (fn [] (ctl "disconnect" address))))
     (attempt ed buf (string (if (dev :paired) "connecting " "pairing with ") name) (string name " connected")
@@ -317,7 +317,7 @@
                  (ctl "trust" address))
                (ctl "connect" address)))))
 
-(defn- doom [ed buf dev i]
+(defn- doom [buf dev i]
   (unless (dev :paired) (error "that device isn't paired"))
   (when (display? dev) (error (string (dev :name) " is the braille display; Dot won't forget it")))
   (def was (get-in buf [:doomed (dev :address)]))
@@ -329,7 +329,7 @@
   (busy buf)
   (def devs (filter |(get-in buf [:doomed ($ :address)]) (buf :items)))
   (when (empty? devs) (error "nothing is marked to be forgotten"))
-  (each dev devs (guard ed dev "forget"))
+  (each dev devs (guard dev "forget"))
   (put buf :working "forgetting devices")
   (in-background ed
     (fn [] (protect (each dev devs (ctl "remove" (dev :address)))))
@@ -350,7 +350,7 @@
     (when-let [dev (find display? joined)]
       (error (string (dev :name) " is the braille display; Dot won't turn Bluetooth off")))
     (if-let [dev (find |(not (harmless? $)) joined)]
-      (guard ed dev "disconnect")
+      (guard dev "disconnect")
       (unless (y-or-n? ed "turn Bluetooth off?") (cancelled))))
   (attempt ed buf (if on "turning Bluetooth off" "turning Bluetooth on") (if on "Bluetooth off" "Bluetooth on")
            (fn []
@@ -362,13 +362,13 @@
   "List Bluetooth devices. Return connects one, pairing first if it's
   new, or disconnects one connected (a * marks it); d marks a paired one
   to be forgotten and x forgets those marked; g looks for devices; o
-  turns Bluetooth off or on. Your braille display is never disconnected." [ed]
-  (commit-composition ed)
+  turns Bluetooth off or on. Your braille display is never disconnected." []
+  (commit-composition)
   (def devs (devices))
   (def buf
-    (list-buffer ed "bluetooth" devs |(line-for nil $)
+    (list-buffer "bluetooth" devs |(line-for nil $)
                  (fn [ed dev] (use-device ed (current ed) dev))
-                 :keys {(letter "145") (fn [ed dev i] (doom ed (current ed) dev i))      # d
+                 :keys {(letter "145") (fn [ed dev i] (doom (current ed) dev i))      # d
                         (letter "1346") (fn [ed dev i] (forget ed (current ed)))}))      # x
   (put buf :doomed @{})
   # These work in an empty list too.
@@ -380,8 +380,8 @@
            (= k (letter "1245")) (fn [ed] (look ed (current ed)))                # g
            (= k (letter "135")) (fn [ed] (toggle-power ed (current ed)))         # o
            (for-items ed ev))))
-  (message ed (if (powered?)
-                (if (empty? devs) "no devices; g looks for some" "g looks for more devices")
-                "Bluetooth is off; o turns it on")))
+  (message (if (powered?)
+             (if (empty? devs) "no devices; g looks for some" "g looks for more devices")
+             "Bluetooth is off; o turns it on")))
 
 (register-application "bluetooth" :bluetooth/devices)

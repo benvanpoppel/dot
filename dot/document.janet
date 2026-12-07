@@ -957,8 +957,8 @@
 # it is out of sight. Everything about the document's structure is kept
 # in terms of all the lines; these turn that into what's on show and back.
 
-(defn- doc-buffer [ed]
-  (def buf (current ed))
+(defn- doc-buffer []
+  (def buf (current))
   (unless (buf :document) (error "this isn't a document"))
   buf)
 
@@ -1088,8 +1088,8 @@
 
 (defcommand document/fold-section
   "Fold or unfold the section the cursor is in: folded, then its
-  sub-headings only, then all of it." [ed]
-  (def buf (doc-buffer ed))
+  sub-headings only, then all of it." []
+  (def buf (doc-buffer))
   (def hidden (hidden-lines buf))
   (def outline (outline-of buf))
   (def i (or (heading-here buf outline) (error "no heading above here to fold")))
@@ -1107,12 +1107,12 @@
       (do (each k kids (put hidden ((in outline k) :line) false)) "sub-headings")
       (do (each l body (put hidden l false)) "unfolded")))
   (refresh-view buf (h :line))
-  (message ed said))
+  (message said))
 
 (defcommand document/fold-all
   "Fold the whole document: top headings only, then every heading, then
-  everything." [ed]
-  (def buf (doc-buffer ed))
+  everything." []
+  (def buf (doc-buffer))
   (def shown (buf :document))
   (def hidden (hidden-lines buf))
   (def outline (outline-of buf))
@@ -1130,7 +1130,7 @@
            :top (and (>= l first-heading) (not= (heading-lines l) top))
            :headings (and (>= l first-heading) (nil? (heading-lines l))))))
   (refresh-view buf)
-  (message ed (case next-view :top "top headings" :headings "every heading" "everything")))
+  (message (case next-view :top "top headings" :headings "every heading" "everything")))
 
 (def- slice-seconds 0.03)
 
@@ -1211,7 +1211,7 @@
   (run-hooks :after-visit ed buf)
   buf)
 
-(defn view
+(defed view
   "Show the document in file `path` as braille, in a new read-only
   buffer. A long document appears at once and fills in behind you.
   `table`, if given, is the table for this showing of it."
@@ -1222,8 +1222,8 @@
 
 
 (defcommand document/view
-  "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [ed (path :file "view file")]
-  (view ed path))
+  "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [(path :file "view file")]
+  (view path))
 
 
 # ------------------------------------------------------------------
@@ -1233,8 +1233,8 @@
 # here, among the headings on show.
 (def- document-syntax
      {:move-heading
-      (fn [ed dir]
-        (def buf (doc-buffer ed))
+      (fn [_ dir]
+        (def buf (doc-buffer))
         (def here [(cursor-line buf) (buf :col)])
         (def on-show (filter |(shown-line buf (first $)) (headings buf)))
         (if-let [[l _] (if (> dir 0)
@@ -1243,8 +1243,8 @@
           (goto-line buf l)
           (error (if (> dir 0) "no more headings" "no heading before this"))))})
 
-(defcommand document/up-heading "Move to the heading this section is under." :repeat [ed]
-  (def buf (doc-buffer ed))
+(defcommand document/up-heading "Move to the heading this section is under." :repeat []
+  (def buf (doc-buffer))
   (def outline (outline-of buf))
   (def i (or (heading-here buf outline) (error "no heading above here")))
   (def h (in outline i))
@@ -1253,13 +1253,13 @@
         (h :parent) (goto-line buf ((in outline (h :parent)) :line))
         (error "this is a top heading")))
 
-(defcommand document/outline "List the document's headings; return goes to one." [ed]
-  (def buf (doc-buffer ed))
+(defcommand document/outline "List the document's headings; return goes to one." []
+  (def buf (doc-buffer))
   (def hs (headings buf))
   (when (empty? hs) (error "no headings"))
   (def here (cursor-line buf))
   (def at (last (filter |(<= (first $) here) hs)))
-  (list-buffer ed "outline" hs
+  (list-buffer "outline" hs
                (fn [_] "")
                (fn [ed [l _]]
                  (show-buffer ed buf)
@@ -1272,11 +1272,11 @@
                # Start on the heading you were under.
                :at (when at (index-of at hs))))
 
-(defcommand document/links "List the document's links; return goes to one." [ed]
-  (def buf (doc-buffer ed))
+(defcommand document/links "List the document's links; return goes to one." []
+  (def buf (doc-buffer))
   (def links (filter |($ :link) (get-in buf [:document :spans])))
   (when (empty? links) (error "no links"))
-  (list-buffer ed "links" links
+  (list-buffer "links" links
                (fn [s] (string (get-in s [:link :text]) ": " (get-in s [:link :url])))
                (fn [ed s]
                  (show-buffer ed buf)
@@ -1285,13 +1285,13 @@
 (defcommand document/route
   "On a link, say where it goes (or go there, inside the document); on a
   note's number, read the note; elsewhere, move the cursor." [ed]
-  (def buf (current ed))
+  (def buf (current))
   (when-let [[vl c] (route-pos ed)]
     (def l (true-line buf vl))
     (def s (find |(and (= ($ :line) l) (<= ($ :from) c) (< c ($ :to)))
                  (get-in buf [:document :spans] [])))
     (cond
-      (and s (s :note)) (message ed (string "note " (s :note) ": " (get-in buf [:document :notes (dec (s :note))])))
+      (and s (s :note)) (message (string "note " (s :note) ": " (get-in buf [:document :notes (dec (s :note))])))
       (and s (s :link))
       (let [url (get-in s [:link :url])
             target (when (string/has-prefix? "#" url)
@@ -1301,7 +1301,7 @@
           # A buffer can say what following a link means (a web page
           # opens it); otherwise it's only said.
           (buf :follow-link) ((buf :follow-link) ed buf url)
-          (message ed url)))
+          (message url)))
       (b/goto buf [vl c]))))
 
 (def- kind-names
@@ -1309,7 +1309,7 @@
    :code "code" :line "line" :rule "rule" :table-row "table row" :caption "caption"
    :definition-term "term" :blank "blank line"})
 
-(defn- where [ed buf]
+(defn- where [_ buf]
   (when-let [shown (buf :document)]
     (def hs (headings buf))
     (def here (cursor-line buf))
@@ -1342,17 +1342,17 @@
 (defcommand document/redisplay
   "Show this document again from its file, as the settings are now:
   after changing how elements look, or if the file has changed." [ed]
-  (def buf (doc-buffer ed))
+  (def buf (doc-buffer))
   (reshow ed buf (get-in buf [:locals :document/table])))
 
 (defcommand document/set-table
   "Show this document with another translation table (spc+u first: use
   it for every document from now on); empty for the usual one."
   [ed (table-name :table "document table")]
-  (def buf (doc-buffer ed))
+  (def buf (doc-buffer))
   (when (ed :arg) (set-global :document/table table-name))
   (def shown (reshow ed buf table-name))
-  (message ed (string "shown with " (table-for shown))))
+  (message (string "shown with " (table-for shown))))
 
 (defmode document "A document shown as braille to read."
   :parent :text :title "Document"
@@ -1382,7 +1382,7 @@
 
 # What's saved is the whole document, whatever is folded away.
 (add-hook :before-save
-  (fn [ed buf]
+  (fn [_ buf]
     (when-let [shown (buf :document)]
       (when (shown :hidden)
         (put shown :hidden nil)

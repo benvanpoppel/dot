@@ -184,8 +184,8 @@
                    (if (and passphrase (or (string/find "ecrets" (string err)) (string/find "802-1x" (string err))))
                      "; is the passphrase right?" (string ": " err))))))
 
-(defn- ask-passphrase [ed ssid security]
-  (def text (read-field ed (string "passphrase for " (printable ssid) ":") :tables (ed-setting ed :code-table)))
+(defn- ask-passphrase [ssid security]
+  (def text (read-field (string "passphrase for " (printable ssid) ":") :tables (ed-setting :code-table)))
   (cond
     (empty? text) (cancelled)
     (some |(or (< $ 32) (= $ 127)) text) (error "a passphrase can't have those characters in it")
@@ -212,7 +212,7 @@
       (def passphrase
         (if (empty? security)
           (if (y-or-n? ed (string name " is open: anyone near can read what isn't encrypted; join?")) nil (cancelled))
-          (ask-passphrase ed (net :ssid) security)))
+          (ask-passphrase (net :ssid) security)))
       (attempt ed buf (string "joining " name) (string "joined " name)
                (fn [] (join-new (net :ssid) security passphrase false))))))
 
@@ -227,7 +227,7 @@
   (attempt ed buf (string "joining " (printable ssid)) (string "joined " (printable ssid))
            (fn [] (join-new ssid "WPA2" (if (empty? passphrase) nil passphrase) true))))
 
-(defn- doom [ed buf net i]
+(defn- doom [buf net i]
   (unless (net :uuid) (error "that network isn't saved"))
   (def was (get-in buf [:doomed (net :ssid)]))
   (put-in buf [:doomed (net :ssid)] (if was nil true))
@@ -268,12 +268,12 @@
   marks it); d marks a saved one to be forgotten and x forgets those
   marked; g looks again; h joins one that hides its name; o turns WiFi
   off or on." [ed]
-  (commit-composition ed)
+  (commit-composition)
   (def nets (networks false))
   (def buf
-    (list-buffer ed "wifi" nets |(line-for nil $)
+    (list-buffer "wifi" nets |(line-for nil $)
                  (fn [ed net] (join ed (current ed) net))
-                 :keys {(letter "145") (fn [ed net i] (doom ed (current ed) net i))      # d
+                 :keys {(letter "145") (fn [ed net i] (doom (current ed) net i))      # d
                         (letter "1346") (fn [ed net i] (forget ed (current ed)))}))      # x
   (put buf :doomed @{})
   # These work in an empty list too.
@@ -286,7 +286,7 @@
            (= k (letter "135")) (fn [ed] (toggle-radio ed (current ed)))         # o
            (= k (letter "1245")) (fn [ed] (message ed "looking") (refresh ed (current ed) true "looked again"))
            (for-items ed ev))))
-  (when (empty? nets) (message ed "no networks; o turns WiFi off or on"))
+  (when (empty? nets) (message "no networks; o turns WiFi off or on"))
   (refresh ed buf true))
 
 (register-application "wifi" :wifi/networks)

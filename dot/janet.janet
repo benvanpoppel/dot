@@ -175,9 +175,9 @@
 (defn- top-forms [buf] (filter |(= 0 ($ :depth)) (forms-of buf)))
 
 (defmacro- defmove [name docstring f none]
-  ~(defcommand ,name ,docstring :repeat [ed]
-     (commit-composition ed)
-     (def buf (current ed))
+  ~(defcommand ,name ,docstring :repeat []
+     (commit-composition)
+     (def buf (current))
      (if-let [o (,f buf (offset-of buf (b/point buf)))]
        (goto-offset buf o)
        (error ,none))))
@@ -186,25 +186,25 @@
 (defmove backward-form "Move back to the start of the form before the cursor." form-backward
          "no forms before this one here")
 
-(defcommand janet/up-form "Move to the start of the form holding the cursor." :repeat [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand janet/up-form "Move to the start of the form holding the cursor." :repeat []
+  (commit-composition)
+  (def buf (current))
   (if-let [p (enclosing (forms-of buf) (offset-of buf (b/point buf)))]
     (goto-offset buf (p :start))
     (error "at the top level")))
 
-(defcommand janet/next-definition "Move to the start of the next top-level form." :repeat [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand janet/next-definition "Move to the start of the next top-level form." :repeat []
+  (commit-composition)
+  (def buf (current))
   (def off (offset-of buf (b/point buf)))
   (if-let [f (find |(> ($ :start) off) (top-forms buf))]
     (goto-offset buf (f :start))
     (error "no more top-level forms")))
 
 (defcommand janet/previous-definition
-  "Move to the start of this top-level form, or the one before." :repeat [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  "Move to the start of this top-level form, or the one before." :repeat []
+  (commit-composition)
+  (def buf (current))
   (def off (offset-of buf (b/point buf)))
   (if-let [f (last (filter |(< ($ :start) off) (top-forms buf)))]
     (goto-offset buf (f :start))
@@ -426,8 +426,8 @@
 (defcommand eval-region-in-repl
   "Evaluate the region's Janet in the REPL, where what it printed and
   its value are kept; its value is said here too." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (unless (buf :mark) (error "no region"))
   (def [a z] (b/ordered (buf :mark) (b/point buf)))
   (send-to-repl ed (n/utf8-encode (b/slice-range buf a z)) (string "region of " (buf :name))
@@ -436,29 +436,29 @@
 (defcommand eval-buffer-in-repl
   "Evaluate this buffer's Janet in the REPL, where what it printed and
   its value are kept; its value is said here too." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (send-to-repl ed (b/text buf) (buf :name) (when (buf :file) (absolute (buf :file)))))
 
 (defcommand janet-repl/return
   "Evaluate what you've typed if it's a whole form, showing what it
   printed and its value; otherwise start a new line of it." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def text (input-text buf))
   (cond
     (empty? (string/trim text)) (error "type a form first")
     # Not finished: a new line of it, indented.
-    (not (complete-source? text)) (call-command ed :newline)
+    (not (complete-source? text)) (call-command :newline)
     (do
       (def history (buf :history))
       (unless (= text (last history)) (array/push history text))
       (put buf :history-at nil)
       (def r (repl-evaluate ed buf text))
-      (when (r :error) (message ed "janet-backtrace says where")))))
+      (when (r :error) (message "janet-backtrace says where")))))
 
-(defn- step-history [ed dir]
-  (def buf (current ed))
+(defn- step-history [dir]
+  (def buf (current))
   (def history (get buf :history @[]))
   (when (empty? history) (error "nothing typed yet"))
   (def at (+ (or (buf :history-at) (length history)) dir))
@@ -467,8 +467,8 @@
     (>= at (length history)) (do (put buf :history-at nil) (set-input buf ""))
     (do (put buf :history-at at) (set-input buf (in history at)))))
 
-(defcommand janet-repl/previous "Bring back what you typed before this." [ed] (step-history ed -1))
-(defcommand janet-repl/next "Bring back what you typed after this." [ed] (step-history ed 1))
+(defcommand janet-repl/previous "Bring back what you typed before this." [] (step-history -1))
+(defcommand janet-repl/next "Bring back what you typed after this." [] (step-history 1))
 
 (defmode janet-repl "A Janet REPL: forms typed at the end are evaluated."
   :parent :janet :title "Janet REPL"
@@ -479,9 +479,9 @@
               "1345" :janet-repl/next})       # n
 
 (defcommand janet-repl "Show the Janet REPL, starting it if need be." [ed]
-  (commit-composition ed)
+  (commit-composition)
   (def new (nil? (repl-buffer ed)))
-  (show-buffer ed (open-repl ed))
-  (when new (message ed "type a form, then return")))
+  (show-buffer (open-repl ed))
+  (when new (message "type a form, then return")))
 
 (register-application "janet repl" :janet-repl)

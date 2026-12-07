@@ -166,23 +166,23 @@
 (defcommand man
   "Show a manual page: a name (ls), or a section then a name (3 printf).
   spc+45 completes the name." [ed]
-  (commit-composition ed)
-  (def here (let [w (word-here (current ed))] (when (not (empty? w)) w)))
-  (def topic (string/trim (read-field ed "man:" :tables (ed-setting ed :code-table) :initial here
+  (commit-composition)
+  (def here (let [w (word-here (current))] (when (not (empty? w)) w)))
+  (def topic (string/trim (read-field "man:" :tables (ed-setting :code-table) :initial here
                                       :completer man-completer :history :man)))
   (when (empty? topic) (cancelled))
   (man-page ed topic))
 
 (defcommand man/follow "Show the page named under the cursor (ls(1))." [ed]
-  (def buf (current ed))
+  (def buf (current))
   (def r (ref-at man-refs buf))
   (unless r (error "no reference here"))
   (man-page ed (in r 2)))
 
-(defcommand man/next-reference "Go to the next reference to another page." [ed]
-  (move-ref (current ed) man-refs 1))
-(defcommand man/previous-reference "Go to the previous reference to another page." [ed]
-  (move-ref (current ed) man-refs -1))
+(defcommand man/next-reference "Go to the next reference to another page." []
+  (move-ref (current) man-refs 1))
+(defcommand man/previous-reference "Go to the previous reference to another page." []
+  (move-ref (current) man-refs -1))
 
 (def- man-syntax
   {:move-heading (fn [ed dir]
@@ -435,24 +435,24 @@
 (defcommand info
   "Read an info manual: its name (coreutils), or a topic in the
   directory of manuals; nothing for the directory itself." [ed]
-  (commit-composition ed)
-  (def topic (read-field ed "info:" :tables (ed-setting ed :code-table) :completer info-completer :history :info))
+  (commit-composition)
+  (def topic (read-field "info:" :tables (ed-setting :code-table) :completer info-completer :history :info))
   (info-topic ed topic))
 
-(defn- this-info [ed]
-  (def buf (current ed))
+(defn- this-info []
+  (def buf (current))
   (unless (= :info (buf :mode)) (error "this isn't an info manual"))
   buf)
 
 (defn- go-link [ed which none]
-  (def buf (this-info ed))
+  (def buf (this-info))
   (def t (get-in buf [:links which]))
   (when (or (nil? t) (empty? t)) (error none))
   (def [f nd] (split-target t))
   (show-node ed (or f (buf :manual)) nd))
 
 (defcommand info/follow "Go where the reference under the cursor leads." [ed]
-  (def buf (this-info ed))
+  (def buf (this-info))
   (def r (ref-at info-refs buf))
   (unless r (error "no reference here"))
   (def [f nd] (split-target (in r 2)))
@@ -462,26 +462,26 @@
 (defcommand info/previous-node "Go to the previous node." [ed] (go-link ed :prev "no previous node"))
 (defcommand info/up "Go up to the node this one is part of." [ed] (go-link ed :up "this is the top"))
 (defcommand info/top "Go to this manual's first node." [ed]
-  (def buf (this-info ed))
+  (def buf (this-info))
   (show-node ed (buf :manual) ((load-manual (buf :manual)) :first)))
 (defcommand info/directory "Go to the directory of every manual." [ed] (show-node ed "dir" "Top"))
 
 (defcommand info/back "Go back to the node you were reading before." [ed]
-  (def buf (this-info ed))
+  (def buf (this-info))
   (def h (buf :history))
   (when (empty? h) (error "nothing before this"))
   (def [m nd pos] (array/pop h))
   (show-node ed m nd true)
-  (b/goto (current ed) pos))
+  (b/goto (current) pos))
 
-(defcommand info/where "Say which manual and node this is." [ed]
-  (def buf (this-info ed))
-  (message ed (string "(" (buf :manual) ") " (buf :node))))
+(defcommand info/where "Say which manual and node this is." []
+  (def buf (this-info))
+  (message (string "(" (buf :manual) ") " (buf :node))))
 
-(defcommand info/next-reference "Go to the next reference." [ed]
-  (move-ref (current ed) info-refs 1))
-(defcommand info/previous-reference "Go to the previous reference." [ed]
-  (move-ref (current ed) info-refs -1))
+(defcommand info/next-reference "Go to the next reference." []
+  (move-ref (current) info-refs 1))
+(defcommand info/previous-reference "Go to the previous reference." []
+  (move-ref (current) info-refs -1))
 
 (defmode info "A node of an info manual." :parent :text :title "Info"
   :settings {:wrap :lines}
