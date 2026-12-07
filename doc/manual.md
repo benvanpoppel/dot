@@ -364,7 +364,7 @@ anything else is ignored and reported when the file opens.
 From Janet:
 
 ```janet
-(setting (current editor) :route-style)
+(setting (current) :route-style)
 (set-global :status-side :left)
 (set-global :claude/model "opus" :declare)   # for an app not loaded yet
 (set-for-mode :janet :route-style :expand)

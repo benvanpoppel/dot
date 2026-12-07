@@ -165,21 +165,32 @@ Open the Janet buffer (spc+13478, then janet), type a form, and evaluate it
 with spc+2356:
 
 ```janet
-(defcommand hello "Say hi." [ed] (message ed "hi"))
+(defcommand hello "Say hi." [] (message "hi"))
 (bind [:key :display1] :hello)
 (bind (chord "12356") :hello)        # spc+of
 (put (global-keymap (chord "245")) (letter "125") :hello)  # spc+j h
 ```
+
+Most of Dot's functions take the editor first, but you can leave it
+out: `(current)`, `(message "hi")` and `(call-command :save)` use the
+editor in force, which `(editor)` returns. It's the one running, or
+the one handling the key just pressed. A function you define with
+`defed` instead of `defn` takes the editor first in the same way, so
+callers may leave it out. A command whose arguments start with `ed`,
+as in `(defcommand hello "Say hi." [ed] (message ed "hi"))`, is given
+the editor as before. Only code that works with more than one editor
+(tests, mostly) needs to pass it, or bind it with
+`(with-dyns [:editor ed] ...)`.
 
 Commands declare the arguments they need. Run from a key or by name,
 Dot asks for each (with completion where it applies); called from code,
 you pass them:
 
 ```janet
-(defcommand jump-to-line "Go to a line." [ed (l :number "line")]
-  (b/goto (current ed) [(dec l) 0]))
+(defcommand jump-to-line "Go to a line." [(l :number "line")]
+  (b/goto (current) [(dec l) 0]))
 
-(call-command editor :jump-to-line 12)   # no prompt
+(call-command :jump-to-line 12)   # no prompt
 ```
 
 Argument kinds: `:string`, `:code` (computer braille), `:number` (uses
@@ -196,10 +207,10 @@ Commands can also ask questions part way through; the command waits for
 the answer:
 
 ```janet
-(defcommand greet "Greet someone." [ed]
-  (def name (read-string ed "name"))
-  (when (y-or-n? ed (string "greet " name "?"))
-    (message ed (string "hello " name))))
+(defcommand greet "Greet someone." []
+  (def name (read-string "name"))
+  (when (y-or-n? (string "greet " name "?"))
+    (message (string "hello " name))))
 ```
 
 While a prompt waits, other command keys still work: the command runs,

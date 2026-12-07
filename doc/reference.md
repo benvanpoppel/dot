@@ -3221,13 +3221,13 @@ How to read each kind of command argument: kind -> (fn \[ed prompt]). Add your o
 
 Function: `(call-command ed name & given)`.
 
-Run command `name` with the given arguments; any not given are read as when the command is run from a key.
+Run command `name` with the given arguments; any not given are read as when the command is run from a key. The editor may be left out.
 
 #### `commit-composition`
 
 Function: `(commit-composition ed)`.
 
-Back-translate pending cells with the buffer's input table and insert the result at the cursor.
+Back-translate pending cells with the buffer's input table and insert the result at the cursor. The editor may be left out.
 
 #### `describe-key-name`
 
@@ -4149,13 +4149,13 @@ Abandon the current command quietly.
 
 Function: `(choose ed lbl choices &named initial at keys)`.
 
-Ask for one of `choices` with a menu: values shown as their words, or {:text :value :selectable} tables. The first line is `lbl`. Starts on :initial (a value) if given, or on line :at (0 is the first choice, selectable or not). :keys gives the menu keys of its own, key -> value: pressing one chooses that value at once, as {(letter "234") :skip}; typed letters then don't jump to lines. Returns the chosen value.
+Ask for one of `choices` with a menu: values shown as their words, or {:text :value :selectable} tables. The first line is `lbl`. Starts on :initial (a value) if given, or on line :at (0 is the first choice, selectable or not). :keys gives the menu keys of its own, key -> value: pressing one chooses that value at once, as {(letter "234") :skip}; typed letters then don't jump to lines. Returns the chosen value. The editor may be left out.
 
 #### `choose-many`
 
 Function: `(choose-many ed lbl choices &named chosen)`.
 
-Ask for some of `choices` with a menu: dot 8 ticks or unticks a line, spc+8 or spc+e finishes. `chosen` are those ticked to start with. Returns the ticked values in the order of `choices`.
+Ask for some of `choices` with a menu: dot 8 ticks or unticks a line, spc+8 or spc+e finishes. `chosen` are those ticked to start with. Returns the ticked values in the order of `choices`. The editor may be left out.
 
 #### `common-prefix`
 
@@ -4203,7 +4203,7 @@ Read cells typed after a print label until return. Dot 7 deletes, spc+123456 can
 
 Function: `(read-field ed lbl &named tables completer initial history)`.
 
-An edit field: `lbl` (end it with a colon) and an answer typed after it, back-translated with :tables (default: the prompt table). Options: :initial, text to start from; :completer, for spc+45; :history, a name (keyword) whose earlier answers spc+1 and spc+4 step through.
+An edit field: `lbl` (end it with a colon) and an answer typed after it, back-translated with :tables (default: the prompt table). Options: :initial, text to start from; :completer, for spc+45; :history, a name (keyword) whose earlier answers spc+1 and spc+4 step through. The editor may be left out.
 
 #### `read-key`
 
@@ -4215,13 +4215,13 @@ Wait for the next key event, showing `render` (a function of \[ed width blink] r
 
 Function: `(read-number ed lbl)`.
 
-A number: the numeric argument if one was given, else typed at a prompt (UEB with the number sign, or computer braille).
+A number: the numeric argument if one was given, else typed at a prompt (UEB with the number sign, or computer braille). The editor may be left out.
 
 #### `read-string`
 
 Function: `(read-string ed lbl &opt tables completer)`.
 
-Read braille at a prompt and back-translate it with `tables` (default: the prompt table). With a `completer`, spc+45 completes.
+Read braille at a prompt and back-translate it with `tables` (default: the prompt table). With a `completer`, spc+45 completes. The editor may be left out.
 
 #### `show-text`
 
@@ -4233,13 +4233,13 @@ A print string as a display line, in the table for messages: for what a command 
 
 Function: `(y-or-n? ed question)`.
 
-Ask a question answered with a single y or n (typed or with space). The question shows from its start, broken at words; the keys that pan show the rest of a long one.
+Ask a question answered with a single y or n (typed or with space). The question shows from its start, broken at words; the keys that pan show the rest of a long one. The editor may be left out.
 
 #### `yes-or-no?`
 
 Function: `(yes-or-no? ed question)`.
 
-Ask a question answered with the whole word yes or no, then return.
+Ask a question answered with the whole word yes or no, then return. The editor may be left out.
 
 ## `dot/regexp.janet`
 
@@ -4389,7 +4389,7 @@ The buffer's wrapping: :lines or :reflow.
 
 Function: `(add-buffer ed buf)`.
 
-Add `buf` to the editor and show it.
+Add `buf` to the editor and show it. The editor may be left out.
 
 #### `bind`
 
@@ -4401,7 +4401,7 @@ Bind `key` to `binding` in `keymap` (default: the global keymap).
 
 Function: `(bury-buffer ed buf)`.
 
-Leave a buffer without closing it: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
+Leave a buffer without closing it: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other. The editor may be left out.
 
 #### `chord`
 
@@ -4431,13 +4431,19 @@ Keys while choosing among completions: at a prompt that completes, and in a buff
 
 Function: `(current ed)`.
 
-The buffer that is showing.
+The buffer that is showing. The editor may be left out.
 
 #### `defcommand`
 
 Macro: `(defcommand name docstring & more)`.
 
-Define a command: (defcommand name "doc" \[ed] body...) (defcommand name "doc" \[ed (line :number "line") (path :file "file")] body...) Arguments after `ed` are (name kind prompt). Run from a key or by name, each is read with its kind's reader in arg-readers (prompting where needed); called from code with call-command, given values are used instead. A plain symbol is an argument that is nil unless given. Put :repeat before the argument list to have a numeric argument run the command that many times.
+Define a command: (defcommand name "doc" \[] body...) (defcommand name "doc" \[(line :number "line") (path :file "file")] body...) Arguments are (name kind prompt). Run from a key or by name, each is read with its kind's reader in arg-readers (prompting where needed); called from code with call-command, given values are used instead. A plain symbol is an argument that is nil unless given. Put :repeat before the argument list to have a numeric argument run the command that many times. The body finds the editor with (editor), or functions that take it first can leave it out. If the arguments start with the symbol ed, it is the editor: (defcommand name "doc" \[ed] (message ed "hi")).
+
+#### `defed`
+
+Macro: `(defed name docstring params & body)`.
+
+Define a function as defn does, whose first parameter is the editor, which callers may leave out to use the editor in force: (defed message "doc" \[ed text] body...) (message ed "hi") or (message "hi") Whether it was left out is told by whether the first argument is an editor.
 
 #### `define-command`
 
@@ -4449,19 +4455,25 @@ Add or replace a command. It notes the file defining it, so that loading one mod
 
 Function: `(ed-setting ed name)`.
 
-A setting's value for the current buffer.
+A setting's value for the current buffer. The editor may be left out.
 
 #### `editor`
 
-Variable.
+Function: `(editor)`.
 
-The running editor, for hacking.
+The editor in force.
+
+#### `editor?`
+
+Function: `(editor? x)`.
+
+Whether `x` is an editor.
 
 #### `error-message`
 
 Function: `(error-message ed text)`.
 
-Say what went wrong: the display flashes every dot for error-flash seconds, then shows `text` as a message.
+Say what went wrong: the display flashes every dot for error-flash seconds, then shows `text` as a message. The editor may be left out.
 
 #### `event-key`
 
@@ -4503,7 +4515,7 @@ The keymap of `buf`'s major mode.
 
 Function: `(message ed text &opt tables)`.
 
-Flash `text` on the line, and keep it in the message log.
+Flash `text` on the line, and keep it in the message log. The editor may be left out.
 
 #### `minor-mode-keymaps`
 
@@ -4521,7 +4533,7 @@ Major mode keymaps by mode. Each inherits from global-keymap.
 
 Function: `(new-editor display)`.
 
-A new editor on `display`, with no buffers yet.
+A new editor on `display`, with no buffers yet. It is the editor in force from now on.
 
 #### `note-viewed`
 
@@ -4545,13 +4557,13 @@ A prefix keymap called `name`. Pairs are dot strings (typed letters) and binding
 
 Function: `(remove-buffer ed buf)`.
 
-Close a buffer. If it was showing, show the one before it. A buffer's :on-close function, if it has one, runs first.
+Close a buffer. If it was showing, show the one before it. A buffer's :on-close function, if it has one, runs first. The editor may be left out.
 
 #### `show-buffer`
 
 Function: `(show-buffer ed buf)`.
 
-Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered).
+Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered). The editor may be left out.
 
 #### `transient-keymaps`
 
@@ -4753,7 +4765,7 @@ Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+
 
 Function: `(shell/start-async ed command dir)`.
 
-Run a shell command in the background, its output going to \*Async Shell Output\*. Returns the process.
+Run a shell command in the background, its output going to \*Async Shell Output\*. Returns the process. The editor may be left out.
 
 #### `shell/switch-console`
 

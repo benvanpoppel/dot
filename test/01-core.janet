@@ -427,4 +427,35 @@
   (send ed (chord "46"))
   (check "and the end is after it" (deep= [0 4] (b/point (e/current ed)))))
 
+# The editor in force
+(let [ed1 (editor-with "one")
+      ed2 (editor-with "two")]
+  (check "a new editor is the one in force" (= ed2 (e/editor)))
+  (check "an editor is known as one, a buffer isn't"
+         (and (e/editor? ed1) (not (e/editor? (e/current ed1))) (not (e/editor? nil))))
+  (check "a function given the editor uses it" (= "one" (b/text (e/current ed1))))
+  (check "left out, it's the one in force" (= "two" (b/text (e/current))))
+  (e/message "hello")
+  (check "with more arguments too" (= "hello" ((ed2 :message) :text)))
+  (check "another bound with with-dyns is in force inside"
+         (with-dyns [:editor ed1] (= "one" (b/text (e/current)))))
+  (send ed1 (chord "46"))
+  (check "an event's editor is in force while it's handled" (= ed1 (e/editor)))
+  (e/defed both "Its editor and argument." [ed x] [ed x])
+  (check "defed: with the editor or without" (and (deep= [ed2 1] (both ed2 1)) (deep= [ed1 1] (both 1))))
+  (check "defed documents that it may be left out"
+         (string/has-suffix? "The editor may be left out." ((dyn 'e/message) :doc)))
+  (e/defcommand test/where-am-i "Say which buffer." [] (e/message (b/text (e/current))))
+  (e/defcommand test/add "Add to a number." [(n :number "n")] (e/message (string (+ n 1))))
+  (e/defcommand test/old-style "As before." [ed (n :number "n")] (e/message ed (string n)))
+  (e/call-command :test/where-am-i)
+  (check "a command without ed uses the editor in force" (= "one" ((ed1 :message) :text)))
+  (e/call-command :test/add 41)
+  (check "and reads its arguments" (= "42" ((ed1 :message) :text)))
+  (e/call-command ed2 :test/old-style 7)
+  (check "a command with ed is given it" (= "7" ((ed2 :message) :text))))
+
+(check "with none in force, asking for it is an error"
+       (with-dyns [:editor false] (not (first (protect (e/editor))))))
+
 (finish)

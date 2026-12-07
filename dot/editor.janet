@@ -56,7 +56,7 @@
 # ------------------------------------------------------------------
 # Composition (contracted input)
 
-(defn commit-composition
+(defed commit-composition
   "Back-translate pending cells with the buffer's input table and insert
   the result at the cursor."
   [ed]
@@ -112,7 +112,7 @@
     (unless reader (error (string "no reader for " kind " arguments")))
     (reader ed (or lbl (string kind)))))
 
-(defn call-command
+(defed call-command
   "Run command `name` with the given arguments; any not given are read
   as when the command is run from a key."
   [ed name & given]
@@ -215,6 +215,8 @@
     (b/undo-boundary (current ed))))
 
 (defn handle-event "Act on one event from the display: run what its key is bound to, type it, or pass it to a prompt." [ed ev]
+  # What the event does is done with its editor in force.
+  (setdyn :editor ed)
   (case (ev :kind)
     :tick (do
             (put ed :ticks (inc (ed :ticks)))
@@ -391,6 +393,7 @@
   (def d (ed :display))
   (def ch (ev/chan 64))
   (put ed :channel ch)
+  (setdyn :editor ed)
   (ev/spawn (forever (ev/give ch (:read d))))
   (when (d :blink)
     (ev/spawn (forever (ev/sleep 0.5) (ev/give ch {:kind :tick}))))

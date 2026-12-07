@@ -40,14 +40,14 @@
 
 (print "-- prompts from code, thumb keys")
 
-(let [ed (editor-with "(if (y-or-n? editor \"sure?\") :yes :no)" :mode :janet)]
+(let [ed (editor-with "(if (y-or-n? \"sure?\") :yes :no)" :mode :janet)]
   (send ed (chord "456") (chord "2356"))
   (check "evaluated code can prompt" (not (nil? (ed :waiting))))
   (send ed (typed "13456"))
   (check "and gets the answer" (= ":yes" (get-in ed [:message :text]))))
 
 (let [q "send to someone.with.a.long.address@example.com, another.person@example.org, a.third@example.net?"
-      ed (editor-with (string "(if (y-or-n? editor \"" q "\") :yes :no)") :mode :janet)
+      ed (editor-with (string "(if (y-or-n? (editor) \"" q "\") :yes :no)") :mode :janet)
       pan-forward {:kind :key :name :thumb-next :space false :dots 0}
       pan-back {:kind :key :name :thumb-previous :space false :dots 0}]
   (send ed (chord "456") (chord "2356"))

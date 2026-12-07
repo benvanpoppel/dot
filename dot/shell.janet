@@ -155,7 +155,7 @@
   # Reading the end, you keep up with it.
   (when at-end (b/goto buf [(dec (b/line-count buf)) 0])))
 
-(defn start-async
+(defed start-async
   "Run a shell command in the background, its output going to *Async
   Shell Output*. Returns the process."
   [ed command dir]

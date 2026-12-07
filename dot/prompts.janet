@@ -234,7 +234,7 @@
       (nested-runner ed ev)))
   cells)
 
-(defn read-field
+(defed read-field
   "An edit field: `lbl` (end it with a colon) and an answer typed after
   it, back-translated with :tables (default: the prompt table). Options:
   :initial, text to start from; :completer, for spc+45; :history, a name
@@ -251,7 +251,7 @@
     (array/push hs text))
   text)
 
-(defn read-string
+(defed read-string
   "Read braille at a prompt and back-translate it with `tables`
   (default: the prompt table). With a `completer`, spc+45 completes."
   [ed lbl &opt tables completer]
@@ -319,7 +319,7 @@
         (when-let [k (find |(= c (letter-of (% (+ i 1 $) n))) (range n))]
           (set i (% (+ i 1 k) n)))))))
 
-(defn choose
+(defed choose
   "Ask for one of `choices` with a menu: values shown as their words, or
   {:text :value :selectable} tables. The first line is `lbl`. Starts on
   :initial (a value) if given, or on line :at (0 is the first choice,
@@ -341,7 +341,7 @@
                  (unless (nil? v) (set picked v) true))))
   picked)
 
-(defn choose-many
+(defed choose-many
   "Ask for some of `choices` with a menu: dot 8 ticks or unticks a line,
   spc+8 or spc+e finishes. `chosen` are those ticked to start with.
   Returns the ticked values in the order of `choices`."
@@ -360,7 +360,7 @@
              true)
   (tuple ;(filter on choices)))
 
-(defn y-or-n?
+(defed y-or-n?
   "Ask a question answered with a single y or n (typed or with space).
   The question shows from its start, broken at words; the keys that pan
   show the rest of a long one."
@@ -386,7 +386,7 @@
       (= m no) (set answer :no)))
   (= answer :yes))
 
-(defn yes-or-no?
+(defed yes-or-no?
   "Ask a question answered with the whole word yes or no, then return."
   [ed question]
   (var answer nil)
@@ -398,7 +398,7 @@
       (message ed "please type yes or no")))
   (= answer :yes))
 
-(defn read-number
+(defed read-number
   "A number: the numeric argument if one was given, else typed at a
   prompt (UEB with the number sign, or computer braille)."
   [ed lbl]

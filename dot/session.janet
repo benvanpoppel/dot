@@ -25,33 +25,73 @@
 (import ./settings :prefix "" :export true)
 (import ./hooks :prefix "" :export true)
 
-(var editor "The running editor, for hacking." nil)
+# ------------------------------------------------------------------
+# The editor in force
+#
+# Most of Dot's functions take the editor first. Code needn't pass it:
+# a function defined with defed, and a command whose argument list
+# doesn't start with ed, uses the editor in force, (dyn :editor). The
+# newest editor is in force, as is the one an event is for; code that
+# works with more than one binds it with (with-dyns [:editor ed] ...).
+
+(def- editor-proto "What every editor inherits from, so it can be told from other tables." @{})
+
+(defn editor? "Whether `x` is an editor." [x]
+  (and (table? x) (= (table/getproto x) editor-proto)))
+
+(defn editor "The editor in force." []
+  (or (dyn :editor) (error "no editor in force")))
+
+(defmacro defed
+  "Define a function as defn does, whose first parameter is the editor,
+  which callers may leave out to use the editor in force:
+
+    (defed message \"doc\" [ed text] body...)
+    (message ed \"hi\")  or  (message \"hi\")
+
+  Whether it was left out is told by whether the first argument is an
+  editor."
+  [name docstring params & body]
+  (def f (gensym))
+  (def args (gensym))
+  # editor? and editor are embedded as values, so the macro works from
+  # any module or evaluated buffer.
+  ~(def ,name
+     ,(string "(" name " " (string/join (map |(string/format "%j" $) params) " ") ")\n\n"
+              docstring "\n\nThe editor may be left out.")
+     (do (def ,f (fn ,name ,params ,;body))
+         (fn ,name [& ,args]
+           (if (,editor? (get ,args 0)) (,f ;,args) (,f (,editor) ;,args))))))
 
 # ------------------------------------------------------------------
 # State
 
-(defn new-editor "A new editor on `display`, with no buffers yet." [display]
-  (def ed @{:display display
-            :buffers @[]
-            :buffer nil
-            :copy-ring @[]
-            :ring-index 0
-            :blink-on true
-            :message nil
-            :message-log @[]
-            :modal nil
-            :waiting nil
-            :prefix nil
-            :arg nil
-            :last-command nil
-            :frame nil
-            :ticks 0})
-  (set editor ed)
+(defn new-editor
+  "A new editor on `display`, with no buffers yet. It is the editor in
+  force from now on."
+  [display]
+  (def ed (table/setproto @{:display display
+                            :buffers @[]
+                            :buffer nil
+                            :copy-ring @[]
+                            :ring-index 0
+                            :blink-on true
+                            :message nil
+                            :message-log @[]
+                            :modal nil
+                            :waiting nil
+                            :prefix nil
+                            :arg nil
+                            :last-command nil
+                            :frame nil
+                            :ticks 0}
+                          editor-proto))
+  (setdyn :editor ed)
   ed)
 
-(defn current "The buffer that is showing." [ed] (ed :buffer))
+(defed current "The buffer that is showing." [ed] (ed :buffer))
 
-(defn ed-setting
+(defed ed-setting
   "A setting's value for the current buffer."
   [ed name]
   (setting (current ed) name))
@@ -72,7 +112,7 @@
     (array/insert recent 0 buf))
   recent)
 
-(defn show-buffer
+(defed show-buffer
   "Make `buf` the buffer that is showing, and return it. The one that
   was showing is left as leaving a buffer always is (its place
   remembered)."
@@ -81,7 +121,7 @@
   (note-viewed ed)
   buf)
 
-(defn add-buffer "Add `buf` to the editor and show it." [ed buf]
+(defed add-buffer "Add `buf` to the editor and show it." [ed buf]
   (note-viewed ed)
   (array/push (ed :buffers) buf)
   (put ed :buffer buf)
@@ -96,7 +136,7 @@
     (b/new :name "notes")
     (b/new :name "notes" :format :braille :mode :braille)))
 
-(defn remove-buffer
+(defed remove-buffer
   "Close a buffer. If it was showing, show the one before it. A buffer's
   :on-close function, if it has one, runs first."
   [ed buf]
@@ -113,7 +153,7 @@
       (put ed :buffer (or (find |(index-of $ (ed :buffers)) recent) (last (ed :buffers)))))
     (note-viewed ed)))
 
-(defn bury-buffer
+(defed bury-buffer
   "Leave a buffer without closing it: show the one you were looking at
   before, and put this one at the back of the queue. Returns the buffer
   now showing, or nil if there is no other."
@@ -129,7 +169,7 @@
 
 (def- message-log-limit 500)
 
-(defn message
+(defed message
   "Flash `text` on the line, and keep it in the message log."
   [ed text &opt tables]
   (def text (string text))
@@ -140,7 +180,7 @@
                     :tables (or tables (ed-setting ed :message-table))
                     :time (os/clock)}))
 
-(defn error-message
+(defed error-message
   "Say what went wrong: the display flashes every dot for error-flash
   seconds, then shows `text` as a message."
   [ed text]
@@ -189,19 +229,25 @@
 (defmacro defcommand
   "Define a command:
 
-    (defcommand name \"doc\" [ed] body...)
-    (defcommand name \"doc\" [ed (line :number \"line\") (path :file \"file\")] body...)
+    (defcommand name \"doc\" [] body...)
+    (defcommand name \"doc\" [(line :number \"line\") (path :file \"file\")] body...)
 
-  Arguments after `ed` are (name kind prompt). Run from a key or by
-  name, each is read with its kind's reader in arg-readers (prompting
-  where needed); called from code with call-command, given values are
-  used instead. A plain symbol is an argument that is nil unless given.
-  Put :repeat before the argument list to have a numeric argument run
-  the command that many times."
+  Arguments are (name kind prompt). Run from a key or by name, each is
+  read with its kind's reader in arg-readers (prompting where needed);
+  called from code with call-command, given values are used instead. A
+  plain symbol is an argument that is nil unless given. Put :repeat
+  before the argument list to have a numeric argument run the command
+  that many times.
+
+  The body finds the editor with (editor), or functions that take it
+  first can leave it out. If the arguments start with the symbol ed, it
+  is the editor: (defcommand name \"doc\" [ed] (message ed \"hi\"))."
   [name docstring & more]
   (def rep (= (first more) :repeat))
   (def [params & body] (if rep (slice more 1) more))
-  (def [ed-sym & specs] params)
+  (def [ed-sym specs] (if (= 'ed (first params))
+                        [(first params) (slice params 1)]
+                        [(gensym) params]))
   (def names (map |(if (tuple? $) (first $) $) specs))
   (def arg-specs (map |(if (tuple? $) [(get $ 1) (get $ 2)] [nil nil]) specs))
   (def args (gensym))

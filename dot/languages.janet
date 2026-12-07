@@ -11,8 +11,6 @@
 # fitness for a particular purpose. See the file COPYING for further
 # details.
 
-# A stopwatch.
-
 # Modes for particular languages: Python, YAML, C, Rust and the shell.
 # Each is program mode (lines kept, computer braille) and, from a short
 # description of its language, knows enough of a file's shape to get
@@ -274,7 +272,7 @@
    :impl "impl" :trait "trait" :mod "mod" :type "type" :macro "macro"})
 
 (defn- where
-  [ed buf]
+  [_ buf]
   (def lang (lang-of buf))
   (def l (buf :line))
   (def ind (indent-of (line-text buf l)))
@@ -298,9 +296,9 @@
   [lang buf k]
   (not (quiet? lang (line-text buf k))))
 
-(defn- move-definition [ed dir]
-  (commit-composition ed)
-  (def buf (current ed))
+(defn- move-definition [dir]
+  (commit-composition)
+  (def buf (current))
   (def lang (lang-of buf))
   (def l (buf :line))
   (def target
@@ -317,16 +315,16 @@
   (unless target (error (if (> dir 0) "no more definitions" "no definition before this")))
   (b/goto buf [target (indent-of (line-text buf target))]))
 
-(defcommand language/next-definition "Move to the next definition (in YAML, the next key at this level or above)." :repeat [ed]
-  (move-definition ed 1))
-(defcommand language/previous-definition "Move to the definition before this one (in YAML, the key)." :repeat [ed]
-  (move-definition ed -1))
+(defcommand language/next-definition "Move to the next definition (in YAML, the next key at this level or above)." :repeat []
+  (move-definition 1))
+(defcommand language/previous-definition "Move to the definition before this one (in YAML, the key)." :repeat []
+  (move-definition -1))
 
 (defcommand language/up
   "Move to the line this one is inside: the nearest line above with
-  text that is indented less." :repeat [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  text that is indented less." :repeat []
+  (commit-composition)
+  (def buf (current))
   (def lang (lang-of buf))
   (def ind (indent-of (line-text buf (buf :line))))
   (def k (find |(and (code-line? lang buf $) (< (indent-of (line-text buf $)) ind))
@@ -366,11 +364,11 @@
                 (if ((lang :opens) (code-of lang above)) step 0)
                 (if (and (not (empty? here)) ((lang :closes) here)) (- step) 0))))))
 
-(defcommand language/return "Start a new line, indented as the language has it." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand language/return "Start a new line, indented as the language has it." []
+  (commit-composition)
+  (def buf (current))
   (b/insert buf [10])
-  (call-command ed :indent-line))
+  (call-command :indent-line))
 
 # ------------------------------------------------------------------
 # Running the file
@@ -379,22 +377,22 @@
 
 (defcommand language/run
   "Run this buffer's file, in its folder, its output in *Async Shell
-  Output*: by language-run-command, else the language's own way." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  Output*: by language-run-command, else the language's own way." []
+  (commit-composition)
+  (def buf (current))
   (def lang (lang-of buf))
   (def file (or (buf :file) (error "save this as a file first")))
   (when (buf :modified)
-    (unless (y-or-n? ed (string "save " (buf :name) " first?")) (cancelled))
-    (call-command ed :save))
+    (unless (y-or-n? (string "save " (buf :name) " first?")) (cancelled))
+    (call-command :save))
   (def way (or (setting buf :language-run-command) (get lang :run)
                (error (string "nothing to run a " (lang :name) " file with: set language-run-command"))))
   (def base (let [f (last (string/split "/" file))] (first (string/split "." f))))
   (def command (if (function? way)
                  (way (shell-quote file) (shell-quote base))
                  (string/replace-all "%n" (shell-quote base) (string/replace-all "%f" (shell-quote file) way))))
-  (shell/start-async ed command (shell/folder-for buf))
-  (message ed (string "running " command)))
+  (shell/start-async command (shell/folder-for buf))
+  (message (string "running " command)))
 
 # ------------------------------------------------------------------
 # The modes
