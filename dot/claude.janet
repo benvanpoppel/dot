@@ -172,8 +172,8 @@
 
 (defn- state [buf] (buf :claude))
 
-(defn- chat-buffer [ed]
-  (def buf (current ed))
+(defn- chat-buffer []
+  (def buf (current))
   (unless (state buf) (error "this isn't a conversation with Claude"))
   buf)
 
@@ -841,7 +841,7 @@
     "\n\n"))
 
 (defcommand claude/send "Send Claude what you've typed, with any files attached." [ed]
-  (def buf (chat-buffer ed))
+  (def buf (chat-buffer))
   (def st (state buf))
   (when (st :busy) (error "claude is still answering; spc+m s stops it"))
   (def start (buf :input-start))
@@ -879,7 +879,7 @@
   "On a line of the conversation that names a file or folder, open it (or
   save it, if it's one Claude has for you); anywhere else, send what
   you've typed." [ed]
-  (def buf (chat-buffer ed))
+  (def buf (chat-buffer))
   (def [l col] (b/point buf))
   (def files (if (< l (input-line buf))
                (filter |(= l ($ :row)) (get (state buf) :files []))
@@ -897,8 +897,8 @@
 (defcommand claude/attach
   "Attach a text file to what you send next: it goes to Claude whole,
   after your words. Attaching the same file again replaces it."
-  [ed (file :file "attach")]
-  (def buf (chat-buffer ed))
+  [(file :file "attach")]
+  (def buf (chat-buffer))
   (def st (state buf))
   (def path (absolute file))
   (unless (= :file (os/stat path :mode)) (error (string "no file " (short-home path))))
@@ -911,12 +911,12 @@
   (def attached (filter |(not= ($ :path) path) (get st :attachments @[])))
   (array/push attached {:path path :text text})
   (put st :attachments attached)
-  (message ed (string "attached " (short-home path) "; "
-                      (length attached) (if (= 1 (length attached)) " file goes" " files go")
-                      " with what you send next")))
+  (message (string "attached " (short-home path) "; "
+                   (length attached) (if (= 1 (length attached)) " file goes" " files go")
+                   " with what you send next")))
 
-(defcommand claude/stop "Stop Claude answering." [ed]
-  (def buf (chat-buffer ed))
+(defcommand claude/stop "Stop Claude answering." []
+  (def buf (chat-buffer))
   (def st (state buf))
   (unless (st :busy) (error "claude isn't answering"))
   (put st :stopped true)
@@ -927,7 +927,7 @@
   use it for every document and conversation from now on); empty for
   the usual one: your output table, else text mode's own."
   [ed (table-name :table "document table")]
-  (def buf (chat-buffer ed))
+  (def buf (chat-buffer))
   (when (ed :arg) (set-global :document/table table-name))
   (set-local buf :document/table table-name)
   (def later (and (ed :channel) (> (length (get-in buf [:claude :entries])) at-once)))
@@ -943,9 +943,9 @@
 # ------------------------------------------------------------------
 # Conversations
 
-(defn- start-folder [ed]
-  (def given (setting (current ed) :claude/folder))
-  (absolute (if (and given (not (empty? given))) given (buffer-folder (current ed)))))
+(defn- start-folder []
+  (def given (setting (current) :claude/folder))
+  (absolute (if (and given (not (empty? given))) given (buffer-folder (current)))))
 
 (defn- open-conversation
   "Show conversation `id` again, with what was said before."
@@ -969,7 +969,7 @@
   "Start a new conversation with Claude, working in this buffer's folder
   (or the claude/folder setting's)." [ed]
   (commit-composition ed)
-  (def folder (start-folder ed))
+  (def folder (start-folder))
   (new-buffer ed folder)
   (message ed (string "a new conversation, working in " (short-home folder))))
 
@@ -982,7 +982,7 @@
     (let [index (conversations)
           latest (first (sort-by |(- (get-in index [$ :time] 0)) (keys index)))]
       (if latest
-        (do (open-conversation ed latest (get-in index [latest :folder] (start-folder ed)))
+        (do (open-conversation ed latest (get-in index [latest :folder] (start-folder)))
             (message ed "your last conversation; spc+m n starts a new one"))
         (call-command ed :claude/new)))))
 
@@ -1037,16 +1037,16 @@
 (defcommand claude/conversations
   "List your conversations with Claude, newest first; return opens one,
   d marks one for deletion (a - at the start of its line shows it), x
-  deletes those marked." [ed]
-  (commit-composition ed)
+  deletes those marked." []
+  (commit-composition)
   (def index (conversations))
   (def ids (sort-by |(- (get-in index [$ :time] 0)) (keys index)))
   (when (empty? ids) (error "no conversations yet"))
-  (list-buffer ed "conversations" ids
-               (fn [id] (conversation-line nil id (index id)))
-               (fn [ed id] (open-conversation ed id (get-in index [id :folder] (start-folder ed))))
-               :keys {(letter "145") (fn [ed id i] (doom-conversation ed (current ed) id i))      # d
-                      (letter "1346") (fn [ed id i] (expunge-conversations ed (current ed)))}))   # x
+  (list-buffer "conversations" ids
+            (fn [id] (conversation-line nil id (index id)))
+            (fn [ed id] (open-conversation ed id (get-in index [id :folder] (start-folder))))
+            :keys {(letter "145") (fn [ed id i] (doom-conversation ed (current ed) id i))      # d
+                   (letter "1346") (fn [ed id i] (expunge-conversations ed (current ed)))}))   # x
 
 (defcommand claude/resume
   "Carry on a Claude Code conversation by its id: one begun outside Dot,
@@ -1055,14 +1055,14 @@
   [ed (id :code "conversation id")]
   (def id (string/trim id))
   (when (empty? id) (error "no id given"))
-  (new-buffer ed (start-folder ed) id)
+  (new-buffer ed (start-folder) id)
   (message ed "carrying on; what was said before isn't shown here"))
 
 # ------------------------------------------------------------------
 # Getting about
 
-(defn- move-reply [ed dir]
-  (def buf (chat-buffer ed))
+(defn- move-reply [dir]
+  (def buf (chat-buffer))
   (def here (b/point buf))
   (def replies (get-in buf [:claude :replies]))
   (if-let [l (if (> dir 0)
@@ -1071,10 +1071,10 @@
     (b/goto buf [l 0])
     (error (if (> dir 0) "no more answers" "no answer before this"))))
 
-(defcommand claude/next-reply "Move to the start of Claude's next answer." :repeat [ed] (move-reply ed 1))
-(defcommand claude/previous-reply "Move to the start of this answer, or the one before." :repeat [ed] (move-reply ed -1))
+(defcommand claude/next-reply "Move to the start of Claude's next answer." :repeat [] (move-reply 1))
+(defcommand claude/previous-reply "Move to the start of this answer, or the one before." :repeat [] (move-reply -1))
 
-(defn- where [ed buf]
+(defn- where [_ buf]
   (when-let [st (state buf)]
     (string "working in " (short-home (st :folder)) ", "
             (if (st :busy) "answering" "waiting for you") ", "

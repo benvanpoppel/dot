@@ -179,7 +179,7 @@
 (defn- one-line [text]
   (string/join (filter |(not (empty? $)) (map string/trim (string/split "\n" text))) " "))
 
-(defn report
+(defed report
   "Say how an evaluation went: what it printed, if anything, and its
   value; or the error, its stack trace kept for janet-backtrace."
   [ed r]
@@ -191,9 +191,9 @@
     (message ed (string (if (empty? printed) "" (string printed " => ")) (string/format "%q" (r :value)))
              (ed-setting ed :code-table))))
 
-(defn- eval-before-cursor [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defn- eval-before-cursor []
+  (commit-composition)
+  (def buf (current))
   (def text (n/utf8-encode (b/slice-range buf [0 0] (b/point buf))))
   (def start (last-form-start text))
   (unless start (error "no complete form before the cursor"))
@@ -248,49 +248,49 @@
   "Show the previous completion of the name before the cursor." [ed]
   (complete-here ed -1))
 
-(defcommand next-word "Move to the next word." :repeat [ed]
-  (commit-composition ed)
-  (b/word-forward (current ed)))
+(defcommand next-word "Move to the next word." :repeat []
+  (commit-composition)
+  (b/word-forward (current)))
 
-(defcommand previous-word "Move to the previous word." :repeat [ed]
-  (commit-composition ed)
-  (b/word-backward (current ed)))
+(defcommand previous-word "Move to the previous word." :repeat []
+  (commit-composition)
+  (b/word-backward (current)))
 
 (defcommand eval-last-form
   "Evaluate the Janet form before the cursor and show the result, after
-  anything it printed." [ed]
-  (report ed (eval-before-cursor ed)))
+  anything it printed." []
+  (report (eval-before-cursor)))
 
 (defcommand eval-print-last-form
   "Evaluate the form before the cursor and insert what it printed, then
-  the result." [ed]
-  (def r (eval-before-cursor ed))
-  (when (r :error) (report ed r))
-  (b/insert-string (current ed) (string "\n" (r :out) (string/format "%q" (r :value)) "\n")))
+  the result." []
+  (def r (eval-before-cursor))
+  (when (r :error) (report r))
+  (b/insert-string (current) (string "\n" (r :out) (string/format "%q" (r :value)) "\n")))
 
 (defcommand eval-expression
-  "Type a Janet form, from any buffer, and see its result." [ed]
-  (def src (read-field ed "eval:" :tables (ed-setting ed :code-table) :history :janet-expression))
+  "Type a Janet form, from any buffer, and see its result." []
+  (def src (read-field "eval:" :tables (ed-setting :code-table) :history :janet-expression))
   (when (empty? (string/trim src)) (cancelled))
-  (report ed (evaluate src)))
+  (report (evaluate src)))
 
-(defcommand eval-region "Evaluate the Janet forms in the region, and show the last one's result." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand eval-region "Evaluate the Janet forms in the region, and show the last one's result." []
+  (commit-composition)
+  (def buf (current))
   (unless (buf :mark) (error "no region"))
   (def [a z] (b/ordered (buf :mark) (b/point buf)))
-  (report ed (evaluate (n/utf8-encode (b/slice-range buf a z)) (buf :file))))
+  (report (evaluate (n/utf8-encode (b/slice-range buf a z)) (buf :file))))
 
 (defcommand eval-buffer
   "Evaluate the whole buffer as Janet: a module you're changing, say, so
-  that what it defines takes effect now." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  that what it defines takes effect now." []
+  (commit-composition)
+  (def buf (current))
   (when (= :janet-repl (buf :mode))
     (error "this is the REPL: type a form and press return; eval-buffer-in-repl sends another buffer here"))
   (def r (evaluate (b/text buf) (when (buf :file) (absolute (buf :file)))))
   (if (r :error)
-    (report ed r)
-    (message ed (string "evaluated " (buf :name)
-                        (let [p (one-line (r :out))] (if (empty? p) "" (string "; it printed " p)))))))
+    (report r)
+    (message (string "evaluated " (buf :name)
+                     (let [p (one-line (r :out))] (if (empty? p) "" (string "; it printed " p)))))))
 

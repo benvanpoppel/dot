@@ -185,13 +185,13 @@
   (def i (or (and on (find-index |(= ($ :path) on) es)) line 0))
   (b/goto buf [(max 0 (min i (dec (length es)))) 0]))
 
-(defn relist "List the folder again, keeping the cursor on entry `on` if given." [ed &opt on]
+(defed relist "List the folder again, keeping the cursor on entry `on` if given." [ed &opt on]
   (def buf (current ed))
   (list-folder buf (buf :directory) on (buf :line)))
 
-(defn entry-here "The entry on the cursor's line in the file manager." [ed] (get-in (current ed) [:items ((current ed) :line)]))
+(defed entry-here "The entry on the cursor's line in the file manager." [ed] (get-in (current ed) [:items ((current ed) :line)]))
 
-(defn targets
+(defed targets
   "The marked entries, or the one under the cursor."
   [ed]
   (def buf (current ed))
@@ -206,7 +206,7 @@
 # ------------------------------------------------------------------
 # Commands
 
-(defn open-folder
+(defed open-folder
   "Show the file manager on folder `dir`."
   [ed dir]
   (def dir (absolute dir))
@@ -222,138 +222,138 @@
   buf)
 
 
-(defcommand files/open "List the files in the current buffer's folder." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
-  (open-folder ed (or (buf :directory)
-                      (when-let [f (buf :file)] (folder-of (absolute f)))
-                      (os/cwd))))
+(defcommand files/open "List the files in the current buffer's folder." []
+  (commit-composition)
+  (def buf (current))
+  (open-folder (or (buf :directory)
+                   (when-let [f (buf :file)] (folder-of (absolute f)))
+                   (os/cwd))))
 
-(defcommand files/visit "Open the file, or go into the folder, under the cursor." [ed]
-  (def e (entry-here ed))
+(defcommand files/visit "Open the file, or go into the folder, under the cursor." []
+  (def e (entry-here))
   (cond
     (nil? e) nil
-    (e :dir) (let [buf (current ed) from (buf :directory)]
+    (e :dir) (let [buf (current) from (buf :directory)]
                (list-folder buf (e :path) (when (e :up) from)))
-    (visit ed (e :path))))
+    (visit (e :path))))
 
-(defcommand files/up "Go up to the parent folder, the cursor on the one you were in." [ed]
-  (def buf (current ed))
+(defcommand files/up "Go up to the parent folder, the cursor on the one you were in." []
+  (def buf (current))
   (def from (buf :directory))
   (def parent (folder-of from))
   (if (or (= parent from) (empty? parent))
     (error "this is the top folder")
     (list-folder buf parent from)))
 
-(defcommand files/mark "Mark or unmark the entry under the cursor, and move on." [ed]
-  (def e (entry-here ed))
+(defcommand files/mark "Mark or unmark the entry under the cursor, and move on." []
+  (def e (entry-here))
   (when (and e (not (e :up)))
-    (def marks ((current ed) :marks))
+    (def marks ((current) :marks))
     (put marks (e :path) (if (marks (e :path)) nil true))
-    (relist ed)
-    (b/line-forward (current ed))))
+    (relist)
+    (b/line-forward (current))))
 
-(defcommand files/unmark-all "Unmark every entry." [ed]
-  (table/clear ((current ed) :marks))
-  (relist ed))
+(defcommand files/unmark-all "Unmark every entry." []
+  (table/clear ((current) :marks))
+  (relist))
 
-(defn- destination [ed verb es]
-  (def buf (current ed))
-  (def to (absolute (read-field ed (string verb " " (what es) " to:")
-                                :tables (ed-setting ed :code-table)
-                                :completer file-completer
-                                :initial (string (buf :directory) "/")
-                                :history :file-destination)))
+(defn- destination [verb es]
+  (def buf (current))
+  (def to (absolute (read-field (string verb " " (what es) " to:")
+                             :tables (ed-setting :code-table)
+                             :completer file-completer
+                             :initial (string (buf :directory) "/")
+                             :history :file-destination)))
   (cond
     (dir? to) (map |[$ (path/join to ($ :name))] es)
     (> (length es) 1) (error (string to " isn't a folder"))
     @[[(first es) to]]))
 
-(defn- carry [ed verb f]
-  (def es (targets ed))
-  (def pairs (destination ed verb es))
+(defn- carry [verb f]
+  (def es (targets))
+  (def pairs (destination verb es))
   (each [e to] pairs
     (when (os/stat to)
-      (unless (y-or-n? ed (string (path/basename to) " is there; replace it?")) (cancelled))
+      (unless (y-or-n? (string (path/basename to) " is there; replace it?")) (cancelled))
       (sh/rm to))
     (f (e :path) to))
-  (table/clear ((current ed) :marks))
-  (relist ed)
-  (message ed (string (if (= f sh/copy) "copied " "moved ") (what es))))
+  (table/clear ((current) :marks))
+  (relist)
+  (message (string (if (= f sh/copy) "copied " "moved ") (what es))))
 
-(defcommand files/copy "Copy the marked entries, or this one, to a folder or a new name." [ed]
-  (carry ed "copy" sh/copy))
+(defcommand files/copy "Copy the marked entries, or this one, to a folder or a new name." []
+  (carry "copy" sh/copy))
 
-(defcommand files/move "Move the marked entries, or this one, to a folder or a new name." [ed]
-  (carry ed "move" move-path))
+(defcommand files/move "Move the marked entries, or this one, to a folder or a new name." []
+  (carry "move" move-path))
 
-(defcommand files/rename "Rename the entry under the cursor." [ed]
-  (def e (entry-here ed))
+(defcommand files/rename "Rename the entry under the cursor." []
+  (def e (entry-here))
   (when (or (nil? e) (e :up)) (error "nothing to rename"))
-  (def name (string/trim (read-field ed "rename to:" :tables (ed-setting ed :code-table)
-                                     :initial (e :name))))
+  (def name (string/trim (read-field "rename to:" :tables (ed-setting :code-table)
+                                  :initial (e :name))))
   (when (or (empty? name) (string/find "/" name)) (error "a name, without slashes"))
-  (def to (path/join ((current ed) :directory) name))
+  (def to (path/join ((current) :directory) name))
   (when (os/stat to) (error (string name " is there already")))
   (move-path (e :path) to)
-  (relist ed to))
+  (relist to))
 
-(defcommand files/delete "Move the marked entries, or this one, to the trash." [ed]
-  (def es (targets ed))
-  (unless (y-or-n? ed (string "move " (what es) " to the trash?")) (cancelled))
+(defcommand files/delete "Move the marked entries, or this one, to the trash." []
+  (def es (targets))
+  (unless (y-or-n? (string "move " (what es) " to the trash?")) (cancelled))
   (each e es (trash (e :path)))
-  (table/clear ((current ed) :marks))
-  (relist ed)
-  (message ed (string "trashed " (what es) "; restore-from-trash puts it back")))
+  (table/clear ((current) :marks))
+  (relist)
+  (message (string "trashed " (what es) "; restore-from-trash puts it back")))
 
-(defcommand files/new-folder "Make a new folder here." [ed]
-  (def name (string/trim (read-field ed "new folder:" :tables (ed-setting ed :code-table))))
+(defcommand files/new-folder "Make a new folder here." []
+  (def name (string/trim (read-field "new folder:" :tables (ed-setting :code-table))))
   (when (or (empty? name) (string/find "/" name)) (error "a name, without slashes"))
-  (def path (path/join ((current ed) :directory) name))
+  (def path (path/join ((current) :directory) name))
   (os/mkdir path)
-  (relist ed path))
+  (relist path))
 
-(defcommand files/set-sort "Sort by name, size or date, in turn." [ed]
-  (def buf (current ed))
+(defcommand files/set-sort "Sort by name, size or date, in turn." []
+  (def buf (current))
   (def order [:name :size :date])
   (def next (in order (% (inc (or (index-of (setting buf :files/sort) order) 0)) 3)))
   (set-local buf :files/sort next)
-  (relist ed (get (entry-here ed) :path))
-  (message ed (string "sorted by " next)))
+  (relist (get (entry-here) :path))
+  (message (string "sorted by " next)))
 
-(defcommand files/toggle-hidden "Show or hide hidden files." [ed]
-  (def buf (current ed))
+(defcommand files/toggle-hidden "Show or hide hidden files." []
+  (def buf (current))
   (set-local buf :files/hidden (not (setting buf :files/hidden)))
-  (relist ed (get (entry-here ed) :path))
-  (message ed (if (setting buf :files/hidden) "hidden files shown" "hidden files hidden")))
+  (relist (get (entry-here) :path))
+  (message (if (setting buf :files/hidden) "hidden files shown" "hidden files hidden")))
 
-(defcommand files/refresh "List the folder again." [ed]
-  (relist ed (get (entry-here ed) :path)))
+(defcommand files/refresh "List the folder again." []
+  (relist (get (entry-here) :path)))
 
-(defcommand files/restore-from-trash "List the trash; return puts an entry back where it was." [ed]
+(defcommand files/restore-from-trash "List the trash; return puts an entry back where it was." []
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
   (def names (sort-by |(- (get-in idx [$ :time] 0)) (keys idx)))
-  (list-buffer ed "trash" names
-               |(string (path/basename (get-in idx [$ :path])) ", from " (folder-of (get-in idx [$ :path]))
-                        ", " (date-text (get-in idx [$ :time])))
-               (fn [ed name]
-                 (def path (untrash name))
-                 (unless (empty? (trash-index)) (call-command ed :files/restore-from-trash))
-                 (message ed (string "restored " path)))))
+  (list-buffer "trash" names
+            |(string (path/basename (get-in idx [$ :path])) ", from " (folder-of (get-in idx [$ :path]))
+                     ", " (date-text (get-in idx [$ :time])))
+            (fn [ed name]
+              (def path (untrash name))
+              (unless (empty? (trash-index)) (call-command ed :files/restore-from-trash))
+              (message ed (string "restored " path)))))
 
-(defcommand files/empty-trash "Delete everything in the trash, for good." [ed]
+(defcommand files/empty-trash "Delete everything in the trash, for good." []
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
-  (when (yes-or-no? ed (string "delete " (length idx) " entries in the trash for good?"))
+  (when (yes-or-no? (string "delete " (length idx) " entries in the trash for good?"))
     (each name (keys idx) (protect (sh/rm (path/join (trash-dir) name))))
     (save-trash-index @{})
-    (message ed "trash emptied")))
+    (message "trash emptied")))
 
 # ------------------------------------------------------------------
 # The mode
 
-(defn- where [ed buf]
+(defn- where [_ buf]
   (def es (filter |(not ($ :up)) (get buf :items [])))
   (def folders (count |($ :dir) es))
   (def marked (count |(get-in buf [:marks ($ :path)]) es))

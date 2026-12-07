@@ -148,10 +148,10 @@
 # back to the front, undoing it.
 (defcommand previous-buffer
   "Show the buffer you were looking at before this one; again goes
-  further back." :repeat [ed]
-  (commit-composition ed)
-  (unless (bury-buffer ed (current ed)) (error "there's no other buffer"))
-  (message ed ((current ed) :name)))
+  further back." :repeat []
+  (commit-composition)
+  (unless (bury-buffer (current)) (error "there's no other buffer"))
+  (message ((current) :name)))
 
 (defcommand next-buffer
   "Show the buffer at the back of the queue: the one spc+23 last left,
@@ -164,29 +164,29 @@
   (note-viewed ed)
   (message ed (buf :name)))
 
-(defcommand switch-to-buffer "Show a buffer by name." [ed (buf :buffer "buffer")]
-  (show-buffer ed buf))
+(defcommand switch-to-buffer "Show a buffer by name." [(buf :buffer "buffer")]
+  (show-buffer buf))
 
-(defcommand create-buffer "Make a new empty buffer." [ed (name :string "name")]
+(defcommand create-buffer "Make a new empty buffer." [(name :string "name")]
   (def name (string/trim name))
-  (add-buffer ed (b/new :name (if (empty? name) "untitled" name))))
+  (add-buffer (b/new :name (if (empty? name) "untitled" name))))
 
-(defcommand kill-buffer "Close this buffer." [ed]
-  (def buf (current ed))
+(defcommand kill-buffer "Close this buffer." []
+  (def buf (current))
   (when (and (buf :modified) (buf :file)
-             (not (y-or-n? ed (string (buf :name) " is modified; close anyway?"))))
+             (not (y-or-n? (string (buf :name) " is modified; close anyway?"))))
     (cancelled))
-  (remove-buffer ed buf)
+  (remove-buffer buf)
   # Where you are now, as when switching.
-  (message ed ((current ed) :name)))
+  (message ((current) :name)))
 
 (defcommand bury-buffer
   "Leave this buffer without closing it, and go back to the one you
-  were looking at before." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
-  (unless (bury-buffer ed buf) (error "there's no other buffer"))
-  (message ed ((current ed) :name)))
+  were looking at before." []
+  (commit-composition)
+  (def buf (current))
+  (unless (bury-buffer buf) (error "there's no other buffer"))
+  (message ((current) :name)))
 
 (defn buffer-folder
   "The folder a buffer is about: the one it shows, or its file's, or
@@ -237,8 +237,8 @@
 
 (defcommand pwd
   "Say the folder this buffer works in: where shell commands run, and
-  where spc+f o and the like start." [ed]
-  (message ed (short-home (buffer-folder (current ed)))))
+  where spc+f o and the like start." []
+  (message (short-home (buffer-folder (current)))))
 
 (defed visit-text
   "Show a file as text in a new buffer, reporting any folder or file
@@ -394,37 +394,37 @@
   every function, macro and value Janet has, from its own documentation." [ed]
   (read-doc ed "janet-reference.md" "no Janet reference here; make janet-reference writes it"))
 
-(defcommand dot-licence "Read Dot's licence, the GNU General Public License." [ed]
+(defcommand dot-licence "Read Dot's licence, the GNU General Public License." []
   (def file (or (doc-file "COPYING") (find os/stat [(string dot-root "/COPYING")])))
   (unless file (error "the licence isn't here"))
-  (visit-text ed file)
-  (put (current ed) :read-only true))
+  (visit-text file)
+  (put (current) :read-only true))
 
-(defcommand open-file "Open a file." [ed (path :file "file")]
-  (visit ed path))
+(defcommand open-file "Open a file." [(path :file "file")]
+  (visit path))
 
 (defcommand revert-buffer
   "Read this buffer's file again, as it is now, after asking if you've
   changes that would be lost. The cursor stays where it was, as near as
-  it can." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  it can." []
+  (commit-composition)
+  (def buf (current))
   (cond
     # A document is shown afresh from its file.
-    (buf :document) (call-command ed :document/redisplay)
+    (buf :document) (call-command :document/redisplay)
     (nil? (buf :file)) (error "this buffer has no file")
     (do
       (def path (buf :file))
       (unless (os/stat path) (error (string (short-home path) " isn't there any more")))
       (when (and (buf :modified)
-                 (not (y-or-n? ed (string "throw away your changes to " (buf :name) "?"))))
+                 (not (y-or-n? (string "throw away your changes to " (buf :name) "?"))))
         (cancelled))
       (def at (b/point buf))
-      (remove-buffer ed buf)
-      (visit ed path)
-      (def new (current ed))
+      (remove-buffer buf)
+      (visit path)
+      (def new (current))
       (b/goto new at)
-      (message ed (string "read " (new :name) " again")))))
+      (message (string "read " (new :name) " again")))))
 
 (defcommand copy-file-name
   "Put the whole path of this buffer's file (or the folder it shows) in
@@ -445,10 +445,10 @@
   (put buf :name name)
   (message ed name))
 
-(defcommand insert-file "Insert a file's contents at the cursor." [ed (path :file "insert file")]
+(defcommand insert-file "Insert a file's contents at the cursor." [(path :file "insert file")]
   (unless (os/stat path) (error (string "no file " path)))
   (def other (b/load-file path))
-  (def buf (current ed))
+  (def buf (current))
   (def text (b/text other))
   (if (= (b/source-format other) (b/source-format buf))
     (b/insert-string buf text)
@@ -505,13 +505,13 @@
 
 (put wiring :add-application (fn [title command] (register-application title command)))
 
-(defcommand application-menu "Choose an application to run." [ed]
-  (commit-composition ed)
-  (list-buffer ed "applications" applications
-               |($ :name)
-               (fn [ed app]
-                 (remove-buffer ed (current ed))
-                 (call-command ed (app :command)))))
+(defcommand application-menu "Choose an application to run." []
+  (commit-composition)
+  (list-buffer "applications" applications
+            |($ :name)
+            (fn [ed app]
+              (remove-buffer ed (current ed))
+              (call-command ed (app :command)))))
 
 (register-application "file manager" :files/open)
 (register-application "buffer manager" :buffer-manager)
