@@ -324,7 +324,7 @@
       "\n")
     :list))
 
-(defn change-setting
+(defed change-setting
   "Set a setting from a command: for this buffer, or for every buffer if
   a numeric argument (spc+u) was given. Returns the value."
   [ed name value]

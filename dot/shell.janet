@@ -73,7 +73,7 @@
 # ------------------------------------------------------------------
 # Waiting for a command
 
-(defn run-and-wait
+(defed run-and-wait
   "Run a shell command in `dir` and wait: {:out :status}. From the
   event loop, spc+123456 stops it (an error, as cancelling is)."
   [ed command dir]

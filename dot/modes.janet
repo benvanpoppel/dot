@@ -361,7 +361,7 @@
        (def mode (try (ensure-mode mode) ([err] (eprint err) :text)))
        (if (and (modes mode) (not (get-in modes [mode :open]))) mode :text)))
 
-(defn set-major-mode
+(defed set-major-mode
   "Put `buf` in major mode `name`: clear its own settings (all but
   permanent ones) and minor modes, then run the mode hooks."
   [ed buf name]
@@ -428,7 +428,7 @@
 
 (defn minor-mode-on? "Whether minor mode `name` is on in `buf`." [buf name] (truthy? (index-of name (buf :minor-modes))))
 
-(defn set-minor-mode
+(defed set-minor-mode
   "Switch minor mode `name` on or off in `buf`, running its hook."
   [ed buf name on]
   (unless (minor-modes name) (error (string "no minor mode " name)))

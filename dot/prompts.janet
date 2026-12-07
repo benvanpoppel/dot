@@ -30,7 +30,7 @@
 #
 # These can only be called from a command (they suspend its fiber).
 
-(defn read-key
+(defed read-key
   "Wait for the next key event, showing `render` (a function of
   [ed width blink] returning dots) meanwhile."
   [ed render]
@@ -69,7 +69,7 @@
   [ev]
   (= :cancel (keymap-action prompt-keymap ev)))
 
-(defn show-text
+(defed show-text
   "A print string as a display line, in the table for messages: for
   what a command shows while it waits for a key."
   [ed text width &opt segment]
@@ -175,7 +175,7 @@
 (defn- cells->text [tables cells]
   (get (n/louis-back-translate tables (n/cells->braille cells)) :text))
 
-(defn read-cells
+(defed read-cells
   "Read cells typed after a print label until return. Dot 7 deletes,
   spc+123456 cancels, and with a `completer`, spc+45 completes (`tables`
   translates between the cells and the completer's text). `initial`

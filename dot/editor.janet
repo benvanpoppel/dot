@@ -368,7 +368,7 @@
         out)))
   (write-dots ed dots))
 
-(defn post
+(defed post
   "Have `f` called with the editor from the event loop, as an event:
   for work done in the background (a game's output arriving, say). The
   display is redrawn after. Without an event loop (in tests), it waits

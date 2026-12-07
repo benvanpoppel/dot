@@ -3251,7 +3251,7 @@ Act on one event from the display: run what its key is bound to, type it, or pas
 
 Function: `(post ed f)`.
 
-Have `f` called with the editor from the event loop, as an event: for work done in the background (a game's output arriving, say). The display is redrawn after. Without an event loop (in tests), it waits for run-posted.
+Have `f` called with the editor from the event loop, as an event: for work done in the background (a game's output arriving, say). The display is redrawn after. Without an event loop (in tests), it waits for run-posted. The editor may be left out.
 
 #### `prefix-help-key`
 
@@ -3567,7 +3567,7 @@ Bind the key sequence `ks` to `binding` in `keymap` (nil unbinds). Prefix keymap
 
 Function: `(change-setting ed name value)`.
 
-Set a setting from a command: for this buffer, or for every buffer if a numeric argument (spc+u) was given. Returns the value.
+Set a setting from a command: for this buffer, or for every buffer if a numeric argument (spc+u) was given. Returns the value. The editor may be left out.
 
 #### `complete-command`
 
@@ -3985,13 +3985,13 @@ Run the hooks for `buf`'s major mode and its ancestors, oldest first.
 
 Function: `(set-major-mode ed buf name)`.
 
-Put `buf` in major mode `name`: clear its own settings (all but permanent ones) and minor modes, then run the mode hooks.
+Put `buf` in major mode `name`: clear its own settings (all but permanent ones) and minor modes, then run the mode hooks. The editor may be left out.
 
 #### `set-minor-mode`
 
 Function: `(set-minor-mode ed buf name on)`.
 
-Switch minor mode `name` on or off in `buf`, running its hook.
+Switch minor mode `name` on or off in `buf`, running its hook. The editor may be left out.
 
 ## `dot/native.janet`
 
@@ -4197,7 +4197,7 @@ A prompt's label as shown: ending in a colon, unless it's a question.
 
 Function: `(read-cells ed lbl &opt tables completer initial history)`.
 
-Read cells typed after a print label until return. Dot 7 deletes, spc+123456 cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. The keys that pan show the earlier part of a line longer than the display. Returns the cells.
+Read cells typed after a print label until return. Dot 7 deletes, spc+123456 cancels, and with a `completer`, spc+45 completes (`tables` translates between the cells and the completer's text). `initial` is text to start from; `history`, an array of earlier answers (oldest first), which spc+1 and spc+4 step back and forward through. With a completer, spc+48 and spc+17 step through the completions. The keys that pan show the earlier part of a line longer than the display. Returns the cells. The editor may be left out.
 
 #### `read-field`
 
@@ -4209,7 +4209,7 @@ An edit field: `lbl` (end it with a colon) and an answer typed after it, back-tr
 
 Function: `(read-key ed render)`.
 
-Wait for the next key event, showing `render` (a function of \[ed width blink] returning dots) meanwhile.
+Wait for the next key event, showing `render` (a function of \[ed width blink] returning dots) meanwhile. The editor may be left out.
 
 #### `read-number`
 
@@ -4227,7 +4227,7 @@ Read braille at a prompt and back-translate it with `tables` (default: the promp
 
 Function: `(show-text ed text width &opt segment)`.
 
-A print string as a display line, in the table for messages: for what a command shows while it waits for a key.
+A print string as a display line, in the table for messages: for what a command shows while it waits for a key. The editor may be left out.
 
 #### `y-or-n?`
 
@@ -4759,7 +4759,7 @@ The folder a buffer's shell commands run in.
 
 Function: `(shell/run-and-wait ed command dir)`.
 
-Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+123456 stops it (an error, as cancelling is).
+Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+123456 stops it (an error, as cancelling is). The editor may be left out.
 
 #### `shell/start-async`
 
@@ -4921,7 +4921,7 @@ Where program `name` is: a path as given, else Dot's build/bin, ~/.dot.d/bin, th
 
 Function: `(list-buffer ed name items line-of activate &named braille keys at)`.
 
-Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[ed item index]), as {(letter "145") (fn \[ed item i] ...)} :at the item to start on (its index)
+Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[ed item index]), as {(letter "145") (fn \[ed item i] ...)} :at the item to start on (its index) The editor may be left out.
 
 #### `path-typed`
 
@@ -4939,7 +4939,7 @@ Run a program to its end and return {:status :out :err}, whatever its status. `i
 
 Function: `(read-path ed lbl &opt completer)`.
 
-Read a file path, starting from the current buffer's folder and completing with spc+45; ~ means the home folder.
+Read a file path, starting from the current buffer's folder and completing with spc+45; ~ means the home folder. The editor may be left out.
 
 #### `register-application`
 
@@ -4993,19 +4993,19 @@ liblouis table names, your merged tables, or paths.
 
 Function: `(text-buffer ed name text &opt mode)`.
 
-Show read-only text in a buffer called `name`, replacing any old one.
+Show read-only text in a buffer called `name`, replacing any old one. The editor may be left out.
 
 #### `visit`
 
 Function: `(visit ed path)`.
 
-Show a file: as text in a new buffer, or the way its mode's :open says.
+Show a file: as text in a new buffer, or the way its mode's :open says. The editor may be left out.
 
 #### `visit-text`
 
 Function: `(visit-text ed path)`.
 
-Show a file as text in a new buffer, reporting any folder or file settings that were ignored.
+Show a file as text in a new buffer, reporting any folder or file settings that were ignored. The editor may be left out.
 
 ## `dot/web.janet`
 

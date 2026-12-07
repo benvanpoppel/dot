@@ -81,7 +81,7 @@
 # A list buffer is read-only, one item per line. Return (dot 8, spc+8 or
 # spc+e) acts on the item under the cursor.
 
-(defn list-buffer
+(defed list-buffer
   "Show `items` in a read-only buffer called `name`, replacing any old
   one. `line-of` makes an item's line; `activate` is called with ed and
   the item when the reader presses return on it. Options:
@@ -132,7 +132,7 @@
       (bury-buffer ed buf)
       (show-buffer ed now))))
 
-(defn text-buffer
+(defed text-buffer
   "Show read-only text in a buffer called `name`, replacing any old one."
   [ed name text &opt mode]
   (def old (find |(= ($ :name) name) (ed :buffers)))
@@ -206,7 +206,7 @@
         (string/has-prefix? (string home "/") p) (string "~" (string/slice p (length home)))
         p))
 
-(defn read-path
+(defed read-path
   "Read a file path, starting from the current buffer's folder and
   completing with spc+45; ~ means the home folder."
   [ed lbl &opt completer]
@@ -240,7 +240,7 @@
   where spc+f o and the like start." [ed]
   (message ed (short-home (buffer-folder (current ed)))))
 
-(defn visit-text
+(defed visit-text
   "Show a file as text in a new buffer, reporting any folder or file
   settings that were ignored."
   [ed path]
@@ -353,7 +353,7 @@
     (ensure-mode mode)
     (get-in modes [mode :open])))
 
-(defn visit
+(defed visit
   "Show a file: as text in a new buffer, or the way its mode's :open
   says."
   [ed path]
