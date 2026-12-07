@@ -119,7 +119,7 @@
   (def l (max 0 (min (dec total) line)))
   [l (min (get place :col 0) (length (in lines l)))])
 
-(defn remember
+(defed remember
   "Note where the cursor is in `buf`, if it shows a file."
   [ed buf]
   (when-let [key (key-for buf)]
@@ -135,7 +135,7 @@
 
 (defn- go-back
   "Put the cursor where it was left in this file."
-  [ed buf]
+  [_ buf]
   (when-let [key (key-for buf)
              place (get (known) key)]
     (when (setting buf :places/remember)
@@ -170,41 +170,41 @@
   "A list buffer of lines from `buf`, in its own braille or print:
   `items` each have :line; return calls (activate ed item). `keys` are
   more keys for the list, as list-buffer takes."
-  [ed name buf items activate &opt keys]
+  [name buf items activate &opt keys]
   (def lines (all-lines buf))
   (defn excerpt [it]
     (def l (max 0 (min (dec (length lines)) (it :line))))
     [l (array/slice (in lines l) 0 (min 80 (length (in lines l))))])
   (if (= :braille (b/source-format buf))
-    (list-buffer ed name items (fn [_] "") activate :keys keys
+    (list-buffer name items (fn [_] "") activate :keys keys
                  :braille (fn [it] (last (excerpt it))))
-    (list-buffer ed name items
+    (list-buffer name items
                  (fn [it] (let [[l cells] (excerpt it)] (string "line " (inc l) ": " (n/utf8-encode cells))))
                  activate :keys keys)))
 
-(defcommand places/add-bookmark "Bookmark this place in the file." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand places/add-bookmark "Bookmark this place in the file." []
+  (commit-composition)
+  (def buf (current))
   (def key (key-for buf))
   (unless key (error "bookmarks are for files; save this first"))
-  (remember ed buf)
+  (remember buf)
   (def p (get (known) key))
   (def marks (p :bookmarks))
   (if (find |(= ($ :line) (line-here buf)) marks)
-    (message ed "already bookmarked")
+    (message "already bookmarked")
     (do (array/push marks {:line (line-here buf) :col (buf :col) :total (length (all-lines buf))})
         (sort-by |($ :line) marks)
         (save-places)
-        (message ed (string "bookmark " (length marks) " added")))))
+        (message (string "bookmark " (length marks) " added")))))
 
-(defcommand places/bookmarks "List this file's bookmarks; return goes to one, d removes it." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+(defcommand places/bookmarks "List this file's bookmarks; return goes to one, d removes it." []
+  (commit-composition)
+  (def buf (current))
   (def key (key-for buf))
   (def marks (and key (get-in (known) [key :bookmarks])))
   (when (or (nil? marks) (empty? marks)) (error "no bookmarks here; spc+j a adds one"))
   (def items (map |(merge $ {:line (first (resolve buf $))}) marks))
-  (excerpt-list ed "bookmarks" buf items
+  (excerpt-list "bookmarks" buf items
                 (fn [ed it]
                   (show-buffer ed buf)
                   (goto-place buf [(it :line) (min (get it :col 0) (length (in (all-lines buf) (it :line))))]))
@@ -224,13 +224,13 @@
 
 (defcommand places/recent-files
   "List the files you've had open lately, newest first, with how far
-  through each you were; return opens one where you left it." [ed]
-  (commit-composition ed)
-  (when-let [buf (current ed)] (remember ed buf))
+  through each you were; return opens one where you left it." []
+  (commit-composition)
+  (when-let [buf (current)] (remember buf))
   (def all (known))
   (def paths (sort-by |(- (get-in all [$ :time] 0)) (filter |(os/stat (key-path $)) (keys all))))
   (when (empty? paths) (error "no files yet"))
-  (list-buffer ed "recent" paths
+  (list-buffer "recent" paths
                (fn [p]
                  (def place (all p))
                  (def total (get place :total 1))

@@ -306,9 +306,9 @@
           (post ed (fn [ed] (protect (sync ed true)))))))))
 
 (defcommand mail/open "Read and write mail." [ed]
-  (commit-composition ed)
+  (commit-composition)
   (if-let [buf (list-buffer-of ed)]
-    (do (show-buffer ed buf) (protect (fill buf)))
+    (do (show-buffer buf) (protect (fill buf)))
     (let [boxes (let [[ok v] (protect (mailboxes))] (if ok v []))
           inbox (or (find |(= ($ :role) "inbox") boxes)
                     (find |(= (string/ascii-lower ($ :name)) "inbox") boxes)
@@ -326,14 +326,14 @@
           (unless (= 0 (res :status)) (error (string "mail: " (error-text res))))
           (put status :open-after true)
           (sync ed)
-          (message ed "fetching your mail for the first time; it opens when it's here")))))
+          (message "fetching your mail for the first time; it opens when it's here")))))
   (start-timer ed))
 
 (defcommand mail/mailboxes "Show another mailbox." [ed]
   (def boxes (mailboxes))
   (def now (get-in (list-buffer-of ed) [:mailbox :id]))
-  (def box (choose ed "mailbox" (map |{:text ($ :name) :value $} boxes)
-                   :initial (find |(= ($ :id) now) boxes)))
+  (def box (choose "mailbox" (map |{:text ($ :name) :value $} boxes)
+                :initial (find |(= ($ :id) now) boxes)))
   (when box (show-mailbox ed box)))
 
 (defcommand mail/refresh "List the mailbox again, leaving any search." [ed]
@@ -350,9 +350,9 @@
   (put buf :pages 1)
   (put buf :line 0)
   (fill buf)
-  (show-buffer ed buf)
+  (show-buffer buf)
   (def k (count |($ :id) (buf :items)))
-  (message ed (string k (if (= k 1) " message" " messages") " found; g lists the mailbox again")))
+  (message (string k (if (= k 1) " message" " messages") " found; g lists the mailbox again")))
 
 # ------------------------------------------------------------------
 # One message
@@ -360,8 +360,8 @@
 (defn- current-message
   "The message the cursor is on in the list, or the one being read:
   {:id :mailbox :envelope}."
-  [ed]
-  (def buf (current ed))
+  []
+  (def buf (current))
   (cond
     (buf :mail) (buf :mail)
     (= (buf :mode) :mail)
@@ -485,7 +485,7 @@ end
   buf)
 
 (defcommand mail/read "Read the message under the cursor." [ed]
-  (def buf (current ed))
+  (def buf (current))
   (def item (get-in buf [:items (buf :line)]))
   (cond
     (nil? item) nil
@@ -494,10 +494,10 @@ end
                      (def at (buf :line))
                      (fill buf)
                      (b/goto buf [at 0]))
-    (show-message ed (current-message ed))))
+    (show-message ed (current-message))))
 
 (defn- step-message [ed step]
-  (def target (current-message ed))
+  (def target (current-message))
   (def lb (or (list-buffer-of ed) (error "mail isn't open")))
   (def envs (filter |($ :id) (lb :items)))
   (def i (find-index |(= ($ :id) (target :id)) envs))
@@ -509,11 +509,11 @@ end
 (defcommand mail/close
   "Close this message and go back to the mailbox (or, if that has been
   closed, to the buffer before)." [ed]
-  (def buf (current ed))
+  (def buf (current))
   (unless (= :mail-message (buf :mode)) (error "this isn't a message"))
   (def lb (list-buffer-of ed))
-  (remove-buffer ed buf)
-  (when lb (show-buffer ed lb)))
+  (remove-buffer buf)
+  (when lb (show-buffer lb)))
 
 (defcommand mail/next "Read the next message in the list." [ed] (step-message ed 1))
 (defcommand mail/previous "Read the previous message in the list." [ed] (step-message ed -1))
@@ -546,8 +546,8 @@ end
 (defn- targets
   "The messages a command acts on: [{:id :mailbox :envelope}], and
   whether they were the marked ones (marks are cleared once used)."
-  [ed]
-  (def buf (current ed))
+  []
+  (def buf (current))
   (defn of [env] {:id (env :id) :mailbox (get-in buf [:mailbox :id]) :envelope env})
   (cond
     (buf :mail) [[(buf :mail)] false]
@@ -561,7 +561,7 @@ end
               in-region (filter |($ :id) (array/slice (buf :items) a (inc z)))]
           (when (empty? in-region) (error "no message in the region"))
           [(map of in-region) false])
-        [[(current-message ed)] false]))
+        [[(current-message)] false]))
     (error "no message here")))
 
 (defn- how-many [ts one] (if (= 1 (length ts)) one (string (length ts) " messages")))
@@ -576,8 +576,8 @@ end
 
 (defcommand mail/toggle-mark
   "Mark the message under the cursor, or unmark it: commands then act on
-  the marked messages. The + at the start of its line shows it." [ed]
-  (def buf (current ed))
+  the marked messages. The + at the start of its line shows it." []
+  (def buf (current))
   (unless (= (buf :mode) :mail) (error "messages are marked in the mailbox"))
   (def env (get-in buf [:items (buf :line)]))
   (unless (and env (env :id)) (error "no message here"))
@@ -590,7 +590,7 @@ end
   on to the next, or, if they all are, unmark them and stay: the marked
   messages, the region's, or this one. The - at the start of a line
   shows it." [ed]
-  (def [ts from-marks] (targets ed))
+  (def [ts from-marks] (targets))
   (def lb (or (list-buffer-of ed) (error "the mailbox isn't open")))
   (unless (lb :doomed) (put lb :doomed @{}))
   (def all-doomed (all |(get-in lb [:doomed ($ :id)]) ts))
@@ -600,7 +600,7 @@ end
   # Marking moves on, in the list or in a message being read; at the
   # last message there's nowhere to go, which is no matter.
   (unless all-doomed
-    (if (= lb (current ed))
+    (if (= lb (current))
       (when (< (lb :line) (dec (length (lb :items)))) (b/goto lb [(inc (lb :line)) 0]))
       (protect (step-message ed 1)))))
 
@@ -611,24 +611,24 @@ end
   (himalaya "message" "delete" "-m" (get-in lb [:mailbox :id]) ;ids)
   (put lb :doomed @{})
   (each id ids (put-in lb [:marked id] nil))
-  (after-change ed nil (truthy? (index-of (get-in (current ed) [:mail :id]) ids)))
-  (message ed (string (how-many ids "a message") " moved to the trash")))
+  (after-change ed nil (truthy? (index-of (get-in (current) [:mail :id]) ids)))
+  (message (string (how-many ids "a message") " moved to the trash")))
 
 (defcommand mail/move "Move messages to another mailbox: the marked ones, the region's, or this one." [ed]
-  (def [ts from-marks] (targets ed))
+  (def [ts from-marks] (targets))
   (def box-id ((first ts) :mailbox))
   (def boxes (filter |(not= ($ :id) box-id) (mailboxes)))
-  (def box (choose ed (string "move " (how-many ts "it") " to") (map |{:text ($ :name) :value $} boxes)))
+  (def box (choose (string "move " (how-many ts "it") " to") (map |{:text ($ :name) :value $} boxes)))
   (when box
     (himalaya "message" "move" "--from" box-id "--to" (box :id) ;(map |($ :id) ts))
     (used-marks ed from-marks)
     (after-change ed (first ts) true)
-    (message ed (string (how-many ts "moved") (if (= 1 (length ts)) " to " " moved to ") (box :name)))))
+    (message (string (how-many ts "moved") (if (= 1 (length ts)) " to " " moved to ") (box :name)))))
 
 (defn- toggle-flag
   "Give messages `flag`, or, if they all have it, take it off."
   [ed flag on-text off-text]
-  (def [ts from-marks] (targets ed))
+  (def [ts from-marks] (targets))
   (def lb (list-buffer-of ed))
   (defn env-of [t] (or (and lb (find |(= ($ :id) (t :id)) (lb :items))) (t :envelope) {}))
   (def has (all |(has-flag? (env-of $) flag) ts))
@@ -643,22 +643,22 @@ end
 (defcommand mail/toggle-flag "Flag messages, or take their flags off: the marked ones, the region's, or this one." [ed]
   (toggle-flag ed "flagged" "flagged" "flag removed"))
 
-(defcommand mail/save-attachments "Save this message's attachments." [ed]
-  (def target (current-message ed))
+(defcommand mail/save-attachments "Save this message's attachments." []
+  (def target (current-message))
   (def dir (absolute (setting nil :mail/attachments-folder)))
   (sh/create-dirs dir)
   (def res (himalaya "attachment" "download" "-m" (target :mailbox) "-d" dir (target :id)))
   (def saved (get res :attachments (get res :downloaded [])))
-  (message ed (if (and (indexed? saved) (not (empty? saved)))
-                (string "saved " (string/join (map |(or ($ :filename) (path/basename (or ($ :path) "a file"))) saved) ", ") " in " dir)
-                (string "attachments saved in " dir))))
+  (message (if (and (indexed? saved) (not (empty? saved)))
+             (string "saved " (string/join (map |(or ($ :filename) (path/basename (or ($ :path) "a file"))) saved) ", ") " in " dir)
+             (string "attachments saved in " dir))))
 
 # ------------------------------------------------------------------
 # Writing
 
 (defn- compose-buffer
   "A buffer to write a message in, with a draft file behind it."
-  [ed fields &opt source]
+  [fields &opt source]
   (sh/create-dirs (drafts-dir))
   (def file (path/join (drafts-dir) (string (os/time) "-" (math/floor (* 1e4 (math/random))) ".draft")))
   (def head @[(string "To: " (string/join (get fields :to []) ", "))
@@ -669,25 +669,25 @@ end
   (def buf (b/new :name (string "draft: " (let [s (or (fields :subject) "")] (if (empty? s) "new message" s)))
                          :mode :mail-compose :file file
                          :text (string (string/join head "\n") "\n\n" (if (empty? body) "" (string "\n\n" body)))))
-  (add-buffer ed buf)
-  (set-major-mode ed buf :mail-compose)
+  (add-buffer buf)
+  (set-major-mode buf :mail-compose)
   (set-local buf :places/remember false)
   # On the To line if it's empty, else where the words go.
   (b/goto buf (if (empty? (get fields :to [])) [0 4] [(inc (length head)) 0]))
   buf)
 
-(defcommand mail/compose "Write a new message." [ed]
-  (commit-composition ed)
-  (compose-buffer ed {}))
+(defcommand mail/compose "Write a new message." []
+  (commit-composition)
+  (compose-buffer {}))
 
-(defn- answer [ed kind & flags]
-  (def target (current-message ed))
+(defn- answer [kind & flags]
+  (def target (current-message))
   (def fields (himalaya "message" kind "-m" (target :mailbox) ;flags (target :id)))
-  (compose-buffer ed fields {:kind (if (index-of "-A" flags) "reply-all" kind) :id (target :id) :mailbox (target :mailbox)}))
+  (compose-buffer fields {:kind (if (index-of "-A" flags) "reply-all" kind) :id (target :id) :mailbox (target :mailbox)}))
 
-(defcommand mail/reply "Reply to the sender of this message." [ed] (answer ed "reply"))
-(defcommand mail/reply-all "Reply to everyone on this message." [ed] (answer ed "reply" "-A"))
-(defcommand mail/forward "Forward this message." [ed] (answer ed "forward"))
+(defcommand mail/reply "Reply to the sender of this message." [] (answer "reply"))
+(defcommand mail/reply-all "Reply to everyone on this message." [] (answer "reply" "-A"))
+(defcommand mail/forward "Forward this message." [] (answer "forward"))
 
 (defn parse-draft
   "A draft's text as {:to :cc :bcc :subject :attach :source :body}:
@@ -715,8 +715,8 @@ end
   (put out :body (string/trim (string/join (slice lines (min (length lines) (inc i))) "\n")))
   out)
 
-(defcommand mail/attach "Attach a file to the message you're writing." [ed (file :file "attach")]
-  (def buf (current ed))
+(defcommand mail/attach "Attach a file to the message you're writing." [(file :file "attach")]
+  (def buf (current))
   (def file (absolute file))
   (unless (= :file (os/stat file :mode)) (error (string "no file " file)))
   # After the last header line.
@@ -725,19 +725,19 @@ end
   (b/goto buf [(max 0 (dec end)) (b/line-length buf (max 0 (dec end)))])
   (b/insert-string buf (string "\nAttach: " file))
   (b/goto buf (if (>= (first point) end) [(inc (first point)) (last point)] point))
-  (message ed (string "attached " (path/basename file))))
+  (message (string "attached " (path/basename file))))
 
 (defcommand mail/send "Send the message you're writing." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def draft (parse-draft (b/text buf)))
   (when (and (empty? (draft :to)) (empty? (draft :cc)) (empty? (draft :bcc)))
     (error "nobody to send it to; fill in the To line"))
   (each f (draft :attach)
     (unless (= :file (os/stat (absolute f) :mode)) (error (string "no file " f " to attach"))))
   (def everyone (array/concat @[] (draft :to) (draft :cc) (draft :bcc)))
-  (unless (y-or-n? ed (string "send to " (string/join everyone ", ")
-                              (if (empty? (draft :subject)) ", with no subject" "") "?"))
+  (unless (y-or-n? (string "send to " (string/join everyone ", ")
+                           (if (empty? (draft :subject)) ", with no subject" "") "?"))
     (cancelled))
   (def body-file (string (buf :file) ".body"))
   (spit body-file (string (draft :body) "\n"))
@@ -760,7 +760,7 @@ end
   # It's in the queue: the draft has done its job.
   (protect (os/rm (buf :file)))
   (put buf :modified false)
-  (remove-buffer ed buf)
+  (remove-buffer buf)
   (def waiting (protect (drain)))
   (refresh-list ed)
   (if (and (setting nil :mail/send-at-once) (ed :channel))
@@ -768,8 +768,8 @@ end
       # A sync already running may have started before this was queued:
       # another follows it.
       (if (status :syncing) (put status :sync-again true) (protect (sync ed true)))
-      (message ed "sending"))
-    (message ed "queued; it goes at the next sync")))
+      (message "sending"))
+    (message "queued; it goes at the next sync")))
 
 # ------------------------------------------------------------------
 # Syncing
@@ -893,7 +893,7 @@ end
 
 (defcommand mail/sync "Sync mail with the server now." [ed]
   (sync ed)
-  (message ed "syncing mail"))
+  (message "syncing mail"))
 
 # ------------------------------------------------------------------
 # The modes
@@ -915,7 +915,7 @@ end
              (when (> (status :waiting) 0) (string (status :waiting) " waiting to go"))])
     ", "))
 
-(defn- list-info [ed buf]
+(defn- list-info [_ buf]
   (def envs (filter |($ :id) (get buf :items [])))
   (string/join
     (filter truthy?
@@ -927,7 +927,7 @@ end
              (standing)])
     ", "))
 
-(defn- message-info [ed buf]
+(defn- message-info [_ buf]
   (def h (get-in buf [:mail :headers] {}))
   (string/join (filter truthy? [(string "from " (string/join (map person (get h :from [])) ", "))
                                 (standing)])
@@ -987,6 +987,6 @@ end
   (and (= i l) (< l (b/line-count buf)) (not (b/blank-line? buf l))))
 
 (each m [:mail-message-mode :mail-compose-mode]
-  (add-hook m (fn [ed buf] (put buf :line-alone? header-line?))))
+  (add-hook m (fn [_ buf] (put buf :line-alone? header-line?))))
 
 (register-application "mail" :mail/open)

@@ -873,8 +873,8 @@
   (load-page ed holder (address text))
   holder)
 
-(defn- web-buffer [ed]
-  (def buf (current ed))
+(defn- web-buffer []
+  (def buf (current))
   (unless (buf :page) (error "this isn't a web page"))
   buf)
 
@@ -886,17 +886,17 @@
 (defcommand web/activate
   "Follow the link, or use the field or button, at the cursor; elsewhere,
   fold or unfold the section." [ed]
-  (def buf (web-buffer ed))
+  (def buf (web-buffer))
   (if-let [s (link-here buf)]
     (open-link ed buf (get-in s [:link :url]))
-    (call-command ed :document/fold-section)))
+    (call-command :document/fold-section)))
 
 (defn- control-spans [buf]
   (def all (filter |(string/has-prefix? control-scheme (get-in $ [:link :url] "")) (spans buf)))
   (sort-by |[($ :line) ($ :from)] all))
 
-(defn- move-control [ed dir]
-  (def buf (web-buffer ed))
+(defn- move-control [dir]
+  (def buf (web-buffer))
   (def at (here buf))
   (def cs (control-spans buf))
   (def s (if (> dir 0)
@@ -905,19 +905,19 @@
   (unless s (error (if (> dir 0) "no more fields or buttons" "no field or button before this")))
   (go buf (s :line) (s :from)))
 
-(defcommand web/next-control "Move to the page's next field or button." :repeat [ed] (move-control ed 1))
-(defcommand web/previous-control "Move to the field or button before this." :repeat [ed] (move-control ed -1))
+(defcommand web/next-control "Move to the page's next field or button." :repeat [] (move-control 1))
+(defcommand web/previous-control "Move to the field or button before this." :repeat [] (move-control -1))
 
-(defcommand web/main "Move to the page's main content." [ed]
-  (def buf (web-buffer ed))
+(defcommand web/main "Move to the page's main content." []
+  (def buf (web-buffer))
   (go buf (or (main-line buf) (error "this page doesn't say where its main content is")) 0))
 
-(defcommand web/controls "List the page's fields and buttons; return goes to one." [ed]
-  (def buf (web-buffer ed))
+(defcommand web/controls "List the page's fields and buttons; return goes to one." []
+  (def buf (web-buffer))
   (def page (buf :page))
   (def cs (control-spans buf))
   (when (empty? cs) (error "no fields or buttons"))
-  (list-buffer ed "fields" cs
+  (list-buffer "fields" cs
                (fn [s] (get-in page [:tree :controls (get-in s [:link :url]) :text] ""))
                (fn [ed s]
                  # The page may have been shown again since.
@@ -927,7 +927,7 @@
                  (if now (go buf (now :line) (now :from)) (error "that's gone from the page")))))
 
 (defcommand web/submit "Press Enter in the field at the cursor, which sends most forms." [ed]
-  (def buf (web-buffer ed))
+  (def buf (web-buffer))
   (def page (buf :page))
   (def s (link-here buf))
   (def control (and s (get-in page [:tree :controls (get-in s [:link :url])])))
@@ -937,8 +937,8 @@
                  (tolerant |(key-press page "Enter" 13 "\r")))))
 
 (defcommand web/put-field "Put this in the page's field, and go back to the page." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  (commit-composition)
+  (def buf (current))
   (def field (or (buf :field) (error "this isn't a page's field")))
   (def page (field :page))
   (def web (or (page-buffer ed page) (error "that page is closed")))
@@ -956,8 +956,8 @@
   :mode-keys {"234" :web/put-field})       # s
 
 (defcommand web/open "Open a web address, or search for words." [ed (text :string "address or search")]
-  (if (and (= :web ((current ed) :mode)) ((current ed) :page))
-    (let [buf (current ed)]
+  (if (and (= :web ((current) :mode)) ((current) :page))
+    (let [buf (current)]
       (when-let [url (get-in buf [:page :url])] (array/push (get-in buf [:page :back]) url))
       (load-page ed buf (address text)))
     (open ed text)))
@@ -966,17 +966,17 @@
   (open ed (string (setting nil :web/search) (string/replace-all " " "+" (string/trim text)))))
 
 (defcommand web/back "Back to the page before this one." [ed]
-  (def buf (web-buffer ed))
+  (def buf (web-buffer))
   (def back (get-in buf [:page :back]))
   (when (empty? back) (error "no page before this one"))
   (load-page ed buf (array/pop back)))
 
 (defcommand web/reload "Fetch this page again." [ed]
-  (def buf (web-buffer ed))
+  (def buf (web-buffer))
   (load-page ed buf (get-in buf [:page :url])))
 
-(defcommand web/address "Say this page's address." [ed]
-  (message ed (get-in (web-buffer ed) [:page :url] "")))
+(defcommand web/address "Say this page's address." []
+  (message (get-in (web-buffer) [:page :url] "")))
 
 (defmode web "A web page, read as a document."
   :parent :document :title "Web"

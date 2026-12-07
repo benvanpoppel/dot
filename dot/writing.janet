@@ -51,16 +51,16 @@
 
 (defcommand writing/count-words
   "Count the words, characters and lines in the region, or in the whole
-  buffer if there is no mark." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  buffer if there is no mark." []
+  (commit-composition)
+  (def buf (current))
   (def [a z] (if (buf :mark)
                (b/ordered (buf :mark) (b/point buf))
                [[0 0] [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))]]))
   (def c (count-text (b/slice-range buf a z)))
   (defn n-of [k word] (string k " " word (if (= k 1) "" "s")))
-  (message ed (string (n-of (c :words) "word") ", " (n-of (c :characters) "character") ", "
-                      (n-of (c :lines) "line") (if (buf :mark) " in the region" ""))))
+  (message (string (n-of (c :words) "word") ", " (n-of (c :characters) "character") ", "
+                   (n-of (c :lines) "line") (if (buf :mark) " in the region" ""))))
 
 # ------------------------------------------------------------------
 # Spelling
@@ -159,9 +159,9 @@
   word the checker doesn't know you are shown it where it stands, with
   the suggestions on the lines after: return on one replaces the word.
   From any line, s skips it, the full cell skips it everywhere, a adds
-  it to your dictionary and n asks for a correction." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  it to your dictionary and n asks for a correction." []
+  (commit-composition)
+  (def buf (current))
   (when (= :braille (b/source-format buf))
     (error "spelling is checked in print buffers; spc+b t b makes a print copy"))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
@@ -188,7 +188,7 @@
             # The word where it stands comes first; the suggestions
             # follow. s, the full cell, a and n act from any line.
             (def choice
-              (choose ed word
+              (choose word
                       [{:text (string word ", in: " around) :selectable false}
                        ;(map |{:text $ :value [:replace $]} (take 9 (miss :suggestions)))
                        {:text "s: skip" :value [:skip]}
@@ -203,7 +203,7 @@
             (def [what arg] (or choice [:skip]))
             (def fix (case what
                        :replace arg
-                       :type (string/trim (read-field ed "correction:" :initial word))
+                       :type (string/trim (read-field "correction:" :initial word))
                        nil))
             (case what
               :skip-all (put skipped word true)
@@ -221,8 +221,8 @@
       (if (= text (b/line-string buf l))
         (do (++ l) (set from-col 0))
         nil)))
-  (message ed (cond (= found 0) "no spelling mistakes found"
-                    (string "spelling checked: " changes (if (= changes 1) " change" " changes")))))
+  (message (cond (= found 0) "no spelling mistakes found"
+                 (string "spelling checked: " changes (if (= changes 1) " change" " changes")))))
 
 # ------------------------------------------------------------------
 # Finding text across files
@@ -259,17 +259,17 @@
 (defcommand writing/search-files
   "Find text in the files of this buffer's folder and the folders
   inside it; return on a line opens the file there."
-  [ed (text :string "find in files")]
+  [(text :string "find in files")]
   (def text (string/trim text))
   (when (empty? text) (error "nothing to find"))
-  (def buf (current ed))
+  (def buf (current))
   (def dir (or (buf :directory)
                (when-let [f (or (buf :file) (get-in buf [:document :source]))]
                  (folder-of (os/realpath f)))
                (os/cwd)))
   (def found (search-folder dir text (setting buf :writing/search-limit)))
   (when (empty? found) (error (string "no " text " in " dir)))
-  (list-buffer ed "found" found
+  (list-buffer "found" found
                (fn [m] (string (string/slice (m :path) (inc (length dir))) ", line " (inc (m :line)) ": " (m :text)))
                (fn [ed m]
                  (def open (find |(and ($ :file) (os/stat ($ :file)) (= (os/realpath ($ :file)) (os/realpath (m :path))))
@@ -277,7 +277,7 @@
                  (def target (if open (do (show-buffer ed open) open) (visit ed (m :path))))
                  (when (and target (not (target :document)))
                    (b/goto target [(min (m :line) (dec (b/line-count target))) 0]))))
-  (message ed (string (length found) (if (= 1 (length found)) " line" " lines") " found")))
+  (message (string (length found) (if (= 1 (length found)) " line" " lines") " found")))
 
 # ------------------------------------------------------------------
 # Exporting
@@ -333,20 +333,20 @@
 
 (defcommand writing/export
   "Export this buffer to another format: the name you give decides
-  which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...)." [ed]
-  (commit-composition ed)
-  (def buf (current ed))
+  which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...)." []
+  (commit-composition)
+  (def buf (current))
   (def base (stem (or (buf :file) (path/join (os/cwd) (buf :name)))))
-  (def path (expand-home (string/trim (read-field ed "export to:"
-                                                  :tables (ed-setting ed :code-table)
-                                                  :completer file-completer
-                                                  :initial (string base ".docx")
-                                                  :history :export))))
+  (def path (expand-home (string/trim (read-field "export to:"
+                                               :tables (ed-setting :code-table)
+                                               :completer file-completer
+                                               :initial (string base ".docx")
+                                               :history :export))))
   (when (= path (buf :file)) (error "that's this file; choose another name"))
-  (when (and (os/stat path) (not (y-or-n? ed (string (path/basename path) " is there; replace it?"))))
+  (when (and (os/stat path) (not (y-or-n? (string (path/basename path) " is there; replace it?"))))
     (cancelled))
   (export buf path)
-  (message ed (string "exported to " path)))
+  (message (string "exported to " path)))
 
 (bind (letter "2456") :writing/count-words (global-keymap (chord "124")))      # spc+f w
 (bind (letter "1245") :writing/search-files (global-keymap (chord "124")))     # spc+f g

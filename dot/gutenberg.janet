@@ -252,10 +252,10 @@
 (defcommand gutenberg/find
   "Find books at Project Gutenberg, by author (a) or title (t); return in
   the list saves one." [ed]
-  (commit-composition ed)
-  (def by (choose ed "gutenberg: a author, t title" [{:text "a author" :value :author} {:text "t title" :value :title}]
-                  :at -1 :keys {(letter "1") :author (letter "2345") :title}))
-  (def words (string/trim (read-field ed (string by ":") :history (keyword "gutenberg-" by))))
+  (commit-composition)
+  (def by (choose "gutenberg: a author, t title" [{:text "a author" :value :author} {:text "t title" :value :title}]
+               :at -1 :keys {(letter "1") :author (letter "2345") :title}))
+  (def words (string/trim (read-field (string by ":") :history (keyword "gutenberg-" by))))
   (when (empty? words) (cancelled))
   (def age (age-days))
   (defn refresh [then]
@@ -269,11 +269,11 @@
       (when (> age (setting nil :gutenberg/days))
         (ev/spawn (protect (fetch-catalogue)))))
     (do
-      (message ed "fetching Gutenberg's catalogue, this first time")
+      (message "fetching Gutenberg's catalogue, this first time")
       (refresh (fn [ed] (show ed by words))))))
 
 (defcommand gutenberg/refresh "Fetch Gutenberg's catalogue again now." [ed]
-  (message ed "fetching Gutenberg's catalogue")
+  (message "fetching Gutenberg's catalogue")
   (ev/spawn
     (def [ok err] (protect (fetch-catalogue)))
     (post ed (fn [ed] (if ok (message ed "Gutenberg's catalogue is up to date") (error-message ed (string err)))))))
