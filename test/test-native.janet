@@ -47,6 +47,15 @@
   (check "positions stay in code points past non-BMP text"
          (= 3 (length (r :output-pos)))))
 
+# liblouis leaves the cursor unset for empty input; the shim used it as
+# an index, and crashed now and then.
+(let [t (n/louis-translate g2 "" 0)
+      b (n/louis-back-translate g2 "" 0)]
+  (check "empty text with a cursor translates to nothing, cursor 0"
+         (and (= "" (t :braille)) (= 0 (t :cursor)) (empty? (t :dots))))
+  (check "and back-translates to nothing, cursor 0"
+         (and (= "" (b :text)) (= 0 (b :cursor)))))
+
 (let [r (protect (n/brlapi-open "localhost:99"))]
   (check "BRLAPI reports a failed connection as an error, not a crash"
          (= false (first r))))

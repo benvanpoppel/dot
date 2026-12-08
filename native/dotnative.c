@@ -283,6 +283,19 @@ static Janet cfun_lou_translate(int32_t argc, Janet *argv) {
 
     int32_t cpn;
     uint32_t *cps = utf8_decode(text.bytes, text.len, &cpn);
+    /* For empty input liblouis (3.39) never sets the cursor, which was
+     * then used as an index (seen with AddressSanitizer). Nothing to
+     * translate, so no call. */
+    if (cpn == 0) {
+        free(cps);
+        JanetTable *res = janet_table(5);
+        janet_table_put(res, janet_ckeywordv("braille"), janet_cstringv(""));
+        janet_table_put(res, janet_ckeywordv("dots"), janet_wrap_buffer(janet_buffer(0)));
+        janet_table_put(res, janet_ckeywordv("input-pos"), janet_wrap_array(janet_array(0)));
+        janet_table_put(res, janet_ckeywordv("output-pos"), janet_wrap_array(janet_array(0)));
+        if (cursor_cp >= 0) janet_table_put(res, janet_ckeywordv("cursor"), janet_wrap_integer(0));
+        return janet_wrap_table(res);
+    }
     WideText in;
     wide_from_cps(&in, cps, cpn);
     free(cps);
@@ -372,6 +385,15 @@ static Janet cfun_lou_back_translate(int32_t argc, Janet *argv) {
 
     int32_t cpn;
     uint32_t *cps = utf8_decode(text.bytes, text.len, &cpn);
+    if (cpn == 0) {   /* as in louis-translate */
+        free(cps);
+        JanetTable *res = janet_table(4);
+        janet_table_put(res, janet_ckeywordv("text"), janet_cstringv(""));
+        janet_table_put(res, janet_ckeywordv("input-pos"), janet_wrap_array(janet_array(0)));
+        janet_table_put(res, janet_ckeywordv("output-pos"), janet_wrap_array(janet_array(0)));
+        if (cursor_cell >= 0) janet_table_put(res, janet_ckeywordv("cursor"), janet_wrap_integer(0));
+        return janet_wrap_table(res);
+    }
     widechar *in = malloc(sizeof(widechar) * (size_t)(cpn + 1));
     if (!in) janet_panic("out of memory");
     for (int32_t i = 0; i < cpn; i++) {
