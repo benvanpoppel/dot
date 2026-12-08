@@ -830,7 +830,8 @@ can only be read; at the end is what you are typing.
 | spc+m s | Stop Claude answering |
 | spc+m n | A new conversation, working in the folder of the buffer you were in |
 | spc+b t o | Show the conversation with another table |
-| spc+m c | Your conversations, newest first; return opens one, d marks for deletion, x deletes those marked |
+| spc+m c | Your conversations, newest first; return opens one, r names it, d marks for deletion, x deletes those marked |
+| spc+m r | Name this conversation, for the list; an empty name goes back to what you first said |
 | spc+i spc+i | The folder it is working in, and whether it is answering |
 
 What you type is braille, read with your input table when you send it.

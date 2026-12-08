@@ -168,7 +168,7 @@ Asks for: file (file).
 
 ## `claude/conversations`
 
-List your conversations with Claude, newest first; return opens one, d marks one for deletion (a - at the start of its line shows it), x deletes those marked.
+List your conversations with Claude, newest first; return opens one, r names one, d marks one for deletion (a - at the start of its line shows it), x deletes those marked.
 
 Keys: f3+c, spc+m c in Claude mode.
 
@@ -197,6 +197,14 @@ Move to the start of this answer, or the one before.
 Keys: spc+26 in Claude mode.
 
 A number given first with spc+u repeats it.
+
+## `claude/rename-conversation`
+
+Name a conversation, for the list of them: this one, or in that list the one under the cursor. An empty name goes back to what you first said.
+
+Keys: f3+r, spc+m r in Claude mode.
+
+Asks for: name (string).
 
 ## `claude/resume`
 
@@ -2178,6 +2186,7 @@ Keys:
 - f3+a: `claude/attach`
 - f3+c: `claude/conversations`
 - f3+n: `claude/new`
+- f3+r: `claude/rename-conversation`
 - f3+s: `claude/stop`
 - spc+26: `claude/previous-reply`
 - spc+35: `claude/next-reply`
@@ -2186,6 +2195,7 @@ Keys:
 - spc+m a: `claude/attach`
 - spc+m c: `claude/conversations`
 - spc+m n: `claude/new`
+- spc+m r: `claude/rename-conversation`
 - spc+m s: `claude/stop`
 
 ### `customise`

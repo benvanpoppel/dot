@@ -192,6 +192,24 @@
          (and (= "conversations" ((e/current ed) :name)) (string/has-prefix? "hello, " (text-of ed))))
   (send ed (typed "8"))
   (check "return opens one" (= "sess-1" (get-in (e/current ed) [:claude :id])))
+  # Naming one.
+  (send ed (chord "134") (typed "1235") ;(type-braille "⠙⠕⠞") (typed "8"))
+  (check "spc+m r names this conversation"
+         (and (= "dot" (get-in (claude/conversations) ["sess-1" :name]))
+              (= "named dot" (get-in ed [:message :text]))))
+  (e/call-command ed :claude/conversations)
+  (check "and the list shows the name" (string/has-prefix? "dot, " (text-of ed)))
+  (send ed (typed "1235") (typed "8"))
+  (check "r in the list names one; empty goes back to what you first said"
+         (and (nil? (get-in (claude/conversations) ["sess-1" :name]))
+              (string/has-prefix? "hello, " (text-of ed))))
+  (send ed (typed "1235") ;(type-braille "⠙⠕⠞") (typed "8"))
+  (send ed (typed "8"))
+  (say ed "⠁⠛⠁⠔")
+  (until-idle ed (e/current ed))
+  (check "a name is kept when the conversation is kept again"
+         (= "dot" (get-in (claude/conversations) ["sess-1" :name])))
+  (e/call-command ed :claude/rename-conversation "")
   # Deleting one from the list.
   (e/call-command ed :claude/conversations)
   (send ed (typed "145"))

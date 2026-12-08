@@ -151,6 +151,7 @@
           (string/join (map |(string (markers ($ :who)) "\n" ($ :text) "\n") (st :entries)) "\n"))
     (def index (conversations))
     (put index id {:title (get (find |(= ($ :who) :you) (st :entries)) :text "")
+                   :name (or (get-in index [id :name]) (st :name))
                    :folder (st :folder) :time (os/time)})
     (save-index index)))
 
@@ -989,7 +990,8 @@
 (defn- conversation-line
   "How conversation `id` shows in the list; a - marks it for deletion."
   [list-buf id c]
-  (def title (string/join (filter |(not (empty? $)) (string/split "\n" (get c :title ""))) " "))
+  (def title (or (get c :name)
+                 (string/join (filter |(not (empty? $)) (string/split "\n" (get c :title ""))) " ")))
   (string (if (get-in list-buf [:doomed id]) "- " "")
           (if (> (length title) 60) (string (string/slice title 0 60) "...") title)
           ", " (time-text (get c :time 0)) ", in " (short-home (get c :folder ""))))
@@ -1034,10 +1036,32 @@
     (do (remove-buffer ed buf) (message ed "no conversations left"))
     (b/goto buf [(min (- here before) (dec (length (buf :items)))) 0])))
 
+(defcommand claude/rename-conversation
+  "Name a conversation, for the list of them: this one, or in that list
+  the one under the cursor. An empty name goes back to what you first
+  said." [ed (name :string "name")]
+  (def name (let [n (string/trim name)] (if (empty? n) nil n)))
+  (def buf (current ed))
+  (def [id st] (cond
+                 (state buf) [((state buf) :id) (state buf)]
+                 (= "conversations" (buf :name)) [(get-in buf [:items (buf :line)]) nil]
+                 (error "not in a conversation or the list of them")))
+  (when st (put st :name name))
+  # One not yet begun gets its name when it is first kept.
+  (when id
+    (def index (conversations))
+    (when (index id)
+      (put index id (put (merge (index id)) :name name))
+      (save-index index)))
+  (when-let [list (find |(= "conversations" ($ :name)) (ed :buffers))
+             i (and id (index-of id (list :items)))]
+    (put-in list [:lines i] (n/utf8-decode (conversation-line list id (get (conversations) id {})))))
+  (message ed (if name (string "named " name) "named by what you first said")))
+
 (defcommand claude/conversations
   "List your conversations with Claude, newest first; return opens one,
-  d marks one for deletion (a - at the start of its line shows it), x
-  deletes those marked." []
+  r names one, d marks one for deletion (a - at the start of its line
+  shows it), x deletes those marked." []
   (commit-composition)
   (def index (conversations))
   (def ids (sort-by |(- (get-in index [$ :time] 0)) (keys index)))
@@ -1045,7 +1069,8 @@
   (list-buffer "conversations" ids
             (fn [id] (conversation-line nil id (index id)))
             (fn [ed id] (open-conversation ed id (get-in index [id :folder] (start-folder))))
-            :keys {(letter "145") (fn [ed id i] (doom-conversation ed (current ed) id i))      # d
+            :keys {(letter "1235") (fn [ed id i] (call-command ed :claude/rename-conversation))  # r
+                   (letter "145") (fn [ed id i] (doom-conversation ed (current ed) id i))      # d
                    (letter "1346") (fn [ed id i] (expunge-conversations ed (current ed)))}))   # x
 
 (defcommand claude/resume
@@ -1094,6 +1119,7 @@
   :mode-keys {"1" :claude/attach                 # a
               "234" :claude/stop                 # s
               "1345" :claude/new                 # n
+              "1235" :claude/rename-conversation # r
               "14" :claude/conversations})       # c
 
 # spc+b t o sets the output table elsewhere; here the answers are
