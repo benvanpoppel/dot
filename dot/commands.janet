@@ -329,7 +329,7 @@
         "134" :jump-to-mark                    #   m
         "145" :goto-definition                 #   d: asks for a name
         "14578" :goto-this-definition          #   ⣙: the name at the cursor
-        "123457" :return-from-definition)      #   ⡟ (Q): back again
+        "7" :return-from-definition)           #   backspace: back again
       (chord "125")                            # h
       (prefix-keymap "help"
         "1" :apropos                           #   a

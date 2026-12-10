@@ -205,20 +205,20 @@ JANET_FN(cfun_thing,
        (and (= two (e/current ed)) (deep= [0 5] (b/point two))))
 (send ed (chord "245") (typed "145") ;(comp "time-text") (typed "8"))
 (check "spc+j d: asks for one" (and (= one (e/current ed)) (deep= [0 6] (b/point one))))
-(send ed (chord "245") (typed "123457"))
-(check "spc+j ⡟: back to where you were before the last"
+(send ed (chord "245") (typed "7"))
+(check "spc+j backspace: back to where you were before the last"
        (and (= two (e/current ed)) (deep= [0 5] (b/point two))
             (= "back in two.janet line 1" (get-in ed [:message :text]))))
-(send ed (chord "245") (typed "123457"))
+(send ed (chord "245") (typed "7"))
 (check "and again, to before the one before" (and (= two (e/current ed)) (deep= [1 18] (b/point two))))
-(send ed (chord "245") (typed "123457"))
+(send ed (chord "245") (typed "7"))
 (check "and then says there's nowhere"
        (= "no definition to come back from" (get-in ed [:message :text])))
 (at ed [1 18])
 (send ed (chord "245") (typed "14578"))
 (e/remove-buffer ed two)
 (e/show-buffer ed one)
-(send ed (chord "245") (typed "123457"))
+(send ed (chord "245") (typed "7"))
 (check "a buffer closed since is opened again, at the place"
        (and (= "two.janet" ((e/current ed) :name)) (not= two (e/current ed))
             (deep= [1 18] (b/point (e/current ed)))))

@@ -127,7 +127,7 @@ or without space.
 | spc+j a / b | Add a bookmark / this file's bookmarks |
 | spc+f m f / b / m | File manager / buffer manager / mail |
 | spc+j l / p / m | Jump to a line / character position / the mark |
-| spc+j d / ⣙ / ⡟ | Go to a definition you name / the one at the cursor / back again (see Tags) |
+| spc+j d / ⣙ / backspace | Go to a definition you name / the one at the cursor / back again (see Tags) |
 | spc+h a | Apropos: commands matching a word |
 | spc+h b | Keys that work in this buffer |
 | spc+h c / f / k / m | Describe a command, Janet function, key, or this mode |
@@ -1380,7 +1380,8 @@ said in one line, and `janet-backtrace` shows the rest.
 A tags table says where each top-level definition is, so you can go
 straight to one, in whatever file it is. Three have keys under spc+j:
 spc+j d asks for a name, spc+j ⣙ (d with 78) takes the name at the
-cursor, and spc+j ⡟ (Q) comes back. The idea, to grow from here: a plain letter asks
+cursor, and spc+j backspace (dot 7) comes back, as backspace does in
+the file manager. The idea, to grow from here: a plain letter asks
 for something, and the letter with 78 acts on what's at the cursor. The
 rest are by name, with spc+x:
 

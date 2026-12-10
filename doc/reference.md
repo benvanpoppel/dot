@@ -1334,7 +1334,7 @@ Asks for: from (replace from), to (replace to).
 
 Go back to where you were before the last goto-definition or goto-this-definition; again, to where you were before that.
 
-Keys: spc+j 123457.
+Keys: spc+j 7.
 
 ## `reverse-isearch`
 

@@ -21,7 +21,8 @@
 #   return-from-definition   back to where you were before going to one
 #
 # spc+j d is goto-definition, spc+j ⣙ (d with 78, the thing at the
-# cursor) goto-this-definition, spc+j ⡟ (Q) return-from-definition.
+# cursor) goto-this-definition, spc+j backspace
+# (dot 7) return-from-definition, as backspace goes back elsewhere.
 #
 # A tags table is a file named tags, in the format ctags writes, so
 # one made by ctags works too. build-tags-file reads Janet (def, defn,
