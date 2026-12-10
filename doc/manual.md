@@ -760,10 +760,21 @@ kept on the server, and are done with once a command has used them.
 | m | Move to another mailbox |
 | b | Show another mailbox |
 | u / t | Mark unread or read / flag or unflag: all of them, or if all already are, none |
-| / | Find messages by words in them, their subject or their people |
+| / | Find messages by criteria (below) |
+| ⣁ (dots 1-7-8) / ⣥ (dots 1-3-6-7-8) | Mark / unmark every message shown, the whole list or what a search found |
 | g | List the mailbox again (leaving a search) |
 | s | Sync now |
 | spc+i spc+i | The mailbox, how many unread, when it last synced, how many are waiting to go |
+
+/ asks what to search by, and then what to look for, again and again
+until you give an empty answer; the messages found meet every one. The
+criteria are from, to, cc, bcc, subject, body, all text (the subject,
+the body and every address), before, after and date (a day, such as
+2026-12-10 or 10/12/2026), and minimum size, maximum size and size
+(such as 500k or 2m; 1k is 1024 bytes). spc+45 completes a criterion's
+name, and its start is enough where only one criterion starts so (fr
+for from). The message after a search says what it searched by; g
+lists the whole mailbox again.
 
 A message opens on its words, with From, To, Date, Subject and any
 attachments on the lines above. A message written as a web page is

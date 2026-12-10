@@ -928,6 +928,12 @@ Show another mailbox.
 
 Keys: b in Mail mode.
 
+## `mail/mark-all`
+
+Mark every message shown, the whole list or what a search found.
+
+Keys: 178 in Mail mode.
+
 ## `mail/move`
 
 Move messages to another mailbox: the marked ones, the region's, or this one.
@@ -982,11 +988,9 @@ Keys: v in Message mode.
 
 ## `mail/search`
 
-Find messages in this mailbox by words in them, their subject or their people.
+Find messages in this mailbox: it asks what to search by (from, to, cc, bcc, subject, body, all text, before, after, date, minimum size, maximum size, size; spc+45 completes) until the answer is empty, and for each what to look for. The messages found meet them all.
 
 Keys: 34 in Mail mode.
-
-Asks for: words (string).
 
 ## `mail/send`
 
@@ -1017,6 +1021,12 @@ Keys: space in Mail mode.
 Mark messages unread, or read: the marked ones, the region's, or this one.
 
 Keys: u in Mail mode; u in Message mode.
+
+## `mail/unmark-all`
+
+Unmark every message.
+
+Keys: 13678 in Mail mode.
 
 ## `man`
 
@@ -2327,6 +2337,8 @@ Parent: `list`. Loaded when first used, from `mail`.
 
 Keys:
 
+- 13678: `mail/unmark-all`
+- 178: `mail/mark-all`
 - 34: `mail/search`
 - a: `mail/reply-all`
 - b: `mail/mailboxes`
@@ -3836,6 +3848,18 @@ The time of an ISO date such as 2026-11-11T21:30:00Z or 2026-11-12T08:30:00+11:0
 Function: `(mail/parse-draft text)`.
 
 A draft's text as {:to :cc :bcc :subject :attach :source :body}: header lines up to the first blank line, then the body.
+
+#### `mail/parse-size`
+
+Function: `(mail/parse-size text)`.
+
+Bytes in `text`: a number with k, m or g after it (1k = 1024 bytes), or nil.
+
+#### `mail/search-criteria`
+
+Table or value.
+
+What a search can ask about: \[name kind field]. Text goes to Himalaya's query; :all looks in the subject, the body and every address; dates are a day (2026-12-10, 10/12/2026); sizes, which Dot checks itself, take k, m or g (1k is 1024 bytes).
 
 #### `mail/status`
 

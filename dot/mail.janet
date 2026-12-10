@@ -33,7 +33,12 @@
 #   m        move to another mailbox   b   show another mailbox
 #   u        mark unread or read       t   flag or unflag
 #   /        find messages             g   list again
-#   s        sync now
+#   s        sync now                  ⣁ / ⣥  mark / unmark everything shown
+#
+# / asks what to search by - from, to, cc, bcc, subject, body, all text,
+# before, after, date, minimum size, maximum size, size (spc+45
+# completes) - and then what to look for, again and again until you
+# give an empty answer. The messages found meet every one.
 #
 # d, x, m, u and t act on the marked messages, else the region's, else
 # the one under the cursor (see "Which messages a command acts on"). In
@@ -241,6 +246,8 @@
 
 (defn- list-buffer-of [ed] (find |(= ($ :mode) :mail) (ed :buffers)))
 
+(defn- searching? [buf] (or (buf :search) (not (empty? (get buf :size-filter {})))))
+
 (defn- fill
   "Show the mail buffer's mailbox (or search) from the store, keeping
   the cursor on message `on` if it's there."
@@ -250,12 +257,16 @@
   (def data (if-let [q (buf :search)]
               (himalaya "envelope" "search" "-m" (box :id) "-s" size ;(if (buf :show-recipients) ["-r"] []) q)
               (himalaya "envelope" "list" "-m" (box :id) "-s" size ;(if (buf :show-recipients) ["-r"] []))))
-  (def envs (array ;(get data :envelopes [])))
+  # Sizes are Dot's to check: Himalaya's queries don't ask about them.
+  (def {:min lo :max hi :exact eq} (get buf :size-filter {}))
+  (def envs (filter (fn [e] (def n (get e :size 0))
+                      (and (or (nil? lo) (>= n lo)) (or (nil? hi) (<= n hi)) (or (nil? eq) (= n eq))))
+                    (get data :envelopes [])))
   (def items (array/concat envs (if (data :nextPage) @[{:more true}] @[])))
   (when (empty? items) (array/push items {:empty true}))
   (put buf :items items)
   (put buf :lines (map |(n/utf8-decode (cond ($ :more) "more"
-                                             ($ :empty) (if (buf :search) "nothing found" "no messages")
+                                             ($ :empty) (if (searching? buf) "nothing found" "no messages")
                                              (envelope-line buf $)))
                        items))
   (def keep (or on (get-in buf [:items (buf :line) :id])))
@@ -284,6 +295,7 @@
   (put buf :doomed @{})
   (put buf :show-recipients (sent-box? box))
   (put buf :search nil)
+  (put buf :size-filter nil)
   (put buf :pages 1)
   (put buf :line 0)
   (fill buf)
@@ -339,20 +351,95 @@
 (defcommand mail/refresh "List the mailbox again, leaving any search." [ed]
   (def buf (or (list-buffer-of ed) (error "mail isn't open")))
   (put buf :search nil)
+  (put buf :size-filter nil)
   (fill buf))
 
-(defcommand mail/search "Find messages in this mailbox by words in them, their subject or their people."
-  [ed (words :string "find mail")]
+# Searching: ⠌ asks what to search by, again and again until the answer
+# is empty, and for each what to look for. The messages must meet them
+# all.
+
+(def search-criteria
+  "What a search can ask about: [name kind field]. Text goes to
+  Himalaya's query; :all looks in the subject, the body and every
+  address; dates are a day (2026-12-10, 10/12/2026); sizes, which Dot
+  checks itself, take k, m or g (1k is 1024 bytes)."
+  [["from" :text "from"] ["to" :text "to"] ["cc" :text "cc"] ["bcc" :text "bcc"]
+   ["subject" :text "subject"] ["body" :text "body"] ["all text" :all nil]
+   ["before" :date "before"] ["after" :date "after"] ["date" :date "date"]
+   ["minimum size" :size :min] ["maximum size" :size :max] ["size" :size :exact]])
+
+(defn- criterion-completer [text]
+  (seq [[name] :in search-criteria :when (string/has-prefix? (string/ascii-lower text) name)] name))
+
+(defn- criterion
+  "The criterion `text` names: in full, or the only one it starts."
+  [text]
+  (def t (string/ascii-lower (string/trim text)))
+  (or (find |(= t (first $)) search-criteria)
+      (let [hits (filter |(string/has-prefix? t (first $)) search-criteria)]
+        (when (= 1 (length hits)) (first hits)))))
+
+(defn parse-size
+  "Bytes in `text`: a number with k, m or g after it (1k = 1024 bytes),
+  or nil."
+  [text]
+  (when-let [[n unit] (peg/match ~(* (any " ") (<- (* (some :d) (? (* "." (some :d)))))
+                                     (any " ") (<- (any (range "az" "AZ"))) (any " ") -1)
+                                 text)]
+    (def mult (case (string/ascii-lower unit)
+                "" 1 "b" 1 "k" 1024 "kb" 1024 "m" 1048576 "mb" 1048576
+                "g" 1073741824 "gb" 1073741824 nil))
+    (when mult (math/round (* (scan-number n) mult)))))
+
+(defn- date-ok? [text]
+  (truthy? (peg/match ~(* (+ (* (4 :d) (set "-/") (1 2 :d) (set "-/") (1 2 :d))
+                            (* (1 2 :d) (set "-/") (1 2 :d) (set "-/") (4 :d))) -1)
+                      (string/trim text))))
+
+(defn- pattern [v]
+  # A pattern for Himalaya's query: quoted, its own quotes taken out
+  (string "\"" (string/replace-all "\"" "" v) "\""))
+
+(defcommand mail/search
+  "Find messages in this mailbox: it asks what to search by (from, to,
+  cc, bcc, subject, body, all text, before, after, date, minimum size,
+  maximum size, size; spc+45 completes) until the answer is empty, and
+  for each what to look for. The messages found meet them all."
+  [ed]
   (def buf (or (list-buffer-of ed) (error "mail isn't open")))
-  (def q (string/replace-all "\"" "" (string/trim words)))
-  (when (empty? q) (cancelled))
-  (put buf :search (string/format "subject \"%s\" or body \"%s\" or address \"%s\"" q q q))
+  (def clauses @[])
+  (def sizes @{})
+  (def said @[])
+  (var label "search by:")
+  (forever
+    (def answer (string/trim (read-string label nil criterion-completer)))
+    (when (empty? answer) (break))
+    (if-let [[name kind field] (criterion answer)]
+      (let [v (string/trim (read-string (string name ":")))]
+        (set label "and by:")
+        (unless (empty? v)
+          (case kind
+            :text (array/push clauses (string field " " (pattern v)))
+            :all (let [p (pattern v)]
+                   (array/push clauses (string "(subject " p " or body " p " or address " p ")")))
+            :date (if (date-ok? v)
+                    (array/push clauses (string field " " v))
+                    (error (string v " isn't a date: say 2026-12-10 or 10/12/2026")))
+            :size (if-let [n (parse-size v)]
+                    (put sizes field n)
+                    (error (string v " isn't a size: say 500k or 2m"))))
+          (array/push said (string name " " v))))
+      (set label (string answer "? search by:"))))
+  (when (empty? said) (cancelled))
+  (put buf :search (unless (empty? clauses) (string/join clauses " and ")))
+  (put buf :size-filter sizes)
   (put buf :pages 1)
   (put buf :line 0)
   (fill buf)
   (show-buffer buf)
   (def k (count |($ :id) (buf :items)))
-  (message (string k (if (= k 1) " message" " messages") " found; g lists the mailbox again")))
+  (message (string k (if (= k 1) " message" " messages") " found ("
+                   (string/join said ", ") "); g lists the mailbox again")))
 
 # ------------------------------------------------------------------
 # One message
@@ -584,6 +671,21 @@ end
   (unless (buf :marked) (put buf :marked @{}))
   (put-in buf [:marked (env :id)] (if (get-in buf [:marked (env :id)]) nil true))
   (redraw-line buf (buf :line)))
+
+(defn- set-all-marks [ed on]
+  (def buf (current ed))
+  (unless (= (buf :mode) :mail) (error "messages are marked in the mailbox"))
+  (def shown (filter |($ :id) (buf :items)))
+  (put buf :marked (if on (tabseq [e :in shown] (e :id) true) @{}))
+  (redraw-marks buf)
+  (def k (length shown))
+  (message (if on (string k (if (= k 1) " message" " messages") " marked") "nothing marked")))
+
+(defcommand mail/mark-all "Mark every message shown, the whole list or what a search found." [ed]
+  (set-all-marks ed true))
+
+(defcommand mail/unmark-all "Unmark every message." [ed]
+  (set-all-marks ed false))
 
 (defcommand mail/delete
   "Mark messages for deletion (x then moves them to the trash) and move
@@ -947,7 +1049,9 @@ end
              (letter "12") :mail/mailboxes        # b
              (letter "136") :mail/toggle-unread   # u
              (letter "2345") :mail/toggle-flag    # t
-             (letter "34") :mail/search           # /
+             (letter "34") :mail/search           # /: search by criteria
+             (letter "178") :mail/mark-all        # ⣁: mark everything shown
+             (letter "13678") :mail/unmark-all    # ⣥: unmark everything
              (letter "1245") :mail/refresh        # g
              (letter "234") :mail/sync})          # s
 
