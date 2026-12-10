@@ -59,7 +59,7 @@
   (send ed (chord "245") (chord "125"))
   (check "spc+h after a prefix lists the keys under it"
          (and (= "keys" ((e/current ed) :name))
-              (= "spc+j a places/add-bookmark\nspc+j b places/bookmarks\nspc+j l jump-to-line\nspc+j m jump-to-mark\nspc+j p jump-to-position"
+              (= "spc+j 123457 return-from-definition\nspc+j 14578 goto-this-definition\nspc+j a places/add-bookmark\nspc+j b places/bookmarks\nspc+j d goto-definition\nspc+j l jump-to-line\nspc+j m jump-to-mark\nspc+j p jump-to-position"
                  (text-of ed))))
   (send ed (typed "12345") (chord "124") (typed "134") (chord "125"))
   (check "after several prefixes, those under the last"

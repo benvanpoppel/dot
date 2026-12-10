@@ -112,6 +112,12 @@ List buffers; return shows one.
 
 Keys: spc+f m b.
 
+## `build-tags-file`
+
+Make a tags table, a file named tags, of the definitions in a file or folder. For a folder it asks whether to take in the folders inside; the table goes in that folder and covers just what was read. For a file, only that file's definitions are replaced: in the table in use if the file is in its folder or one inside it, else in a table in the file's own folder. It becomes the global table if there isn't one yet.
+
+Asks for: p (file).
+
 ## `bury-buffer`
 
 Leave this buffer without closing it, and go back to the one you were looking at before.
@@ -593,6 +599,18 @@ Move past the next form.
 Keys: spc+35 in Janet mode.
 
 A number given first with spc+u repeats it.
+
+## `goto-definition`
+
+Ask for a name, completing from the tags table, and go to where it is defined. If it's defined in several places, a menu asks which.
+
+Keys: spc+j d.
+
+## `goto-this-definition`
+
+Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, b/goto, finds goto if b/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
+
+Keys: spc+j 14578.
 
 ## `gutenberg/find`
 
@@ -1312,6 +1330,12 @@ Replace every occurrence of a plain string in the buffer (spc+u first: in the re
 
 Asks for: from (replace from), to (replace to).
 
+## `return-from-definition`
+
+Go back to where you were before the last goto-definition or goto-this-definition; again, to where you were before that.
+
+Keys: spc+j 123457.
+
 ## `reverse-isearch`
 
 Search backward incrementally.
@@ -1356,6 +1380,12 @@ Keep this mode's added rules for later sessions.
 
 Keys: spc+b t r.
 
+## `set-global-tags-table`
+
+Choose the tags table every buffer uses unless it has its own: a tags file, or a folder with one.
+
+Asks for: p (file).
+
 ## `set-input-table`
 
 Set this buffer's input table (spc+u first: every buffer's); empty for the mode's own.
@@ -1371,6 +1401,12 @@ Set this buffer's search table (spc+u first: every buffer's); empty for the mode
 Keys: spc+b t s.
 
 Asks for: table-name (table).
+
+## `set-local-tags-table`
+
+Choose the tags table this buffer uses: a tags file, or a folder with one. Other buffers keep the global one.
+
+Asks for: p (file).
 
 ## `set-mark`
 
@@ -2093,6 +2129,16 @@ The stopwatch.
 How often the stopwatch's display changes, in seconds: 1 shows whole seconds, 0.1 tenths, 0.01 hundredths.
 
 Type: number. Default: `1`.
+
+## Tags
+
+Tags tables: where things are defined.
+
+#### `tags-table`
+
+The tags file goto-definition and goto-this-definition use. A buffer's own value (set-local-tags-table) comes before the global one (set-global-tags-table).
+
+Type: string, or nothing. Default: `nil`. Safe in files. Kept when the mode changes.
 
 ## Web
 
@@ -4904,6 +4950,44 @@ Bumped whenever tables reload, so caches can tell.
 Function: `(tables/table-list mode dir)`.
 
 The table list for a mode and direction (:in :out :isearch). A janet-braille table (a .janet file) is used alone: its rules are Janet, written in the table file itself.
+
+## `dot/tags.janet`
+
+#### `tags/c-definitions`
+
+Function: `(tags/c-definitions lines)`.
+
+The definitions in C source `lines`: \[name line-index kind].
+
+#### `tags/definitions-in`
+
+Function: `(tags/definitions-in file)`.
+
+The definitions in `file`: \[name line-index kind], or none if its language isn't one read.
+
+#### `tags/janet-definitions`
+
+Function: `(tags/janet-definitions lines)`.
+
+The definitions in Janet source `lines`: \[name line-index kind]. Only forms at the start of a line count, as top-level ones are.
+
+#### `tags/name-at`
+
+Function: `(tags/name-at buf)`.
+
+The name under or just before the cursor in `buf`, or nil.
+
+#### `tags/read-tags`
+
+Function: `(tags/read-tags file)`.
+
+Tags file `file` as a table: name -> array of places.
+
+#### `tags/write-tags`
+
+Function: `(tags/write-tags out files keep-others)`.
+
+Write the tags for `files` into the tags file `out`. With `keep-others`, what it already says about other files stays. Returns how many definitions were written.
 
 ## `dot/visiting.janet`
 

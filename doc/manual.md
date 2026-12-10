@@ -127,6 +127,7 @@ or without space.
 | spc+j a / b | Add a bookmark / this file's bookmarks |
 | spc+f m f / b / m | File manager / buffer manager / mail |
 | spc+j l / p / m | Jump to a line / character position / the mark |
+| spc+j d / ⣙ / ⡟ | Go to a definition you name / the one at the cursor / back again (see Tags) |
 | spc+h a | Apropos: commands matching a word |
 | spc+h b | Keys that work in this buffer |
 | spc+h c / f / k / m | Describe a command, Janet function, key, or this mode |
@@ -1373,6 +1374,48 @@ Anywhere, by name with spc+x:
 Whatever way a form is evaluated, what it prints comes first, then its
 value: evaluating `(do (print "hi") 42)` says `hi => 42`. An error is
 said in one line, and `janet-backtrace` shows the rest.
+
+## Tags: going to definitions
+
+A tags table says where each top-level definition is, so you can go
+straight to one, in whatever file it is. Three have keys under spc+j:
+spc+j d asks for a name, spc+j ⣙ (d with 78) takes the name at the
+cursor, and spc+j ⡟ (Q) comes back. The idea, to grow from here: a plain letter asks
+for something, and the letter with 78 acts on what's at the cursor. The
+rest are by name, with spc+x:
+
+| Command | What it does |
+| --- | --- |
+| `build-tags-file` | Make a tags table for a file or a folder: for a folder, asks whether to take in the folders inside too |
+| `goto-definition` | Type a name (spc+45 completes from the table) and go to where it is defined |
+| `goto-this-definition` | Go to where the name at the cursor is defined |
+| `set-local-tags-table` | Choose the table this buffer uses: a tags file, or a folder with one |
+| `set-global-tags-table` | Choose the table every other buffer uses |
+| `return-from-definition` | Go back to where you were before the last jump to a definition; again, to before the one before |
+
+`build-tags-file` reads Janet and C. In Janet, a definition is any form
+at the start of a line that begins with def or var: `defn`, `def-`,
+`defmacro`, `var`, and Dot's own `defcommand`, `defsetting` and
+`defmode`. In C it is a function, a `#define`, a struct, enum or union,
+or a typedef; a function made by a macro, as Janet's
+`JANET_FN(cfun_words, ...)`, is named by the macro's first argument.
+
+For a folder the table is a file named `tags` in that folder; hidden
+folders and `build` are left out. For a single file, only that file's
+definitions are replaced: in the table in use if the file is in its
+folder or one inside it, otherwise in a `tags` file next to it. The
+first table you make becomes the global one.
+
+The table is the `tags-table` setting, so a folder's `.dot` file can
+choose one for everything in it. It is in the format ctags writes, so a
+table ctags made works as well, for any language it reads.
+
+Going to a name opens its file, or uses the buffer already showing it,
+and puts the cursor on the name. A name defined in several places gives
+a menu of them, each its file, kind and line. In Janet,
+`goto-this-definition` drops a module prefix that isn't itself defined,
+so `b/goto` finds `goto`, and a keyword finds the command of that name:
+on `:open-file` it goes to `open-file`.
 
 ## The Janet REPL
 

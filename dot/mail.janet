@@ -410,13 +410,13 @@
   (def clauses @[])
   (def sizes @{})
   (def said @[])
-  (var label "search by:")
+  (var ask "search by:")
   (forever
-    (def answer (string/trim (read-string label nil criterion-completer)))
+    (def answer (string/trim (read-string ask nil criterion-completer)))
     (when (empty? answer) (break))
     (if-let [[name kind field] (criterion answer)]
       (let [v (string/trim (read-string (string name ":")))]
-        (set label "and by:")
+        (set ask "and by:")
         (unless (empty? v)
           (case kind
             :text (array/push clauses (string field " " (pattern v)))
@@ -429,7 +429,7 @@
                     (put sizes field n)
                     (error (string v " isn't a size: say 500k or 2m"))))
           (array/push said (string name " " v))))
-      (set label (string answer "? search by:"))))
+      (set ask (string answer "? search by:"))))
   (when (empty? said) (cancelled))
   (put buf :search (unless (empty? clauses) (string/join clauses " and ")))
   (put buf :size-filter sizes)
