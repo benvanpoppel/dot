@@ -313,8 +313,8 @@
   (def col (if-let [k (string/find (place :name) text)]
              (length (n/utf8-decode (string/slice text 0 k)))
              0))
-  (b/goto buf [l col])
-  (message ed (string (place :name) ": " (buf :name) " line " (inc l))))
+  # No message: the display shows the jump.
+  (b/goto buf [l col]))
 
 (defcommand return-from-definition
   "Go back to where you were before the last goto-definition or
@@ -330,8 +330,7 @@
               (error "the buffer you came from is gone")))
   (show-buffer ed back)
   (b/goto back [(min (in at 0) (dec (length (back :lines)))) (in at 1)])
-  (b/clamp-point back)
-  (message ed (string "back in " (back :name) " line " (inc (back :line)))))
+  (b/clamp-point back))
 
 (defn- place-text [p]
   (string (path/basename (p :file)) " " (or (p :kind) "")

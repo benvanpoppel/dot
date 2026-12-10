@@ -133,10 +133,10 @@ JANET_FN(cfun_thing,
 (e/visit ed (string root "/one.janet"))
 (def one (e/current ed))
 (at ed [6 5])
+(put ed :message nil)
 (e/call-command ed :goto-this-definition)
-(check "goto-this-definition: the name at the cursor, to its line, on the name"
-       (and (= one (e/current ed)) (deep= [0 6] (b/point one))
-            (= "time-text: one.janet line 1" (get-in ed [:message :text]))))
+(check "goto-this-definition: the name at the cursor, to its line, on the name, saying nothing"
+       (and (= one (e/current ed)) (deep= [0 6] (b/point one)) (nil? (ed :message))))
 (at ed [7 6])
 (e/call-command ed :goto-this-definition)
 (check "a module prefix that isn't defined is dropped" (deep= [0 6] (b/point one)))
@@ -205,10 +205,10 @@ JANET_FN(cfun_thing,
        (and (= two (e/current ed)) (deep= [0 5] (b/point two))))
 (send ed (chord "245") (typed "145") ;(comp "time-text") (typed "8"))
 (check "spc+j d: asks for one" (and (= one (e/current ed)) (deep= [0 6] (b/point one))))
+(put ed :message nil)
 (send ed (chord "245") (typed "7"))
-(check "spc+j backspace: back to where you were before the last"
-       (and (= two (e/current ed)) (deep= [0 5] (b/point two))
-            (= "back in two.janet line 1" (get-in ed [:message :text]))))
+(check "spc+j backspace: back to where you were before the last, saying nothing"
+       (and (= two (e/current ed)) (deep= [0 5] (b/point two)) (nil? (ed :message))))
 (send ed (chord "245") (typed "7"))
 (check "and again, to before the one before" (and (= two (e/current ed)) (deep= [1 18] (b/point two))))
 (send ed (chord "245") (typed "7"))
