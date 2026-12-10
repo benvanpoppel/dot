@@ -980,7 +980,7 @@ end
                                   (when-let [t (first troubles)]
                                     (if (= 1 (length troubles)) t
                                       (string t " (and " (dec (length troubles)) " more in the message log)")))]))
-              (each t (slice troubles 1) (array/push (ed :message-log) (string "mail: " t)))
+              (each t (drop 1 troubles) (array/push (ed :message-log) (string "mail: " t)))
               # A quiet sync speaks only when there's news, or trouble.
               (cond
                 (and quiet (or (> (get s :new 0) 0) (> (get s :sent 0) 0) (not (empty? troubles))))
