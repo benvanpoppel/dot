@@ -276,12 +276,6 @@
 # ------------------------------------------------------------------
 # Going to a definition
 
-(defn- buffer-for
-  "The buffer showing `file`, opening it if none is."
-  [ed file]
-  (or (find |(when-let [f ($ :file)] (= file (absolute f))) (ed :buffers))
-      (do (visit ed file) (current ed))))
-
 (defn- line-index
   "Which line of `buf` a place is at."
   [buf place]
@@ -306,7 +300,7 @@
   (def file (absolute (place :file)))
   (unless (os/stat file) (error (string (short-home file) " isn't there any more")))
   (def from (current ed))
-  (def buf (buffer-for ed file))
+  (def buf (buffer-for-file ed file))
   (def l (line-index buf place))
   # Where you were, for return-from-definition.
   (unless (ed :definition-trail) (put ed :definition-trail @[]))
@@ -332,7 +326,7 @@
   (def back (cond
               (index-of buf (ed :buffers)) buf
               # Its buffer was closed: open the file again.
-              (and file (os/stat file)) (buffer-for ed file)
+              (and file (os/stat file)) (buffer-for-file ed file)
               (error "the buffer you came from is gone")))
   (show-buffer ed back)
   (b/goto back [(min (in at 0) (dec (length (back :lines)))) (in at 1)])

@@ -311,6 +311,7 @@
       (chord "124")                            # f
       (prefix-keymap "file"
         "135" :open-file                       #   o
+        "13578" :open-this-file                #   ⣕: the file named at the cursor
         "24" :insert-file                      #   i
         "14" :create-buffer                    #   c
         "234" :save                            #   s
@@ -336,6 +337,7 @@
         "12" :list-local-key-bindings          #   b
         "14" :describe-command                 #   c
         "124" :describe-function               #   f
+        "12478" :describe-this-function        #   ⣋: the one named at the cursor
         "13" :describe-key                     #   k
         "134" :describe-mode                   #   m
         "1236" :describe-setting               #   v

@@ -125,7 +125,28 @@
   (b/goto buf [6 6])
   (send ed (chord "125") (typed "124"))
   (send ed (typed "8"))
-  (check "spc+h f starts from the name under the cursor" (string/has-prefix? "+\n" (text-of ed))))
+  (check "spc+h f starts from the name under the cursor" (string/has-prefix? "+\n" (text-of ed)))
+  (e/show-buffer ed buf)
+  (send ed (chord "125") (typed "12478"))
+  (check "spc+h ⣋ shows the one under the cursor, asking nothing"
+         (and (nil? (ed :modal)) (string/has-prefix? "+\n" (text-of ed)))))
+
+(let [ed (editor-with "see :open-file and string/trim and nothing-defined-here, then  ")]
+  (at ed [0 6])
+  (send ed (chord "125") (typed "12478"))
+  (check "spc+h ⣋ works in any buffer, and on a command's keyword describes the command"
+         (string/find "open-file" (text-of ed)))
+  (e/show-buffer ed (first (ed :buffers)))
+  (at ed [0 22])
+  (e/call-command ed :describe-this-function)
+  (check "a module/name function" (string/has-prefix? "string/trim\n" (text-of ed)))
+  (e/show-buffer ed (first (ed :buffers)))
+  (at ed [0 40])
+  (check "a name that isn't defined says so"
+         (= "no function nothing-defined-here" (get-in (protect (e/call-command ed :describe-this-function)) [1])))
+  (at ed [0 64])
+  (check "no name at the cursor says so"
+         (= "no name at the cursor" (get-in (protect (e/call-command ed :describe-this-function)) [1]))))
 
 (let [ed (editor-with "")]
   (e/call-command ed :open-file "dot/render.janet")

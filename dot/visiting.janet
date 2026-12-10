@@ -403,6 +403,67 @@
 (defcommand open-file "Open a file." [(path :file "file")]
   (visit path))
 
+(defed buffer-for-file
+  "Show the buffer of `file`, opening the file if no buffer has it, and
+  return the buffer."
+  [ed file]
+  (def a (absolute file))
+  (if-let [buf (find |(when-let [f ($ :file)] (= a (absolute f))) (ed :buffers))]
+    (show-buffer ed buf)
+    (do (visit ed a) (current ed))))
+
+(defn path-at
+  "The file name under or just before the cursor in `buf`, or nil: the
+  run of characters around it that aren't blanks, quotes or brackets,
+  less any punctuation ending it."
+  [buf]
+  (def line (b/line-at buf (buf :line)))
+  (def stops (string/bytes " \t\"'`()[]{}<>,;"))
+  (def ok? |(not (index-of $ stops)))
+  (var a (min (buf :col) (length line)))
+  (var z a)
+  (while (and (> a 0) (ok? (in line (dec a)))) (-- a))
+  (while (and (< z (length line)) (ok? (in line z))) (++ z))
+  (def text (string/trimr (n/utf8-encode (array/slice line a z)) ".:!?"))
+  (unless (empty? text) text))
+
+(defn place-named
+  "[path line col] for text naming a file, maybe with :line and
+  :column after it as compilers, tests and grep write them
+  (dot/tags.janet:12:5); line and col count from 0 and may be nil. A
+  path not starting / or ~ is from `folder`. Nil if no such file."
+  [folder text]
+  (def parts (string/split ":" text))
+  (defn whole [p] (if (or (string/has-prefix? "/" p) (string/has-prefix? "~" p))
+                    (absolute p)
+                    (absolute (string folder "/" p))))
+  (defn number-at [i] (when-let [v (scan-number (get parts i ""))]
+                        (when (and (= v (math/floor v)) (>= v 1)) (dec v))))
+  (var found nil)
+  (loop [k :down-to [(length parts) 1] :until found]
+    (def p (whole (string/join (array/slice parts 0 k) ":")))
+    (when (and (not (empty? (get parts 0))) (os/stat p))
+      (def line (number-at k))
+      (set found [p line (when line (number-at (inc k)))])))
+  found)
+
+(defcommand open-this-file
+  "Open the file named at the cursor, its path from this buffer's folder
+  if it doesn't start / or ~. Written file:line or file:line:column, as
+  compilers, tests and grep give it, it goes to that line. A file
+  already open is shown, not opened again." [ed]
+  (commit-composition)
+  (def buf (current ed))
+  (def text (or (path-at buf) (error "no file name at the cursor")))
+  (def [file line col] (or (place-named (buffer-folder buf) text)
+                           (error (string "no file " text))))
+  (if (= :directory (os/stat file :mode))
+    (visit ed file)
+    (let [there (buffer-for-file ed file)]
+      (when line
+        (def l (min line (dec (b/line-count there))))
+        (b/goto there [l (min (or col 0) (b/line-length there l))])))))
+
 (defcommand revert-buffer
   "Read this buffer's file again, as it is now, after asking if you've
   changes that would be lost. The cursor stays where it was, as near as

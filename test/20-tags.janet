@@ -232,6 +232,40 @@ JANET_FN(cfun_thing,
 (send ed ;(comp "twice") (typed "8"))
 (check "a ctags table with search patterns works too" (deep= [3 10] (b/point one)))
 
+# Opening the file named at the cursor.
+(def ed2 (editor-with (string "see sub/two.janet:2:7, or " root "/one.janet, ~/nowhere.txt (gone) "
+                              "and sub/two.janet. Then sub; and sub/three.c:1")))
+(put (e/current ed2) :directory root)
+(at ed2 [0 6])
+(send ed2 (chord "124") (typed "13578"))
+(def two2 (e/current ed2))
+(check "spc+f ⣕: the file named at the cursor, from the buffer's folder, at file:line:column"
+       (and (= "two.janet" (two2 :name)) (deep= [1 6] (b/point two2))))
+(def notes2 (first (ed2 :buffers)))
+(e/show-buffer ed2 notes2)
+(at ed2 [0 90])
+(e/call-command ed2 :open-this-file)
+(check "a file already open is shown, not opened again; ending punctuation left off"
+       (and (= two2 (e/current ed2)) (= 2 (length (ed2 :buffers)))))
+(e/show-buffer ed2 notes2)
+(at ed2 [0 35])
+(e/call-command ed2 :open-this-file)
+(check "a whole path" (= "one.janet" ((e/current ed2) :name)))
+(e/show-buffer ed2 notes2)
+(def gone-at (string/find "~/nowhere" (b/text notes2)))
+(at ed2 [0 (+ 2 (length (n/utf8-decode (string/slice (b/text notes2) 0 gone-at))))])
+(check "a file that isn't there says so"
+       (= "no file ~/nowhere.txt" (get-in (protect (e/call-command ed2 :open-this-file)) [1])))
+(def c-at (length (n/utf8-decode (string/slice (b/text notes2) 0 (string/find "sub/three.c" (b/text notes2))))))
+(at ed2 [0 (+ c-at 2)])
+(e/call-command ed2 :open-this-file)
+(check "file:line alone" (and (= "three.c" ((e/current ed2) :name)) (deep= [0 0] (b/point (e/current ed2)))))
+(check "the helpers: a place from text, a path at the cursor"
+       (and (deep= [(string root "/sub/two.janet") 1 nil] (e/place-named root "sub/two.janet:2"))
+            (deep= [(string root "/sub/two.janet") 1 nil] (e/place-named root "sub/two.janet:2:"))
+            (deep= [(string root "/sub/two.janet") nil nil] (e/place-named root "sub/two.janet"))
+            (nil? (e/place-named root "nothing.txt:3"))))
+
 (sh/rm root)
 (sh/rm other)
 (s/set-global :tags-table nil)

@@ -238,12 +238,25 @@
   "The Janet name under or just before the cursor, or nil."
   [buf]
   (def line (b/line-at buf (buf :line)))
-  (def name-char? |(not (or (space? $) (openers $) (closers $) (= $ 34) (= $ 39) (= $ 64))))
+  # Not a blank, a bracket, a quote, or a prefix (@ ' ~ , ; |): none can
+  # be in a name, and text often has a comma after one.
+  (def name-char? |(not (or (space? $) (openers $) (closers $) (prefixes $) (= $ 34) (= $ 96))))
   (var a (buf :col))
   (var z (buf :col))
   (while (and (> a 0) (name-char? (in line (dec a)))) (-- a))
   (while (and (< z (length line)) (name-char? (in line z))) (++ z))
   (when (< a z) (n/utf8-encode (array/slice line a z))))
+
+(defcommand describe-this-function
+  "Show the documentation of the Janet function, variable or special
+  form named at the cursor, in any buffer, without asking. On a keyword
+  that names a command (:open-file), that command's." [ed]
+  (commit-composition)
+  (def name (or (symbol-at (current ed)) (error "no name at the cursor")))
+  (def command (when (string/has-prefix? ":" name) (keyword (string/slice name 1))))
+  (if (and command (command-entry command))
+    (call-command ed :describe-command command)
+    (call-command ed :describe-function name)))
 
 # spc+h f (and any :symbol argument) starts from the name under the
 # cursor in Janet buffers.

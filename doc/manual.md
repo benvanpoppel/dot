@@ -115,6 +115,7 @@ or without space.
 | spc+b t a | Add a translation rule (asks: output or input table) |
 | spc+b t r / d / j | Save, discard, or merge (join) this mode's added rules |
 | spc+f o / i | Open a file / insert a file here |
+| spc+f ⣕ (o with 78) | Open the file named at the cursor; at file:line or file:line:column, that place |
 | spc+f c | Create a buffer |
 | spc+f s / a | Save / save as |
 | spc+f b / k | Switch to a buffer by name / close this buffer |
@@ -131,12 +132,18 @@ or without space.
 | spc+h a | Apropos: commands matching a word |
 | spc+h b | Keys that work in this buffer |
 | spc+h c / f / k / m | Describe a command, Janet function, key, or this mode |
+| spc+h ⣋ (f with 78) | Describe the Janet function named at the cursor, without asking |
 | spc+h v | Describe a setting |
 | spc+h w | Where is: which keys run a command |
 | spc+h d d / l / j | Read this manual, Dot's licence, or the Janet reference |
 
 spc+j l and spc+j p use the numeric argument if there is one, so spc+u 12
 spc+j l goes to line 12; otherwise they ask.
+
+The same idea runs through several prefixes: a plain letter asks for
+something, and the letter with 78 acts on what's at the cursor. spc+j d
+and spc+j ⣙ go to a definition, spc+f o and spc+f ⣕ open a file, spc+h
+f and spc+h ⣋ describe a function.
 
 In list buffers (menus, managers, help lists) return acts on the line:
 open the file, show the buffer, run the command.
@@ -1360,6 +1367,7 @@ For reading and writing Janet, Dot's own source included:
 | spc+2356 | Evaluate it, show the result |
 | spc+45 | Complete the name before the cursor |
 | spc+h f | Describe a function, starting from the name under the cursor |
+| spc+h ⣋ | Describe the one under the cursor straight away; on a command's keyword (`:open-file`), the command |
 
 Anywhere, by name with spc+x:
 
@@ -1381,9 +1389,7 @@ A tags table says where each top-level definition is, so you can go
 straight to one, in whatever file it is. Three have keys under spc+j:
 spc+j d asks for a name, spc+j ⣙ (d with 78) takes the name at the
 cursor, and spc+j backspace (dot 7) comes back, as backspace does in
-the file manager. The idea, to grow from here: a plain letter asks
-for something, and the letter with 78 acts on what's at the cursor. The
-rest are by name, with spc+x:
+the file manager. The rest are by name, with spc+x:
 
 | Command | What it does |
 | --- | --- |

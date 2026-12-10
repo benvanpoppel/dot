@@ -370,6 +370,12 @@ Keys: spc+h v.
 
 Asks for: name (setting).
 
+## `describe-this-function`
+
+Show the documentation of the Janet function, variable or special form named at the cursor, in any buffer, without asking. On a keyword that names a command (:open-file), that command's.
+
+Keys: spc+h 12478.
+
 ## `discard-translation-rules`
 
 Drop this mode's rules added since the last save.
@@ -1165,6 +1171,12 @@ Open a file.
 Keys: spc+f o.
 
 Asks for: path (file).
+
+## `open-this-file`
+
+Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
+
+Keys: spc+f 13578.
 
 ## `pan-backward`
 
@@ -5009,6 +5021,12 @@ Function: `(buffer-folder buf)`.
 
 The folder a buffer is about: the one it shows, or its file's, or the one Dot was started in.
 
+#### `buffer-for-file`
+
+Function: `(buffer-for-file ed file)`.
+
+Show the buffer of `file`, opening the file if no buffer has it, and return the buffer. The editor may be left out.
+
 #### `command-completer`
 
 Function: `(command-completer _)`.
@@ -5045,11 +5063,23 @@ Function: `(list-buffer ed name items line-of activate &named braille keys at)`.
 
 Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[ed item index]), as {(letter "145") (fn \[ed item i] ...)} :at the item to start on (its index) The editor may be left out.
 
+#### `path-at`
+
+Function: `(path-at buf)`.
+
+The file name under or just before the cursor in `buf`, or nil: the run of characters around it that aren't blanks, quotes or brackets, less any punctuation ending it.
+
 #### `path-typed`
 
 Function: `(path-typed text)`.
 
 The path meant by what was typed after a folder already there: a second start (// or /~/) begins again from the root or the home folder, so the folder needn't be deleted first.
+
+#### `place-named`
+
+Function: `(place-named folder text)`.
+
+\[path line col] for text naming a file, maybe with :line and :column after it as compilers, tests and grep write them (dot/tags.janet:12:5); line and col count from 0 and may be nil. A path not starting / or ~ is from `folder`. Nil if no such file.
 
 #### `program-result`
 
