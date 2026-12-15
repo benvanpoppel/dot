@@ -19,7 +19,7 @@ Dot strives toward the same goal, but from the perspective of a Braille-only int
 
 Like its venerable great aunt Emacs, Dot is intensely command-driven. All commands can be run by their long names. Most of them are also accessible through a layered tree of keystrokes or other control events (a bit like layered hotkeys in JAWS, but everywhere). All such key and control bindings can be changed by the user if they don't like them. A family of help commands let you find out what a keystroke does, where the keystroke for a command can be found, and go straight to the help text for a named command. Commands can also be listed according to search terms. All content can be incrementally searched. Files, command names, and other pools of listable things can be completed (like autocorrect on your phone, only under your fingers).
 
-Also like Emacs, Dot is extensible and customisable. It is itself written in a programming language called Janet. Changes can range from a simple command to do something the user wants, right up to complete application programs, or add-ons for existing programs outside the Dot environment. All of this can occur from within, while Dot is running.
+Also like Emacs, Dot is extensible and customisable. It is itself written in the [Janet programming language](https://janet-lang.org). Changes can range from a simple command to do something the user wants, right up to complete application programs, or add-ons for existing programs outside the Dot environment. All of this can occur from within, while Dot is running.
 
 For non-programmers, Dot has a rich customisation system so that settings can be browsed, changed, applied and remembered for future sessions.
 
@@ -118,8 +118,8 @@ A hacking guide, the Dot user manual and the complete reference of Dot's API, su
 ## Applications
 
 The following are things I've been playing with and seem to work. They need to be got into a fit state for public consumption. Links and additions will appear below shortly:
-- benvanpoppel/dot-intfiction - front end to a number of Glk-enabled interactive fiction interpreters from the Gargoyle package. `make terps` and `make install` retrieve and build everything and move it into your `~/.dot.d` directory.
-- benvanpoppel/dot-inform - partial IDE for Graham Nelson's Inform 7 interactive fiction authoring language. `make inform` and `make install` fetch and build Inform and place everything under your `~/.dot.d` directory.
+- [dot-intfiction](https://github.com/benvanpoppel/dot-intfiction) - front end to a number of Glk-enabled interactive fiction interpreters from the Gargoyle package. `make terps` and `make install` retrieve and build everything and move it into your `~/.dot.d` directory.
+- [dot-inform](https://github.com/benvanpoppel/dot-inform) - partial IDE for Graham Nelson's Inform 7 interactive fiction authoring language. `make inform` and `make install` fetch and build Inform and place everything under your `~/.dot.d` directory.
 - benvanpoppel/dot-bdsm - the Braille Drum Sequencer Module, a simple 8-track MIDI trigger sequencer that uses Braille cells as data.
 
 ## Licence
