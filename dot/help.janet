@@ -131,6 +131,23 @@
     (when (table? v) (set km v)))
   (message (if (= v :unbound) "not bound" (describe-binding v))))
 
+(defcommand describe-char
+  "Say what the character at the cursor is: its Unicode name and code
+  point; an emoji by its name, the whole emoji however many characters
+  it takes (a skin tone, a flag's two letters, people joined into a
+  family). The name is looked up only now, in Unicode's own lists, and
+  read in your message table like any message." [ed]
+  (commit-composition)
+  (def buf (current ed))
+  (def line (b/line-at buf (buf :line)))
+  (def col (buf :col))
+  (if (>= col (length line))
+    (message "end of line")
+    (let [hit (n/describe-char line col)
+          [s e] (if hit [(hit 0) (hit 1)] [col (inc col)])
+          codes (string/join (map |(string/format "U+%04X" $) (array/slice line s e)) " ")]
+      (message (if hit (string (hit 2) ", " codes) codes)))))
+
 # ------------------------------------------------------------------
 # Rebinding keys
 #

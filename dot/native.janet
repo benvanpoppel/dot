@@ -57,6 +57,14 @@
     (error "janet-braille isn't installed: sudo jpm install in its folder"))
   (get-in engine [(symbol name) :value]))
 
+(defn describe-char
+  "What is at code point i of cps (a line): [start end name], end
+  exclusive, name in print: an emoji however many characters it takes,
+  else Unicode's name. Nil without janet-braille (or one too old)."
+  [cps i]
+  (when-let [f (and engine (get-in engine ['braille-describe-char :value]))]
+    (f cps i)))
+
 (defn cells->braille
   "Dot patterns as a string of Unicode braille."
   [cells]
@@ -82,13 +90,26 @@
       (find os/stat (map |(string $ "/" name) (janet-table-dirs)))
       (error (string "can't find table " name))))
 
+(defn- with-unhandled
+  "modes, with how a janet-braille table shows a character it has no
+  braille for, from the dynamic :dot/unhandled (the buffer's setting
+  show-unhandled-characters, bound while its text is translated): false
+  leaves it out, :mark is the full cell, :code its Unicode value as the
+  table writes one, :compact ⢥ and its value in three cells. Unbound, the
+  table's own way (the value)."
+  [modes]
+  (def v (dyn :dot/unhandled))
+  (if (or (nil? v) (some |(and (dictionary? $) (has-key? $ :unhandled)) (or modes [])))
+    modes
+    [;(or modes []) {:unhandled (if (= v false) :omit v)}]))
+
 (defn louis-translate
   "Translate text to braille. `typeforms`, for liblouis tables only,
   gives each code point's emphasis: 1 italic, 2 underline, 4 bold,
   0x1000 no contractions."
   [tables text &opt cursor modes typeforms]
   (if (janet-table? tables)
-    ((engine-fn "louis-translate") (resolve-janet-table tables) text cursor modes)
+    ((engine-fn "louis-translate") (resolve-janet-table tables) text cursor (with-unhandled modes))
     (raw/louis-translate tables text cursor modes typeforms)))
 
 (defn louis-back-translate "Braille to print with `tables` (liblouis, or janet-braille for a .janet table): {:text :input-pos :output-pos :cursor}." [tables braille &opt cursor modes]

@@ -257,12 +257,12 @@ Table (block):
     (s/set-global k ((s/all-settings k) :default)))
   (def old-rule (doc/renderers "HorizontalRule"))
   # The bullet is print, so each table writes its own.
-  (def [g3m] (protect (n/louis-translate "en-g3m.ctb" "•")))
-  (when g3m
+  (def [ok g3m] (protect (n/louis-translate "en-g3m.ctb" "•")))
+  (when ok
     (e/set-global :document/table "en-g3m.ctb")
     (def g (doc/view ed sample))
     (check "a bullet is written as the document's table writes one"
-           (some |(string/has-prefix? "⢎⡱⠀" (n/utf8-encode $)) (g :lines)))
+           (some |(string/has-prefix? (string (g3m :braille) "⠀") (n/utf8-encode $)) (g :lines)))
     (e/set-global :document/table nil))
   (doc/define-style :bullet-item {:prefix "⠤⠀"})
   (doc/define-renderer "HorizontalRule" (fn [ctx c] (doc/emit ctx (doc/braille ctx "* * *") {:kind :rule})))

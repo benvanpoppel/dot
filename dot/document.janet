@@ -194,6 +194,13 @@
 # Unlike buffer/braille-text?, which wants nothing but braille.
 (defn- has-braille? [s] (some cells/braille-cp? (n/utf8-decode s)))
 
+(defn- louis-in
+  "n/louis-translate, showing characters the table has no braille for
+  as the document buffer's show-unhandled-characters says."
+  [ctx tables text & more]
+  (with-dyns [:dot/unhandled (get ctx :unhandled (dyn :dot/unhandled))]
+    (n/louis-translate tables text ;more)))
+
 (defn braille
   "Braille code points for `text` in a rendering context: translated
   with the document's table, or as it is if it's braille already."
@@ -201,7 +208,7 @@
   (cond
     (or (nil? text) (empty? text)) @[]
     (has-braille? text) (n/utf8-decode text)
-    (n/utf8-decode ((n/louis-translate (ctx :table) text) :braille))))
+    (n/utf8-decode ((louis-in ctx (ctx :table) text) :braille))))
 
 (defn- blanks [k] (array/new-filled k 0x2800))
 
@@ -272,7 +279,7 @@
       "Code" (let [st (style buf :code)]
                (literal (st :before))
                (if-let [tbl (ctx :inline-code-table)]
-                 (array/push out {:cells (n/utf8-decode ((n/louis-translate tbl (in c 1)) :braille)) :link link})
+                 (array/push out {:cells (n/utf8-decode ((louis-in ctx tbl (in c 1)) :braille)) :link link})
                  (text (in c 1) (bor tf (get st :typeform 0))))
                (literal (st :after)))
       "Math" (let [st (style buf :math)]
@@ -330,7 +337,7 @@
           (array/push starts (length forms))
           (def k (length (n/utf8-decode (r :text))))
           (for _ 0 k (array/push forms (r :tf))))
-        (def res (n/louis-translate (ctx :table) text nil nil
+        (def res (louis-in ctx (ctx :table) text nil nil
                                     (when (some |(not= 0 $) forms) forms)))
         (def out (n/utf8-decode (res :braille)))
         (def op (res :output-pos))
@@ -359,7 +366,7 @@
                     (while (and (> t from) (<= (in cps (dec t)) 32)) (-- t))
                     (when (> t from)
                       (def fs (array/slice forms from t))
-                      (n/utf8-decode ((n/louis-translate (ctx :table) (n/utf8-encode (array/slice cps from t)) nil nil
+                      (n/utf8-decode ((louis-in ctx (ctx :table) (n/utf8-encode (array/slice cps from t)) nil nil
                                                          (when (some |(not= 0 $) fs) fs))
                                       :braille))))
                   (when (and pa pz (< pa p pz))
@@ -596,7 +603,7 @@
     (def st (style (ctx :buf) :code-block))
     (gap ctx (st :gap))
     (each line (string/split "\n" (in c 1))
-      (emit ctx (n/utf8-decode ((n/louis-translate (ctx :code-table) line) :braille)) {:kind :code}))
+      (emit ctx (n/utf8-decode ((louis-in ctx (ctx :code-table) line) :braille)) {:kind :code}))
     (gap ctx (st :gap))))
 
 (define-renderer "LineBlock"
@@ -681,6 +688,7 @@
              :code-table (or (setting buf :document/code-table) (setting buf :code-table))
              # Code within a line has a table of its own only if you set one.
              :inline-code-table (setting buf :document/code-table)
+             :unhandled (setting buf :show-unhandled-characters)
              :lines @[] :meta @[] :spans @[] :breaks @{} :splits @{} :notes @[]
              :gap 0 :indent 0 :first-indent 0 :joined false})
   (when-let [title (get-in tree [:meta :title])]

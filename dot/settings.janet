@@ -479,6 +479,16 @@
   fits there, leaving the line before it short."
   :type :boolean :group :display :safe true)
 
+(defsetting show-unhandled-characters :mark
+  "How a janet-braille table shows a character it has no braille for
+  (an emoji, a letter of a script it doesn't know). An emoji with its
+  skin tone, a flag, people joined into a family count as one. false:
+  left out. mark: the full cell ⣿. code: its Unicode value, as the
+  table writes one. compact: ⢥ then its value in three cells, a byte
+  each (é ⢥⠀⠀⣩).
+  spc+h ⠡ says what the character at the cursor is."
+  :type :choice :choices [false :mark :code :compact] :group :braille :safe true)
+
 (defsetting route-style :park
   "Routing into contracted braille: park puts the cursor on the first
   print letter of the contraction; expand shows the word under the

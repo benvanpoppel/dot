@@ -336,6 +336,7 @@
         "1" :apropos                           #   a
         "12" :list-local-key-bindings          #   b
         "14" :describe-command                 #   c
+        "16" :describe-char                    #   ⠡ (ch): the character at the cursor
         "124" :describe-function               #   f
         "12478" :describe-this-function        #   ⣋: the one named at the cursor
         "13" :describe-key                     #   k

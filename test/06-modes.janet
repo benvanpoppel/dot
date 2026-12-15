@@ -148,6 +148,39 @@
   (check "no name at the cursor says so"
          (= "no name at the cursor" (get-in (protect (e/call-command ed :describe-this-function)) [1]))))
 
+# With janet-braille new enough to name characters, names; without, code points.
+(def names? (truthy? (n/describe-char @[65] 0)))
+(let [ed (editor-with "A\u00e9 \U01f44d\U01f3fd!")]
+  (at ed [0 0])
+  (send ed (chord "125") (typed "16"))
+  (check "spc+h ⠡ says what the character at the cursor is"
+         (= (if names? "latin capital letter a, U+0041" "U+0041") (get-in ed [:message :text])))
+  (at ed [0 3])
+  (e/call-command ed :describe-char)
+  (def thumbs (if names? "thumbs up: medium skin tone, U+1F44D U+1F3FD" "U+1F44D"))
+  (check "on an emoji, its name and every code point" (= thumbs (get-in ed [:message :text])))
+  (at ed [0 4])
+  (e/call-command ed :describe-char)
+  (check "on its skin tone, the whole emoji"
+         (= (if names? thumbs "U+1F3FD") (get-in ed [:message :text])))
+  (at ed [0 6])
+  (e/call-command ed :describe-char)
+  (check "at the end of the line, says so" (= "end of line" (get-in ed [:message :text]))))
+
+# show-unhandled-characters, for a janet-braille table that knows the modes
+(when names?
+  (let [ed (editor-with "a \U01f389 b")
+        buf (e/current ed)]
+    (e/set-global :output-table "g3m.janet")
+    (defn cells-of [] (n/cells->braille ((f/render-text buf "a \U01f389 b") :cells)))
+    (e/set-local buf :show-unhandled-characters :mark)
+    (check "mark: an emoji is the full cell" (string/find "⠀⣿⠀" (cells-of)))
+    (e/set-local buf :show-unhandled-characters false)
+    (check "false: left out" (string/find "⠁⠀⠀" (cells-of)))
+    (e/set-local buf :show-unhandled-characters :compact)
+    (check "compact: ⢥ and the value's bytes" (string/find "⠀⢥⠁⣳⢉⠀" (cells-of)))
+    (e/set-global :output-table nil)))
+
 (let [ed (editor-with "")]
   (e/call-command ed :open-file "dot/render.janet")
   (send ed (chord "48") (chord "48") (chord "48"))

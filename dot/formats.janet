@@ -72,7 +72,7 @@
 (defn translate
   "Print text to cells with liblouis, cached: {:cells :input-pos :output-pos}."
   [tlist text &opt cursor modes]
-  (cached [:fwd tlist text cursor modes]
+  (cached [:fwd tlist text cursor modes (dyn :dot/unhandled)]
           (fn []
             (def r (n/louis-translate tlist text cursor modes))
             {:cells (seq [d :in (r :dots)] d)
@@ -230,6 +230,7 @@
 (defn render-text
   "Cells for canonical `text` in the buffer's view: {:cells :input-pos}."
   [buf text &opt cursor]
-  ((get (view-of buf) :render) buf text cursor))
+  (with-dyns [:dot/unhandled (s/setting buf :show-unhandled-characters)]
+    ((get (view-of buf) :render) buf text cursor)))
 
 (defn separator "What joins the lines of a paragraph when it is reflowed." [buf] (get (format-of buf) :separator " "))

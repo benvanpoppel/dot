@@ -330,6 +330,12 @@ Join this line to the one before, leaving one space where they meet (none after 
 
 Keys: spc+357.
 
+## `describe-char`
+
+Say what the character at the cursor is: its Unicode name and code point; an emoji by its name, the whole emoji however many characters it takes (a skin tone, a flag's two letters, people joined into a family). The name is looked up only now, in Unicode's own lists, and read in your message table like any message.
+
+Keys: spc+h 16.
+
 ## `describe-command`
 
 Say what a command does.
@@ -1763,6 +1769,12 @@ Type: boolean. Default: `false`. Safe in files.
 Routing into contracted braille: park puts the cursor on the first print letter of the contraction; expand shows the word under the cursor uncontracted.
 
 Type: choice (park, expand). Default: `:park`. Safe in files.
+
+#### `show-unhandled-characters`
+
+How a janet-braille table shows a character it has no braille for (an emoji, a letter of a script it doesn't know). An emoji with its skin tone, a flag, people joined into a family count as one. false: left out. mark: the full cell ⣿. code: its Unicode value, as the table writes one. compact: ⢥ then its value in three cells, a byte each (é ⢥⠀⠀⣩). spc+h ⠡ says what the character at the cursor is.
+
+Type: choice (false, mark, code, compact). Default: `:mark`. Safe in files.
 
 #### `source-format`
 
@@ -4096,6 +4108,12 @@ Switch minor mode `name` on or off in `buf`, running its hook. The editor may be
 Function: `(native/cells->braille cells)`.
 
 Dot patterns as a string of Unicode braille.
+
+#### `native/describe-char`
+
+Function: `(native/describe-char cps i)`.
+
+What is at code point i of cps (a line): \[start end name], end exclusive, name in print: an emoji however many characters it takes, else Unicode's name. Nil without janet-braille (or one too old).
 
 #### `native/engine`
 
