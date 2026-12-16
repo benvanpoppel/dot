@@ -502,6 +502,18 @@
   cursor uncontracted."
   :type :choice :choices [:park :expand] :group :braille :safe true)
 
+(defsetting keyboard nil
+  "A computer keyboard to type braille on, Perkins style: part of its
+  name (keychron), as tools/keyboard-test.janet lists them, or nil for
+  none. f d s j k l are dots 1 to 6, a and ; dots 7 and 8, the space
+  bar space; the arrows, Home, End, Page Up and Down, Backspace, Enter,
+  Escape and Delete do what their names say (Tab is free to bind).
+  While Dot's console is showing, Dot has the keyboard to itself, and
+  Alt with F1 to F12 switch consoles; on another console it types as
+  usual. It needs to report eight keys at once (N-key rollover) for
+  eight-dot braille. Read when Dot starts."
+  :type :string :nullable true :group :braille :safe true)
+
 (defsetting require-chord-for-backspace false
   "Whether backspace and return need space with dot 7 or dot 8 (on), so
   that dots 7 and 8 alone are typed as dots, or dots 7 and 8 alone are

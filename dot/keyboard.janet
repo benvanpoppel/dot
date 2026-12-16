@@ -24,6 +24,8 @@
 #   (read-key stream)        the next key event: {:key :press :repeat},
 #                            :key a name like :f or :space; nil at the end
 #   (release stream)         give a grabbed device back
+#   (source ch part make-assembler)  a keyboard as a source of Dot
+#                            events, given to channel ch
 
 (import ./native :as n)
 
@@ -82,9 +84,11 @@
   out)
 
 (defn find-keyboard
-  "The first keyboard whose name has `part` in it, ignoring case."
+  "The first keyboard whose name has `part` in it, ignoring case, or
+  whose device path does (event9: for two devices of the same name)."
   [part]
-  (find |(string/find (string/ascii-lower part) (string/ascii-lower ($ :name))) (keyboards)))
+  (def p (string/ascii-lower part))
+  (find |(or (string/find p (string/ascii-lower ($ :name))) (string/find p ($ :path))) (keyboards)))
 
 (defn open
   "The device at `path` as a stream; with `grab`, for Dot alone."
@@ -109,3 +113,107 @@
       (def value (s32 b (+ off 4)))
       (set found {:key (key-name code) :code code :press (not= value 0) :repeat (= value 2)})))
   found)
+
+# ------------------------------------------------------------------
+# Consoles: the keyboard is Dot's only while Dot's console is showing
+
+(defn own-console
+  "The text console Dot is on (tty3), from its controlling terminal; nil
+  if it isn't on one (over ssh, say)."
+  []
+  (def [ok link] (protect (os/readlink "/proc/self/fd/0")))
+  (when ok
+    (when-let [m (peg/match ~(* "/dev/" (<- (* "tty" (some (range "09")))) -1) link)]
+      (unless (= (first m) "tty0") (first m)))))
+
+(defn active-console
+  "The text console showing now (tty1), or nil if Linux won't say."
+  []
+  (def [ok s] (protect (slurp "/sys/class/tty/tty0/active")))
+  (when ok (string/trim s)))
+
+(def- console-keys
+  "F1 to F12: with Alt, or Ctrl and Alt, the console of that number."
+  {:f1 1 :f2 2 :f3 3 :f4 4 :f5 5 :f6 6 :f7 7 :f8 8 :f9 9 :f10 10 :f11 11 :f12 12})
+
+# ------------------------------------------------------------------
+# A keyboard as a source of Dot events
+
+(def- recheck-interval "How often to look for the keyboard, while it isn't there." 2)
+
+(def- console-interval "How often to see which console is showing." 0.3)
+
+(defn source
+  "Read every input device of the keyboards named like `part` (as
+  find-keyboard matches: one keyboard can be several devices, and the
+  keys may come through any of them). Their key events go through one
+  assembler, (make-assembler), and each Dot event it makes is given to
+  channel `ch`. A keyboard not there yet, or unplugged, is looked for
+  again every few seconds. `tell` (fn [text]) hears what goes wrong,
+  once each time.
+
+  The keyboard is taken for Dot alone only while Dot's console is the
+  one showing: on another, it's let go, so it types there as usual, and
+  Dot ignores its keys. While Dot has it, Alt (or Ctrl and Alt) with F1
+  to F12 switch consoles, as they would without Dot. Dot not on a text
+  console keeps the keyboard throughout."
+  [ch part make-assembler &opt tell]
+  (var assemble (make-assembler))
+  (def open-devs @{})
+  (def told @{})
+  (def p (string/ascii-lower part))
+  (def mine (own-console))
+  (defn showing? [] (or (nil? mine) (= mine (active-console))))
+  (var here (showing?))                # Dot's console showing (or none)
+  (def mods @{})                       # Alt and Ctrl held
+  (defn matching []
+    (filter |(or (string/find p (string/ascii-lower ($ :name))) (string/find p ($ :path))) (keyboards)))
+  (defn say [why]
+    (when (and tell (not (told why)))
+      (put told why true)
+      (tell why)))
+  (defn grab-all [on]
+    (eachp [_ s] open-devs (protect (n/evdev-grab s on))))
+  (defn handle [k]
+    (def name (k :key))
+    (when (index-of name [:leftalt :rightalt :leftctrl :rightctrl])
+      (put mods name (k :press)))
+    (def alt (or (mods :leftalt) (mods :rightalt)))
+    (if (and alt (k :press) (console-keys name))
+      (let [[ok why] (protect (n/vt-activate (console-keys name)))]
+        (unless ok (say (string why))))
+      (when-let [e (assemble k)] (ev/give ch e))))
+  (defn reader [path s]
+    (ev/spawn
+      (var going true)
+      (while going
+        (def [ok k] (protect (read-key s)))
+        (if (and ok k)
+          (when here (handle k))
+          (set going false)))
+      (protect (:close s))
+      (put open-devs path nil)))
+  # Which console is showing: let the keyboard go, or take it back
+  (when mine
+    (ev/spawn
+      (forever
+        (def now (showing?))
+        (unless (= now here)
+          (set here now)
+          (table/clear mods)
+          (set assemble (make-assembler))
+          (grab-all now))
+        (ev/sleep console-interval))))
+  (ev/spawn
+    (forever
+      (def found (matching))
+      (when (empty? found) (say (string "no keyboard named like " part)))
+      (each {:path path} found
+        (unless (open-devs path)
+          (def [ok s] (protect (open path here)))
+          (if ok
+            (do (put open-devs path s)
+                (table/clear told)
+                (reader path s))
+            (say (string "can't read " path ": " s)))))
+      (ev/sleep recheck-interval))))

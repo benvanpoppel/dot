@@ -40,6 +40,9 @@
 #ifdef __linux__
 #include <sys/ioctl.h>
 #include <linux/input.h>
+#include <linux/vt.h>
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -744,6 +747,25 @@ static Janet cfun_evdev_grab(int32_t argc, Janet *argv) {
 #endif
 }
 
+/* (vt-activate n): switch to text console n, as Ctrl+Alt+Fn does; a
+ * program may switch from its own console (its controlling tty). */
+static Janet cfun_vt_activate(int32_t argc, Janet *argv) {
+    janet_fixarity(argc, 1);
+#ifdef __linux__
+    int n = janet_getinteger(argv, 0);
+    int fd = open("/dev/tty", O_RDWR | O_NOCTTY);
+    if (fd < 0) janet_panicf("cannot switch consoles: %s", strerror(errno));
+    int r = ioctl(fd, VT_ACTIVATE, n);
+    int e = errno;
+    close(fd);
+    if (r < 0) janet_panicf("cannot switch to console %d: %s", n, strerror(e));
+    return janet_wrap_true();
+#else
+    (void) argv;
+    janet_panic("consoles are switched only on Linux");
+#endif
+}
+
 /* ------------------------------------------------------------------ */
 /* Regular expressions, by PCRE2                                       */
 /* ------------------------------------------------------------------ */
@@ -886,6 +908,8 @@ static const JanetReg cfuns[] = {
     {"regexp-groups", cfun_rx_groups, "(regexp-groups re)\n\nHow many groups the pattern has."},
     {"regexp-match", cfun_rx_match,
      "(regexp-match re cps from limit anchored?)\n\nThe first match in code points cps starting at from or later (at from, if anchored?) and ending by limit: [start end g1-start g1-end ...], or nil."},
+    {"vt-activate", cfun_vt_activate,
+     "(vt-activate n)\n\nSwitch to text console n, from Dot's own console."},
     {"evdev-grab", cfun_evdev_grab,
      "(evdev-grab stream on?)\n\nTake an input device for this process alone, or give it back."},
     {NULL, NULL, NULL}

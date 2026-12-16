@@ -371,6 +371,19 @@
       [:key :left-rocker-down] :next-line
       [:key :right-rocker-up] :previous-line
       [:key :right-rocker-down] :next-line
+      # A computer keyboard's own keys (the keyboard setting)
+      [:key :up] :previous-line
+      [:key :down] :next-line
+      [:key :left] :previous-character
+      [:key :right] :next-character
+      [:key :home] :beginning-of-line
+      [:key :end] :end-of-line
+      [:key :page-up] :pan-backward
+      [:key :page-down] :pan-forward
+      [:key :backspace] :backspace
+      [:key :enter] :newline
+      [:key :escape] :cancel
+      [:key :delete] :delete
       # F3 with a letter is a mode's own command (defmode's :mode-keys);
       # F4 with one is left for you.
       [:key :f3] :previous-heading

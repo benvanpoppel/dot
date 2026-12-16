@@ -188,6 +188,54 @@
             (array/clear acc)
             e))))))
 
+# ------------------------------------------------------------------
+# A computer keyboard, in Perkins mode
+#
+# f d s j k l are dots 1 to 6, a and ; dots 7 and 8, the space bar is
+# space: keys held together are one chord, as on a braille keyboard,
+# made into an event when the last is let go. A keyboard that can't
+# report eight keys at once drops some (tools/keyboard-test.janet says).
+# The other keys Dot knows are named keys, [:key :up] and so on, bound
+# in the global keymap: arrows, Home, End, Page Up and Down, Backspace,
+# Enter, Escape, Delete, Tab. The rest are left alone for now.
+
+(def keyboard-dots
+  "Perkins mode: the key that is each dot."
+  {:f 1 :d 2 :s 3 :j 4 :k 5 :l 6 :a 7 :semicolon 8})
+
+(def keyboard-keys
+  "Perkins mode: the other keys Dot takes, by the name they get."
+  {:up :up :down :down :left :left :right :right :home :home :end :end
+   :pageup :page-up :pagedown :page-down :backspace :backspace :enter :enter
+   :escape :escape :delete :delete :tab :tab})
+
+(defn keyboard-assembler
+  "Returns a function that takes a computer keyboard's key events
+  (keyboard/read-key's {:key :press :repeat}) and returns a Dot event
+  when the last key of a chord is let go, else nil. Held-down repeats
+  are ignored."
+  []
+  (def down @{})
+  (def acc @[])
+  (fn [ev]
+    (def name (ev :key))
+    (def k (cond
+             (keyboard-dots name) [:dot (keyboard-dots name)]
+             (= name :space) [:space]
+             (keyboard-keys name) [:key (keyboard-keys name)]))
+    (when (and k (not (ev :repeat)))
+      (if (ev :press)
+        (do
+          (put down name true)
+          (unless (find |(= $ k) acc) (array/push acc k))
+          nil)
+        (when (down name)
+          (put down name nil)
+          (when (and (empty? down) (not (empty? acc)))
+            (def e (classify acc))
+            (array/clear acc)
+            e))))))
+
 (defn from-command
   "Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot
   event. Partial: raw mode is the intended way to run Dot."

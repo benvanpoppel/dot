@@ -48,7 +48,13 @@
     [:chord (cells/dots "8")] :accept
     [:chord (cells/dots "45")] :complete
     [:chord (cells/dots "1")] :previous-history
-    [:chord (cells/dots "4")] :next-history})
+    [:chord (cells/dots "4")] :next-history
+    # A computer keyboard's own keys (the keyboard setting)
+    [:key :escape] :cancel
+    [:key :backspace] :delete
+    [:key :enter] :accept
+    [:key :up] :previous-history
+    [:key :down] :next-history})
 
 (def menu-keymap
   "What keys do in a menu: key -> :next, :previous, :accept, :finish
@@ -60,7 +66,10 @@
     [:dots (cells/dots "8")] :accept
     [:chord (cells/dots "8")] :finish
     [:chord (cells/dots "15")] :finish              # spc+e
-    [:chord (cells/dots "123456")] :cancel})
+    [:chord (cells/dots "123456")] :cancel
+    # A computer keyboard's own keys (the keyboard setting)
+    [:key :enter] :accept
+    [:key :escape] :cancel})
 
 (defn- keymap-action [km ev] (when (event-key ev) (get km (event-key ev))))
 

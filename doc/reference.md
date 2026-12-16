@@ -60,7 +60,7 @@ Keys: z in Archive mode.
 
 Delete the cell being composed, or the character before the cursor.
 
-Keys: 7.
+Keys: 7, backspace.
 
 A number given first with spc+u repeats it.
 
@@ -82,7 +82,7 @@ Keys: spc+l.
 
 Move to the start of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
 
-Keys: spc+k.
+Keys: home, spc+k.
 
 ## `bind-key-globally`
 
@@ -132,7 +132,7 @@ Switch this buffer to C mode: C source.
 
 Back out one level: pending input, then the mark.
 
-Keys: spc+123456.
+Keys: escape, spc+123456.
 
 ## `cd`
 
@@ -316,7 +316,7 @@ Keys: spc+1457.
 
 Delete the character at the cursor.
 
-Keys: spc+d.
+Keys: delete, spc+d.
 
 A number given first with spc+u repeats it.
 
@@ -476,7 +476,7 @@ Keys: spc+456.
 
 Move to the end of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
 
-Keys: spc+46.
+Keys: end, spc+46.
 
 ## `eval-buffer`
 
@@ -1116,7 +1116,7 @@ Keys: spc+134578.
 
 Start a new line.
 
-Keys: 8, spc+e.
+Keys: 8, enter, spc+e.
 
 A number given first with spc+u repeats it.
 
@@ -1132,7 +1132,7 @@ A number given first with spc+u repeats it.
 
 Move forward one character.
 
-Keys: spc+6.
+Keys: right, spc+6.
 
 A number given first with spc+u repeats it.
 
@@ -1152,7 +1152,7 @@ A number given first with spc+u repeats it.
 
 Move to the next line: the next display line when paragraphs are reflowed, the next line of text when lines matter (the wrap setting).
 
-Keys: left-rocker-down, right-rocker-down, right-scroll-down, spc+4, thumb-right.
+Keys: down, left-rocker-down, right-rocker-down, right-scroll-down, spc+4, thumb-right.
 
 A number given first with spc+u repeats it.
 
@@ -1188,7 +1188,7 @@ Keys: spc+f 13578.
 
 Show the previous display line.
 
-Keys: left-bumper-up, left-scroll-up, pan-left, right-bumper-up, spc+2, thumb-previous.
+Keys: left-bumper-up, left-scroll-up, page-up, pan-left, right-bumper-up, spc+2, thumb-previous.
 
 A number given first with spc+u repeats it.
 
@@ -1196,7 +1196,7 @@ A number given first with spc+u repeats it.
 
 Show the next display line.
 
-Keys: left-bumper-down, left-scroll-down, pan-right, right-bumper-down, spc+5, thumb-next.
+Keys: left-bumper-down, left-scroll-down, page-down, pan-right, right-bumper-down, spc+5, thumb-next.
 
 A number given first with spc+u repeats it.
 
@@ -1248,7 +1248,7 @@ A number given first with spc+u repeats it.
 
 Move back one character.
 
-Keys: spc+3.
+Keys: left, spc+3.
 
 A number given first with spc+u repeats it.
 
@@ -1268,7 +1268,7 @@ A number given first with spc+u repeats it.
 
 Move to the previous line: the previous display line when paragraphs are reflowed, the previous line of text when lines matter.
 
-Keys: left-rocker-up, right-rocker-up, right-scroll-up, spc+a, thumb-left.
+Keys: left-rocker-up, right-rocker-up, right-scroll-up, spc+a, thumb-left, up.
 
 A number given first with spc+u repeats it.
 
@@ -1763,6 +1763,12 @@ Type: number. Default: `10`.
 ## Braille
 
 Braille input and reading.
+
+#### `keyboard`
+
+A computer keyboard to type braille on, Perkins style: part of its name (keychron), as tools/keyboard-test.janet lists them, or nil for none. f d s j k l are dots 1 to 6, a and ; dots 7 and 8, the space bar space; the arrows, Home, End, Page Up and Down, Backspace, Enter, Escape and Delete do what their names say (Tab is free to bind). While Dot's console is showing, Dot has the keyboard to itself, and Alt with F1 to F12 switch consoles; on another console it types as usual. It needs to report eight keys at once (N-key rollover) for eight-dot braille. Read when Dot starts.
+
+Type: string, or nothing. Default: `nil`. Safe in files.
 
 #### `require-chord-for-backspace`
 
@@ -3807,11 +3813,17 @@ A function that takes chunks of a stream of JSON values and returns an array of 
 
 ## `dot/keyboard.janet`
 
+#### `keyboard/active-console`
+
+Function: `(keyboard/active-console)`.
+
+The text console showing now (tty1), or nil if Linux won't say.
+
 #### `keyboard/find-keyboard`
 
 Function: `(keyboard/find-keyboard part)`.
 
-The first keyboard whose name has `part` in it, ignoring case.
+The first keyboard whose name has `part` in it, ignoring case, or whose device path does (event9: for two devices of the same name).
 
 #### `keyboard/key-name`
 
@@ -3831,6 +3843,12 @@ Function: `(keyboard/open path &opt grab)`.
 
 The device at `path` as a stream; with `grab`, for Dot alone.
 
+#### `keyboard/own-console`
+
+Function: `(keyboard/own-console)`.
+
+The text console Dot is on (tty3), from its controlling terminal; nil if it isn't on one (over ssh, say).
+
 #### `keyboard/read-key`
 
 Function: `(keyboard/read-key s)`.
@@ -3842,6 +3860,12 @@ The next key event from `s`: {:key :press :repeat :code}; nil when the device ha
 Function: `(keyboard/release s)`.
 
 Give a grabbed device back.
+
+#### `keyboard/source`
+
+Function: `(keyboard/source ch part make-assembler &opt tell)`.
+
+Read every input device of the keyboards named like `part` (as find-keyboard matches: one keyboard can be several devices, and the keys may come through any of them). Their key events go through one assembler, (make-assembler), and each Dot event it makes is given to channel `ch`. A keyboard not there yet, or unplugged, is looked for again every few seconds. `tell` (fn \[text]) hears what goes wrong, once each time. The keyboard is taken for Dot alone only while Dot's console is the one showing: on another, it's let go, so it types there as usual, and Dot ignores its keys. While Dot has it, Alt (or Ctrl and Alt) with F1 to F12 switch consoles, as they would without Dot. Dot not on a text console keeps the keyboard throughout.
 
 ## `dot/keys.janet`
 
@@ -3856,6 +3880,24 @@ Returns a function that takes raw key events {:press bool :group g :number n} an
 Function: `(keys/from-command k)`.
 
 Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot event. Partial: raw mode is the intended way to run Dot.
+
+#### `keys/keyboard-assembler`
+
+Function: `(keys/keyboard-assembler)`.
+
+Returns a function that takes a computer keyboard's key events (keyboard/read-key's {:key :press :repeat}) and returns a Dot event when the last key of a chord is let go, else nil. Held-down repeats are ignored.
+
+#### `keys/keyboard-dots`
+
+Table or value.
+
+Perkins mode: the key that is each dot.
+
+#### `keys/keyboard-keys`
+
+Table or value.
+
+Perkins mode: the other keys Dot takes, by the name they get.
 
 #### `keys/keymap-for`
 
@@ -5404,6 +5446,12 @@ Encode code points as a UTF-8 string.
 Function: `(native/utf8-length s)`.
 
 Number of code points in a UTF-8 string.
+
+#### `native/vt-activate`
+
+Function: `(native/vt-activate n)`.
+
+Switch to text console n, from Dot's own console.
 
 # Not yet described
 

@@ -205,6 +205,56 @@ In a replacement, `\0` is the whole match, `\1` to `\9` the groups, `\n`
 a new line, `\t` a tab and `\\` a backslash. A match stays within one
 line, though a replacement can split a line with `\n`.
 
+# A computer keyboard
+
+Besides your display's braille keyboard, Dot can take a computer
+keyboard and treat it as a braille one, Perkins style. Set `keyboard`
+to part of its name, as `tools/keyboard-test.janet` lists the
+keyboards there are (`keychron`, say), and start Dot again.
+
+| Key | What it is |
+| --- | --- |
+| f d s j k l | Dots 1 to 6 |
+| a and ; | Dots 7 and 8 |
+| Space | Space, alone or with dots (a space chord) |
+| Arrows | Up and down a line, back and forward a character |
+| Home, End | The start and end of the line |
+| Page Up, Page Down | Pan back and forward |
+| Backspace, Enter | Delete back, a new line; at a prompt, delete and accept |
+| Escape | Cancel |
+| Delete | Delete the character at the cursor |
+
+Keys held together are one chord, made when the last is let go, as on
+a braille keyboard: everything bound to a chord works from the keyboard
+as it is. The keys Dot doesn't use yet (letters, digits, Tab) are left
+alone; Tab is free to bind as `[:key :tab]`. If the keyboard is
+unplugged, Dot finds it again when it's back.
+
+Dot takes the keyboard for itself only while its own console is the
+one showing, so its keys don't reach that console as well. Switch to
+another console and Dot lets it go: it types there as usual, and Dot
+ignores it until you come back. While Dot has it, Alt with F1 to F12
+(or Ctrl, Alt and F1 to F12) switch consoles, as they would without
+Dot. Dot running somewhere other than a text console (over ssh)
+keeps the keyboard throughout.
+
+## Choosing a keyboard
+
+Eight-dot braille means up to nine keys at once (eight dots and
+space), and most keyboards report only six: press more and some are
+lost. A keyboard needs N-key rollover, over the connection you use
+(some have it wired but not on Bluetooth). Check with
+`janet tools/keyboard-test.janet` and part of its name: press chords,
+and it says which keys arrived together; Escape twice ends it.
+
+Keyboards with QMK firmware (Keychron's Q, V and Pro ranges, and many
+others) can do it but often ship with it off. If the test stops at six,
+`tools/keychron-nkro.py` turns it on through VIA, saved in the
+keyboard: `sudo python3 tools/keychron-nkro.py probe` reads what it
+needs, `on` makes the N key turn N-key rollover on, you press N once,
+and `restore` puts N back. With it on, the keys may come through
+another of the keyboard's devices; Dot reads all of them.
+
 # Source formats and views
 
 Every buffer keeps one canonical text, the one you visit, edit and save,

@@ -359,3 +359,49 @@
   (put e/global :error-flash nil))
 
 (finish)
+
+# A computer keyboard in Perkins mode (keys/keyboard-assembler)
+(let [asm (keys/keyboard-assembler)
+      feed (fn [& evs] (seq [[k press repeat] :in evs :let [r (asm {:key k :press press :repeat repeat})] :when r] r))]
+  (check "keyboard: keys held together are one chord, made when the last is let go"
+         (deep= @[{:kind :dots :dots (d "12")}]
+                (feed [:f true] [:d true] [:f false] [:d false])))
+  (check "keyboard: with space, a space chord"
+         (deep= @[{:kind :chord :dots (d "4")}]
+                (feed [:space true] [:j true] [:j false] [:space false])))
+  (check "keyboard: all eight dots at once (a and ; are 7 and 8)"
+         (deep= @[{:kind :dots :dots (d "12345678")}]
+                (feed [:f true] [:d true] [:s true] [:j true] [:k true] [:l true] [:a true] [:semicolon true]
+                      [:f false] [:d false] [:s false] [:j false] [:k false] [:l false] [:a false] [:semicolon false])))
+  (check "keyboard: space alone is a plain space"
+         (deep= @[{:kind :dots :dots 0}] (feed [:space true] [:space false])))
+  (check "keyboard: its own keys are named keys; holding one down doesn't repeat it"
+         (deep= @[{:kind :key :name :up :space false :dots 0} {:kind :key :name :page-down :space false :dots 0}]
+                (feed [:up true] [:up true true] [:up false] [:pagedown true] [:pagedown false])))
+  (check "keyboard: other keys are left alone"
+         (empty? (feed [:x true] [:x false] [:capslock true] [:capslock false]))))
+
+(let [ed (editor-with "one\ntwo")
+      buf (e/current ed)
+      key (fn [name] {:kind :key :name name :space false :dots 0})]
+  # lines that matter, so End is the end of the line of text
+  (e/set-local buf :wrap :lines)
+  (at ed [0 0])
+  (send ed (key :down) (key :end))
+  (check "keyboard: the arrows and End move" (deep= [1 3] (b/point buf)))
+  (send ed (key :home) (key :right) (key :up))
+  (check "keyboard: Home, then right, then up (to the line's start, as Dot moves by line)"
+         (deep= [0 0] (b/point buf)))
+  (send ed (key :end) (key :backspace) (key :enter))
+  (check "keyboard: Backspace deletes, Enter starts a new line" (= "on\n\ntwo" (text-of ed)))
+  (def r (run-in-command ed |(e/call-command ed :goto-line)))
+  (send ed (key :escape))
+  (check "keyboard: Escape cancels a prompt" (nil? (ed :modal))))
+
+# Which console Dot is on, and which is showing: the keyboard is Dot's
+# only while its own console shows
+(let [mine (kb/own-console) now (kb/active-console)]
+  (check "keyboard: Dot's console is a text console's name, or nil off one"
+         (or (nil? mine) (peg/match ~(* "tty" (some (range "09")) -1) mine)))
+  (check "keyboard: the console showing is a name, or nil where Linux won't say"
+         (or (nil? now) (string/has-prefix? "tty" now))))

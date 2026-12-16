@@ -26,6 +26,8 @@
 
 (import ./native :as n)
 (import ./cells)
+(import ./keys)
+(import ./keyboard)
 (import ./buffer :as b)
 (import ./render :as r)
 (import ./formats :as f)
@@ -395,6 +397,10 @@
   (put ed :channel ch)
   (setdyn :editor ed)
   (ev/spawn (forever (ev/give ch (:read d))))
+  # A computer keyboard to type braille on (Perkins mode), if one is set
+  (when-let [part (ed-setting ed :keyboard)]
+    (keyboard/source ch part keys/keyboard-assembler
+                     (fn [why] (ev/give ch {:kind :call :fn (fn [ed] (message ed why))}))))
   (when (d :blink)
     (ev/spawn (forever (ev/sleep 0.5) (ev/give ch {:kind :tick}))))
   (redraw ed)
