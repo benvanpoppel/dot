@@ -11,17 +11,17 @@
 # fitness for a particular purpose. See the file COPYING for further
 # details.
 
-# Regular expressions over a line of code points, with backtracking.
-#
-# Janet's PEGs don't backtrack (.*foo never matches) and spork/regex is
-# built on them, in bytes. Buffers hold code points, so this works in
-# those, and a match's positions are columns.
+# Regular expressions over a line of code points, by PCRE2 (the system's
+# libpcre2, its 32-bit library, through the native shim): Perl's syntax,
+# with \w, \d and \b knowing Unicode, and a match's positions in columns.
 #
 #   .  [abc] [^a-z]       any character, a set, a set left out
 #   \d \w \s  \D \W \S    digit, word character, space, and not those
 #   ^ $  \b \B            line start and end, word boundary and not
 #   * + ? {2} {2,} {2,5}  repeats, longest first; add ? for shortest
 #   a|b  (x)  (?:x)  \1   either, a group, one that isn't kept, its text
+#   (?=x) (?!x) (?i)      look ahead, not ahead, ignore case; and the rest
+#                         of PCRE2's syntax
 #   \n \t  \.             newline, tab, a character as itself
 #
 # In a replacement, \0 is the whole match, \1 to \9 the groups, \n and \t
@@ -29,311 +29,53 @@
 
 (import ./native :as n)
 
-(def- step-limit
-  "How many steps one line may take: enough for any sensible pattern,
-  and it stops one that would otherwise hang the editor."
-  1000000)
-
-(defn- word-cp? [c]
-  (or (<= 48 c 57) (<= 65 c 90) (<= 97 c 122) (= c 95)
-      (and (>= c 0xC0) (not (<= 0x2000 c 0x2BFF)))))
-
-(defn- space-cp? [c] (truthy? (index-of c [32 9 10 11 12 13 0xA0 0x2800])))
-(defn- digit-cp? [c] (<= 48 c 57))
-
-(defn- tick [ctx]
-  (def s (inc (ctx :steps)))
-  (put ctx :steps s)
-  (when (> s step-limit) (error "this regexp is taking too long")))
-
-# ------------------------------------------------------------------
-# Nodes: {:m (fn [ctx pos k])}, which calls k with each end position it
-# can reach, best first, until k returns something truthy. A node for
-# one character also has :one, its test.
-
-(defn- char-node [pred]
-  {:one pred
-   :m (fn [ctx p k]
-        (tick ctx)
-        (def c (get (ctx :cps) p))
-        (and c (pred c) (k (inc p))))})
-
-(defn- seq-node [nodes]
-  (def ms (map |($ :m) nodes))
-  (def n (length ms))
-  (case n
-    0 {:m (fn [ctx p k] (k p))}
-    1 (first nodes)
-    {:m (fn [ctx p k]
-          (defn go [i q]
-            (if (= i n) (k q) ((in ms i) ctx q (fn [e] (go (inc i) e)))))
-          (go 0 p))}))
-
-(defn- alt-node [nodes]
-  (if (= 1 (length nodes))
-    (first nodes)
-    (let [ms (map |($ :m) nodes)]
-      {:m (fn [ctx p k] (some |($ ctx p k) ms))})))
-
-(defn- group-node [i node]
-  (def m (node :m))
-  {:m (fn [ctx p k]
-        (m ctx p (fn [e]
-                   (def caps (ctx :caps))
-                   (def old (in caps i))
-                   (put caps i [p e])
-                   (or (k e) (do (put caps i old) false)))))})
-
-(defn- backref-node [i]
-  {:m (fn [ctx p k]
-        (when-let [[a z] (in (ctx :caps) i)]
-          (def cps (ctx :cps))
-          (def n (- z a))
-          (and (<= (+ p n) (length cps))
-               (all |(= (in cps (+ a $)) (in cps (+ p $))) (range n))
-               (k (+ p n)))))})
-
-(defn- assert-node [test]
-  {:m (fn [ctx p k] (and (test (ctx :cps) p) (k p)))})
-
-(defn- at-boundary? [cps p]
-  (def before (and (> p 0) (word-cp? (in cps (dec p)))))
-  (def after (and (< p (length cps)) (word-cp? (in cps p))))
-  (not= (truthy? before) (truthy? after)))
-
-(defn- repeat-one
-  "A repeat of a single character: no recursion, however long the run."
-  [pred lo hi lazy]
-  {:m (fn [ctx p k]
-        (def cps (ctx :cps))
-        (var run 0)
-        (while (and (< run hi) (< (+ p run) (length cps)) (pred (in cps (+ p run))))
-          (tick ctx)
-          (++ run))
-        (var r nil)
-        (if lazy
-          (do (var j lo)
-            (while (and (not r) (<= j run)) (tick ctx) (set r (k (+ p j))) (++ j)))
-          (do (var j run)
-            (while (and (not r) (>= j lo)) (tick ctx) (set r (k (+ p j))) (-- j))))
-        r)})
-
-(defn- repeat-node [node lo hi lazy]
-  (if-let [pred (node :one)]
-    (repeat-one pred lo hi lazy)
-    (let [m (node :m)]
-      {:m (fn [ctx p k]
-            (defn go [count q]
-              (tick ctx)
-              (defn more []
-                (and (< count hi)
-                     (m ctx q (fn [e]
-                                # A turn that takes nothing can't help,
-                                # once the minimum is met.
-                                (and (or (> e q) (< count lo))
-                                     (go (inc count) e))))))
-              (defn stop [] (and (>= count lo) (k q)))
-              (if lazy (or (stop) (more)) (or (more) (stop))))
-            (go 0 p))})))
-
-# ------------------------------------------------------------------
-# Parsing
-
-(defn- class-test
-  "The test for \\d and its like, or nil."
-  [c]
-  (case c
-    (chr "d") digit-cp?
-    (chr "D") (complement digit-cp?)
-    (chr "w") word-cp?
-    (chr "W") (complement word-cp?)
-    (chr "s") space-cp?
-    (chr "S") (complement space-cp?)
-    nil))
-
 (defn- escaped-char [c]
   (case c (chr "n") 10 (chr "t") 9 (chr "r") 13 c))
-
-(defn- parse
-  "A pattern (a string) as [node group-count]."
-  [pattern]
-  (def cs (n/utf8-decode pattern))
-  (def len (length cs))
-  (var i 0)
-  (var groups 0)
-  (var parse-alt nil)
-  (defn at? [c] (= (get cs i) c))
-
-  (defn parse-class []
-    # After the [.
-    (def negated (at? (chr "^")))
-    (when negated (++ i))
-    (def tests @[])
-    (var first-item true)
-    (defn one-char []
-      # A character here, or a test for \d and its like.
-      (def c (in cs i))
-      (++ i)
-      (if (= c (chr `\`))
-        (do (when (>= i len) (error "regexp: [ has no ]"))
-          (def e (in cs i))
-          (++ i)
-          (or (class-test e) (escaped-char e)))
-        c))
-    (while true
-      (when (>= i len) (error "regexp: [ has no ]"))
-      (when (and (at? (chr "]")) (not first-item)) (++ i) (break))
-      (set first-item false)
-      (def a (one-char))
-      (if (function? a)
-        (array/push tests a)
-        (if (and (at? (chr "-")) (< (inc i) len) (not= (in cs (inc i)) (chr "]")))
-          (do (++ i)
-            (def z (one-char))
-            (when (function? z) (error "regexp: a range can't end in a class"))
-            (when (> a z) (error "regexp: a range is backwards"))
-            (array/push tests (fn [c] (<= a c z))))
-          (array/push tests (fn [c] (= c a))))))
-    (def in-set (fn [c] (truthy? (some |($ c) tests))))
-    (char-node (if negated (complement in-set) in-set)))
-
-  (defn parse-escape []
-    # After the backslash.
-    (when (>= i len) (error "regexp: a backslash with nothing after it"))
-    (def c (in cs i))
-    (++ i)
-    (cond
-      (<= (chr "1") c (chr "9"))
-      (let [g (- c 48)]
-        (when (> g groups) (error (string "regexp: no group " g " yet")))
-        (backref-node g))
-      (= c (chr "b")) (assert-node at-boundary?)
-      (= c (chr "B")) (assert-node (fn [cps p] (not (at-boundary? cps p))))
-      (if-let [t (class-test c)]
-        (char-node t)
-        (let [e (escaped-char c)] (char-node (fn [x] (= x e)))))))
-
-  (defn parse-atom []
-    (def c (in cs i))
-    (++ i)
-    (cond
-      (= c (chr "("))
-      (if (and (at? (chr "?")) (= (get cs (inc i)) (chr ":")))
-        (do (+= i 2)
-          (def node (parse-alt))
-          (unless (at? (chr ")")) (error "regexp: ( has no )"))
-          (++ i)
-          node)
-        (do (++ groups)
-          (def g groups)
-          (def node (parse-alt))
-          (unless (at? (chr ")")) (error "regexp: ( has no )"))
-          (++ i)
-          (group-node g node)))
-      (= c (chr "[")) (parse-class)
-      (= c (chr ".")) (char-node (fn [_] true))
-      (= c (chr "^")) (assert-node (fn [_ p] (= p 0)))
-      (= c (chr "$")) (assert-node (fn [cps p] (= p (length cps))))
-      (= c (chr `\`)) (parse-escape)
-      (index-of c [(chr "*") (chr "+") (chr "?")]) (error "regexp: nothing to repeat")
-      (char-node (fn [x] (= x c)))))
-
-  (defn parse-braces []
-    # {m} {m,} {m,n} at i: [lo hi], moving past it, or nil, for a { that
-    # is only a brace.
-    (var j (inc i))
-    (defn number []
-      (var v nil)
-      (while (and (< j len) (digit-cp? (in cs j)))
-        (set v (+ (* (or v 0) 10) (- (in cs j) 48)))
-        (++ j))
-      v)
-    (def lo (number))
-    (when (nil? lo) (break nil))
-    (var hi lo)
-    (when (= (get cs j) (chr ","))
-      (++ j)
-      (set hi (or (number) math/inf)))
-    (unless (= (get cs j) (chr "}")) (break nil))
-    (when (> lo hi) (error "regexp: a repeat is backwards"))
-    (set i (inc j))
-    [lo hi])
-
-  (defn parse-repeat [node]
-    (def bounds
-      (cond
-        (at? (chr "*")) (do (++ i) [0 math/inf])
-        (at? (chr "+")) (do (++ i) [1 math/inf])
-        (at? (chr "?")) (do (++ i) [0 1])
-        (at? (chr "{")) (parse-braces)))
-    (if bounds
-      (let [lazy (at? (chr "?"))]
-        (when lazy (++ i))
-        (repeat-node node (first bounds) (last bounds) lazy))
-      node))
-
-  (defn parse-seq []
-    (def nodes @[])
-    (while (and (< i len) (not (at? (chr "|"))) (not (at? (chr ")"))))
-      (array/push nodes (parse-repeat (parse-atom))))
-    (seq-node nodes))
-
-  (set parse-alt
-       (fn []
-         (def nodes @[(parse-seq)])
-         (while (at? (chr "|"))
-           (++ i)
-           (array/push nodes (parse-seq)))
-         (alt-node nodes)))
-
-  (def node (parse-alt))
-  (when (< i len) (error "regexp: ) has no ("))
-  [node groups])
 
 # ------------------------------------------------------------------
 # Matching
 
 (defn regexp
-  "Compile a pattern (a string): {:m :groups}. An error says what's wrong."
+  "Compile a pattern (a string): {:re :groups}. An error says what's wrong."
   [pattern]
-  (def [node groups] (parse pattern))
-  {:m (node :m) :groups groups})
+  (def re (n/regexp-compile pattern))
+  {:re re :groups (n/regexp-groups re)})
 
 (defn literal
   "A plain string as something the functions here can search for."
   [text]
-  (def nodes (map (fn [c] (char-node (fn [x] (= x c)))) (n/utf8-decode text)))
-  {:m ((seq-node nodes) :m) :groups 0})
+  {:re (n/regexp-compile text true) :groups 0})
 
-(defn- attempt [re ctx s limit]
-  (put ctx :caps (array/new-filled (inc (re :groups)) nil))
-  (var end nil)
-  ((re :m) ctx s (fn [p] (when (<= p limit) (set end p) true)))
-  (when end {:start s :end end :caps (ctx :caps)}))
+(defn- match-at
+  "PCRE2's match from `from` (at it, if anchored), ending by `limit`:
+  {:start :end :caps}, caps holding [start end] for each group that took
+  part, by number."
+  [re cps from limit anchored]
+  (def [ok r] (protect (n/regexp-match (re :re) cps from limit anchored)))
+  (unless ok
+    (error (if (string/find "backtracking" r)
+             "regexp: searching this line takes too long (too much backtracking)"
+             r)))
+  (when r
+    (def caps (array/new-filled (inc (re :groups)) nil))
+    (for g 1 (inc (re :groups))
+      (when-let [s (in r (* 2 g))] (put caps g [s (in r (inc (* 2 g)))])))
+    {:start (in r 0) :end (in r 1) :caps caps}))
 
 (defn find-match
   "The first match in `cps` starting at `from` or later and ending by
   `limit` (default: the whole line): {:start :end :caps}, or nil."
   [re cps &opt from limit]
   (default from 0)
-  (def stop (min (or limit (length cps)) (length cps)))
-  (def ctx @{:cps cps :steps 0})
-  (var s from)
-  (var r nil)
-  (while (and (nil? r) (<= s stop))
-    (set r (attempt re ctx s stop))
-    (++ s))
-  r)
+  (match-at re cps from (min (or limit (length cps)) (length cps)) false))
 
 (defn find-last-match
   "The last match in `cps` starting before `before`, or nil."
   [re cps before]
-  (def ctx @{:cps cps :steps 0})
-  (def stop (length cps))
-  (var s (min (dec before) stop))
+  (var s (min (dec before) (length cps)))
   (var r nil)
   (while (and (nil? r) (>= s 0))
-    (set r (attempt re ctx s stop))
+    (set r (match-at re cps s (length cps) true))
     (-- s))
   r)
 

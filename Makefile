@@ -21,7 +21,7 @@ PREFIX ?= /usr/local
 CC ?= cc
 CFLAGS ?= -O2 -g -Wall -Wextra -std=c99 -fPIC
 JANET_CFLAGS ?= -I$(PREFIX)/include/janet -I$(PREFIX)/include
-LIBS ?= -L$(PREFIX)/lib -lbrlapi -llouis
+LIBS ?= -L$(PREFIX)/lib -lbrlapi -llouis -lpcre2-32
 
 UNAME := $(shell uname -s)
 ifeq ($(UNAME),Darwin)

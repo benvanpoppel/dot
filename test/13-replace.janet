@@ -55,7 +55,13 @@
        [`\.` "a.b" "."]
        ["(?:ab)+c" "ababc" "ababc"]
        ["é+" "caféé" "éé"]
-       ["⠁+" "⠃⠁⠁" "⠁⠁"]]
+       ["⠁+" "⠃⠁⠁" "⠁⠁"]
+       # PCRE2's syntax beyond the basics
+       ["foo(?=bar)" "foobaz foobar" "foo"]
+       ["(?<!\\$)\\b\\d+" "$5 and 7" "7"]
+       ["(?i)CAT" "a Cat" "Cat"]
+       ["\\p{Lu}+" "abcDEFg" "DEF"]
+       ["(?<y>\\d{4})-\\k<y>" "2026-2026" "2026-2026"]]
   (check (string pattern " in " text) (= want (m pattern text))))
 
 (check "no match is nil" (nil? (m "z" "abc")))

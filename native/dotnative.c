@@ -29,6 +29,9 @@
 #include <janet.h>
 #include <brlapi.h>
 #include <liblouis/liblouis.h>
+/* PCRE2's 32-bit library: patterns and subjects in code points */
+#define PCRE2_CODE_UNIT_WIDTH 32
+#include <pcre2.h>
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -742,6 +745,112 @@ static Janet cfun_evdev_grab(int32_t argc, Janet *argv) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Regular expressions, by PCRE2                                       */
+/* ------------------------------------------------------------------ */
+
+/* A compiled pattern, freed with the value. Patterns work in code
+ * points (PCRE2's 32-bit library, UTF mode), with \w, \d, \b and the
+ * like knowing Unicode (UCP); a subject's invalid code points never
+ * match rather than being an error (MATCH_INVALID_UTF). */
+
+typedef struct {
+    pcre2_code *code;
+    pcre2_match_data *md;
+    uint32_t groups;
+} DotRegexp;
+
+static int rx_gc(void *p, size_t len) {
+    (void) len;
+    DotRegexp *r = (DotRegexp *) p;
+    if (r->md) pcre2_match_data_free(r->md);
+    if (r->code) pcre2_code_free(r->code);
+    r->md = NULL;
+    r->code = NULL;
+    return 0;
+}
+
+static const JanetAbstractType rx_type = {
+    "dot/regexp", rx_gc, JANET_ATEND_GC
+};
+
+/* (regexp-compile pattern &opt literal?) */
+static Janet cfun_rx_compile(int32_t argc, Janet *argv) {
+    janet_arity(argc, 1, 2);
+    JanetByteView v = janet_getbytes(argv, 0);
+    int literal = argc > 1 && janet_truthy(argv[1]);
+    int32_t n;
+    uint32_t *pat = utf8_decode(v.bytes, v.len, &n);
+    int err;
+    PCRE2_SIZE off;
+    /* (A literal has no \w: PCRE2 allows no UCP with it) */
+    uint32_t opts = PCRE2_UTF | PCRE2_MATCH_INVALID_UTF | (literal ? PCRE2_LITERAL : PCRE2_UCP);
+    pcre2_code *code = pcre2_compile((PCRE2_SPTR) pat, (PCRE2_SIZE) n, opts, &err, &off, NULL);
+    free(pat);
+    if (!code) {
+        PCRE2_UCHAR msg32[256];
+        pcre2_get_error_message(err, msg32, 256);
+        char msg[256];
+        int k = 0;
+        for (; k < 255 && msg32[k]; k++) msg[k] = msg32[k] < 128 ? (char) msg32[k] : '?';
+        msg[k] = 0;
+        janet_panicf("regexp: %s, at character %d", msg, (int) off + 1);
+    }
+    DotRegexp *r = (DotRegexp *) janet_abstract(&rx_type, sizeof(DotRegexp));
+    r->code = code;
+    r->md = pcre2_match_data_create_from_pattern(code, NULL);
+    if (!r->md) janet_panic("out of memory");
+    pcre2_pattern_info(code, PCRE2_INFO_CAPTURECOUNT, &r->groups);
+    return janet_wrap_abstract(r);
+}
+
+/* (regexp-groups re) */
+static Janet cfun_rx_groups(int32_t argc, Janet *argv) {
+    janet_fixarity(argc, 1);
+    DotRegexp *r = (DotRegexp *) janet_getabstract(argv, 0, &rx_type);
+    return janet_wrap_integer((int32_t) r->groups);
+}
+
+/* (regexp-match re cps from limit anchored?) */
+static Janet cfun_rx_match(int32_t argc, Janet *argv) {
+    janet_fixarity(argc, 5);
+    DotRegexp *r = (DotRegexp *) janet_getabstract(argv, 0, &rx_type);
+    if (!r->code) janet_panic("regexp: freed");
+    JanetView v = janet_getindexed(argv, 1);
+    int32_t from = janet_getinteger(argv, 2);
+    int32_t limit = janet_getinteger(argv, 3);
+    int anchored = janet_truthy(argv[4]);
+    if (limit > v.len) limit = v.len;
+    if (limit < 0) limit = 0;
+    if (from < 0 || from > limit) return janet_wrap_nil();
+    /* The line up to limit: a match must end by it */
+    uint32_t *subject = malloc(sizeof(uint32_t) * (size_t)(limit + 1));
+    if (!subject) janet_panic("out of memory");
+    for (int32_t i = 0; i < limit; i++) subject[i] = (uint32_t) janet_getinteger(v.items, i);
+    int rc = pcre2_match(r->code, (PCRE2_SPTR) subject, (PCRE2_SIZE) limit, (PCRE2_SIZE) from,
+                         anchored ? PCRE2_ANCHORED : 0, r->md, NULL);
+    free(subject);
+    if (rc == PCRE2_ERROR_NOMATCH) return janet_wrap_nil();
+    if (rc < 0) {
+        if (rc == PCRE2_ERROR_MATCHLIMIT || rc == PCRE2_ERROR_DEPTHLIMIT)
+            janet_panic("regexp: too much backtracking on this line");
+        janet_panicf("regexp: match failed (%d)", rc);
+    }
+    PCRE2_SIZE *ov = pcre2_get_ovector_pointer(r->md);
+    /* [start end g1-start g1-end ...], nil for a group that didn't take part */
+    JanetArray *out = janet_array((int32_t) (2 * (r->groups + 1)));
+    for (uint32_t g = 0; g <= r->groups; g++) {
+        if (g < (uint32_t) rc && ov[2 * g] != PCRE2_UNSET) {
+            janet_array_push(out, janet_wrap_integer((int32_t) ov[2 * g]));
+            janet_array_push(out, janet_wrap_integer((int32_t) ov[2 * g + 1]));
+        } else {
+            janet_array_push(out, janet_wrap_nil());
+            janet_array_push(out, janet_wrap_nil());
+        }
+    }
+    return janet_wrap_array(out);
+}
+
+/* ------------------------------------------------------------------ */
 /* Module                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -772,6 +881,11 @@ static const JanetReg cfuns[] = {
     {"brlapi-read-key", cfun_brl_read_key, "(brlapi-read-key h &opt timeout-ms)\n\nRead one key event."},
     {"brlapi-fd", cfun_brl_fd, "(brlapi-fd h)\n\nConnection file descriptor."},
     {"brlapi-close", cfun_brl_close, "(brlapi-close h)\n\nClose the connection."},
+    {"regexp-compile", cfun_rx_compile,
+     "(regexp-compile pattern &opt literal?)\n\nCompile a regular expression (PCRE2, over code points; literal? for plain text)."},
+    {"regexp-groups", cfun_rx_groups, "(regexp-groups re)\n\nHow many groups the pattern has."},
+    {"regexp-match", cfun_rx_match,
+     "(regexp-match re cps from limit anchored?)\n\nThe first match in code points cps starting at from or later (at from, if anchored?) and ending by limit: [start end g1-start g1-end ...], or nil."},
     {"evdev-grab", cfun_evdev_grab,
      "(evdev-grab stream on?)\n\nTake an input device for this process alone, or give it back."},
     {NULL, NULL, NULL}
