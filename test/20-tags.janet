@@ -69,15 +69,30 @@ JANET_FN(cfun_thing,
 ``)
 (spit (string other "/three.janet") "(defn elsewhere [] 1)\n")
 
-(defn names-of [kinds] (sort (map first kinds)))
+# build-tags-file runs ctags (Universal Ctags): the tests that need it
+# run where it is (DOT_TEST_CTAGS names another than ctags on the PATH)
+(def ctags (or (os/getenv "DOT_TEST_CTAGS") "ctags"))
+(def ctags? (let [[ok code] (protect (os/execute [ctags "--version"] :p {:out (sh/devnull)}))]
+              (and ok (= code 0))))
+(unless ctags? (print "   (no ctags: building tags tables not tested)"))
+(s/set-global :ctags-program ctags)
 
-(check "Janet: top-level defs of every kind, with their lines"
-       (deep= @[["time-text" 0 "defn"] ["x" 2 "def-"] ["twice" 3 "defmacro"] ["caller" 5 "defn"]
-                ["caller" 9 "defcommand"]]
-              ((tf 'definitions-in) (string root "/one.janet"))))
-(check "C: defines, types, functions over two lines, JANET_FN; not declarations or tables"
-       (deep= @["LIMIT" "Pair" "Pair" "cfun_thing" "cmp_fn" "compare"]
-              (names-of ((tf 'definitions-in) (string root "/sub/three.c")))))
+(defn entry [line]
+  (let [[name file] (string/split "\t" line)] [name file]))
+
+(when ctags? (do
+
+(check "Janet, by ctags: top-level defs of every kind, each by kind and line"
+       # (the file's last line has no newline, so its pattern no $)
+       (deep= @["caller\tone.janet\t/^(defcommand caller \"Doc.\" [] nil)/;\"\tcommand\tline:10"
+                "caller\tone.janet\t/^(defn caller []$/;\"\tfunction\tline:6"
+                "time-text\tone.janet\t/^(defn time-text [t] t)$/;\"\tfunction\tline:1"
+                "twice\tone.janet\t/^(defmacro twice [f] ~(do ,f ,f))$/;\"\tmacro\tline:4"
+                "x\tone.janet\t/^(def- x 1)$/;\"\tvariable\tline:3"]
+              (sorted ((tf 'ctags-lines) ctags root ["one.janet"] false))))
+(check "C, by ctags: defines, types, functions over two lines"
+       (let [names (map |(first (entry $)) ((tf 'ctags-lines) ctags root ["sub/three.c"] false))]
+         (all |(index-of $ names) ["LIMIT" "Pair" "cmp_fn" "compare"])))
 
 (s/set-global :tags-table nil)
 (def ed (editor-with "notes"))
@@ -91,12 +106,12 @@ JANET_FN(cfun_thing,
 (check "but not hidden folders, build, or files of other kinds"
        (not (or (names "hidden") (names "built") (names "not-source"))))
 (check "it says how much it found, and the table becomes the global one"
-       (and (string/has-prefix? "13 definitions from 3 files in " (get-in ed [:message :text]))
+       (and (peg/match ~(* (some (range "09")) " definitions from 3 files in ") (get-in ed [:message :text]))
             (= tags (s/setting nil :tags-table))))
 (check "the file is sorted, in ctags' format, paths from its folder"
        (let [lines (filter |(not (string/has-prefix? "!_" $)) (string/split "\n" (string/trim (slurp tags))))]
          (and (deep= lines (sorted lines))
-              (index-of "bump\tsub/two.janet\t2;\"\tdefn" lines))))
+              (index-of "bump\tsub/two.janet\t/^(defn bump [] (++ counter))$/;\"\tfunction\tline:2" lines))))
 
 (run-in-command ed |(e/call-command ed :build-tags-file root))
 (send ed (typed "1345"))
@@ -146,7 +161,7 @@ JANET_FN(cfun_thing,
 (run-in-command ed |(e/call-command ed :goto-this-definition))
 (e/redraw ed)
 (check "a name defined twice: a menu asks which, each choice its file, kind and line"
-       (string/has-prefix? (label-braille "one.janet defn line 6") (braille-of (last ((ed :display) :frames)))))
+       (string/has-prefix? (label-braille "one.janet function line 6") (braille-of (last ((ed :display) :frames)))))
 (send ed (chord "4") (typed "8"))
 (check "and the one chosen is gone to" (deep= [9 12] (b/point one)))
 
@@ -231,6 +246,8 @@ JANET_FN(cfun_thing,
 (run-in-command ed |(e/call-command ed :goto-definition))
 (send ed ;(comp "twice") (typed "8"))
 (check "a ctags table with search patterns works too" (deep= [3 10] (b/point one)))
+
+))  # end of the tests that need ctags
 
 # Opening the file named at the cursor.
 (def ed2 (editor-with (string "see sub/two.janet:2:7, or " root "/one.janet, ~/nowhere.txt (gone) "

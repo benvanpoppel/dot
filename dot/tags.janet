@@ -24,11 +24,12 @@
 # cursor) goto-this-definition, spc+j backspace
 # (dot 7) return-from-definition, as backspace goes back elsewhere.
 #
-# A tags table is a file named tags, in the format ctags writes, so
-# one made by ctags works too. build-tags-file reads Janet (def, defn,
-# defmacro, var and every other def... or var... form at the start of a
-# line) and C (functions, #defines, structs, enums, unions and
-# typedefs). Made for a folder, the table covers the files in it, and
+# A tags table is a file named tags, in the format ctags writes.
+# build-tags-file has Universal Ctags make it (the setting
+# ctags-program; Debian's and Raspberry Pi OS's package universal-ctags),
+# so every language ctags knows has tags; Janet, which it doesn't, it is
+# taught here: def, defn, defmacro, var, defcommand and every other
+# def... or var... form at the start of a line. Made for a folder, the table covers the files in it, and
 # with yes to the question those in the folders inside too, except
 # hidden ones and build. Made for a file, only that file's definitions
 # are replaced: in the table in use if the file is under its folder,
@@ -50,135 +51,45 @@
   (set-global-tags-table)."
   :type :string :nullable true :permanent true :safe true :group :tags)
 
+(defsetting ctags-program "ctags"
+  "The program build-tags-file runs: Universal Ctags (sudo apt install
+  universal-ctags), a name on your PATH or a full path."
+  :type :string :group :tags)
+
 # ------------------------------------------------------------------
-# Finding definitions
+# Finding definitions, by ctags
 
-(def- languages
-  "The languages read, by file name ending."
-  {".janet" :janet ".c" :c ".h" :c})
+(def- janet-options
+  "Janet, for ctags: each top-level def... or var... form, by kind."
+  ["--langdef=Janet" "--map-Janet=+.janet"
+   "--kinddef-Janet=f,function,functions" "--kinddef-Janet=m,macro,macros"
+   "--kinddef-Janet=v,variable,variables" "--kinddef-Janet=c,command,commands"
+   "--kinddef-Janet=d,definition,definitions"
+   `--regex-Janet=/^\((defn-?)[ \t]+([^][ \t()"]+)/\2/f/{exclusive}`
+   `--regex-Janet=/^\((defmacro-?)[ \t]+([^][ \t()"]+)/\2/m/{exclusive}`
+   `--regex-Janet=/^\((def-?|var-?)[ \t]+([^][ \t()"]+)/\2/v/{exclusive}`
+   `--regex-Janet=/^\((defcommand)[ \t]+([^][ \t()"]+)/\2/c/{exclusive}`
+   `--regex-Janet=/^\((def[a-z-]*|var[a-z-]*)[ \t]+([^][ \t()"]+)/\2/d/`])
 
-(defn- language-of [file]
-  (some (fn [[ending lang]] (when (string/has-suffix? ending file) lang)) (pairs languages)))
-
-(def- janet-definition
-  (peg/compile
-    ~{:name-char (if-not (set " \t\r\n()[]{}\"'`@~,;|") 1)
-      :main (* "(" (<- (* (+ "def" "var") (any :name-char)))
-               (some (set " \t")) (<- (* (if-not (set ":[{") :name-char) (any :name-char))))}))
-
-(defn janet-definitions
-  "The definitions in Janet source `lines`: [name line-index kind]. Only
-  forms at the start of a line count, as top-level ones are."
-  [lines]
-  (def out @[])
-  (eachp [i line] lines
-    (when-let [[kind name] (peg/match janet-definition line)]
-      (array/push out [name i kind])))
-  out)
-
-(def- c-words
-  "C's keywords that can come before ( and aren't names being defined."
-  {"if" true "while" true "for" true "switch" true "return" true "sizeof" true
-   "do" true "else" true "case" true "goto" true "typeof" true "__attribute__" true})
-
-(def- c-define (peg/compile ~(* "#" (any (set " \t")) "define" (some (set " \t"))
-                                 (<- (* (range "az" "AZ" "__") (any (range "az" "AZ" "09" "__")))))))
-(def- c-tagged (peg/compile ~(* (? (* "typedef" (some (set " \t"))))
-                                 (+ "struct" "enum" "union") (some (set " \t"))
-                                 (<- (* (range "az" "AZ" "__") (any (range "az" "AZ" "09" "__"))))
-                                 (any (set " \t")) (+ "{" -1))))
-(def- c-ident (peg/compile ~(any (+ (<- (* (range "az" "AZ" "__") (any (range "az" "AZ" "09" "__")))) 1))))
-
-(defn- last-ident [text] (last (or (peg/match c-ident text) [])))
-
-(defn- c-function
-  "The name of the function defined from line `i`, or nil: a line at the
-  left margin with a name and (, whose declaration reaches { before ;."
-  [lines i]
-  (def line (in lines i))
-  (def paren (string/find "(" line))
-  (when (and paren
-             (peg/match ~(range "az" "AZ" "__") line)
-             (not (string/find "=" (string/slice line 0 paren))))
-    (def name (last-ident (string/slice line 0 paren)))
-    (when (and name (not (c-words name)) (not (string/has-prefix? "typedef" line)))
-      # Look on, over arguments spread across lines, for { or ;.
-      (var found nil)
-      (var j i)
-      (var from paren)
-      (while (and (nil? found) (< j (min (length lines) (+ i 12))))
-        (def l (in lines j))
-        (def brace (string/find "{" l from))
-        (def semi (string/find ";" l from))
-        (cond
-          (and brace (or (nil? semi) (< brace semi))) (set found :function)
-          semi (set found :declaration))
-        (++ j)
-        (set from 0))
-      (when (= found :function)
-        # A macro that defines a function, as Janet's JANET_FN(cfun_x, ...)
-        # does, is named by its first argument.
-        (def first-arg (peg/match ~(* (any (set " \t")) (<- (* (range "az" "AZ" "__") (any (range "az" "AZ" "09" "__"))))
-                                      (any (set " \t")) (+ "," -1))
-                                  line (inc paren)))
-        (if (and first-arg (peg/match ~(* (some (range "AZ" "09" "__")) -1) name))
-          (first first-arg)
-          name)))))
-
-(defn c-definitions
-  "The definitions in C source `lines`: [name line-index kind]."
-  [lines]
-  (def out @[])
-  (eachp [i line] lines
-    (cond
-      (when-let [[name] (peg/match c-define line)]
-        (array/push out [name i "define"]))
-      nil
-      (when-let [[name] (peg/match c-tagged line)]
-        (array/push out [name i "type"]))
-      nil
-      # The end of a typedef: } name;
-      (when-let [[name] (peg/match ~(* "}" (any (set " \t"))
-                                       (<- (* (range "az" "AZ" "__") (any (range "az" "AZ" "09" "__"))))
-                                       (any (set " \t")) ";") line)]
-        (array/push out [name i "type"]))
-      nil
-      (and (string/has-prefix? "typedef" line) (string/has-suffix? ";" (string/trimr line))
-           (not (string/find "{" line)))
-      (when-let [name (if (string/find "(*" line)
-                        # A function pointer: typedef int (*name)(...);
-                        (last-ident (get (string/split ")" (get (string/split "(*" line) 1 "")) 0))
-                        (last-ident (string/slice line 0 (string/find ";" line))))]
-        (array/push out [name i "type"]))
-      (when-let [name (c-function lines i)]
-        (array/push out [name i "function"]))))
-  out)
-
-(defn definitions-in
-  "The definitions in `file`: [name line-index kind], or none if its
-  language isn't one read."
-  [file]
-  (def lines (string/split "\n" (slurp file)))
-  (case (language-of file)
-    :janet (janet-definitions lines)
-    :c (c-definitions lines)
-    @[]))
-
-(defn- source-files
-  "The source files in `folder`, and with `deep` in the folders inside
-  (not hidden ones, not build, not through links)."
-  [folder deep]
-  (def out @[])
-  (defn walk [dir]
-    (each name (sort (os/dir dir))
-      (def p (path/join dir name))
-      (def mode (os/lstat p :mode))
-      (cond
-        (and (= mode :file) (language-of name)) (array/push out p)
-        (and deep (= mode :directory) (not (string/has-prefix? "." name)) (not= name "build"))
-        (walk p))))
-  (walk folder)
-  out)
+(defn ctags-lines
+  "The tags lines ctags writes for `names` (files, relative to `base`),
+  or with `deep` for everything under `base` but hidden folders and
+  build. Kinds by name (function, macro ...), each line's number too."
+  [prog base names deep]
+  (def args [prog "-f" "-" "--fields=+nK" "--extras=-{anonymous}"
+             "--exclude=.*" "--exclude=build" ;janet-options
+             ;(if deep ["-R"] names)])
+  (def [ok proc] (protect (os/spawn args :p {:cd base :out :pipe :err :pipe})))
+  (unless ok
+    (error (string "build-tags-file needs " prog ": sudo apt install universal-ctags,"
+                   " or set ctags-program")))
+  (def out (:read (proc :out) :all))
+  (def err (:read (proc :err) :all))
+  (def code (os/proc-wait proc))
+  (unless (= code 0)
+    (error (string prog ": " (string/trim (string (or err "failed"))))))
+  (filter |(and (not (empty? $)) (not (string/has-prefix? "!_" $)))
+          (string/split "\n" (string (or out "")))))
 
 # ------------------------------------------------------------------
 # Tags files
@@ -196,26 +107,24 @@
     (get (string/split "\t" line) 1)))
 
 (defn write-tags
-  "Write the tags for `files` into the tags file `out`. With `keep-others`,
-  what it already says about other files stays. Returns how many
-  definitions were written."
-  [out files keep-others]
+  "Write the tags ctags (`prog`) finds into the tags file `out`: for
+  `files`, or with `deep` everything under out's folder. With
+  `keep-others`, what it already says about other files stays. Returns
+  [definitions files], how many of each were written."
+  [prog out files deep keep-others]
   (def base (folder-of (path/abspath out)))
-  (def mine (tabseq [f :in files] (path/relpath base (path/abspath f)) true))
+  (def rels (map |(path/relpath base (path/abspath $)) files))
+  (def mine (tabseq [f :in rels] f true))
   (def lines @[])
   (when (and keep-others (os/stat out))
     (each line (string/split "\n" (slurp out))
       (when-let [f (entry-file line)]
         (unless (mine f) (array/push lines line)))))
-  (var count 0)
-  (each f files
-    (def rel (path/relpath base (path/abspath f)))
-    (each [name i kind] (definitions-in f)
-      (++ count)
-      (array/push lines (string name "\t" rel "\t" (inc i) ";\"\t" kind))))
+  (def found (ctags-lines prog base rels deep))
+  (array/concat lines found)
   (sort lines)
   (spit out (string header (string/join lines "\n") (if (empty? lines) "" "\n")))
-  count)
+  [(length found) (length (distinct (map entry-file found)))])
 
 (defn- unescape-pattern
   "The line a ctags /^...$/ search looks for."
@@ -231,13 +140,19 @@
   (def fields (string/split "\t" line))
   (when (>= (length fields) 3)
     (def [name file] fields)
-    (def address (string/join (slice fields 2) "\t"))
-    # The address ends where ;" starts the extra fields.
-    (def address (if-let [k (string/find ";\"" address)] (string/slice address 0 k) address))
-    (def kind (when (> (length fields) 3) (last fields)))
+    # The address runs to the field ending ;" (a pattern may hold a tab);
+    # then the kind, and fields like line:12
+    (def k (or (find-index |(string/find ";\"" $) fields 2) (dec (length fields))))
+    (def address (string/join (slice fields 2 (inc k)) "\t"))
+    (def address (if-let [q (string/find ";\"" address)] (string/slice address 0 q) address))
+    (def extras (slice fields (inc k)))
+    (def kind (find |(not (string/find ":" $)) extras))
+    (def line-field (find |(string/has-prefix? "line:" $) extras))
+    (def hint (when line-field (scan-number (string/slice line-field 5))))
     (def where (if-let [l (scan-number address)]
                  {:line (dec l)}
-                 (when (string/has-prefix? "/" address) {:pattern (unescape-pattern address)})))
+                 (when (string/has-prefix? "/" address)
+                   {:pattern (unescape-pattern address) :line (when hint (dec hint))})))
     (when where
       (merge {:name name :file (path/join base file) :kind kind} where))))
 
@@ -281,14 +196,18 @@
   [buf place]
   (def total (length (buf :lines)))
   (if-let [p (place :pattern)]
-    (or (find-index (fn [cps]
-                      (def l (n/utf8-encode cps))
-                      (cond
-                        (and (p :anchored) (p :whole)) (= l (p :text))
-                        (p :anchored) (string/has-prefix? (p :text) l)
-                        (string/find (p :text) l)))
-                    (buf :lines))
-        (error (string (place :name) " is no longer where the tags table says; build it again")))
+    (let [hit? (fn [cps]
+                 (def l (n/utf8-encode cps))
+                 (cond
+                   (and (p :anchored) (p :whole)) (= l (p :text))
+                   (p :anchored) (string/has-prefix? (p :text) l)
+                   (string/find (p :text) l)))
+          hint (place :line)]
+      # The line ctags gave, if it still holds the pattern, else the first
+      # that does
+      (or (when (and hint (< hint total) (hit? (in (buf :lines) hint))) hint)
+          (find-index hit? (buf :lines))
+          (error (string (place :name) " is no longer where the tags table says; build it again"))))
     (do
       (when (>= (place :line) total)
         (error (string (place :name) " is past the end of " (buf :name) "; build the tags table again")))
@@ -403,8 +322,6 @@
   (def mode (os/stat target :mode))
   (unless mode (error (string (short-home target) " isn't there")))
   (def folder? (= mode :directory))
-  (unless (or folder? (language-of target))
-    (error "tags are read from Janet and C files only"))
   (def deep (and folder? (y-or-n? ed "the folders inside too?")))
   # A file goes into the table in use if it's in that table's folder
   # or one inside it, else into a table in its own folder.
@@ -414,11 +331,19 @@
              (and in-use (string/has-prefix? (string (folder-of (absolute in-use)) "/") target))
              (absolute in-use)
              (path/join (folder-of target) "tags")))
-  (def files (if folder? (source-files target deep) [target]))
-  (def count (write-tags out files (not folder?)))
+  # A folder alone: its own files, not hidden ones (ctags skips what
+  # it can't read); with the folders inside, ctags walks them itself
+  (def files (cond
+               deep @[]
+               folder? (seq [name :in (sort (os/dir target))
+                             :let [f (path/join target name)]
+                             :when (and (not (string/has-prefix? "." name)) (= :file (os/stat f :mode)))]
+                         f)
+               [target]))
+  (def [count nfiles] (write-tags (setting (current ed) :ctags-program) out files deep (not folder?)))
   (def global? (nil? (setting nil :tags-table)))
   (when global? (set-global :tags-table out))
-  (message ed (string count " definitions from " (length files) (if (= 1 (length files)) " file" " files")
+  (message ed (string count " definitions from " nfiles (if (= 1 nfiles) " file" " files")
                       " in " (short-home out) (if global? ", now the global tags table" ""))))
 
 (defn- check-table [p]

@@ -1401,12 +1401,15 @@ the file manager. The rest are by name, with spc+x:
 | `set-global-tags-table` | Choose the table every other buffer uses |
 | `return-from-definition` | Go back to where you were before the last jump to a definition; again, to before the one before |
 
-`build-tags-file` reads Janet and C. In Janet, a definition is any form
-at the start of a line that begins with def or var: `defn`, `def-`,
-`defmacro`, `var`, and Dot's own `defcommand`, `defsetting` and
-`defmode`. In C it is a function, a `#define`, a struct, enum or union,
-or a typedef; a function made by a macro, as Janet's
-`JANET_FN(cfun_words, ...)`, is named by the macro's first argument.
+`build-tags-file` has Universal Ctags make the table
+(`sudo apt install universal-ctags`; the `ctags-program` setting names
+it if it isn't `ctags` on your PATH), so every language ctags knows
+has tags: C, Python, shell, Markdown headings and well over a hundred
+more. Janet, which ctags doesn't know, Dot teaches it: a definition is
+any form at the start of a line that begins with def or var, by kind:
+`defn` a function, `defmacro` a macro, `def` and `var` a variable,
+`defcommand` a command, and the rest (`defsetting`, `defmode` ...) a
+definition.
 
 For a folder the table is a file named `tags` in that folder; hidden
 folders and `build` are left out. For a single file, only that file's
@@ -1415,8 +1418,8 @@ folder or one inside it, otherwise in a `tags` file next to it. The
 first table you make becomes the global one.
 
 The table is the `tags-table` setting, so a folder's `.dot` file can
-choose one for everything in it. It is in the format ctags writes, so a
-table ctags made works as well, for any language it reads.
+choose one for everything in it. A table ctags made outside Dot works
+as well.
 
 Going to a name opens its file, or uses the buffer already showing it,
 and puts the cursor on the name. A name defined in several places gives

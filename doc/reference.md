@@ -2164,6 +2164,12 @@ Type: number. Default: `1`.
 
 Tags tables: where things are defined.
 
+#### `ctags-program`
+
+The program build-tags-file runs: Universal Ctags (sudo apt install universal-ctags), a name on your PATH or a full path.
+
+Type: string. Default: `"ctags"`.
+
 #### `tags-table`
 
 The tags file goto-definition and goto-this-definition use. A buffer's own value (set-local-tags-table) comes before the global one (set-global-tags-table).
@@ -4405,7 +4411,7 @@ A replacement that is just this text.
 
 Function: `(regexp/regexp pattern)`.
 
-Compile a pattern (a string): {:m :groups}. An error says what's wrong.
+Compile a pattern (a string): {:re :groups}. An error says what's wrong.
 
 #### `regexp/replace-in-line`
 
@@ -5003,23 +5009,11 @@ The table list for a mode and direction (:in :out :isearch). A janet-braille tab
 
 ## `dot/tags.janet`
 
-#### `tags/c-definitions`
+#### `tags/ctags-lines`
 
-Function: `(tags/c-definitions lines)`.
+Function: `(tags/ctags-lines prog base names deep)`.
 
-The definitions in C source `lines`: \[name line-index kind].
-
-#### `tags/definitions-in`
-
-Function: `(tags/definitions-in file)`.
-
-The definitions in `file`: \[name line-index kind], or none if its language isn't one read.
-
-#### `tags/janet-definitions`
-
-Function: `(tags/janet-definitions lines)`.
-
-The definitions in Janet source `lines`: \[name line-index kind]. Only forms at the start of a line count, as top-level ones are.
+The tags lines ctags writes for `names` (files, relative to `base`), or with `deep` for everything under `base` but hidden folders and build. Kinds by name (function, macro ...), each line's number too.
 
 #### `tags/name-at`
 
@@ -5035,9 +5029,9 @@ Tags file `file` as a table: name -> array of places.
 
 #### `tags/write-tags`
 
-Function: `(tags/write-tags out files keep-others)`.
+Function: `(tags/write-tags prog out files deep keep-others)`.
 
-Write the tags for `files` into the tags file `out`. With `keep-others`, what it already says about other files stays. Returns how many definitions were written.
+Write the tags ctags (`prog`) finds into the tags file `out`: for `files`, or with `deep` everything under out's folder. With `keep-others`, what it already says about other files stays. Returns \[definitions files], how many of each were written.
 
 ## `dot/unhandled.janet`
 
@@ -5374,6 +5368,24 @@ Take an input device for this process alone, or give it back.
 Function: `(native/louis-version)`.
 
 liblouis version string.
+
+#### `native/regexp-compile`
+
+Function: `(native/regexp-compile pattern &opt literal?)`.
+
+Compile a regular expression (PCRE2, over code points; literal? for plain text).
+
+#### `native/regexp-groups`
+
+Function: `(native/regexp-groups re)`.
+
+How many groups the pattern has.
+
+#### `native/regexp-match`
+
+Function: `(native/regexp-match re cps from limit anchored?)`.
+
+The first match in code points cps starting at from or later (at from, if anchored?) and ending by limit: \[start end g1-start g1-end ...], or nil.
 
 #### `native/utf8-decode`
 
