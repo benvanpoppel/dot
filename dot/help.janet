@@ -15,6 +15,7 @@
 # command by name, describing things, rebinding keys.
 
 (import ./native :as n)
+(import ./charnames)
 (import spork/path)
 (import spork/sh)
 (import ./paths :prefix "" :export true)
@@ -135,18 +136,23 @@
   "Say what the character at the cursor is: its Unicode name and code
   point; an emoji by its name, the whole emoji however many characters
   it takes (a skin tone, a flag's two letters, people joined into a
-  family). The name is looked up only now, in Unicode's own lists, and
-  read in your message table like any message." [ed]
+  family). Names come from Unicode's own lists, as the system has them
+  (the package unicode-data) or where unicode-data-path says, read
+  only when asked for; without them,
+  the code points alone. Read in your message table like any message." [ed]
   (commit-composition)
   (def buf (current ed))
   (def line (b/line-at buf (buf :line)))
   (def col (buf :col))
   (if (>= col (length line))
     (message "end of line")
-    (let [hit (n/describe-char line col)
-          [s e] (if hit [(hit 0) (hit 1)] [col (inc col)])
+    (let [dir (setting buf :unicode-data-path)
+          [s e name] (charnames/describe line col dir)
           codes (string/join (map |(string/format "U+%04X" $) (array/slice line s e)) " ")]
-      (message (if hit (string (hit 2) ", " codes) codes)))))
+      (message (cond
+                 name (string name ", " codes)
+                 (charnames/available? dir) codes
+                 (string codes " (no Unicode names here: install unicode-data, or set unicode-data-path)"))))))
 
 # ------------------------------------------------------------------
 # Rebinding keys

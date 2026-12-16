@@ -332,7 +332,7 @@ Keys: spc+357.
 
 ## `describe-char`
 
-Say what the character at the cursor is: its Unicode name and code point; an emoji by its name, the whole emoji however many characters it takes (a skin tone, a flag's two letters, people joined into a family). The name is looked up only now, in Unicode's own lists, and read in your message table like any message.
+Say what the character at the cursor is: its Unicode name and code point; an emoji by its name, the whole emoji however many characters it takes (a skin tone, a flag's two letters, people joined into a family). Names come from Unicode's own lists, as the system has them (the package unicode-data) or where unicode-data-path says, read only when asked for; without them, the code points alone. Read in your message table like any message.
 
 Keys: spc+h 16.
 
@@ -1738,6 +1738,12 @@ Whether the notes buffer Dot starts with, or opens when the last buffer is close
 
 Type: boolean. Default: `true`.
 
+#### `unicode-data-path`
+
+The folder with Unicode's lists of names (UnicodeData.txt, and emoji-test.txt in it or in its emoji folder), for describe-char. nil: where systems put them (/usr/share/unicode: Debian's and Raspberry Pi OS's package unicode-data; Fedora's, Arch's and Homebrew's places).
+
+Type: string, or nothing. Default: `nil`.
+
 ## Bluetooth
 
 Bluetooth.
@@ -3031,6 +3037,26 @@ Function: `(cells/dots->string m)`.
 
 Dot numbers for a pattern: 0x19 -> "145"; 0 -> "0".
 
+## `dot/charnames.janet`
+
+#### `charnames/available?`
+
+Function: `(charnames/available? &opt dir)`.
+
+Has the system Unicode's list of names (in dir, or the usual places)?
+
+#### `charnames/char-name`
+
+Function: `(charnames/char-name cp &opt dir)`.
+
+Unicode's name for code point cp, in lower case ("latin small letter e with acute"); a control character's old name ("line feed (lf)"); nil if it has none or there's no list (in dir, or the usual places).
+
+#### `charnames/describe`
+
+Function: `(charnames/describe cps i &opt dir)`.
+
+What is at index i of cps (code points, a line): \[start end name], end exclusive, name nil where the system has none. An emoji, however many characters it takes, by its emoji name ("thumbs up: medium skin tone"), the line read from its start, longest first, so the cursor on a skin tone names the whole; anything else by its own name. Nil past the end. dir: where the lists are, nil for the usual places.
+
 ## `dot/claude.janet`
 
 #### `claude/conversations`
@@ -4108,12 +4134,6 @@ Switch minor mode `name` on or off in `buf`, running its hook. The editor may be
 Function: `(native/cells->braille cells)`.
 
 Dot patterns as a string of Unicode braille.
-
-#### `native/describe-char`
-
-Function: `(native/describe-char cps i)`.
-
-What is at code point i of cps (a line): \[start end name], end exclusive, name in print: an emoji however many characters it takes, else Unicode's name. Nil without janet-braille (or one too old).
 
 #### `native/engine`
 

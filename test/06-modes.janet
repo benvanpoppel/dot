@@ -148,21 +148,26 @@
   (check "no name at the cursor says so"
          (= "no name at the cursor" (get-in (protect (e/call-command ed :describe-this-function)) [1]))))
 
-# With janet-braille new enough to name characters, names; without, code points.
-(def names? (truthy? (n/describe-char @[65] 0)))
+# With Unicode's lists on the system (unicode-data), names; without, code points.
+(import ../dot/charnames)
+(def names? (charnames/available?))
 (let [ed (editor-with "A\u00e9 \U01f44d\U01f3fd!")]
   (at ed [0 0])
   (send ed (chord "125") (typed "16"))
   (check "spc+h ⠡ says what the character at the cursor is"
-         (= (if names? "latin capital letter a, U+0041" "U+0041") (get-in ed [:message :text])))
+         (= (if names? "latin capital letter a, U+0041"
+              "U+0041 (no Unicode names here: install unicode-data, or set unicode-data-path)")
+            (get-in ed [:message :text])))
   (at ed [0 3])
   (e/call-command ed :describe-char)
-  (def thumbs (if names? "thumbs up: medium skin tone, U+1F44D U+1F3FD" "U+1F44D"))
+  (def thumbs (if names? "thumbs up: medium skin tone, U+1F44D U+1F3FD"
+                "U+1F44D (no Unicode names here: install unicode-data, or set unicode-data-path)"))
   (check "on an emoji, its name and every code point" (= thumbs (get-in ed [:message :text])))
   (at ed [0 4])
   (e/call-command ed :describe-char)
   (check "on its skin tone, the whole emoji"
-         (= (if names? thumbs "U+1F3FD") (get-in ed [:message :text])))
+         (= (if names? thumbs "U+1F3FD (no Unicode names here: install unicode-data, or set unicode-data-path)")
+            (get-in ed [:message :text])))
   (at ed [0 6])
   (e/call-command ed :describe-char)
   (check "at the end of the line, says so" (= "end of line" (get-in ed [:message :text]))))
@@ -180,7 +185,9 @@
          (and (deep= (m :input-pos) @[0 1 2 4 5 5]) (= 6 (length (m :output-pos))))))
 
 # show-unhandled-characters, for a janet-braille table that knows the modes
-(when names?
+(when (let [[ok r] (protect (with-dyns [:dot/unhandled :mark]
+                               (n/louis-translate "g3m.janet" "\U01f389")))]
+        (and ok (= "⣿" (r :braille))))
   (let [ed (editor-with "a \U01f389 b")
         buf (e/current ed)]
     (e/set-global :output-table "g3m.janet")

@@ -458,6 +458,13 @@
   preformatted text. auto reflows print and keeps braille's lines."
   :type :choice :choices [:auto :reflow :lines] :group :display :safe true)
 
+(defsetting unicode-data-path nil
+  "The folder with Unicode's lists of names (UnicodeData.txt, and
+  emoji-test.txt in it or in its emoji folder), for describe-char. nil:
+  where systems put them (/usr/share/unicode: Debian's and Raspberry Pi
+  OS's package unicode-data; Fedora's, Arch's and Homebrew's places)."
+  :type :string :nullable true :group :dot)
+
 (defsetting pandoc-program "pandoc"
   "The pandoc program, which reads and writes documents for the viewer,
   for export and for mail: a name on your PATH, or a full path."

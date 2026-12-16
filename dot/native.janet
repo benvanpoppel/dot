@@ -65,14 +65,6 @@
     (error "janet-braille isn't installed: sudo jpm install in its folder"))
   (get-in engine [(symbol name) :value]))
 
-(defn describe-char
-  "What is at code point i of cps (a line): [start end name], end
-  exclusive, name in print: an emoji however many characters it takes,
-  else Unicode's name. Nil without janet-braille (or one too old)."
-  [cps i]
-  (when-let [f (and engine (get-in engine ['braille-describe-char :value]))]
-    (f cps i)))
-
 (defn cells->braille
   "Dot patterns as a string of Unicode braille."
   [cells]
