@@ -1772,7 +1772,7 @@ Type: choice (park, expand). Default: `:park`. Safe in files.
 
 #### `show-unhandled-characters`
 
-How a janet-braille table shows a character it has no braille for (an emoji, a letter of a script it doesn't know). An emoji with its skin tone, a flag, people joined into a family count as one. false: left out. mark: the full cell ⣿. code: its Unicode value, as the table writes one. compact: ⢥ then its value in three cells, a byte each (é ⢥⠀⠀⣩). spc+h ⠡ says what the character at the cursor is.
+How a character the table has no braille for is shown (an emoji, a letter of a script it doesn't know), with janet-braille and liblouis tables alike. An emoji with its skin tone, a flag, people joined into a family count as one. false: left out. mark: the full cell ⣿. code: its Unicode value, as the table writes one. compact: ⢥ then its value in three cells, a byte each (é ⢥⠀⠀⣩). spc+h ⠡ says what the character at the cursor is.
 
 Type: choice (false, mark, code, compact). Default: `:mark`. Safe in files.
 
@@ -5018,6 +5018,32 @@ Tags file `file` as a table: name -> array of places.
 Function: `(tags/write-tags out files keep-others)`.
 
 Write the tags for `files` into the tags file `out`. With `keep-others`, what it already says about other files stays. Returns how many definitions were written.
+
+## `dot/unhandled.janet`
+
+#### `unhandled/cluster-end`
+
+Function: `(unhandled/cluster-end cps i)`.
+
+Where the character starting at index i of cps ends, as a reader takes it: an emoji with its skin tone or selector, people joined by U+200D, a flag's two letters or its tag characters. Exclusive.
+
+#### `unhandled/compact`
+
+Function: `(unhandled/compact cps)`.
+
+The compact form of code points cps, as cells: each ⢥ and then its value in three bytes, a cell each (byte \| U+2800, a zero byte blank).
+
+#### `unhandled/fill`
+
+Function: `(unhandled/fill r cps mode &opt cursor)`.
+
+liblouis's result r for cps (the text's code points), translated with dot-undefined.uti in the list: each character it had no braille for (a full cell from a character above U+007F, not itself braille), with the rest of its emoji or flag, written as mode says (:mark, :omit, :compact) where it stood. :dots, :braille and the position maps rewritten, :cursor moved with them (cursor, the code point it was asked for). r as it is if there is none.
+
+#### `unhandled/invisible?`
+
+Function: `(unhandled/invisible? cp)`.
+
+Does cp only change the character before it, or have nothing of its own to show: a selector, a skin tone, a joiner, a zero-width space or no-break, a soft hyphen? A table may leave these out on purpose.
 
 ## `dot/visiting.janet`
 

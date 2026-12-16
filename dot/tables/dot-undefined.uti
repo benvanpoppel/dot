@@ -1,0 +1,20 @@
+# dot/tables/dot-undefined.uti - characters a table has no braille for
+# leave no cells
+#
+# This file is part of Dot.
+#
+# Dot is free software; you are free to copy and/or modify it under the
+# terms of the GNU General Public License (GPL) as published by the Free
+# Software Foundation - version 3 or, at your option, any later version.
+#
+# Dot is distributed in the hope that it will be useful, but without any
+# warranty; without even the implied warranty of merchantability or
+# fitness for a particular purpose. See the file COPYING for further
+# details.
+
+# Added to a table list by Dot when show-unhandled-characters isn't
+# code: the full cell instead of liblouis's '\xhhhh' escape. A full
+# cell from a character above U+007F (not a braille character) is then
+# one the table had no braille for, and Dot writes it as the setting
+# says (dot/unhandled.janet).
+undefined 12345678

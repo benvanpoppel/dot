@@ -480,13 +480,13 @@
   :type :boolean :group :display :safe true)
 
 (defsetting show-unhandled-characters :mark
-  "How a janet-braille table shows a character it has no braille for
-  (an emoji, a letter of a script it doesn't know). An emoji with its
-  skin tone, a flag, people joined into a family count as one. false:
-  left out. mark: the full cell ⣿. code: its Unicode value, as the
-  table writes one. compact: ⢥ then its value in three cells, a byte
-  each (é ⢥⠀⠀⣩).
-  spc+h ⠡ says what the character at the cursor is."
+  "How a character the table has no braille for is shown (an emoji, a
+  letter of a script it doesn't know), with janet-braille and liblouis
+  tables alike. An emoji with its skin tone, a flag, people joined into
+  a family count as one. false: left out. mark: the full cell ⣿. code:
+  its Unicode value, as the table writes one. compact: ⢥ then its value
+  in three cells, a byte each (é ⢥⠀⠀⣩). spc+h ⠡ says what the character
+  at the cursor is."
   :type :choice :choices [false :mark :code :compact] :group :braille :safe true)
 
 (defsetting route-style :park

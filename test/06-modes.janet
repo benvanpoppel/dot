@@ -167,6 +167,18 @@
   (e/call-command ed :describe-char)
   (check "at the end of the line, says so" (= "end of line" (get-in ed [:message :text]))))
 
+# show-unhandled-characters with a liblouis table: Dot does it itself
+(let [r |(with-dyns [:dot/unhandled $] ((n/louis-translate "en-ueb-g2.ctb" "a \U01f389\U01f3fd b \u00a9\ufe0f \U01f1e6\U01f1fa") :braille))]
+  (check "liblouis, code: its own escape" (truthy? (string/find "⠄⡳⠭" (r :code))))
+  (check "liblouis, mark: one full cell an emoji, with its skin tone or a flag"
+         (= "⠁⠀⣿⠀⠰⠃⠀⠘⠉⠀⣿" (r :mark)))
+  (check "liblouis, false: left out" (= "⠁⠀⠀⠰⠃⠀⠘⠉⠀" (r false)))
+  (check "liblouis, compact: ⢥ and three bytes each"
+         (= "⠁⠀⢥⠁⣳⢉⢥⠁⣳⣽⠀⠰⠃⠀⠘⠉⢥⠀⣾⠏⠀⢥⠁⣱⣦⢥⠁⣱⣺" (r :compact)))
+  (def m (with-dyns [:dot/unhandled :mark] (n/louis-translate "en-ueb-g2.ctb" "a \U01f389\U01f3fd b")))
+  (check "liblouis, mark: the position maps follow"
+         (and (deep= (m :input-pos) @[0 1 2 4 5 5]) (= 6 (length (m :output-pos))))))
+
 # show-unhandled-characters, for a janet-braille table that knows the modes
 (when names?
   (let [ed (editor-with "a \U01f389 b")

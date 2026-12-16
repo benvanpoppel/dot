@@ -24,6 +24,7 @@
 (import ../build/dotnative :prefix "" :export true)
 (import ../build/dotnative :as raw)
 (import ./paths)
+(import ./unhandled)
 
 # Your own liblouis tables, in ~/.dot.d/tables, come before liblouis's:
 # a table you put there (G3M's, say) is found by name. liblouis looks no
@@ -38,12 +39,19 @@
              "/opt/homebrew/share/liblouis/tables" "/opt/local/share/liblouis/tables"])
       (when-let [t (first (raw/louis-list-tables))] (paths/folder-of t))))
 
+# Dot's own small tables (dot/tables: dot-undefined.uti), beside this file
+(def- dot-tables
+  (let [f (dyn :current-file)
+        i (last (string/find-all "/" f))
+        d (string (if i (string/slice f 0 i) ".") "/tables")]
+    (or (os/realpath d) d)))
+
 (let [own-tables (string (paths/dot-home) "/tables")
       now (filter |(not (empty? $)) (string/split "," (or (os/getenv "LOUIS_TABLEPATH") "")))]
-  (unless (index-of own-tables now)
+  (unless (and (index-of own-tables now) (index-of dot-tables now))
     (def louis (louis-folder))
     (os/setenv "LOUIS_TABLEPATH"
-               (string/join (distinct [own-tables ;now ;(if louis [louis] [])]) ","))))
+               (string/join (distinct [own-tables ;now dot-tables ;(if louis [louis] [])]) ","))))
 
 # janet-braille is optional, and installed for the whole system like any
 # Janet library: without it, liblouis tables still work and only .janet
@@ -92,7 +100,8 @@
 
 (defn- with-unhandled
   "modes, with how a janet-braille table shows a character it has no
-  braille for, from the dynamic :dot/unhandled (the buffer's setting
+  braille for (liblouis tables: see liblouis-translate), from the
+  dynamic :dot/unhandled (the buffer's setting
   show-unhandled-characters, bound while its text is translated): false
   leaves it out, :mark is the full cell, :code its Unicode value as the
   table writes one, :compact ⢥ and its value in three cells. Unbound, the
@@ -103,6 +112,21 @@
     modes
     [;(or modes []) {:unhandled (if (= v false) :omit v)}]))
 
+# ------------------------------------------------------------------
+# Characters a liblouis table has no braille for (dot/unhandled)
+
+(defn- liblouis-translate
+  "raw/louis-translate, with characters the table has no braille for
+  shown as :dot/unhandled says (see with-unhandled): with
+  dot-undefined.uti in the list, so they leave no cells, then filled in
+  by dot/unhandled. Text all ASCII is translated as it is."
+  [tables text cursor modes typeforms]
+  (def v (dyn :dot/unhandled))
+  (if (or (nil? v) (= v :code) (all |(< $ 128) text))
+    (raw/louis-translate tables text cursor modes typeforms)
+    (unhandled/fill (raw/louis-translate (string tables ",dot-undefined.uti") text cursor modes typeforms)
+                    (utf8-decode text) (if (= v false) :omit v) cursor)))
+
 (defn louis-translate
   "Translate text to braille. `typeforms`, for liblouis tables only,
   gives each code point's emphasis: 1 italic, 2 underline, 4 bold,
@@ -110,7 +134,7 @@
   [tables text &opt cursor modes typeforms]
   (if (janet-table? tables)
     ((engine-fn "louis-translate") (resolve-janet-table tables) text cursor (with-unhandled modes))
-    (raw/louis-translate tables text cursor modes typeforms)))
+    (liblouis-translate tables text cursor modes typeforms)))
 
 (defn louis-back-translate "Braille to print with `tables` (liblouis, or janet-braille for a .janet table): {:text :input-pos :output-pos :cursor}." [tables braille &opt cursor modes]
   (if (janet-table? tables)
