@@ -57,6 +57,7 @@ You will also need the following installed/built on your system:
 - Liblouis - the increasingly ubiquitous Braille translation library.
 - Optionally, the janet-braille translation engine written to work with Dot itself. At the moment, mainly useful to people who want to read and write in Grade 3 Modern (G3M) English Braille. (github.com/benvanpoppel/janet-braille). This is installed as a system-wide Janet library so do `sudo jpm install` in the repo directory after cloning.
 - Pandoc - this provides all the file conversion utilities so documents can be viewed in a WYSIWYG fashion, not just as source.
+- Unicode's character data, for the names `describe-char` (spc+h ⠡) gives characters and emoji (`sudo apt install unicode-data`; Dot finds it in `/usr/share/unicode`, or set `unicode-data-path`). Without it, `describe-char` gives code points only.
 - Himalaya and Neverest, if you want to use Dot's email client. These can be fetched and built with `make mail`, provided you have Rust and Cargo installed on your system. They seem to be somewhat version-sensitive, so the above is the recommended way to install them at the moment.
 - chromium-headless-shell, if you want to read web pages in Dot (`sudo apt install chromium-headless-shell`).
 - curl and gzip, for fetching books from Project Gutenberg; most systems already have them.
