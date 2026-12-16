@@ -153,7 +153,11 @@
     :route-space "spc+routing"
     :key (if m (string v "+" (dn m)) (string v))
     :key-space (string "spc+" v)
-    (string/format "%q" key)))
+    :char v
+    (if (index-of kind [:ctrl :alt :meta :shift])
+      # a computer keyboard's key with modifiers: alt+x
+      (string/join (map |(if (keyword? $) (string $) (string/format "%q" $)) key) "+")
+      (string/format "%q" key))))
 
 (def prefix-help-key
   "The key that, after a prefix, lists what the prefix offers - unless
@@ -216,6 +220,58 @@
                (not= (ev :dots) 0))
     (b/undo-boundary (current ed))))
 
+(defn- type-into-braille
+  "Type print `text` into a braille buffer, forward-translated with its
+  output table: the word being typed is kept as print and translated
+  again with each character, its cells replaced, so it shows as the
+  table writes the whole word. A space, or typing anywhere else, ends
+  the word."
+  [buf text]
+  (def here (b/point buf))
+  (def run (buf :typed-run))
+  (def r (if (and run (deep= here (run :end))) run @{:start here :text ""}))
+  (unless (deep= (r :start) here) (b/delete-range buf (r :start) here))
+  (def t (string (r :text) text))
+  (b/insert buf (n/utf8-decode ((n/louis-translate (b/table-for buf :out) t) :braille)))
+  (put buf :typed-run
+       (unless (index-of text [" " "\t" "\n"])
+         @{:start (r :start) :text t :end (b/point buf)})))
+
+(defn type-text
+  "Type `text` (print, from a computer keyboard in typing mode) into the
+  current buffer. Into a braille buffer only if you say so: asked, yes
+  puts it in text mode (an empty one becomes print; one holding braille
+  takes what you type forward-translated, word by word); no puts the
+  keyboard in Perkins mode, to type braille. In an input area (a
+  conversation, a game) it's forward-translated without asking, word by
+  word, and read back like any braille when it's sent."
+  [ed text]
+  (def buf (current ed))
+  (when (buf :read-only) (error (string (buf :name) " is read-only")))
+  (when-let [s (buf :input-start)]
+    (when (and (empty? (buf :composition)) (b/pos< (b/point buf) s))
+      (b/goto buf [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])))
+  (defn type-in [buf]
+    (case ((f/view-of buf) :input)
+      :compose (do (commit-composition ed) (b/insert-string buf text))
+      :code (b/insert-string buf text)
+      :cells (type-into-braille buf text)
+      (error (string "this view can't be typed into; spc+b v changes view"))))
+  (cond
+    # An input area (a conversation, a game): typed print is forward-
+    # translated into braille as you go, and read back when it's sent
+    (and (buf :input-start) (= ((f/view-of buf) :input) :cells))
+    (type-into-braille buf text)
+    (and (= ((f/view-of buf) :input) :cells) (not (buf :type-print)))
+    (start-command ed
+      (fn []
+        (if (y-or-n? ed "type print into this braille buffer, in text mode?")
+          (do (call-command ed :text-mode)
+              (put buf :type-print true)
+              (type-in buf))
+          (do (keys/set-keyboard-mode :perkins) (message ed "Perkins")))))
+    (type-in buf)))
+
 (defn handle-event "Act on one event from the display: run what its key is bound to, type it, or pass it to a prompt." [ed ev]
   # What the event does is done with its editor in force.
   (setdyn :editor ed)
@@ -267,9 +323,14 @@
               (do (self-insert ed (ev :dots))
                   (put ed :arg nil)
                   (put ed :last-command :self-insert))
+              # So is a character from a computer keyboard in typing mode.
+              (and (= (ev :kind) :char) (not prefix) (not (buf :read-only)))
+              (do (type-text ed (ev :text))
+                  (put ed :arg nil)
+                  (put ed :last-command :self-insert))
               # Every other key that leads nowhere says so.
               (say-unbound ed names
-                           (when (and (= (ev :kind) :dots) (not prefix))
+                           (when (and (index-of (ev :kind) [:dots :char]) (not prefix))
                              (string (buf :name) " is read-only"))))))
         ([err] (error-message ed (string err))))
       # A key that ended a modal state or a numeric argument runs again
@@ -399,6 +460,7 @@
   (ev/spawn (forever (ev/give ch (:read d))))
   # A computer keyboard to type braille on (Perkins mode), if one is set
   (when-let [part (ed-setting ed :keyboard)]
+    (keys/set-keyboard-mode (or (ed-setting ed :keyboard-start-mode) :typing))
     (keyboard/source ch part keys/keyboard-assembler
                      (fn [why] (ev/give ch {:kind :call :fn (fn [ed] (message ed why))}))))
   (when (d :blink)

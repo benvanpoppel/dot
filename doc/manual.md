@@ -149,6 +149,10 @@ f and spc+h ⣋ describe a function.
 In list buffers (menus, managers, help lists) return acts on the line:
 open the file, show the buffer, run the command.
 
+What spc+h c, f, v and ⣋ describe stays up in a help buffer until you
+leave it: q closes it, and dot 7 (or a computer keyboard's Escape) puts
+it to the back, still there for spc+f b or the buffer list.
+
 Closing a buffer (spc+f k) goes back to the one you were looking at
 before it. Leaving one (spc+f q, or q where nothing can be typed: a
 document, the file manager, a list) does the same but keeps it, at the
@@ -208,26 +212,70 @@ line, though a replacement can split a line with `\n`.
 # A computer keyboard
 
 Besides your display's braille keyboard, Dot can take a computer
-keyboard and treat it as a braille one, Perkins style. Set `keyboard`
-to part of its name, as `tools/keyboard-test.janet` lists the
-keyboards there are (`keychron`, say), and start Dot again.
+keyboard. Set `keyboard` to part of its name, as
+`tools/keyboard-test.janet` lists the keyboards there are (`keychron`,
+say), and start Dot again. It has two modes, and Caps Lock switches
+between them, saying which: typing mode, where its keys type, and
+Perkins mode, where it's a braille keyboard. It starts in typing mode;
+`keyboard-start-mode` set to `perkins` starts it in Perkins mode
+instead, for typing braille on a display without a braille keyboard of
+its own.
+
+## Typing mode
+
+Keys type their characters, Shift for capitals and symbols, held keys
+repeating. Commands are on Alt: Alt with a letter starts the same group
+as space with that letter does on a braille keyboard, and the next key
+is the letter that follows it there, so Alt+f then s saves, Alt+f then
+o opens, Alt+j then l jumps to a line, and Alt+h then w says where a
+command is. (Alt may be held through the second key or not.) A letter
+with dots 7 and 8 there is its capital here: spc+h ⣋ is Alt+h then
+Shift+f. Alt+x cuts, Alt+a marks the whole buffer, and the Windows key
+or the application key runs a command by name. Ctrl, and Alt with keys these don't use, are free to
+bind: `(bind [:ctrl :s] :save-buffer)`, `(bind [:alt :shift :x] ...)`.
+
+The Alt keys are a copy, made as Dot starts, of what space and a letter
+do: after that they're keys of their own, so rebinding a chord doesn't
+move them, nor rebinding them the chord. spc+h w lists both for a
+command.
+
+Typing into a braille buffer asks first, as does switching to typing
+mode in one. Yes puts it in text mode: an empty one becomes print, and
+one holding braille takes what you type forward-translated, word by
+word, as you go. No puts the keyboard in Perkins mode, to type braille.
+
+A buffer with an input area at the end (a conversation with Claude, a
+game) asks nothing: what you type is forward-translated into the input
+area with your output table, word by word as you go, and back-translated
+with the rest when it's sent, as braille typed there from the display or
+in Perkins mode always was. Print pasted in still goes as it is.
+
+## Perkins mode
 
 | Key | What it is |
 | --- | --- |
 | f d s j k l | Dots 1 to 6 |
 | a and ; | Dots 7 and 8 |
 | Space | Space, alone or with dots (a space chord) |
+
+Keys held together are one chord, made when the last is let go, as on
+a braille keyboard: everything bound to a chord works from the keyboard
+as it is. Other keys but those below are left alone.
+
+## In both modes
+
+| Key | What it is |
+| --- | --- |
 | Arrows | Up and down a line, back and forward a character |
 | Home, End | The start and end of the line |
 | Page Up, Page Down | Pan back and forward |
 | Backspace, Enter | Delete back, a new line; at a prompt, delete and accept |
+| Tab | At a prompt, complete (again, the next completion) |
 | Escape | Cancel |
 | Delete | Delete the character at the cursor |
+| Caps Lock | Switch between typing and Perkins mode |
 
-Keys held together are one chord, made when the last is let go, as on
-a braille keyboard: everything bound to a chord works from the keyboard
-as it is. The keys Dot doesn't use yet (letters, digits, Tab) are left
-alone; Tab is free to bind as `[:key :tab]`. If the keyboard is
+Outside prompts Tab is free to bind as `[:key :tab]`. If the keyboard is
 unplugged, Dot finds it again when it's back.
 
 Dot takes the keyboard for itself only while its own console is the

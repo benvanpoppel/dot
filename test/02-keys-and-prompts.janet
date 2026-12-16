@@ -143,8 +143,8 @@
 
 (let [ed (editor-with "abc")]
   (send ed (chord "125") (typed "2456") ;(type-braille "⠚⠥⠍⠏⠤⠞⠕⠤⠇⠊⠝⠑") (typed "8"))
-  (check "spc+h w says where a command is"
-         (= "jump-to-line is on spc+j l" (get-in ed [:message :text])))
+  (check "spc+h w says where a command is: the braille keyboard's key first, then typing mode's"
+         (= "jump-to-line is on spc+j l, alt+j l" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "2456") ;(type-braille "⠊⠝⠎⠑⠗⠞⠤⠋⠊⠇⠑") (typed "8"))
   (check "including prefixes" (string/find "spc+f i" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "2456") ;(type-braille "⠁⠉⠞⠊⠧⠁⠞⠑⠤⠊⠞⠑⠍") (typed "8"))

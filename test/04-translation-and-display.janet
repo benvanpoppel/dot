@@ -267,7 +267,20 @@
         (typed "1245") (chord "45") (typed "8"))
   (check "new argument kinds can be added" (= "green" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
-  (check "help shows argument names" (string/has-prefix? "pick (c): Pick" (get-in ed [:message :text]))))
+  (check "help shows argument names, in the help buffer, staying up"
+         (and (string/has-prefix? "pick (c): Pick" (text-of ed)) (= :help ((e/current ed) :mode))))
+  (send ed (typed "12345"))
+  (check "q in help closes it" (nil? (find |(= ($ :name) "help") (ed :buffers))))
+  (send ed (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
+  (send ed (typed "7"))
+  (check "dot 7 in help puts it to the back, still there"
+         (and (not= "help" ((e/current ed) :name)) (find |(= ($ :name) "help") (ed :buffers))))
+  (send ed (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
+  (send ed {:kind :key :name :escape :space false :dots 0})
+  (check "a keyboard's Escape does too" (not= "help" ((e/current ed) :name)))
+  (send ed (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
+  (send ed {:kind :char :text "q"})
+  (check "and its q closes it" (nil? (find |(= ($ :name) "help") (ed :buffers)))))
 
 (let [ed (editor-with "abc")]
   (send ed (chord "124") (typed "135") (chord "24") (chord "24"))
@@ -361,8 +374,8 @@
 (finish)
 
 # A computer keyboard in Perkins mode (keys/keyboard-assembler)
-(let [asm (keys/keyboard-assembler)
-      feed (fn [& evs] (seq [[k press repeat] :in evs :let [r (asm {:key k :press press :repeat repeat})] :when r] r))]
+(let [asm (keys/keyboard-assembler (fn [] :perkins))
+      feed (fn [& evs] (seq [[k press rep] :in evs :let [r (asm {:key k :press press :repeat rep})] :when r] r))]
   (check "keyboard: keys held together are one chord, made when the last is let go"
          (deep= @[{:kind :dots :dots (d "12")}]
                 (feed [:f true] [:d true] [:f false] [:d false])))
@@ -378,8 +391,95 @@
   (check "keyboard: its own keys are named keys; holding one down doesn't repeat it"
          (deep= @[{:kind :key :name :up :space false :dots 0} {:kind :key :name :page-down :space false :dots 0}]
                 (feed [:up true] [:up true true] [:up false] [:pagedown true] [:pagedown false])))
-  (check "keyboard: other keys are left alone"
-         (empty? (feed [:x true] [:x false] [:capslock true] [:capslock false]))))
+  (check "keyboard: other keys are left alone in Perkins mode"
+         (empty? (feed [:x true] [:x false] [:leftalt true] [:leftalt false])))
+  (check "keyboard: Caps Lock is a key of its own in Perkins mode too"
+         (deep= @[{:kind :key :name :capslock :space false :dots 0}] (feed [:capslock true] [:capslock false]))))
+
+# Typing mode
+(let [asm (keys/keyboard-assembler (fn [] :typing))
+      feed (fn [& evs] (seq [[k press rep] :in evs :let [r (asm {:key k :press press :repeat rep})] :when r] r))]
+  (check "typing: keys type their characters as they go down, Shift for capitals and symbols"
+         (deep= @[{:kind :char :text "h"} {:kind :char :text "I"} {:kind :char :text "!"} {:kind :char :text " "}]
+                (feed [:h true] [:h false] [:leftshift true] [:i true] [:i false] [:1 true] [:1 false]
+                      [:leftshift false] [:space true] [:space false])))
+  (check "typing: a held key repeats"
+         (= 3 (length (feed [:a true] [:a true true] [:a true true] [:a false]))))
+  (check "typing: with Alt, Ctrl or the Windows key, a key with modifiers"
+         (deep= @[[:alt :f] [:ctrl :alt :x] [:meta :e]]
+                (map e/event-key (feed [:leftalt true] [:f true] [:f false] [:leftctrl true] [:x true] [:x false]
+                                     [:leftctrl false] [:leftalt false] [:leftmeta true] [:e true] [:e false] [:leftmeta false]))))
+  (check "typing: the Windows key alone, and the application key, are the menu key"
+         (deep= @[[:key :menu] [:key :menu]]
+                (map e/event-key (feed [:leftmeta true] [:leftmeta false] [:compose true] [:compose false]))))
+  (check "typing: the arrows and the rest are named keys, as in Perkins mode"
+         (deep= @[[:key :up] [:key :capslock]] (map e/event-key (feed [:up true] [:up false] [:capslock true])))))
+
+(let [ed (editor-with "")
+      buf (e/current ed)
+      ch (fn [t] {:kind :char :text t})]
+  (send ed (ch "h") (ch "i") (ch " ") (ch "x"))
+  (check "typing: characters go into a print buffer as they are" (= "hi x" (text-of ed)))
+  (send ed {:kind :key :name :f :mods [:alt]} (ch "s"))
+  (check "typing: Alt+f then s is spc+f s, save (here, asking for a file name)"
+         (truthy? (or (ed :modal) (ed :waiting))))
+  (send ed (chord "123456"))
+  (send ed {:kind :key :name :a :mods [:alt]})
+  (check "typing: Alt+a marks the whole buffer" (truthy? ((e/current ed) :mark)))
+  (send ed {:kind :key :name :menu :space false :dots 0})
+  (send ed (ch "c") (ch "u") (ch "t"))
+  (check "typing: the menu key asks for a command by name, and characters type at the prompt"
+         (and (or (ed :modal) (ed :waiting))
+              (do (e/redraw ed) (string/find (label-braille "cut") (braille-of (last ((ed :display) :frames)))))))
+  (send ed (chord "123456"))
+  (send ed {:kind :key :name :menu :space false :dots 0} (ch "e") (ch "x") (ch "e")
+        {:kind :key :name :tab :space false :dots 0})
+  (e/redraw ed)
+  (check "typing: Tab completes at a prompt (exe: execute-command)"
+         (string/find "⠑⠭⠑⠉⠥⠞⠑⠤⠉⠕⠍⠍⠁⠝⠙" (braille-of (last ((ed :display) :frames)))))
+  (send ed (chord "123456")))
+
+(let [ed (editor-with "")
+      ch (fn [t] {:kind :char :text t})]
+  (keys/set-keyboard-mode :typing)
+  (e/call-command ed :braille-mode)
+  (send ed (ch "a"))
+  (check "typing into a braille buffer asks first" (truthy? (or (ed :modal) (ed :waiting))))
+  (send ed (typed "1345"))
+  (check "no: the keyboard goes to Perkins mode, nothing typed"
+         (and (= :perkins (keys/keyboard-mode)) (= "" (text-of ed))))
+  (keys/set-keyboard-mode :typing)
+  (send ed (ch "a"))
+  (send ed (typed "13456"))
+  (check "yes: text mode, and an empty braille buffer becomes print, typed into"
+         (and (= :text ((e/current ed) :mode)) (= "a" (text-of ed)))))
+
+# An input area (a conversation, a game): typed print is forward-
+# translated as you go, without asking; braille typed stays as typed
+(let [ed (editor-with "")
+      ch (fn [t] {:kind :char :text t})]
+  (keys/set-keyboard-mode :typing)
+  (e/call-command ed :braille-mode)
+  (def buf (e/current ed))
+  (put buf :input-start [0 0])
+  (def tl (b/table-for buf :out))
+  (send ed (ch "t") (ch "h") (ch "e"))
+  (check "input area: typed print is forward-translated, nothing asked"
+         (and (= ((n/louis-translate tl "the") :braille) (text-of ed))
+              (nil? (ed :waiting)) (= :braille (buf :mode))))
+  (send ed (ch " ") (ch "c") (ch "a") (ch "t"))
+  (check "input area: the word typed is translated as a whole, word by word"
+         (= (string ((n/louis-translate tl "the") :braille) ((n/louis-translate tl " ") :braille)
+                    ((n/louis-translate tl "cat") :braille))
+            (text-of ed))))
+
+(let [ed (editor-with "")]
+  (keys/set-keyboard-mode :typing)
+  (send ed {:kind :key :name :capslock :space false :dots 0})
+  (check "Caps Lock: typing mode to Perkins, saying so"
+         (and (= :perkins (keys/keyboard-mode)) (= "Perkins" (get-in ed [:message :text]))))
+  (send ed {:kind :key :name :capslock :space false :dots 0})
+  (check "and back" (and (= :typing (keys/keyboard-mode)) (= "typing" (get-in ed [:message :text])))))
 
 (let [ed (editor-with "one\ntwo")
       buf (e/current ed)

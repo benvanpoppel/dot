@@ -503,16 +503,28 @@
   :type :choice :choices [:park :expand] :group :braille :safe true)
 
 (defsetting keyboard nil
-  "A computer keyboard to type braille on, Perkins style: part of its
-  name (keychron), as tools/keyboard-test.janet lists them, or nil for
-  none. f d s j k l are dots 1 to 6, a and ; dots 7 and 8, the space
-  bar space; the arrows, Home, End, Page Up and Down, Backspace, Enter,
-  Escape and Delete do what their names say (Tab is free to bind).
+  "A computer keyboard: part of its name (keychron), as
+  tools/keyboard-test.janet lists them, or nil for none. In typing mode
+  its keys type, and Alt with a letter starts the same groups of
+  commands as space with that letter on a braille keyboard (Alt+f s
+  saves); Alt+x cuts, Alt+a marks the whole buffer, and the Windows or
+  application key runs a command by name. In Perkins mode f d s j k l are dots 1 to 6, a and ; dots 7
+  and 8, the space bar space. Caps Lock switches modes
+  (keyboard-start-mode says which comes first). In both, the arrows,
+  Home, End, Page Up and Down, Backspace, Enter, Escape and Delete do
+  what their names say, and Tab completes at a prompt.
   While Dot's console is showing, Dot has the keyboard to itself, and
   Alt with F1 to F12 switch consoles; on another console it types as
   usual. It needs to report eight keys at once (N-key rollover) for
   eight-dot braille. Read when Dot starts."
   :type :string :nullable true :group :braille :safe true)
+
+(defsetting keyboard-start-mode :typing
+  "The mode a computer keyboard (the keyboard setting) starts in: typing,
+  where its keys type their characters, or perkins, where f d s j k l a ;
+  are dots 1 to 8 - for typing braille on a display without a braille
+  keyboard of its own, say. Caps Lock switches between them."
+  :type :choice :choices [:typing :perkins] :group :braille :safe true)
 
 (defsetting require-chord-for-backspace false
   "Whether backspace and return need space with dot 7 or dot 8 (on), so

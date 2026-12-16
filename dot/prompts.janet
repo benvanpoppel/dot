@@ -53,6 +53,7 @@
     [:key :escape] :cancel
     [:key :backspace] :delete
     [:key :enter] :accept
+    [:key :tab] :complete
     [:key :up] :previous-history
     [:key :down] :next-history})
 
@@ -238,6 +239,15 @@
       (and history (= action :previous-history)) (step-history -1)
       (and history (= action :next-history)) (step-history 1)
       (= (ev :kind) :dots) (array/push cells m)
+      # A character from a computer keyboard in typing mode: the answer
+      # is translated again with it, so its braille stays as the table
+      # writes it (a lone letter may take a letter sign, say)
+      (= (ev :kind) :char)
+      (if tables
+        (let [t (string (cells->text tables cells) (ev :text))]
+          (array/clear cells)
+          (array/concat cells (text->cells tables t)))
+        (array/concat cells (text->cells (ed-setting ed :code-table) (ev :text))))
       # Any other command runs on top of the prompt, which then
       # carries on (a recursive prompt, if it asks too).
       (nested-runner ed ev)))
@@ -391,8 +401,8 @@
     (cond
       (cancel? ev) (cancelled)
       pan (set segment (max 0 (min (dec segments) (+ segment pan))))
-      (= m y) (set answer :yes)
-      (= m no) (set answer :no)))
+      (or (= m y) (= (ev :text) "y")) (set answer :yes)
+      (or (= m no) (= (ev :text) "n")) (set answer :no)))
   (= answer :yes))
 
 (defed yes-or-no?

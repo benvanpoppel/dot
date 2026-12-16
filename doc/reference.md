@@ -18,7 +18,7 @@ Keys: 8, spc+8, spc+e in List mode.
 
 Add a liblouis rule to this mode's output or input table. It takes effect at once and is kept until saved or discarded.
 
-Keys: spc+b t a.
+Keys: alt+b alt+t a, alt+b alt+t alt+a, alt+b t a, alt+b t alt+a, spc+b t a.
 
 Asks for: output (y or n), rule (code).
 
@@ -32,7 +32,7 @@ Keys: spc+13478.
 
 List commands whose name or description contains a word.
 
-Keys: spc+h a.
+Keys: alt+h a, alt+h alt+a, spc+h a.
 
 Asks for: word (string).
 
@@ -76,13 +76,13 @@ A number given first with spc+u repeats it.
 
 Move to the start of the buffer.
 
-Keys: spc+l.
+Keys: alt+l, spc+l.
 
 ## `beginning-of-line`
 
 Move to the start of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
 
-Keys: home, spc+k.
+Keys: alt+k, home, spc+k.
 
 ## `bind-key-globally`
 
@@ -104,13 +104,13 @@ Switch this buffer to braille mode: braille cells in, braille cells out, no tran
 
 Say where you are and what the buffer is: its name, position, state, modes, and whatever the modes add (like Emacs's mode line).
 
-Keys: spc+i i, spc+i spc+i.
+Keys: alt+i alt+i, alt+i i, spc+i i, spc+i spc+i.
 
 ## `buffer-manager`
 
 List buffers; return shows one.
 
-Keys: spc+f m b.
+Keys: alt+f alt+m alt+b, alt+f alt+m b, alt+f m alt+b, alt+f m b, spc+f m b.
 
 ## `build-tags-file`
 
@@ -122,7 +122,7 @@ Asks for: p (file).
 
 Leave this buffer without closing it, and go back to the one you were looking at before.
 
-Keys: q, spc+f q.
+Keys: alt+f alt+q, alt+f q, q, spc+f q; 7, escape in Help mode.
 
 ## `c-mode`
 
@@ -252,7 +252,7 @@ Keys: spc+45 in Janet mode.
 
 Copy the region to the copy ring.
 
-Keys: spc+c.
+Keys: alt+c, spc+c.
 
 ## `copy-file-name`
 
@@ -262,7 +262,7 @@ Put the whole path of this buffer's file (or the folder it shows) in the copy ri
 
 Make a new empty buffer.
 
-Keys: spc+f c.
+Keys: alt+f alt+c, alt+f c, spc+f c.
 
 Asks for: name (string).
 
@@ -298,7 +298,7 @@ Keys: spc+123456 in Customise mode.
 
 Cut the region to the copy ring.
 
-Keys: spc+2578.
+Keys: alt+x, spc+2578.
 
 ## `cut-line-down`
 
@@ -316,7 +316,7 @@ Keys: spc+1457.
 
 Delete the character at the cursor.
 
-Keys: delete, spc+d.
+Keys: alt+d, delete, spc+d.
 
 A number given first with spc+u repeats it.
 
@@ -338,9 +338,9 @@ Keys: spc+h 16.
 
 ## `describe-command`
 
-Say what a command does.
+Show what a command does, and its keys, in the help buffer.
 
-Keys: spc+h c.
+Keys: alt+h alt+c, alt+h c, spc+h c.
 
 Asks for: cmd (command).
 
@@ -348,7 +348,7 @@ Asks for: cmd (command).
 
 Show the documentation of a Janet function, variable or special form.
 
-Keys: spc+h f.
+Keys: alt+h alt+f, alt+h f, spc+h f.
 
 Asks for: name (symbol).
 
@@ -356,13 +356,13 @@ Asks for: name (symbol).
 
 Say what the next key does.
 
-Keys: spc+h k.
+Keys: alt+h alt+k, alt+h k, spc+h k.
 
 ## `describe-mode`
 
 Describe this buffer's modes, its tables, and the keys its modes add.
 
-Keys: spc+h m.
+Keys: alt+h alt+m, alt+h m, spc+h m.
 
 ## `describe-prefix-bindings`
 
@@ -372,7 +372,7 @@ List the keys that follow the prefix just pressed. Pressing spc+h after any pref
 
 Show a setting: its value here, where that comes from, and what it does.
 
-Keys: spc+h v.
+Keys: alt+h alt+v, alt+h v, spc+h v.
 
 Asks for: name (setting).
 
@@ -380,13 +380,13 @@ Asks for: name (setting).
 
 Show the documentation of the Janet function, variable or special form named at the cursor, in any buffer, without asking. On a keyword that names a command (:open-file), that command's.
 
-Keys: spc+h 12478.
+Keys: alt+h F, spc+h 12478.
 
 ## `discard-translation-rules`
 
 Drop this mode's rules added since the last save.
 
-Keys: spc+b t d.
+Keys: alt+b alt+t alt+d, alt+b alt+t d, alt+b t alt+d, alt+b t d, spc+b t d.
 
 ## `document-mode`
 
@@ -454,13 +454,13 @@ Asks for: path (file).
 
 Read Dot's licence, the GNU General Public License.
 
-Keys: spc+h d l.
+Keys: alt+h alt+d alt+l, alt+h alt+d l, alt+h d alt+l, alt+h d l, spc+h d l.
 
 ## `dot-manual`
 
 Read Dot's manual: its keys, its settings, and each thing it does.
 
-Keys: spc+h d d.
+Keys: alt+h alt+d alt+d, alt+h alt+d d, alt+h d alt+d, alt+h d d, spc+h d d.
 
 ## `dot-reference`
 
@@ -514,7 +514,7 @@ Evaluate the region's Janet in the REPL, where what it printed and its value are
 
 Run a command by name.
 
-Keys: spc+x.
+Keys: menu, spc+x.
 
 ## `files-mode`
 
@@ -558,7 +558,7 @@ Keys: n in Files mode.
 
 List the files in the current buffer's folder.
 
-Keys: spc+f m f.
+Keys: alt+f alt+m alt+f, alt+f alt+m f, alt+f m alt+f, alt+f m f, spc+f m f.
 
 ## `files/refresh`
 
@@ -616,13 +616,13 @@ A number given first with spc+u repeats it.
 
 Ask for a name, completing from the tags table, and go to where it is defined. If it's defined in several places, a menu asks which.
 
-Keys: spc+j d.
+Keys: alt+j alt+d, alt+j d, spc+j d.
 
 ## `goto-this-definition`
 
 Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, b/goto, finds goto if b/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
 
-Keys: spc+j 14578.
+Keys: alt+j D, spc+j 14578.
 
 ## `gutenberg/find`
 
@@ -631,6 +631,10 @@ Find books at Project Gutenberg, by author (a) or title (t); return in the list 
 ## `gutenberg/refresh`
 
 Fetch Gutenberg's catalogue again now.
+
+## `help-mode`
+
+Switch this buffer to Help mode: Help: what describe-function, describe-command, describe-mode and describe-setting show. q closes it; dot 7, or a computer keyboard's Escape, puts it to the back, still there.
 
 ## `indent-line`
 
@@ -644,13 +648,13 @@ Read an info manual: its name (coreutils), or a topic in the directory of manual
 
 Say which column the cursor is in, and how long the line is.
 
-Keys: spc+i c.
+Keys: alt+i alt+c, alt+i c, spc+i c.
 
 ## `info-line`
 
 Say which line the cursor is on, and how many there are.
 
-Keys: spc+i l.
+Keys: alt+i alt+l, alt+i l, spc+i l.
 
 ## `info-mode`
 
@@ -660,7 +664,7 @@ Switch this buffer to Info mode: A node of an info manual.
 
 Say how far into the buffer the cursor is, in characters: into the narrowed part, if it's narrowed.
 
-Keys: spc+i a.
+Keys: alt+i a, alt+i alt+a, spc+i a.
 
 ## `info-whole-position`
 
@@ -734,7 +738,7 @@ Put today's date at the cursor; with spc+u first, the time too. In a braille buf
 
 Insert a file's contents at the cursor.
 
-Keys: spc+f i.
+Keys: alt+f alt+i, alt+f i, spc+f i.
 
 Asks for: path (file).
 
@@ -748,7 +752,7 @@ Keys: spc+12356.
 
 Search forward incrementally.
 
-Keys: spc+s.
+Keys: alt+s, spc+s.
 
 ## `janet`
 
@@ -766,7 +770,7 @@ Switch this buffer to Janet mode: Janet source code.
 
 Read the Janet reference: the language guide from janet-lang.org, then every function, macro and value Janet has, from its own documentation.
 
-Keys: spc+h d j.
+Keys: alt+h alt+d alt+j, alt+h alt+d j, alt+h d alt+j, alt+h d j, spc+h d j.
 
 ## `janet-repl`
 
@@ -822,7 +826,7 @@ A number given first with spc+u repeats it.
 
 Go to a line: the numeric argument, or ask.
 
-Keys: spc+j l.
+Keys: alt+j alt+l, alt+j l, spc+j l.
 
 Asks for: l (number).
 
@@ -830,13 +834,13 @@ Asks for: l (number).
 
 Swap the cursor and the mark.
 
-Keys: spc+j m.
+Keys: alt+j alt+m, alt+j m, spc+j m.
 
 ## `jump-to-position`
 
 Go to a character position in the buffer, counting from 1: the numeric argument, or ask.
 
-Keys: spc+j p.
+Keys: alt+j alt+p, alt+j p, spc+j p.
 
 Asks for: pos (number).
 
@@ -844,7 +848,7 @@ Asks for: pos (number).
 
 Close this buffer.
 
-Keys: spc+f k.
+Keys: alt+f alt+k, alt+f k, spc+f k; q, q in Help mode.
 
 ## `kill-local-setting`
 
@@ -892,7 +896,7 @@ A number given first with spc+u repeats it.
 
 List the keys that work in this buffer.
 
-Keys: spc+h b.
+Keys: alt+h alt+b, alt+h b, spc+h b.
 
 ## `list-mode`
 
@@ -980,7 +984,7 @@ Keys: n in Message mode.
 
 Read and write mail.
 
-Keys: spc+f m m.
+Keys: alt+f alt+m alt+m, alt+f alt+m m, alt+f m alt+m, alt+f m m, spc+f m m.
 
 ## `mail/previous`
 
@@ -1088,7 +1092,7 @@ Keys: p in Man mode.
 
 Make the whole buffer the region: the cursor at its start, the mark at its end.
 
-Keys: spc+3678.
+Keys: alt+a, spc+3678.
 
 ## `markdown-mode`
 
@@ -1098,7 +1102,7 @@ Switch this buffer to Markdown mode: Markdown, to write. Contracted like text, b
 
 Fold this mode's saved rules into a table of its own that includes the base table.
 
-Keys: spc+b t j.
+Keys: alt+b alt+t alt+j, alt+b alt+t j, alt+b t alt+j, alt+b t j, spc+b t j.
 
 ## `move-past-close-and-reindent`
 
@@ -1116,7 +1120,7 @@ Keys: spc+134578.
 
 Start a new line.
 
-Keys: 8, enter, spc+e.
+Keys: 8, alt+e, enter, spc+e.
 
 A number given first with spc+u repeats it.
 
@@ -1174,7 +1178,7 @@ A number given first with spc+u repeats it.
 
 Open a file.
 
-Keys: spc+f o.
+Keys: alt+f alt+o, alt+f o, spc+f o.
 
 Asks for: path (file).
 
@@ -1182,7 +1186,7 @@ Asks for: path (file).
 
 Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
 
-Keys: spc+f 13578.
+Keys: alt+f O, spc+f 13578.
 
 ## `pan-backward`
 
@@ -1204,7 +1208,7 @@ A number given first with spc+u repeats it.
 
 Paste the copy ring entry at the pointer. Braille copied from a braille buffer is read as print when pasted into a print buffer, with that buffer's input table; spc+u first pastes the characters as they are.
 
-Keys: spc+p.
+Keys: alt+p, spc+p.
 
 ## `paste-newer`
 
@@ -1302,7 +1306,7 @@ Switch this buffer to Python mode: Python source.
 
 Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
 
-Keys: spc+q q.
+Keys: alt+q alt+q, alt+q q, spc+q q.
 
 ## `re-search-backward`
 
@@ -1358,7 +1362,7 @@ Keys: spc+j 7.
 
 Search backward incrementally.
 
-Keys: spc+r.
+Keys: alt+r, spc+r.
 
 ## `revert-buffer`
 
@@ -1378,13 +1382,13 @@ Switch this buffer to Rust mode: Rust source.
 
 Save the buffer to its file.
 
-Keys: spc+f s.
+Keys: alt+f alt+s, alt+f s, spc+f s.
 
 ## `save-as`
 
 Save the buffer to a new file.
 
-Keys: spc+f a.
+Keys: alt+f a, alt+f alt+a, spc+f a.
 
 Asks for: path (file).
 
@@ -1396,7 +1400,7 @@ Save the files with unsaved changes: each, y saves it and n leaves it.
 
 Keep this mode's added rules for later sessions.
 
-Keys: spc+b t r.
+Keys: alt+b alt+t alt+r, alt+b alt+t r, alt+b t alt+r, alt+b t r, spc+b t r.
 
 ## `set-global-tags-table`
 
@@ -1408,7 +1412,7 @@ Asks for: p (file).
 
 Set this buffer's input table (spc+u first: every buffer's); empty for the mode's own.
 
-Keys: spc+b t i.
+Keys: alt+b alt+t alt+i, alt+b alt+t i, alt+b t alt+i, alt+b t i, spc+b t i.
 
 Asks for: table-name (table).
 
@@ -1416,7 +1420,7 @@ Asks for: table-name (table).
 
 Set this buffer's search table (spc+u first: every buffer's); empty for the mode's own.
 
-Keys: spc+b t s.
+Keys: alt+b alt+t alt+s, alt+b alt+t s, alt+b t alt+s, alt+b t s, spc+b t s.
 
 Asks for: table-name (table).
 
@@ -1442,7 +1446,7 @@ Keys: spc+routing.
 
 Set the table used for messages.
 
-Keys: spc+b t m.
+Keys: alt+b alt+t alt+m, alt+b alt+t m, alt+b t alt+m, alt+b t m, spc+b t m.
 
 Asks for: table-name (table).
 
@@ -1450,7 +1454,7 @@ Asks for: table-name (table).
 
 Set this buffer's output table (spc+u first: every buffer's); empty for the mode's own.
 
-Keys: spc+b t o.
+Keys: alt+b alt+t alt+o, alt+b alt+t o, alt+b t alt+o, alt+b t o, spc+b t o.
 
 Asks for: table-name (table).
 
@@ -1508,13 +1512,13 @@ Keys: k in Shell mode.
 
 Say the time and the date.
 
-Keys: spc+t.
+Keys: alt+t, spc+t.
 
 ## `silently-quit`
 
 Leave Dot at once, saving nothing and asking nothing.
 
-Keys: spc+q 1234578.
+Keys: alt+q Q, spc+q 1234578.
 
 ## `stopwatch/start`
 
@@ -1524,7 +1528,7 @@ Get the stopwatch ready: any key starts it (spc+123456 instead cancels), and any
 
 Show a buffer by name.
 
-Keys: spc+f b.
+Keys: alt+f alt+b, alt+f b, spc+f b.
 
 Asks for: buf (buffer).
 
@@ -1532,47 +1536,53 @@ Asks for: buf (buffer).
 
 Switch this buffer to text mode: print, typed through your input table. An empty buffer that held braille becomes print; one with braille in it keeps its braille (spc+b v shows its print, spc+b t b makes a print copy).
 
+## `toggle-keyboard-mode`
+
+Switch a computer keyboard between typing mode, where keys type their characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8 (Caps Lock does this). Switching to typing mode in a braille buffer asks first, as typing there does.
+
+Keys: capslock.
+
 ## `toggle-region-style`
 
 Show the region as a block of dots 7-8, or only the mark's cell (spc+u first: for every buffer).
 
-Keys: spc+b m.
+Keys: alt+b alt+m, alt+b m, spc+b m.
 
 ## `toggle-route-style`
 
 Switch between parking on a contraction and expanding the word under the cursor (spc+u first: for every buffer).
 
-Keys: spc+25, spc+b r.
+Keys: alt+b alt+r, alt+b r, spc+25, spc+b r.
 
 ## `toggle-status-cells`
 
 Show or hide the status cells, everywhere. Which ones is the status-fields setting.
 
-Keys: spc+b s.
+Keys: alt+b alt+s, alt+b s, spc+b s.
 
 ## `toggle-view`
 
 Show this buffer the other way: its braille, or its print in computer braille. Print derived from braille can be read and searched but not typed into.
 
-Keys: spc+b v.
+Keys: alt+b alt+v, alt+b v, spc+b v.
 
 ## `toggle-wrap`
 
 Reflow paragraphs to fill the display, or keep every line of text on lines of its own (spc+u first: for every buffer).
 
-Keys: spc+b w.
+Keys: alt+b alt+w, alt+b w, spc+b w.
 
 ## `translate-buffer`
 
 Make a braille copy of a print buffer, or a print copy of a braille buffer, using this buffer's tables.
 
-Keys: spc+b t b.
+Keys: alt+b alt+t alt+b, alt+b alt+t b, alt+b t alt+b, alt+b t b, spc+b t b.
 
 ## `undo`
 
 Undo the last change.
 
-Keys: spc+z.
+Keys: alt+z, spc+z.
 
 A number given first with spc+u repeats it.
 
@@ -1580,7 +1590,7 @@ A number given first with spc+u repeats it.
 
 Give the next command a number: 4, or 16 if pressed twice, or type digits (with or without the number sign).
 
-Keys: spc+u.
+Keys: alt+u, spc+u.
 
 ## `view-messages`
 
@@ -1676,7 +1686,7 @@ Keys: f3+s, spc+m s in Web mode.
 
 Say which keys run a command.
 
-Keys: spc+h w.
+Keys: alt+h alt+w, alt+h w, spc+h w.
 
 Asks for: cmd (command).
 
@@ -1700,7 +1710,7 @@ Keys: spc+16.
 
 Count the words, characters and lines in the region, or in the whole buffer if there is no mark.
 
-Keys: spc+f w, spc+i w.
+Keys: alt+i alt+w, alt+i w, spc+f w, spc+i w.
 
 ## `writing/export`
 
@@ -1766,9 +1776,15 @@ Braille input and reading.
 
 #### `keyboard`
 
-A computer keyboard to type braille on, Perkins style: part of its name (keychron), as tools/keyboard-test.janet lists them, or nil for none. f d s j k l are dots 1 to 6, a and ; dots 7 and 8, the space bar space; the arrows, Home, End, Page Up and Down, Backspace, Enter, Escape and Delete do what their names say (Tab is free to bind). While Dot's console is showing, Dot has the keyboard to itself, and Alt with F1 to F12 switch consoles; on another console it types as usual. It needs to report eight keys at once (N-key rollover) for eight-dot braille. Read when Dot starts.
+A computer keyboard: part of its name (keychron), as tools/keyboard-test.janet lists them, or nil for none. In typing mode its keys type, and Alt with a letter starts the same groups of commands as space with that letter on a braille keyboard (Alt+f s saves); Alt+x cuts, Alt+a marks the whole buffer, and the Windows or application key runs a command by name. In Perkins mode f d s j k l are dots 1 to 6, a and ; dots 7 and 8, the space bar space. Caps Lock switches modes (keyboard-start-mode says which comes first). In both, the arrows, Home, End, Page Up and Down, Backspace, Enter, Escape and Delete do what their names say, and Tab completes at a prompt. While Dot's console is showing, Dot has the keyboard to itself, and Alt with F1 to F12 switch consoles; on another console it types as usual. It needs to report eight keys at once (N-key rollover) for eight-dot braille. Read when Dot starts.
 
 Type: string, or nothing. Default: `nil`. Safe in files.
+
+#### `keyboard-start-mode`
+
+The mode a computer keyboard (the keyboard setting) starts in: typing, where its keys type their characters, or perkins, where f d s j k l a ; are dots 1 to 8 - for typing braille on a display without a braille keyboard of its own, say. Caps Lock switches between them.
+
+Type: choice (typing, perkins). Default: `:typing`. Safe in files.
 
 #### `require-chord-for-backspace`
 
@@ -2350,6 +2366,19 @@ Keys:
 - u: `files/unmark-all`
 - x: `files/mark`
 - z: `archives/compress`
+
+### `help`
+
+Help: what describe-function, describe-command, describe-mode and describe-setting show. q closes it; dot 7, or a computer keyboard's Escape, puts it to the back, still there.
+
+Parent: `text`.
+
+Keys:
+
+- 7: `bury-buffer`
+- escape: `bury-buffer`
+- q: `kill-buffer`
+- q: `kill-buffer`
 
 ### `info`
 
@@ -3441,6 +3470,12 @@ Table or value.
 
 Status cell fields: name -> function of ed returning dot patterns. Each field keeps its width, blank when it has nothing to say.
 
+#### `type-text`
+
+Function: `(type-text ed text)`.
+
+Type `text` (print, from a computer keyboard in typing mode) into the current buffer. Into a braille buffer only if you say so: asked, yes puts it in text mode (an empty one becomes print; one holding braille takes what you type forward-translated, word by word); no puts the keyboard in Perkins mode, to type braille. In an input area (a conversation, a game) it's forward-translated without asking, word by word, and read back like any braille when it's sent.
+
 ## `dot/evaluation.janet`
 
 #### `complete-source?`
@@ -3883,9 +3918,9 @@ Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot event. Part
 
 #### `keys/keyboard-assembler`
 
-Function: `(keys/keyboard-assembler)`.
+Function: `(keys/keyboard-assembler &opt mode-of)`.
 
-Returns a function that takes a computer keyboard's key events (keyboard/read-key's {:key :press :repeat}) and returns a Dot event when the last key of a chord is let go, else nil. Held-down repeats are ignored.
+Returns a function that takes a computer keyboard's key events (keyboard/read-key's {:key :press :repeat}) and returns a Dot event or nil, as the keyboard's mode is (keyboard-mode, or `mode-of`, a function giving it).
 
 #### `keys/keyboard-dots`
 
@@ -3897,7 +3932,25 @@ Perkins mode: the key that is each dot.
 
 Table or value.
 
-Perkins mode: the other keys Dot takes, by the name they get.
+The keys Dot takes by name in either mode, by the name they get.
+
+#### `keys/keyboard-layout`
+
+Table or value.
+
+Typing mode: each key's character, and with Shift (US and Australian).
+
+#### `keys/keyboard-mode`
+
+Function: `(keys/keyboard-mode)`.
+
+The computer keyboard's mode: :typing or :perkins.
+
+#### `keys/keyboard-modifier-order`
+
+Table or value.
+
+How modifiers are written in a key: \[:ctrl :alt :x].
 
 #### `keys/keymap-for`
 
@@ -3916,6 +3969,12 @@ A keymap for chord-assembler from BRLTTY's own account of the keys: `named` is \
 Function: `(keys/name-for name)`.
 
 Dot's name for a key BRLTTY calls `name`: ThumbPrevious -> :thumb-previous, LeftScrollUp -> :left-scroll-up, F1 -> :f1.
+
+#### `keys/set-keyboard-mode`
+
+Function: `(keys/set-keyboard-mode m)`.
+
+Set the computer keyboard's mode.
 
 #### `keys/table-for`
 
@@ -4661,7 +4720,7 @@ Say what went wrong: the display flashes every dot for error-flash seconds, then
 
 Function: `(event-key ev)`.
 
-The key an event is, as keymaps name it: \[:chord m], \[:dots m], \[:key name]..., or nil.
+The key an event is, as keymaps name it: \[:chord m], \[:dots m], \[:key name], \[:char "a"], \[:alt :x]..., or nil.
 
 #### `global-keymap`
 

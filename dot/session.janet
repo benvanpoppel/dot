@@ -310,14 +310,17 @@
 (defn major-keymap "The keymap of `buf`'s major mode." [buf]
   (or (get mode-keymaps (buf :mode)) global-keymap))
 
-(defn event-key "The key an event is, as keymaps name it: [:chord m], [:dots m], [:key name]..., or nil." [ev]
+(defn event-key "The key an event is, as keymaps name it: [:chord m], [:dots m], [:key name], [:char \"a\"], [:alt :x]..., or nil." [ev]
   (case (ev :kind)
     :chord [:chord (ev :dots)]
     :dots [:dots (ev :dots)]
     :route (if (ev :space) [:route-space] [:route])
-    :key (cond (ev :space) [:key-space (ev :name)]
+    :key (cond (ev :mods) [;(ev :mods) (ev :name)]
+               (ev :space) [:key-space (ev :name)]
                (not= 0 (get ev :dots 0)) [:key (ev :name) (ev :dots)]
                [:key (ev :name)])
+    # A computer keyboard in typing mode: a character typed
+    :char [:char (ev :text)]
     nil))
 
 (defn lookup-in "What `ev`'s key is bound to in keymap `km`, or nil." [km ev]

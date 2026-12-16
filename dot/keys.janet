@@ -189,36 +189,74 @@
             e))))))
 
 # ------------------------------------------------------------------
-# A computer keyboard, in Perkins mode
+# A computer keyboard: typing mode and Perkins mode
 #
-# f d s j k l are dots 1 to 6, a and ; dots 7 and 8, the space bar is
-# space: keys held together are one chord, as on a braille keyboard,
-# made into an event when the last is let go. A keyboard that can't
-# report eight keys at once drops some (tools/keyboard-test.janet says).
-# The other keys Dot knows are named keys, [:key :up] and so on, bound
-# in the global keymap: arrows, Home, End, Page Up and Down, Backspace,
-# Enter, Escape, Delete, Tab. The rest are left alone for now.
+# Typing mode (the default): keys type their characters, Shift for
+# capitals and symbols (the US or Australian layout), each as it goes
+# down, held keys repeating: {:kind :char :text "a"}. With Ctrl, Alt or
+# the Windows key held, a key is a key with modifiers, for the keymaps:
+# {:kind :key :name :x :mods [:alt]}, whose key is [:alt :x]. The
+# Windows and application keys, pressed and let go alone, are the named
+# key :menu.
+#
+# Perkins mode: f d s j k l are dots 1 to 6, a and ; dots 7 and 8, the
+# space bar space: keys held together are one chord, as on a braille
+# keyboard, made into an event when the last is let go. A keyboard that
+# can't report eight keys at once drops some (tools/keyboard-test.janet
+# says).
+#
+# In both, the arrows, Home, End, Page Up and Down, Backspace, Enter,
+# Escape, Delete and Tab are named keys, [:key :up] and so on, and
+# Caps Lock is [:key :capslock] (toggle-keyboard-mode switches modes).
 
 (def keyboard-dots
   "Perkins mode: the key that is each dot."
   {:f 1 :d 2 :s 3 :j 4 :k 5 :l 6 :a 7 :semicolon 8})
 
 (def keyboard-keys
-  "Perkins mode: the other keys Dot takes, by the name they get."
+  "The keys Dot takes by name in either mode, by the name they get."
   {:up :up :down :down :left :left :right :right :home :home :end :end
    :pageup :page-up :pagedown :page-down :backspace :backspace :enter :enter
-   :escape :escape :delete :delete :tab :tab})
+   :escape :escape :delete :delete :tab :tab :capslock :capslock})
+
+(def keyboard-layout
+  "Typing mode: each key's character, and with Shift (US and Australian)."
+  (merge
+    (tabseq [c :in "abcdefghijklmnopqrstuvwxyz"]
+      (keyword (string/from-bytes c)) [(string/from-bytes c) (string/ascii-upper (string/from-bytes c))])
+    {:1 ["1" "!"] :2 ["2" "@"] :3 ["3" "#"] :4 ["4" "$"] :5 ["5" "%"]
+     :6 ["6" "^"] :7 ["7" "&"] :8 ["8" "*"] :9 ["9" "("] :0 ["0" ")"]
+     :minus ["-" "_"] :equal ["=" "+"] :leftbrace ["[" "{"] :rightbrace ["]" "}"]
+     :semicolon [";" ":"] :apostrophe ["'" "\""] :grave ["`" "~"]
+     :backslash ["\\" "|"] :comma ["," "<"] :dot ["." ">"] :slash ["/" "?"]
+     :space [" " " "]}))
+
+(def- modifier-keys
+  {:leftshift :shift :rightshift :shift :leftctrl :ctrl :rightctrl :ctrl
+   :leftalt :alt :rightalt :alt :leftmeta :meta :rightmeta :meta})
+
+(def keyboard-modifier-order
+  "How modifiers are written in a key: [:ctrl :alt :x]."
+  [:ctrl :alt :meta :shift])
+
+(var- current-keyboard-mode :typing)
+(defn keyboard-mode "The computer keyboard's mode: :typing or :perkins." [] current-keyboard-mode)
+(defn set-keyboard-mode "Set the computer keyboard's mode." [m] (set current-keyboard-mode m))
 
 (defn keyboard-assembler
   "Returns a function that takes a computer keyboard's key events
-  (keyboard/read-key's {:key :press :repeat}) and returns a Dot event
-  when the last key of a chord is let go, else nil. Held-down repeats
-  are ignored."
-  []
+  (keyboard/read-key's {:key :press :repeat}) and returns a Dot event or
+  nil, as the keyboard's mode is (keyboard-mode, or `mode-of`, a
+  function giving it)."
+  [&opt mode-of]
+  (default mode-of keyboard-mode)
+  # Perkins mode's chord
   (def down @{})
   (def acc @[])
-  (fn [ev]
-    (def name (ev :key))
+  # Typing mode's modifiers held, and whether the Windows key was used
+  (def mods @{})
+  (var meta-alone false)
+  (defn chord [ev name]
     (def k (cond
              (keyboard-dots name) [:dot (keyboard-dots name)]
              (= name :space) [:space]
@@ -234,7 +272,42 @@
           (when (and (empty? down) (not (empty? acc)))
             (def e (classify acc))
             (array/clear acc)
-            e))))))
+            e)))))
+  (defn typing [ev name]
+    (def press (ev :press))
+    (cond
+      (modifier-keys name)
+      (let [m (modifier-keys name)]
+        (put mods m (when press true))
+        (when (= m :meta)
+          (if press
+            (do (set meta-alone (not (ev :repeat))) nil)
+            (when meta-alone (set meta-alone false) {:kind :key :name :menu :space false :dots 0}))))
+      # the application key
+      (= name :compose) (when press {:kind :key :name :menu :space false :dots 0})
+      (not press) nil
+      (do
+        (set meta-alone false)
+        (def held (filter |(mods $) [:ctrl :alt :meta]))
+        (cond
+          (keyboard-keys name)
+          (if (empty? held)
+            {:kind :key :name (keyboard-keys name) :space false :dots 0}
+            {:kind :key :name (keyboard-keys name) :mods (tuple ;held)})
+          (keyboard-layout name)
+          (if (empty? held)
+            {:kind :char :text (get-in keyboard-layout [name (if (mods :shift) 1 0)])}
+            {:kind :key :name name :mods (tuple ;held ;(if (mods :shift) [:shift] []))})))))
+  (fn [ev]
+    (def name (ev :key))
+    (if (= (mode-of) :perkins)
+      # Caps Lock goes at once, whatever chord is under way
+      (if (and (= name :capslock) (ev :press) (not (ev :repeat)))
+        (do (table/clear down) (array/clear acc)
+            {:kind :key :name :capslock :space false :dots 0})
+        (unless (= name :capslock) (chord ev name)))
+      (do (table/clear down) (array/clear acc)
+          (typing ev name)))))
 
 (defn from-command
   "Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot

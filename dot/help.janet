@@ -48,7 +48,11 @@
   (var t km)
   (while t
     (eachp [k v] t
-      (unless (or (= k :name) (seen k))
+      # Under a prefix, Alt with a letter is the same key as the letter
+      # typed (Alt still held, typing mode's Alt layers): not listed twice
+      (unless (or (= k :name) (seen k)
+                  (and prefix (indexed? k) (= :alt (first k)) (= 2 (length k))
+                       (= v (get t [:char (string (in k 1))]))))
         (put seen k true)
         (def kname (string (if prefix (string prefix " ") "") (describe-key-name k)))
         (array/push out [kname v])
@@ -63,7 +67,10 @@
   (def pairs (array/concat
                (mapcat |(all-bindings (get minor-mode-keymaps $ @{})) (buf :minor-modes))
                (all-bindings (major-keymap buf))))
-  (distinct (map first (filter |(= (last $) command) pairs))))
+  (def names (distinct (map first (filter |(= (last $) command) pairs))))
+  # The braille keyboard's keys first, then a computer keyboard's
+  (def modified? |(peg/match ~(+ "alt+" "ctrl+" "meta+" "shift+") $))
+  (array/concat (filter |(not (modified? $)) names) (filter modified? names)))
 
 # ------------------------------------------------------------------
 # Running commands by name
@@ -116,6 +123,22 @@
       (string v (if (empty? names) "" (string " (" (string/join names ", ") ")"))
               ": " (get-in commands [v :doc] "")))
     (binding-name v)))
+
+# Help text stays up in a buffer of its own, in help mode: q (typed, or
+# the braille letter) closes it; dot 7, or a computer keyboard's Escape,
+# puts it to the back for later.
+(defmode help
+  "Help: what describe-function, describe-command, describe-mode and
+  describe-setting show. q closes it; dot 7, or a computer keyboard's
+  Escape, puts it to the back, still there."
+  :parent :text :title "Help"
+  :bindings {(letter "12345") :kill-buffer
+             [:char "q"] :kill-buffer
+             (letter "7") :bury-buffer
+             [:key :escape] :bury-buffer})
+
+(defn- help-text "Show `text` in the help buffer, in help mode." [text]
+  (text-buffer "help" text :help))
 
 (defn- run-binding [ed v]
   (cond (keyword? v) (call-command ed v)
@@ -248,8 +271,10 @@
     (put mode-keymaps mode (table/setproto @{} global-keymap)))
   (rebind ed (mode-keymaps mode) (string " in " (mode-title mode) " mode")))
 
-(defcommand describe-command "Say what a command does." [(cmd :command "command")]
-  (message (describe-binding cmd)))
+(defcommand describe-command "Show what a command does, and its keys, in the help buffer." [(cmd :command "command")]
+  (def ks (keys-for cmd))
+  (help-text (string (describe-binding cmd) "\n\n"
+                     (if (empty? ks) (string "not on any key; run it with spc+x") (string "keys: " (string/join ks ", "))))))
 
 (defn- special-form-text
   "What the Janet reference says of special form `name`: its section,
@@ -277,9 +302,9 @@
   (def name (string/trim name))
   (def entry (get eval-env (symbol name)))
   (cond
-    entry (text-buffer "help" (string name "\n" (or (entry :doc) "no documentation")))
+    entry (help-text (string name "\n" (or (entry :doc) "no documentation")))
     (index-of name special-forms)
-    (text-buffer "help" (string name ", a special form\n\n"
+    (help-text (string name ", a special form\n\n"
                                 (or (special-form-text name)
                                     "The Janet reference (spc+h d j) describes it; make janet-reference writes it.")))
     (error (string "no function " name))))
@@ -361,7 +386,7 @@
   [(name :setting "setting")]
   (def buf (current))
   (def s (all-settings name))
-  (text-buffer "help"
+  (help-text
     (string/join
       [(string name ": " (show-value (setting buf name)))
        (string "from: " (setting-source buf name))

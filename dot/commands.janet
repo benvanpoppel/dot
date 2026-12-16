@@ -26,6 +26,7 @@
 (import spork/sh)
 (import ./paths :prefix "" :export true)
 (import ./cells)
+(import ./keys)
 (import ./buffer :as b)
 (import ./render :as r)
 (import ./tables)
@@ -389,7 +390,78 @@
       [:key :f3] :previous-heading
       [:key :f4] :next-heading}))
 
+# ------------------------------------------------------------------
+# Typing mode's keys: a computer keyboard's Alt layers
+#
+# A copy of spc+letter's bindings, made as Dot starts, with Alt for
+# space and the typed letter for the cell: spc+f s is Alt+f then s (or
+# Alt+s, Alt still held); a letter with dots 7 and 8 is its capital
+# (spc+h ⣋ is Alt+h then F). After that they're bindings of their own:
+# rebinding a chord doesn't move them, nor the other way round.
+
+(def- letter-dots
+  {"1" "a" "12" "b" "14" "c" "145" "d" "15" "e" "124" "f" "1245" "g" "125" "h"
+   "24" "i" "245" "j" "13" "k" "123" "l" "134" "m" "1345" "n" "135" "o"
+   "1234" "p" "12345" "q" "1235" "r" "234" "s" "2345" "t" "136" "u"
+   "1236" "v" "2456" "w" "1346" "x" "13456" "y" "1356" "z"})
+
+(defn- letter-of
+  "The letter typed cell m is (a capital with dots 7 and 8), or nil."
+  [m]
+  (def base (band m 0x3F))
+  (def l (letter-dots (cells/dots->string base)))
+  (cond
+    (nil? l) nil
+    (= (band m 0xC0) 0) l
+    (= (band m 0xC0) 0xC0) (string/ascii-upper l)))
+
+(defn- typing-copy
+  "A binding for typing mode: a prefix keymap copied with typed letters
+  for its cells (and Alt with them, for a lower-case letter); anything
+  else as it is."
+  [v]
+  (if (table? v)
+    (let [km @{:name (v :name)}]
+      (eachp [k b] v
+        (when (and (indexed? k) (= :dots (first k)))
+          (when-let [l (letter-of (in k 1))]
+            (def c (typing-copy b))
+            (put km [:char l] c)
+            (when (= l (string/ascii-lower l)) (put km [:alt (keyword l)] c)))))
+      km)
+    v))
+
+(defn- install-typing-keys []
+  (each [k v] (pairs global-keymap)
+    (when (and (indexed? k) (= :chord (first k)))
+      (when-let [l (letter-of (in k 1))]
+        (when (= l (string/ascii-lower l))
+          (put global-keymap [:alt (keyword l)] (typing-copy v))))))
+  (merge-into global-keymap
+    @{[:alt :x] :cut
+      [:alt :a] :mark-whole-buffer
+      [:key :menu] :execute-command
+      [:key :capslock] :toggle-keyboard-mode}))
+
 (install-global-keymap)
+(install-typing-keys)
+
+(defcommand toggle-keyboard-mode
+  "Switch a computer keyboard between typing mode, where keys type their
+  characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8
+  (Caps Lock does this). Switching to typing mode in a braille buffer
+  asks first, as typing there does." [ed]
+  (if (= (keys/keyboard-mode) :typing)
+    (do (keys/set-keyboard-mode :perkins) (message "Perkins"))
+    (let [buf (current)]
+      (if (and (= ((f/view-of buf) :input) :cells) (not (buf :type-print)) (not (buf :input-start)))
+        (if (y-or-n? "type print into this braille buffer, in text mode?")
+          (do (call-command :text-mode)
+              (put buf :type-print true)
+              (keys/set-keyboard-mode :typing)
+              (message "typing"))
+          (message "Perkins"))
+        (do (keys/set-keyboard-mode :typing) (message "typing"))))))
 
 # ------------------------------------------------------------------
 # Dot's basic modes. Janet mode is in janet.janet.
