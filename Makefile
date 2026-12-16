@@ -69,6 +69,10 @@ install: build/dotnative.so
 	rm -rf $(OWN_JANET)/doc
 	rm -f $(OWN_JANET)/dot/*.janet
 	cp dot/*.janet $(OWN_JANET)/dot/
+	# Dot's own small liblouis tables (dot-undefined.uti)
+	rm -rf $(OWN_JANET)/dot/tables
+	mkdir -p $(OWN_JANET)/dot/tables
+	cp dot/tables/* $(OWN_JANET)/dot/tables/
 	# A Dot that's running has the old one in use: replaced, not written over.
 	rm -f $(OWN_LIB)/dotnative.so
 	cp build/dotnative.so $(OWN_LIB)/

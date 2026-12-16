@@ -44,7 +44,8 @@
   (let [f (dyn :current-file)
         i (last (string/find-all "/" f))
         d (string (if i (string/slice f 0 i) ".") "/tables")]
-    (or (os/realpath d) d)))
+    # realpath raises an error for a folder that isn't there
+    (if (os/stat d) (os/realpath d) d)))
 
 (let [own-tables (string (paths/dot-home) "/tables")
       now (filter |(not (empty? $)) (string/split "," (or (os/getenv "LOUIS_TABLEPATH") "")))]
