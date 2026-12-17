@@ -250,7 +250,11 @@ static Janet cfun_lou_list_tables(int32_t argc, Janet *argv) {
     char **list = lou_listTables();
     if (list) {
         for (char **p = list; *p; p++) janet_array_push(a, janet_cstringv(*p));
-        lou_freeTableFiles(list);
+        /* lou_freeTableFiles is only in liblouis 3.35 and later. Before that
+           liblouis.h says the array and its strings are the caller's to free,
+           which is all that function does. */
+        for (char **p = list; *p; p++) free(*p);
+        free(list);
     }
     return janet_wrap_array(a);
 }
