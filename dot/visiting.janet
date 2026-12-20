@@ -264,6 +264,41 @@
                        (string "failed on " (last args))))))
   (res :out))
 
+# Programs Dot has started
+# ------------------------
+# Every program Dot starts and doesn't wait for is kept here, so that
+# none is left running when Dot quits: spawn-program does it, and so
+# must anything that calls os/spawn itself (track-process). Most end of
+# themselves once their input closes; stop-processes, further on, ends
+# the rest.
+
+(def- processes @[])
+
+(defn- running?
+  "Whether `proc` is still running: not reaped by Janet, and on Linux
+  not a zombie either. A reaped process's pid may already be someone
+  else's, so it's never signalled."
+  [proc]
+  (and (nil? (get proc :return-code))
+       (let [stat (protect (slurp (string "/proc/" (proc :pid) "/stat")))]
+         (if (in stat 0)
+           # The state follows the name in brackets, which may itself
+           # hold spaces or brackets.
+           (let [s (in stat 1)
+                 after (string/slice s (inc (last (string/find-all ")" s))))]
+             (not= "Z" (string/slice (string/triml after) 0 1)))
+           false))))
+
+(defn track-process
+  "Keep `proc`, as os/spawn returns it, to be stopped when Dot quits.
+  Returns it."
+  [proc]
+  (def live (filter running? processes))
+  (array/clear processes)
+  (array/concat processes live)
+  (array/push processes proc)
+  proc)
+
 (defn spawn-program
   "Start a program (args: its name, then its arguments) without waiting
   for it, and return the process, as os/spawn does. It never shares
@@ -271,16 +306,17 @@
   program that waits for input it will never get hangs). :out and :err
   are pipes unless given (:err :out sends errors down the same pipe).
   :dir is the folder to start it in; :env, extra environment (name ->
-  value)."
+  value). If it's still running when Dot quits, it's stopped then."
   [args &named in out err dir env]
   (def null (when (nil? in) (file/open "/dev/null" :r)))
   (def was (os/cwd))
   (def redirect {:in (or in null) :out (or out :pipe) :err (or err :pipe)})
   (when dir (os/cd dir))
   (defer (do (when dir (os/cd was)) (when null (:close null)))
-    (if env
-      (os/spawn args :pe (merge (os/environ) env redirect))
-      (os/spawn args :p redirect))))
+    (track-process
+      (if env
+        (os/spawn args :pe (merge (os/environ) env redirect))
+        (os/spawn args :p redirect)))))
 
 (defn program-result
   "Run a program to its end and return {:status :out :err}, whatever its
@@ -328,6 +364,27 @@
   (defn gather [p] (each k (get kids p []) (gather k)) (array/push all p))
   (gather pid)
   (protect (os/execute ["kill" ;(map string all)] :p)))
+
+(defn stop-processes
+  "End every program Dot started that is still running: close each one's
+  input, which is all most need, wait up to `grace` seconds (1) for them
+  to go, then send what's left and everything it started SIGTERM
+  (stop-program) and, half a second on, SIGKILL."
+  [&opt grace]
+  (def grace (or grace 1))
+  (defn wait-for [seconds]
+    (def until (+ (os/clock :monotonic) seconds))
+    (while (and (some running? processes) (< (os/clock :monotonic) until))
+      (os/sleep 0.05)))
+  (each p processes
+    (when (running? p)
+      (def in (p :in))
+      (when (and in (not (number? in))) (protect (:close in)))))
+  (wait-for grace)
+  (each p processes (when (running? p) (stop-program p)))
+  (wait-for 0.5)
+  (each p processes (when (running? p) (protect (os/proc-kill p false :kill))))
+  (array/clear processes))
 
 (def dot-root
   "The folder Dot itself is in."

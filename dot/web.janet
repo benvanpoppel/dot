@@ -85,10 +85,12 @@
                 (error (string "can't find " (setting nil :web/program)
                                "; sudo apt install chromium-headless-shell"))))
   (os/mkdir (string (dot-home) "/web"))
-  (def proc (os/spawn ["sh" "-c" (string "exec \"$0\" --remote-debugging-pipe --no-first-run "
-                                          "--user-data-dir=\"$1\" 3<&0 4>&1 1>/dev/null 2>/dev/null")
-                       prog (profile-dir)]
-                      :p {:in :pipe :out :pipe}))
+  (def proc
+    (track-process
+      (os/spawn ["sh" "-c" (string "exec \"$0\" --remote-debugging-pipe --no-first-run "
+                                   "--user-data-dir=\"$1\" 3<&0 4>&1 1>/dev/null 2>/dev/null")
+                 prog (profile-dir)]
+                :p {:in :pipe :out :pipe})))
   (def br @{:proc proc :next 0 :waiting @{} :events @[]})
   # Every message: an answer goes to whoever asked; an event to whoever
   # is listening for it.

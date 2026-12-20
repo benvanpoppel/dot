@@ -121,5 +121,7 @@
   (put ed :buffer (first (ed :buffers)))
   (unless (empty? problems) (e/message ed (string/join problems "; ")))
   (when (opts :repl) (start-repl (opts :repl)))
-  (e/run ed)
+  # Whatever programs Dot started, none outlives it.
+  (defer (e/stop-processes)
+    (e/run ed))
   (os/exit 0))

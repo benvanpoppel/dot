@@ -5286,7 +5286,13 @@ A path with the home folder written ~.
 
 Function: `(spawn-program args &named in out err dir env)`.
 
-Start a program (args: its name, then its arguments) without waiting for it, and return the process, as os/spawn does. It never shares Dot's own input: unless :in says otherwise it has nothing to read (a program that waits for input it will never get hangs). :out and :err are pipes unless given (:err :out sends errors down the same pipe). :dir is the folder to start it in; :env, extra environment (name -> value).
+Start a program (args: its name, then its arguments) without waiting for it, and return the process, as os/spawn does. It never shares Dot's own input: unless :in says otherwise it has nothing to read (a program that waits for input it will never get hangs). :out and :err are pipes unless given (:err :out sends errors down the same pipe). :dir is the folder to start it in; :env, extra environment (name -> value). If it's still running when Dot quits, it's stopped then.
+
+#### `stop-processes`
+
+Function: `(stop-processes &opt grace)`.
+
+End every program Dot started that is still running: close each one's input, which is all most need, wait up to `grace` seconds (1) for them to go, then send what's left and everything it started SIGTERM (stop-program) and, half a second on, SIGKILL.
 
 #### `stop-program`
 
@@ -5305,6 +5311,12 @@ liblouis table names, your merged tables, or paths.
 Function: `(text-buffer ed name text &opt mode)`.
 
 Show read-only text in a buffer called `name`, replacing any old one. The editor may be left out.
+
+#### `track-process`
+
+Function: `(track-process proc)`.
+
+Keep `proc`, as os/spawn returns it, to be stopped when Dot quits. Returns it.
 
 #### `visit`
 

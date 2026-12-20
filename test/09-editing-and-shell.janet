@@ -151,6 +151,36 @@
   (check "indent-line puts a line where it belongs"
          (and (= "    bar" (b/line-string buf 5)) (deep= [5 4] (b/point buf)))))
 
+(print "-- programs stopped when Dot quits")
+
+(let [ignores (e/spawn-program ["sleep" "30"])
+      reads (e/spawn-program ["cat"] :in :pipe)
+      tracked (e/track-process (os/spawn ["sleep" "30"] :p {:in :pipe}))
+      shell (e/spawn-program ["sh" "-c" "sleep 31; true"])]
+  (os/sleep 0.2)
+  (def under (scan-number (string/trim (sh/exec-slurp "pgrep" "-P" (string (shell :pid)) "sleep"))))
+  # Running, not just ended and waiting to be reaped (a zombie).
+  (defn alive? [p]
+    (def [ok stat] (protect (slurp (string "/proc/" (p :pid) "/stat"))))
+    (and ok (not= "Z" (get (string/split " " (string/triml (last (string/split ")" stat)))) 0))))
+  (def t0 (os/clock :monotonic))
+  (e/stop-processes 0.5)
+  (def took (- (os/clock :monotonic) t0))
+  (check "a program that ignores its input closing is killed"
+         (and (not (alive? ignores)) (not (alive? tracked))))
+  (check "one that reads it ends when it closes" (not (alive? reads)))
+  (check "a shell is stopped with the program running under it"
+         (and (not (alive? shell)) (not (alive? {:pid under}))))
+  (check "within the grace and half a second more" (< took 1.5))
+  (each p [ignores reads tracked shell] (protect (os/proc-wait p))))
+
+(let [p (e/spawn-program ["true"])]
+  (os/proc-wait p)
+  (def t0 (os/clock :monotonic))
+  (e/stop-processes)
+  (check "with nothing left running, quitting doesn't wait"
+         (< (- (os/clock :monotonic) t0) 0.2)))
+
 (print "-- shell commands")
 
 
