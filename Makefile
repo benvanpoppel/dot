@@ -59,7 +59,7 @@ OWN_JANET = $(DOT_HOME)/janet
 OWN_DOC = $(DOT_HOME)/doc
 OWN_LIB = $(DOT_HOME)/lib
 OWN_BIN = $(DOT_HOME)/bin
-DOCS = doc/reference.md doc/janet-reference.md doc/manual.md doc/hacking.md COPYING
+DOCS = doc/reference.md doc/janet-reference.md doc/manual.md doc/hacking.md doc/backgammon.md COPYING
 
 install: build/dotnative.so
 	mkdir -p $(OWN_BIN) $(OWN_JANET)/dot $(OWN_DOC) $(OWN_LIB)

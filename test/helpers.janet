@@ -48,6 +48,20 @@
 # of the flash turns it on.
 (put-in s/all-settings [:error-flash :default] 0)
 
+(defn import-lazy
+  "Load Dot's module `name`, one that loads when first used, and bind
+  what it makes public in the file calling this as `prefix`/name:
+  (import-lazy \"chess\" \"chess\") makes chess/san. The module is the
+  one Dot loads, not a second copy."
+  [name prefix]
+  (e/load-module name)
+  (def m (module/cache (find |(and (string? $) (string/has-suffix? (string "dot/" name ".janet") $))
+                             (keys module/cache))))
+  (def env (curenv))
+  (eachp [k v] m
+    (when (and (symbol? k) (table? v) (not (v :private)) (not (v :macro)) (has-key? v :value))
+      (put env (symbol prefix "/" k) @{:value (v :value)}))))
+
 (var failures 0)
 (defn check [what ok]
   (unless ok (++ failures) (eprint "FAIL: " what))

@@ -56,6 +56,18 @@ Unpack the whole archive into the folder it's in.
 
 Keys: z in Archive mode.
 
+## `backgammon/new-game`
+
+Start a new game of backgammon, leaving any game stopped.
+
+## `backgammon/play`
+
+Play backgammon against Dot, the board along the line, your home at the left. Routing keys pick up a checker and put it down, dot 7 takes a move back, dot 8 ends your turn; p the pips, r Dot's last move, h a hint. spc+123456 stops; this carries on a game stopped.
+
+## `backgammon/rules`
+
+Read how backgammon is played, explained from scratch on Dot's board.
+
 ## `backspace`
 
 Delete the cell being composed, or the character before the cursor.
@@ -143,6 +155,18 @@ Change the folder this buffer works in: where shell commands run, and where spc+
 Change a setting for this buffer (spc+u first: for every buffer). The value is typed as Janet data, e.g. :expand, 5, \[:modified :time].
 
 Asks for: name (setting), value (data).
+
+## `chess/new-game`
+
+Start a new game of chess, leaving any game stopped.
+
+## `chess/play`
+
+Play chess against an engine, the board along the line a few ranks at a time. Routing keys pick up a piece and put it down, or type a move and press dot 8. spc+p the pieces, spc+m the moves, spc+h a hint, spc+t take back; spc+123456 stops, and this carries on a game stopped.
+
+## `chess/save-pgn`
+
+Save the game going on, or the one stopped, as a PGN file in the chess folder in Dot's home.
 
 ## `chord-7`
 
@@ -241,6 +265,10 @@ Asks for: table-name (table).
 Stop Claude answering.
 
 Keys: f3+s, spc+m s in Claude mode.
+
+## `codebreaker/play`
+
+Play codebreaker: guess a code of letters, a to f unless you change it. Type a guess and press dot 8; each is marked with how close it came. Dot 7 takes a letter out, routing keys move the cursor or copy an earlier guess, spc+123456 stops.
 
 ## `complete-symbol`
 
@@ -611,6 +639,10 @@ Move past the next form.
 Keys: spc+35 in Janet mode.
 
 A number given first with spc+u repeats it.
+
+## `fourfall/play`
+
+Play fourfall: pieces come in from the right and slide to the floor at the left of the line. Dots 1 and 3 move a piece up and down, dots 2 and 5 turn it, dot 4 steps it towards the floor and space drops it. Dot 8 pauses, spc+123456 stops.
 
 ## `goto-definition`
 
@@ -1754,6 +1786,10 @@ The folder with Unicode's lists of names (UnicodeData.txt, and emoji-test.txt in
 
 Type: string, or nothing. Default: `nil`.
 
+## Backgammon
+
+Backgammon against Dot.
+
 ## Bluetooth
 
 Bluetooth.
@@ -1850,6 +1886,40 @@ Table for names and numbers typed at prompts.
 
 Type: table. Default: `"en-ueb-g1.ctb"`. Safe in files.
 
+## Chess
+
+Chess against an engine.
+
+#### `chess/colour`
+
+Which side you play: white, black, or random each game.
+
+Type: choice (white, black, random). Default: `:white`. Safe in files.
+
+#### `chess/dark-squares`
+
+Whether an empty dark square shows dot 3, to help you count across a rank. Off, every empty square is blank.
+
+Type: boolean. Default: `false`. Safe in files.
+
+#### `chess/engine`
+
+The chess engine to play, a program that speaks UCI: its name on the PATH, or its whole path, and anything it needs after it (gnuchess --uci).
+
+Type: string. Default: `"stockfish"`. Safe in files.
+
+#### `chess/skill`
+
+How well the engine plays, from 0 (weakest) to 20 (as well as it can). Engines without a Skill Level option ignore it.
+
+Type: number. Default: `3`. Safe in files.
+
+#### `chess/think-time`
+
+Seconds the engine thinks over each move.
+
+Type: number. Default: `1`. Safe in files.
+
 ## Claude
 
 Talking with Claude.
@@ -1913,6 +1983,40 @@ Type: string. Default: `"claude"`.
 Braille put before what you said, to tell it from what Claude said.
 
 Type: string. Default: `"\xE2\xA0\xB6\xE2\xA0\x80"`.
+
+## Codebreaker
+
+Codebreaker, guessing a code of letters.
+
+#### `codebreaker/clues`
+
+How a guess is marked. counts: a cell after it, a dot on the right for each letter in its place, one on the left for each in the code elsewhere. places: dot 8 on each letter in its place, dot 7 on each in the code elsewhere.
+
+Type: choice (counts, places). Default: `:counts`. Safe in files.
+
+#### `codebreaker/guesses`
+
+How many guesses you have.
+
+Type: number. Default: `10`. Safe in files.
+
+#### `codebreaker/letters`
+
+How many letters it's made from, from a: 6 is a to f.
+
+Type: number. Default: `6`. Safe in files.
+
+#### `codebreaker/pegs`
+
+How many letters the code has.
+
+Type: number. Default: `4`. Safe in files.
+
+#### `codebreaker/repeats`
+
+Whether a letter can be in the code more than once. Off, the code needs at least as many letters to choose from as it is long.
+
+Type: boolean. Default: `true`. Safe in files.
 
 ## Display
 
@@ -2067,6 +2171,40 @@ Type: boolean. Default: `false`. Safe in files.
 How the file manager sorts: by name, size (largest first) or date (newest first). Folders always come first.
 
 Type: choice (name, size, date). Default: `:name`. Safe in files.
+
+## Fourfall
+
+Fourfall, falling blocks on one line of braille.
+
+#### `fourfall/blink-piece`
+
+Whether the falling piece blinks with the cursor, to tell it from what has landed.
+
+Type: boolean. Default: `false`. Safe in files.
+
+#### `fourfall/depth`
+
+How deep the well is, in cells: two rows a cell.
+
+Type: number. Default: `10`. Safe in files.
+
+#### `fourfall/rows-a-level`
+
+Rows to clear for each new level.
+
+Type: number. Default: `10`. Safe in files.
+
+#### `fourfall/speed`
+
+Seconds a piece takes to fall one row at the first level. Each level after is a tenth quicker, down to a tenth of a second.
+
+Type: number. Default: `1.5`. Safe in files.
+
+#### `fourfall/timed`
+
+Whether pieces fall by themselves. Off, a piece moves only when you move it: dot 4 steps it towards the floor, and it lands when it can step no further.
+
+Type: boolean. Default: `true`. Safe in files.
 
 ## Gutenberg
 
@@ -2694,6 +2832,122 @@ Function: `(archives/unpack archive dir)`.
 
 Unpack a packed file into folder `dir`, replacing nothing. Returns the path of what appeared: a file or a folder.
 
+## `dot/backgammon.janet`
+
+#### `backgammon/all-plays`
+
+Function: `(backgammon/all-plays pos dice)`.
+
+Every way to play `dice` from `pos`, one for each position it can lead to: {:pos :steps}, steps as apply-step gives them.
+
+#### `backgammon/apply-step`
+
+Function: `(backgammon/apply-step pos from die)`.
+
+A checker moved from `from` by `die`: {:pos the new position :to where it went, 0 for off :hit whether it hit}.
+
+#### `backgammon/best-play`
+
+Function: `(backgammon/best-play pos dice)`.
+
+What the side to move should play with `dice`, by `evaluate`: one of all-plays.
+
+#### `backgammon/describe`
+
+Function: `(backgammon/describe g p)`.
+
+What's on a point, in words, for spc+routing.
+
+#### `backgammon/die-dots`
+
+Table or value.
+
+1 to 6 as the letters a to f.
+
+#### `backgammon/dot-turn`
+
+Function: `(backgammon/dot-turn g &opt dice)`.
+
+Dot rolls and plays, from its own point of view. The roll and what it played, in words.
+
+#### `backgammon/hint`
+
+Function: `(backgammon/hint g)`.
+
+What Dot would play in your place, in words.
+
+#### `backgammon/layout`
+
+Table or value.
+
+What each cell of the board is, left to right.
+
+#### `backgammon/legal-steps`
+
+Function: `(backgammon/legal-steps pos dice &opt memo)`.
+
+The steps \[from die] that can be played now: each must leave as many of the dice playable as can be, and if only one of two dice can be played, the higher where it can.
+
+#### `backgammon/line`
+
+Function: `(backgammon/line g width blink)`.
+
+The game as a display line `width` cells wide, and what each cell's routing key does: \[:point p], p 0 for your off cell and 25 the bar, or nil. Panned by :pan cells where the line doesn't fit.
+
+#### `backgammon/mirror`
+
+Function: `(backgammon/mirror pos)`.
+
+A position from the other side's point of view.
+
+#### `backgammon/move`
+
+Function: `(backgammon/move g from to)`.
+
+Move your checker from `from` to `to` (0 for off), with one die or more. Whether it could go.
+
+#### `backgammon/new-game`
+
+Function: `(backgammon/new-game &opt seed)`.
+
+A game, with `seed` for the dice. :opening is who starts, :you or :dot, with :opening-dice, the dice they start with.
+
+#### `backgammon/pips`
+
+Function: `(backgammon/pips pos)`.
+
+How far each side has to go: \[the side to move, the other].
+
+#### `backgammon/point-dots`
+
+Function: `(backgammon/point-dots v)`.
+
+A point's cell: yours down the left from the top, Dot's down the right, a fifth and more spilling into the other column.
+
+#### `backgammon/start-turn`
+
+Function: `(backgammon/start-turn g dice)`.
+
+Your turn with `dice`.
+
+#### `backgammon/step-ok?`
+
+Function: `(backgammon/step-ok? pos from die)`.
+
+Whether a checker can go from `from` (bar for the bar) by `die`.
+
+#### `backgammon/steps-text`
+
+Function: `(backgammon/steps-text steps numbering)`.
+
+Steps as from/to, an asterisk for a hit. `numbering` gives each point's number as you count them.
+
+#### `backgammon/take-back`
+
+Function: `(backgammon/take-back g)`.
+
+Undo your last move this turn. Whether there was one.
+
 ## `dot/bluetooth.janet`
 
 #### `bluetooth/brltty-says`
@@ -3098,6 +3352,110 @@ Function: `(charnames/describe cps i &opt dir)`.
 
 What is at index i of cps (code points, a line): \[start end name], end exclusive, name nil where the system has none. An emoji, however many characters it takes, by its emoji name ("thumbs up: medium skin tone"), the line read from its start, longest first, so the cursor on a skin tone names the whole; anything else by its own name. Nil past the end. dir: where the lists are, nil for the usual places.
 
+## `dot/chess.janet`
+
+#### `chess/attacked?`
+
+Function: `(chess/attacked? pos s by)`.
+
+Whether a piece of colour `by` attacks square `s`.
+
+#### `chess/cell-char`
+
+Function: `(chess/cell-char d)`.
+
+The character a typed cell stands for in a move: a letter, a digit (dot 2 for 1 up to dots 2 3 6 for 8), - or =; nil for any other.
+
+#### `chess/engine-think`
+
+Function: `(chess/engine-think g seconds)`.
+
+Ask the engine for its move in the current position, thinking `seconds`.
+
+#### `chess/find-moves`
+
+Function: `(chess/find-moves pos text)`.
+
+The legal moves `text` could mean, in algebraic notation or from and to squares (e2e4).
+
+#### `chess/from-fen`
+
+Function: `(chess/from-fen fen)`.
+
+A position from FEN, the usual way of writing one down.
+
+#### `chess/line`
+
+Function: `(chess/line g width blink dark)`.
+
+The game as a display line `width` cells wide, and the square each cell's routing key is on (or nil).
+
+#### `chess/make-move`
+
+Function: `(chess/make-move pos m)`.
+
+The position after move `m`.
+
+#### `chess/outcome`
+
+Function: `(chess/outcome g)`.
+
+How the game stands: nil while it goes on, or \[winner why], winner :w, :b or nil for a draw.
+
+#### `chess/perft`
+
+Function: `(chess/perft pos depth)`.
+
+How many move sequences `depth` long there are: for testing the rules.
+
+#### `chess/pgn`
+
+Function: `(chess/pgn g result)`.
+
+The game in PGN, the usual file format for chess games.
+
+#### `chess/pieces-text`
+
+Function: `(chess/pieces-text g)`.
+
+Each side's pieces, king first: K g1, Q d1, R a1 h1 and so on.
+
+#### `chess/play`
+
+Function: `(chess/play g m)`.
+
+Make move `m` in game `g`.
+
+#### `chess/rank-dots`
+
+Table or value.
+
+1 to 8 as lower digits.
+
+#### `chess/replay`
+
+Function: `(chess/replay colour ucis)`.
+
+A game of `colour` with the moves `ucis` made, or nil if one isn't legal.
+
+#### `chess/san`
+
+Function: `(chess/san pos m)`.
+
+Move `m` in algebraic notation: Nf3, exd5, O-O, e8=Q, with + or \#.
+
+#### `chess/start-engine`
+
+Function: `(chess/start-engine ed g on-best)`.
+
+Start the engine for `g`; `on-best` is called with the editor and each move it gives, as its UCI text.
+
+#### `chess/take-back`
+
+Function: `(chess/take-back g)`.
+
+Undo moves back to before your last one. Whether there was one.
+
 ## `dot/claude.janet`
 
 #### `claude/conversations`
@@ -3105,6 +3463,80 @@ What is at index i of cps (code points, a line): \[start end name], end exclusiv
 Function: `(claude/conversations)`.
 
 The conversations Dot knows of: id -> {:title :folder :time}.
+
+## `dot/codebreaker.janet`
+
+#### `codebreaker/clue-cells`
+
+Function: `(codebreaker/clue-cells pegs place elsewhere)`.
+
+The counts clue: a cell for each four letters of the code, the ones in place down the right-hand columns, those elsewhere down the left.
+
+#### `codebreaker/copy-guess`
+
+Function: `(codebreaker/copy-guess g j)`.
+
+Make guess `j` (0 the first) the one being typed.
+
+#### `codebreaker/delete-letter`
+
+Function: `(codebreaker/delete-letter g)`.
+
+Take out the letter before the cursor, or at it at the end of a full guess, and move the cursor back to where it was.
+
+#### `codebreaker/guess`
+
+Function: `(codebreaker/guess g)`.
+
+Make the guess being typed, if it's whole: :won, :lost, :more, or nil if it isn't whole.
+
+#### `codebreaker/guess-cells`
+
+Function: `(codebreaker/guess-cells g old clues)`.
+
+An earlier guess with its clue, as `clues` has them.
+
+#### `codebreaker/letter-dots`
+
+Table or value.
+
+a to h in braille.
+
+#### `codebreaker/line`
+
+Function: `(codebreaker/line g width blink table clues)`.
+
+The game as a display line `width` cells wide, and what each cell's routing key does there: \[:slot i], \[:guess j] or nil. Sets :visible to how many earlier guesses fit, for panning.
+
+#### `codebreaker/marks`
+
+Function: `(codebreaker/marks code guess)`.
+
+Each letter of `guess` as the places clue has it: :place, :elsewhere or nil. A letter that's in the code fewer times than the guess has it is marked elsewhere only that many times, from the left, after the ones in place.
+
+#### `codebreaker/new-game`
+
+Function: `(codebreaker/new-game pegs letters guesses repeats &opt seed)`.
+
+A game of a code `pegs` long from `letters` letters, `guesses` to break it, letters repeating if `repeats`, with `seed` for the code.
+
+#### `codebreaker/pan`
+
+Function: `(codebreaker/pan g dir)`.
+
+Show earlier guesses (`dir` 1) or later ones (-1), a displayful at a time. Whether there were any.
+
+#### `codebreaker/put-letter`
+
+Function: `(codebreaker/put-letter g c)`.
+
+Put letter `c` at the cursor and move on.
+
+#### `codebreaker/score`
+
+Function: `(codebreaker/score code guess)`.
+
+How close `guess` is to `code`: \[letters in place, letters in the code elsewhere].
 
 ## `dot/config.janet`
 
@@ -3691,6 +4123,86 @@ The view a buffer is shown in: its :view, if its format has it, else the format'
 Function: `(formats/view-of buf)`.
 
 The buffer's current view of its format.
+
+## `dot/fourfall.janet`
+
+#### `fourfall/drop-down`
+
+Function: `(fourfall/drop-down g rows-a-level)`.
+
+All the way towards the floor, and land.
+
+#### `fourfall/fall`
+
+Function: `(fourfall/fall g rows-a-level)`.
+
+One step towards the floor, or land if it can go no further.
+
+#### `fourfall/interval`
+
+Function: `(fourfall/interval speed level)`.
+
+Seconds between steps at `level`, from `speed` at the first.
+
+#### `fourfall/land`
+
+Function: `(fourfall/land g rows-a-level)`.
+
+Fix the piece where it is, clear what rows it fills, and bring in the next. Sets :over when the piece is above the well or there's no room for the next.
+
+#### `fourfall/line`
+
+Function: `(fourfall/line g width hide-piece table)`.
+
+The game as a display line `width` cells wide.
+
+#### `fourfall/new-game`
+
+Function: `(fourfall/new-game rows &opt seed)`.
+
+A game: `rows` deep, with `seed` for the order of the pieces.
+
+#### `fourfall/piece-cells`
+
+Function: `(fourfall/piece-cells kind)`.
+
+A kind of piece as it comes in, in two cells.
+
+#### `fourfall/pieces`
+
+Table or value.
+
+The seven pieces, each its squares and the size of its box.
+
+#### `fourfall/try-move`
+
+Function: `(fourfall/try-move g dx dy)`.
+
+Move the piece `dx` across and `dy` along, if it can go. Whether it did.
+
+#### `fourfall/try-turn`
+
+Function: `(fourfall/try-turn g dir)`.
+
+Turn the piece, nudging it across or up the well if it would otherwise not fit. Whether it turned.
+
+#### `fourfall/turn`
+
+Function: `(fourfall/turn squares size dir)`.
+
+Squares turned a quarter in a box of `size`, one way (`dir` 1) or the other (-1).
+
+#### `fourfall/well-cells`
+
+Function: `(fourfall/well-cells g &opt hide-piece)`.
+
+The well as dot patterns, a cell for each two rows, the floor first; the piece shown unless `hide-piece`.
+
+#### `cycle-limit`
+
+Table or value.
+
+Squares across the well: the dots down a cell.
 
 ## `dot/gutenberg.janet`
 
@@ -5528,6 +6040,32 @@ Switch to text console n, from Dot's own console.
 
 Names code can reach that have no description in the source yet.
 
+- `backgammon/bar (dot/backgammon.janet)`
+- `backgammon/evaluate (dot/backgammon.janet)`
+- `backgammon/point-name (dot/backgammon.janet)`
+- `backgammon/start-position (dot/backgammon.janet)`
+- `backgammon/your-steps (dot/backgammon.janet)`
+- `chess/colour-of (dot/chess.janet)`
+- `chess/describe-square (dot/chess.janet)`
+- `chess/file-of (dot/chess.janet)`
+- `chess/in-check? (dot/chess.janet)`
+- `chess/kind-of (dot/chess.janet)`
+- `chess/king-square (dot/chess.janet)`
+- `chess/legal-moves (dot/chess.janet)`
+- `chess/moves-text (dot/chess.janet)`
+- `chess/new-game (dot/chess.janet)`
+- `chess/position (dot/chess.janet)`
+- `chess/rank-of (dot/chess.janet)`
+- `chess/ranks-per-view (dot/chess.janet)`
+- `chess/sq (dot/chess.janet)`
+- `chess/square-name (dot/chess.janet)`
+- `chess/square-of (dot/chess.janet)`
+- `chess/start-position (dot/chess.janet)`
+- `chess/stop-engine (dot/chess.janet)`
+- `chess/uci-of (dot/chess.janet)`
+- `chess/view-count (dot/chess.janet)`
+- `codebreaker/letter-text (dot/codebreaker.janet)`
+- `codebreaker/move-cursor (dot/codebreaker.janet)`
 - `languages/c-lang (dot/languages.janet)`
 - `languages/python-lang (dot/languages.janet)`
 - `languages/rust-lang (dot/languages.janet)`

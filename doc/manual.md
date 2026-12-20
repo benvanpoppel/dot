@@ -1247,6 +1247,280 @@ old. `gutenberg/refresh` does so at once. Recordings are left out.
 Gutenberg's books are free of copyright in the USA. Elsewhere it depends
 on where you are, often on how long ago the author died.
 
+# Games
+
+Games made for one line of braille: each lays its board along the line and waits for you to read it. All four are on the spc+13478 menu.
+
+## FourFall
+
+Falling blocks. A braille cell is four dots high, so the well is four dots wide, lying on its side along the display. The floor is the left end of the line. Pieces, the seven shapes of four squares, come in at the right and slide leftwards towards the floor. Each cell holds two rows of the well: its left column (dots 1 2 3 7) is the row nearer the floor, its right column (dots 4 5 6 8) the one beyond. Fill a row, all four dots of a column, and it goes; everything beyond it moves in to close the gap.
+
+Choose fourfall on the spc+13478 menu, or run `fourfall/play`. The line
+is the well (ten cells unless you change it), a blank cell, the next
+piece in two cells, a blank, and how many rows you have cleared.
+
+| Keys | |
+| --- | --- |
+| dot 1, dot 3 | Move the piece up, down the cell (towards dot 1, towards dot 7) |
+| dot 2, dot 5 | Turn it one way, the other |
+| dot 4 | One step towards the floor |
+| space | All the way to the floor |
+| dot 8 | Pause; dot 8 again carries on |
+| spc+123456 | Stop |
+
+When the game ends, its rows, level and score are a message, and your
+best score is kept in `~/.dot.d/fourfall.jdn`.
+
+### Settings
+
+In Customise, under fourfall:
+
+| Setting | |
+| --- | --- |
+| `fourfall/timed` | On, pieces fall by themselves. Off, a piece moves only when you move it, and lands when dot 4 can take it no further: as long as you like to read the line. |
+| `fourfall/speed` | Seconds a step takes at the first level (1.5); each level is a tenth quicker. |
+| `fourfall/depth` | How deep the well is, in cells (10, so 20 rows). |
+| `fourfall/rows-a-level` | Rows to clear for each new level (10). |
+| `fourfall/blink-piece` | Whether the falling piece blinks with the cursor, to tell it from what has landed. |
+
+## Codebreaker
+
+Dot thinks of a code, four letters from a to f unless you change it, and you guess it. Each guess is marked with how close it came, and you have ten guesses.
+
+Choose codebreaker on the spc+13478 menu, or run `codebreaker/play`.
+
+The line is your guess as you type it, a blank, how many guesses you
+have left, then your earlier guesses, the last first, each after a
+blank. In the guess, dots 3 6 stand for a letter still to come, and
+dots 7 8 blink where the next one goes.
+
+Each earlier guess has its clue, as `codebreaker/clues` says:
+
+- **counts** (the usual game): a cell after the guess. A dot in its
+  right-hand column (4 5 6 8, from the top) for each letter in its
+  right place; a dot in its left-hand column (1 2 3 7) for each letter
+  in the code but in the wrong place. Which letters they are is for you
+  to work out. A code longer than four letters has two clue cells.
+- **places** (an easier game): no clue cell. Each letter of the guess
+  has dot 8 if it's in its right place, dot 7 if it's in the code
+  somewhere else.
+
+A letter guessed more times than the code has it counts only as many
+times as the code has it.
+
+| Keys | |
+| --- | --- |
+| a to h | Put a letter in the guess |
+| dot 7 | Take out the letter before the cursor |
+| dot 8 | Make the guess, once it's whole |
+| routing key | On a letter of the guess, move the cursor there to change it; on an earlier guess, copy it into the guess |
+| panning keys | Through earlier guesses that don't all fit |
+| spc+123456 | Stop |
+
+A computer keyboard's letters, Backspace, Enter, Escape and the left
+and right arrows work too.
+
+When the game ends the code shows in place of the guess, and dot 8
+starts another. How many games you've won of how many played is kept
+in `~/.dot.d/codebreaker.jdn`.
+
+### Settings
+
+In Customise, under codebreaker:
+
+| Setting | |
+| --- | --- |
+| `codebreaker/pegs` | How many letters the code has (4). |
+| `codebreaker/letters` | How many letters it's made from, from a (6, so a to f; at most 8). |
+| `codebreaker/guesses` | How many guesses you have (10). |
+| `codebreaker/repeats` | Whether a letter can be in the code more than once (on). |
+| `codebreaker/clues` | counts or places, as above (counts). |
+
+## Backgammon
+
+Backgammon against Dot. New to the game? `doc/backgammon.md` explains it from scratch, on this board (`backgammon/rules` opens it).
+
+Choose backgammon on the spc+13478 menu, or run `backgammon/play`.
+### The line
+
+The 24 points lie along the line, your home board at the left:
+
+```
+off  1-6  |  7-12  bar  13-18  |  19-24  off   dice
+```
+
+That's 29 cells for the board, a blank, then the dice still to play:
+34 cells at most, so on a 40-cell display it all fits. On a shorter one
+the panning keys move along it.
+
+You move leftwards, from 24 towards 1, and bear off past the left end,
+into your off cell. Dot moves rightwards and bears off past the right
+end, into its off cell.
+
+Each point is one cell. Your checkers fill its left-hand column (dots 1
+2 3 7) from the top, and Dot's fill its right-hand column (dots 4 5 6
+8). A fifth to eighth checker spills into the other column from the
+top, so on a busy point the full column tells you whose they are; past
+eight, every dot is up, and spc+routing gives the number. The off cells
+count the same way.
+
+The two cells marked `|` above are dots 7 8, and so is the bar while
+it's empty. With checkers on the bar, yours are in its left-hand column
+and Dot's in its right.
+
+The dice are lettered numbers, a for 1 up to f for 6. Doubles show four
+dice, and a die goes from the line once it's used.
+
+### Moving
+
+Press the routing key on one of your points, or on the bar, to pick up
+a checker: the point blinks. Then press the routing key on the point it
+goes to, or on your off cell to bear it off. If the move needs both
+dice (8 to 4 with a 3 1, say), it's made with both. The same routing
+key again puts the checker back down.
+
+Only moves the rules allow are taken: a checker on the bar comes in
+first, both dice are played where they can be, and if only one can be,
+it's the higher where possible.
+
+When you've played what you can, dot 8 ends your turn. Dot plays, and
+a message says what it rolled and played, then what you've rolled: for
+example `Dot 3 1: 17/20 19/20; you 6 5`. Points are numbered your way
+round, and `*` marks a hit. If you rolled no move, dot 8 passes.
+
+| Keys | |
+| --- | --- |
+| routing key | Pick up a checker, then put it down where it goes |
+| spc+routing | What's on that point, in words |
+| dot 7 | Take back a move this turn |
+| dot 8 | End your turn |
+| p | The pip counts |
+| r | Dot's last move again |
+| h | A hint: what Dot would play in your place |
+| panning keys | Along the line, where it doesn't fit |
+| spc+123456 | Stop |
+
+A computer keyboard's letters, Backspace, Enter and Escape work too.
+
+Stopping keeps the game, and `backgammon/play` carries on from the
+start of the turn you stopped in. `backgammon/new-game` starts afresh.
+
+### Scoring
+
+There's no doubling cube. A game is a point, a gammon (the loser has
+borne off none) two, a backgammon (and still has a checker on the bar
+or in the winner's home board) three. Your points and Dot's are kept in
+`~/.dot.d/backgammon.jdn`.
+
+### How Dot plays
+
+Dot tries every way to play its roll and picks the one that leaves the
+best position by a simple reckoning: the race, the points it holds
+(more for those in its home board), how long a run of them it has, and
+its single checkers, by how many rolls would hit them and what being
+hit would cost. It isn't strong, but it won't give much away.
+
+## Chess
+
+Chess against an engine that speaks UCI, the usual protocol between chess programs and the boards that drive them: Stockfish unless you say otherwise (`sudo apt install stockfish`). Dot keeps the rules itself, so it knows your moves are legal and can write the engine's in notation.
+
+Choose chess on the spc+13478 menu, or run `chess/play`.
+
+### The board
+
+The line shows the board a few ranks at a time, as many as fit: four
+on a 40-cell display, two on a 20-cell one, all eight on 80 cells. The
+panning keys move between them. Playing white, the first four are
+ranks 8 to 5, the far side of the board; panning shows ranks 4 to 1,
+your side. Playing black, it's the other way round, and each rank runs
+from h to a, so the board is always as you'd see it from your side.
+
+Each rank is its number as a lower digit, then its eight squares from
+your left:
+
+| Rank | Lower digit |
+| --- | --- |
+| 1 | dot 2 |
+| 2 | dots 2 3 |
+| 3 | dots 2 5 |
+| 4 | dots 2 5 6 |
+| 5 | dots 2 6 |
+| 6 | dots 2 3 5 |
+| 7 | dots 2 3 5 6 |
+| 8 | dots 2 3 6 |
+
+A piece is its letter, k q r b n p, with dot 7 if it's yours and dot 8
+if it's the engine's. An empty square is blank. To help count across a
+rank, turn on `chess/dark-squares`, and empty dark squares show dot 3.
+
+While the engine thinks, dots 7 8 blink after the board.
+
+### Moving
+
+There are two ways, and you can use either at any time:
+
+- **Routing keys:** press the routing key on one of your pieces to pick
+  it up; it blinks. Then press the one on the square it goes to. The
+  same piece again puts it down; another of yours picks that up
+  instead. A pawn reaching the far side becomes a queen; to choose
+  anything else, type the move.
+- **Typing:** type the move and press dot 8. It shows on the line as
+  you type, and dot 7 takes out the last letter. Dot understands the
+  usual notation and from-to squares: `e4`, `nf3`, `exd5`, `o-o`,
+  `o-o-o`, `e8=n` or `e8n`, `g1f3`. Capitals, x, + and = don't matter.
+  A rank can be a lower digit, an ordinary digit from a keyboard, or
+  the letter of its number: `ed` is e4.
+
+Lower case can't always tell a bishop from the b-pawn: `bxc4`, say,
+when both could take on c4. Dot then asks you to give the move from
+square to square, `b3c4`.
+
+The engine's move comes as a message in notation, such as
+`chess: engine Nf6`, with `+` for check and `#` for mate.
+
+| Keys | |
+| --- | --- |
+| routing key | Pick up a piece, then put it down where it goes |
+| letters, digits | Type a move |
+| dot 8 | Make the typed move |
+| dot 7 | Take out the last letter typed |
+| spc+routing | What's on that square, in words |
+| spc+p | The pieces, in words: `you: K e1, Q d1, R a1 h1, ...` |
+| spc+m | The moves so far: `1. e4 e5 2. Nf3` |
+| spc+l | The engine's last move again |
+| spc+h | A hint: the engine's move in your place |
+| spc+t | Take back your last move and the engine's reply |
+| panning keys | Through the ranks |
+| spc+123456 | Stop |
+
+With a computer keyboard in typing mode, letters, digits, Backspace,
+Enter and Escape work as you'd expect, and Alt with p, m, l, h or t is
+the same as spc with it.
+
+### Ending, stopping and saving
+
+The game ends at checkmate, stalemate, the same position three times,
+fifty moves without a capture or a pawn move, or when neither side has
+enough left to mate. The message says how, and dot 8 starts another
+game. Your wins, losses and draws are kept in `~/.dot.d/chess.jdn`.
+
+Stopping keeps the game, and `chess/play` carries on with it.
+`chess/new-game` starts afresh. `chess/save-pgn` saves the game going
+on, or the one stopped, as a PGN file, the usual format for chess
+games, in `~/.dot.d/chess`.
+
+### Settings
+
+In Customise, under chess:
+
+| Setting | |
+| --- | --- |
+| `chess/engine` | The engine to play: its name or path, and anything it needs after it (`stockfish`; `gnuchess --uci` for GNU Chess). |
+| `chess/skill` | How well the engine plays, 0 to 20 (3). Stockfish at 20 is far beyond any human. |
+| `chess/think-time` | Seconds the engine thinks over each move (1). |
+| `chess/colour` | white, black or random (white). |
+| `chess/dark-squares` | Dot 3 on empty dark squares (off). |
+
 # Man pages and info manuals
 
 The system's own documentation, read in Dot. Both are on the spc+13478

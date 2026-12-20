@@ -23,7 +23,7 @@ Also like Emacs, Dot is extensible and customisable. It is itself written in the
 
 For non-programmers, Dot has a rich customisation system so that settings can be browsed, changed, applied and remembered for future sessions.
 
-The hope is that, as free software, Dot's trove of functions and complete applications will be added to over time, and that those additions reflect what its community needs and wants. Aside from editing and word-processing functions, Dot already boasts a fledgling mail client, a Claude Code interface, a Project Gutenberg e-book interface, a stopwatch, and the beginnings of a front end to the Chromium web browser.
+The hope is that, as free software, Dot's trove of functions and complete applications will be added to over time, and that those additions reflect what its community needs and wants. Aside from editing and word-processing functions, Dot already boasts a fledgling mail client, a Claude Code interface, a Project Gutenberg e-book interface, a stopwatch, the beginnings of a front end to the Chromium web browser, and four games made for one line of braille: FourFall (falling blocks), Codebreaker, backgammon, and chess against an engine.
 
 While its interface is currently hard-wired to be in English, Dot natively uses the liblouis Braille-translation engine, and an experimental Braille-translation library written in Janet. Dot is about choice, so Braille tables may freely be edited and added to. Braille can be translated differently according to context, and separately set for input and output.
 
@@ -62,6 +62,7 @@ You will also need the following installed/built on your system:
 - Himalaya and Neverest, if you want to use Dot's email client. These can be fetched and built with `make mail`, provided you have Rust and Cargo installed on your system. They seem to be somewhat version-sensitive, so the above is the recommended way to install them at the moment.
 - chromium-headless-shell, if you want to read web pages in Dot (`sudo apt install chromium-headless-shell`).
 - curl and gzip, for fetching books from Project Gutenberg; most systems already have them.
+- Stockfish, or another chess engine that speaks UCI, if you want to play chess (`sudo apt install stockfish`).
 - Universal Ctags, for `build-tags-file` to make tags tables, for going to definitions (`sudo apt install universal-ctags`).
 - Claude Code, if you wish to run Claude sessions from inside Dot. There is no make command for this as it requires some manual setup at this stage before it can be got working.
 
