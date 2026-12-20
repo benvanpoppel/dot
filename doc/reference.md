@@ -202,6 +202,12 @@ List your conversations with Claude, newest first; return opens one, r names one
 
 Keys: f3+c, spc+m c in Claude mode.
 
+## `claude/incognito`
+
+Start an incognito conversation with Claude, working where claude/new would: Dot keeps no copy of it, and Claude Code's own record of it is erased when you close it, start another, or quit. Claude is told not to remember anything from it.
+
+Keys: f3+i, spc+m i in Claude mode.
+
 ## `claude/new`
 
 Start a new conversation with Claude, working in this buffer's folder (or the claude/folder setting's).
@@ -2437,6 +2443,7 @@ Keys:
 - 8: `claude/return`
 - f3+a: `claude/attach`
 - f3+c: `claude/conversations`
+- f3+i: `claude/incognito`
 - f3+n: `claude/new`
 - f3+r: `claude/rename-conversation`
 - f3+s: `claude/stop`
@@ -2446,6 +2453,7 @@ Keys:
 - spc+b t o: `claude/set-table`
 - spc+m a: `claude/attach`
 - spc+m c: `claude/conversations`
+- spc+m i: `claude/incognito`
 - spc+m n: `claude/new`
 - spc+m r: `claude/rename-conversation`
 - spc+m s: `claude/stop`

@@ -39,6 +39,7 @@
 (use ./helpers)
 (import ../dot/paths)
 (import ../dot/claude)
+(import ../dot/hooks)
 
 (print "-- claude")
 
@@ -470,6 +471,69 @@
   (sh/rm fake-home)
   (sh/rm files-dir)
   (sh/rm work))
+
+# An incognito conversation: kept by neither Dot nor Claude Code.
+(os/mkdir work)
+(def claude-home (string (os/getenv "TMPDIR" "/tmp") "/dot-claude-config"))
+(sh/rm claude-home)
+(os/setenv "CLAUDE_CONFIG_DIR" claude-home)
+(def record (string claude-home "/projects/-work/sess-1.jsonl"))
+(def other-record (string claude-home "/projects/-work/sess-other.jsonl"))
+(def pending-file (string (paths/dot-home) "/claude/incognito.jdn"))
+(defn make-records []
+  (sh/create-dirs (string claude-home "/projects/-work/sess-1/tool-results"))
+  (sh/create-dirs (string claude-home "/session-env/sess-1"))
+  (spit record "{}\n")
+  (spit other-record "{}\n"))
+(let [ed (editor-with "notes")]
+  (s/set-global :claude/program fake)
+  (s/set-global :claude/folder work)
+  # Earlier tests' sess-1 is forgotten, so that a copy would show.
+  (def store (string (paths/dot-home) "/claude/"))
+  (when (os/stat (string store "sess-1.md")) (os/rm (string store "sess-1.md")))
+  (def index (claude/conversations))
+  (put index "sess-1" nil)
+  (spit (string store "conversations.jdn") (string/format "%j" index))
+  (def kept (length (claude/conversations)))
+  (make-records)
+  (e/call-command ed :claude/incognito)
+  (def buf (e/current ed))
+  (check "claude/incognito starts a conversation, and says it's incognito"
+         (and (= :claude (buf :mode)) (= "claude incognito" (buf :name))
+              (string/find "incognito, working in" (get-in ed [:message :text]))
+              (string/find "incognito, " (e/mode-line ed buf))))
+  (say ed "⠓⠑⠇⠇⠕")
+  (until-idle ed buf)
+  (def args ((last (filter |($ :args) (logged))) :args))
+  (check "Claude is told it's incognito, with auto-memory off"
+         (and (string/find "incognito" (get args (inc (index-of "--append-system-prompt" args))))
+              (= false ((json/decode (get args (inc (index-of "--settings" args)))) :autoMemoryEnabled))))
+  (check "Dot keeps no copy of it"
+         (and (= kept (length (claude/conversations)))
+              (nil? (os/stat (string (paths/dot-home) "/claude/sess-1.md")))))
+  (check "only its id is noted, to erase it" (deep= @["sess-1"] (parse (slurp pending-file))))
+  (e/remove-buffer ed buf)
+  (check "closing it erases Claude Code's record of it, and nothing else"
+         (and (nil? (os/stat record)) (nil? (os/stat (string claude-home "/projects/-work/sess-1")))
+              (nil? (os/stat (string claude-home "/session-env/sess-1")))
+              (os/stat other-record) (nil? (os/stat pending-file))))
+  # Quitting with one open.
+  (make-records)
+  (e/call-command ed :claude/incognito)
+  (say ed "⠓⠑⠇⠇⠕")
+  (until-idle ed (e/current ed))
+  (hooks/run-hooks :quit ed)
+  (check "quitting erases it too" (and (nil? (os/stat record)) (nil? (os/stat pending-file))))
+  # One Dot couldn't erase is erased when the next conversation starts.
+  (make-records)
+  (spit pending-file "@[\"sess-1\"]\n")
+  (e/call-command ed :claude/new)
+  (check "one left over is erased when the next starts"
+         (and (nil? (os/stat record)) (os/stat other-record) (nil? (os/stat pending-file))))
+  (check "and an ordinary conversation is still kept" (not (get-in (e/current ed) [:claude :incognito]))))
+(os/setenv "CLAUDE_CONFIG_DIR" nil)
+(sh/rm claude-home)
+(sh/rm work)
 
 # Pasting braille into print.
 (let [ed (editor-with "notes")

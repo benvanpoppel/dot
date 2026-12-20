@@ -42,6 +42,8 @@
 #   spc+m a                   attach a file to what you send next
 #   spc+m s                   stop Claude answering
 #   spc+m n                   a new conversation
+#   spc+m i                   a new incognito conversation, kept by
+#                             neither Dot nor Claude Code
 #   spc+m c                   your conversations; return opens one,
 #                             d marks for deletion, x deletes those marked
 #   spc+b t o                 show it all with another table
@@ -58,6 +60,8 @@
 #
 # Dot keeps what was said in ~/.dot.d/claude, a Markdown file for each
 # conversation, so a conversation opened again shows what went before.
+# An incognito one (spc+m i) it doesn't keep; see Incognito
+# conversations, below.
 
 (import spork/path)
 (import spork/sh)
@@ -167,6 +171,55 @@
         (do (set entry @{:who who :lines @[]}) (array/push entries entry))
         (when entry (array/push (entry :lines) line)))))
   (map |{:who ($ :who) :text (string/trim (string/join ($ :lines) "\n"))} entries))
+
+# ------------------------------------------------------------------
+# Incognito conversations
+#
+# Dot keeps no copy of one, and Claude Code's own record of it (the
+# conversation, under ~/.claude, or $CLAUDE_CONFIG_DIR) is erased when
+# its buffer closes or Dot quits. Until then Claude Code needs it, to
+# carry on from one turn to the next. Its id goes in
+# ~/.dot.d/claude/incognito.jdn, and nothing else of it, so that one Dot
+# couldn't erase (Dot was killed, say) is erased the next time a
+# conversation starts.
+
+(defn- pending-file [] (string (store-dir) "/incognito.jdn"))
+
+(defn- pending []
+  (def [ok v] (protect (parse (slurp (pending-file)))))
+  (if (and ok (indexed? v)) (array ;v) @[]))
+
+(defn- save-pending [ids]
+  (sh/create-dirs (store-dir))
+  (if (empty? ids)
+    (when (os/stat (pending-file)) (os/rm (pending-file)))
+    (spit (pending-file) (string/format "%j\n" ids))))
+
+(defn- claude-home []
+  (def given (os/getenv "CLAUDE_CONFIG_DIR"))
+  (if (and given (not (empty? given))) given (string (os/getenv "HOME") "/.claude")))
+
+(defn- erase-record
+  "Erase what Claude Code keeps of conversation `id`, and forget it was
+  incognito."
+  [id]
+  # Only an id as Claude Code makes them, so a path can't be made of it.
+  (when (peg/match ~(* (some (+ :w "-")) -1) id)
+    (def home (claude-home))
+    (defn gone [p] (protect (sh/rm p)))
+    (defn listing [dir] (let [[ok names] (protect (os/dir dir))] (if ok names [])))
+    (each project (listing (string home "/projects"))
+      (def dir (string home "/projects/" project))
+      (gone (string dir "/" id ".jsonl"))
+      (gone (string dir "/" id)))
+    (each place ["session-env" "file-history"] (gone (string home "/" place "/" id)))
+    (each f (listing (string home "/todos"))
+      (when (string/has-prefix? id f) (gone (string home "/todos/" f)))))
+  (save-pending (filter |(not= id $) (pending))))
+
+(defn- note-incognito [id]
+  (def ids (pending))
+  (unless (index-of id ids) (save-pending (array/push ids id))))
 
 # ------------------------------------------------------------------
 # The buffer
@@ -450,17 +503,25 @@
                      (do (when (= job (st :redrawing)) (put st :redrawing nil))
                          (error-message ed (string "couldn't show the conversation again: " err))))))))))
 
-(defn- new-buffer [ed folder &opt id]
+(defn- new-buffer [ed folder &opt id incognito]
   (when-let [old (find |($ :claude) (ed :buffers))] (remove-buffer ed old))
-  (def buf (b/new :name "claude" :format :braille :mode :claude))
+  # No other conversation is open now, so any incognito one left is done
+  # with, save one still stopping, which erases its own when it has.
+  (each left (pending) (erase-record left))
+  (def buf (b/new :name (if incognito "claude incognito" "claude") :format :braille :mode :claude))
   (set-major-mode ed buf :claude)
   (put buf :lines @[@[]])
   (put buf :input-start [0 0])
   (put buf :directory folder)
-  (put buf :claude @{:id id :folder folder :entries @[] :starts @[] :replies @[] :busy nil :follow true})
+  (put buf :claude @{:id id :folder folder :entries @[] :starts @[] :replies @[] :busy nil :follow true
+                     :incognito incognito})
   (put buf :on-close (fn []
                        (put buf :closed true)
-                       (when-let [p (get-in buf [:claude :busy])] (stop-program p))))
+                       (def st (buf :claude))
+                       (if-let [p (st :busy)]
+                         (stop-program p)
+                         # One still answering is erased when it has stopped.
+                         (when (and (st :incognito) (st :id)) (erase-record (st :id))))))
   (add-buffer ed buf)
   buf)
 
@@ -630,7 +691,9 @@
   (case (ev :type)
     "system"
     (case (ev :subtype)
-      "init" (when (ev :session_id) (put st :id (ev :session_id)))
+      "init" (when-let [id (ev :session_id)]
+               (put st :id id)
+               (when (st :incognito) (note-incognito id)))
       "api_retry" (message ed (string "claude: waiting to try again (attempt " (get ev :attempt "?") ")"))
       nil)
     "assistant"
@@ -666,6 +729,11 @@
           "in the folder " (outbox) " and not in their home folder. When your turn ends Dot asks the user whether "
           "and where to save it. Whenever you mention a file, give its path in backticks, whole or starting with ~/ "
           "if it's outside the working folder: the user can press return on that line to open it."))
+
+(def- told-incognito
+  (string "This conversation is incognito: the user wants nothing of it kept. Dot keeps no copy, and Claude "
+          "Code's record of it is erased when it ends. Don't save anything from it to memory, and don't write "
+          "what is said in it to files, unless the user asks you to."))
 
 (defn- outbox-files
   "The plain files in the folder for what Claude gives you, name -> when
@@ -759,7 +827,7 @@
                                      (if said (string ": " said) ""))
                                    (if (= status 127) "; is Claude Code installed? See Claude in the manual" ""))}))
   (def given (files-given ed buf))
-  (save-transcript st)
+  (unless (st :incognito) (save-transcript st))
   (if (= buf (current ed))
     (message ed (if (st :stopped) "stopped" "claude has answered"))
     (message ed "claude has answered; it's in the claude buffer"))
@@ -780,7 +848,10 @@
   (when-let [m (setting buf :claude/model)] (array/concat args ["--model" m]))
   (sh/create-dirs (outbox))
   (put st :outbox (outbox-files))
-  (array/concat args ["--add-dir" (outbox) "--append-system-prompt" (told)])
+  (array/concat args ["--add-dir" (outbox) "--append-system-prompt"
+                      (if (st :incognito) (string (told) "\n\n" told-incognito) (told))])
+  (when (st :incognito)
+    (array/concat args ["--settings" (json/encode {:autoMemoryEnabled false})]))
   (when (setting buf :claude/ask-permission)
     (array/concat args (permit-args ed buf)))
   (def proc (spawn-program args :in :pipe :dir (st :folder)))
@@ -820,7 +891,11 @@
     (buffer/push pending "\n")
     (take-lines)
     (def status (os/proc-wait proc))
-    (post ed (fn [ed] (unless (buf :closed) (finish ed buf status (string err)))))))
+    (put st :ended proc)
+    (post ed (fn [ed]
+               (if (buf :closed)
+                 (when (and (st :incognito) (st :id)) (erase-record (st :id)))
+                 (finish ed buf status (string err)))))))
 
 (defn- fenced
   "A file's text in a Markdown code block, fenced with more backticks
@@ -974,6 +1049,16 @@
   (new-buffer ed folder)
   (message ed (string "a new conversation, working in " (short-home folder))))
 
+(defcommand claude/incognito
+  "Start an incognito conversation with Claude, working where claude/new
+  would: Dot keeps no copy of it, and Claude Code's own record of it is
+  erased when you close it, start another, or quit. Claude is told not
+  to remember anything from it." [ed]
+  (commit-composition ed)
+  (def folder (start-folder))
+  (new-buffer ed folder nil true)
+  (message ed (string "incognito, working in " (short-home folder))))
+
 (defcommand claude/open
   "Talk with Claude: the conversation that is open, else the last one
   you had, else a new one." [ed]
@@ -1101,7 +1186,7 @@
 
 (defn- where [_ buf]
   (when-let [st (state buf)]
-    (string "working in " (short-home (st :folder)) ", "
+    (string (if (st :incognito) "incognito, " "") "working in " (short-home (st :folder)) ", "
             (if (st :busy) "answering" "waiting for you") ", "
             (if-let [pc (get-in st [:redrawing :percent])] (string "showing it all, " pc " percent, ") "")
             (length (st :replies)) (if (= 1 (length (st :replies))) " answer" " answers")
@@ -1119,8 +1204,25 @@
   :mode-keys {"1" :claude/attach                 # a
               "234" :claude/stop                 # s
               "1345" :claude/new                 # n
+              "24" :claude/incognito             # i
               "1235" :claude/rename-conversation # r
               "14" :claude/conversations})       # c
+
+# Quitting closes no buffers, so an incognito conversation is erased
+# here: stopped if it's answering, and erased once it has stopped (or
+# after a few seconds; then the next conversation started erases it).
+(add-hook :quit
+  (fn [ed]
+    (each buf (filter |(get-in $ [:claude :incognito]) (ed :buffers))
+      (def st (state buf))
+      (put buf :closed true)
+      (when-let [p (st :busy)]
+        (stop-program p)
+        (var waited 0)
+        (while (and (not= p (st :ended)) (< waited 30))
+          (ev/sleep 0.1)
+          (++ waited)))
+      (when (st :id) (erase-record (st :id))))))
 
 # spc+b t o sets the output table elsewhere; here the answers are
 # already braille, so it shows the conversation again with the table.

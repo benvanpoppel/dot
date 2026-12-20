@@ -29,6 +29,7 @@
 #                                was closed, or Dot is quitting: for
 #                                remembering where you were
 #   :setting-declared (name)     a setting was declared
+#   :quit (ed)                   Dot is quitting, its buffers still open
 #
 # An app may run hooks of its own with run-hooks.
 

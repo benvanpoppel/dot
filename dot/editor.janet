@@ -474,5 +474,6 @@
       :call (do (try ((e :fn) ed) ([err] (error-message ed (string err)))) (redraw ed))
       (do (handle-event ed e) (redraw ed))))
   (each buf (ed :buffers) (run-hooks-safely :leave-buffer ed buf))
+  (run-hooks-safely :quit ed)
   (:close d))
 

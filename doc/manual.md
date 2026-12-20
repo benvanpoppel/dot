@@ -947,6 +947,7 @@ can only be read; at the end is what you are typing.
 | spc+m a | Attach a file to what you send next |
 | spc+m s | Stop Claude answering |
 | spc+m n | A new conversation, working in the folder of the buffer you were in |
+| spc+m i | A new incognito conversation, which nothing keeps |
 | spc+b t o | Show the conversation with another table |
 | spc+m c | Your conversations, newest first; return opens one, r names it, d marks for deletion, x deletes those marked |
 | spc+m r | Name this conversation, for the list; an empty name goes back to what you first said |
@@ -998,6 +999,18 @@ A long conversation opens at its end, and the rest is filled in above
 while you carry on. Changing its table works the same way: it goes on
 showing as it was until all of it is ready. spc+i spc+i says how far
 along it is. A slow table may take some minutes over a very long one.
+
+An incognito conversation, begun with spc+m i or `claude/incognito`,
+is one you'd rather wasn't kept. Its buffer is called `claude
+incognito`, and spc+i spc+i says it is incognito. Dot keeps no copy of
+it, so it isn't in the list of conversations, and Claude Code's own
+record of it is erased when you close it, start another conversation,
+or quit Dot; if Dot is stopped before it can erase it, the next
+conversation you start does. Claude is told not to save anything from
+it to its memory, and auto-memory is off for it. What you say still goes
+to Anthropic to be answered, as every conversation does, and a file
+Claude gives you, or writes because you asked, is yours to keep or
+delete.
 
 In the list of conversations, d marks one for deletion and moves to the
 next; d on a marked one unmarks it. A - at the start of the line shows
