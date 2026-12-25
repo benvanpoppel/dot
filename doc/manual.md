@@ -1195,6 +1195,8 @@ opens as a document:
 | spc+m o | Open another address, or search |
 | spc+m g | Fetch the page again |
 | spc+m a | Say the page's address |
+| spc+f s | Save the page as you read it, in braille |
+| spc+f S (dots 2347) | Save the page's source: its HTML as it stands now, with what its scripts have added. The name offered is the page's title |
 
 Chromium keeps its cookies and logins in `~/.dot.d/web/profile`, and
 stops when the last page is closed. `DOT_WEB_LOG=file` logs everything

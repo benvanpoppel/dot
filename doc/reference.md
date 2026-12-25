@@ -366,7 +366,7 @@ Keys: spc+357.
 
 ## `describe-char`
 
-Say what the character at the cursor is: its Unicode name and code point; an emoji by its name, the whole emoji however many characters it takes (a skin tone, a flag's two letters, people joined into a family). Names come from Unicode's own lists, as the system has them (the package unicode-data) or where unicode-data-path says, read only when asked for; without them, the code points alone. Read in your message table like any message.
+Say what the character at the cursor is: its Unicode name and code point (in a document shown as braille, of the print the cell under the cursor begins); an emoji by its name, the whole emoji however many characters it takes (a skin tone, a flag's two letters, people joined into a family). Names come from Unicode's own lists, as the system has them (the package unicode-data) or where unicode-data-path says, read only when asked for; without them, the code points alone. Read in your message table like any message.
 
 Keys: spc+h 16.
 
@@ -1708,6 +1708,12 @@ Fetch this page again.
 
 Keys: f3+g, g, spc+m g in Web mode.
 
+## `web/save-source`
+
+Save the page's source, its HTML as it stands now (with what its scripts have added), to a file. spc+f s saves what you read, the braille.
+
+Keys: spc+f 2347 in Web mode.
+
 ## `web/search`
 
 Search the web.
@@ -2772,6 +2778,7 @@ Keys:
 - p: `web/previous-control`
 - spc+7: `web/back`
 - spc+8: `web/activate`
+- spc+f 2347: `web/save-source`
 - spc+m a: `web/address`
 - spc+m f: `web/controls`
 - spc+m g: `web/reload`
@@ -3690,6 +3697,12 @@ Function: `(document/plain-text x)`.
 
 The words of pandoc inlines or blocks, without formatting.
 
+#### `document/print-at`
+
+Function: `(document/print-at buf l c)`.
+
+The print buffer line `l`'s cell `c` was translated from, as source-at gives it.
+
 #### `document/read`
 
 Function: `(document/read buf path)`.
@@ -3719,6 +3732,12 @@ How each pandoc block is shown: its type -> (fn \[ctx content]).
 Function: `(document/reveal buf l)`.
 
 Bring document line `l` into view, with the headings it is under.
+
+#### `document/source-at`
+
+Function: `(document/source-at sources c)`.
+
+Of `sources` (a line's translated stretches, as render files them), the print cell `c` was translated from: \[code-points index], the index being the character the cell begins; nil if no stretch has the cell (a blank, a bullet).
 
 #### `document/structure-tree`
 

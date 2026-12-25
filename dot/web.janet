@@ -980,9 +980,56 @@
 (defcommand web/address "Say this page's address." []
   (message (get-in (web-buffer) [:page :url] "")))
 
+(defn- source-name
+  "A file name for a page's source: its title, or the last part of its
+  address, without what a name can't have, ending .html."
+  [buf]
+  (def title (string/trim (string/replace "web: " "" (buf :name))))
+  (def base (if (or (empty? title) (string/find "://" title))
+              (or (last (filter |(not (empty? $)) (string/split "/" (first (string/split "?" (get-in buf [:page :url] "")))))) "page")
+              title))
+  (def clean (string/trim (string/from-bytes ;(map |(if (or (< $ 32) (index-of $ (string/bytes "/\\:*?\"<>|"))) 32 $)
+                                                     (string/bytes base)))
+                          " ."))
+  (def clean (string/slice clean 0 (min 90 (length clean))))
+  (def clean (if (empty? clean) "page" clean))
+  (if (or (string/has-suffix? ".html" clean) (string/has-suffix? ".htm" clean)) clean (string clean ".html")))
+
+(defcommand web/save-source
+  "Save the page's source, its HTML as it stands now (with what its
+  scripts have added), to a file. spc+f s saves what you read, the
+  braille." [ed]
+  (commit-composition ed)
+  (def buf (web-buffer))
+  (def page (buf :page))
+  (def folder (string/trimr (expand-home (or (buf :directory) "~")) "/"))
+  (def typed (path-typed (read-field ed "save source as:" :tables (ed-setting ed :code-table)
+                                     :initial (short-home (string folder "/" (source-name buf)))
+                                     :completer file-completer :history :file)))
+  (when (empty? typed) (cancelled))
+  (def to (absolute (if (= :directory (os/stat typed :mode))
+                      (string (string/trimr typed "/") "/" (source-name buf))
+                      typed)))
+  (unless (= :directory (os/stat (path/dirname to) :mode))
+    (error (string "no folder " (short-home (path/dirname to)))))
+  (when (and (os/lstat to) (not (y-or-n? ed (string (path/basename to) " is there; replace it?")))) (cancelled))
+  (in-background ed page
+    (fn [] (evaluate page "(document.doctype ? new XMLSerializer().serializeToString(document.doctype) + '\\n' : '') + document.documentElement.outerHTML + '\\n'"))
+    (fn [ed html]
+      (unless (string? html) (error "the page gave no source"))
+      (spit to html)
+      (message ed (string "saved " (short-home to))))))
+
+# spc+f s saves the braille as usual; spc+f S (dots 2347) the page's
+# source. The rest of spc+f is as everywhere else.
+(def- web-file-keys
+  (table/setproto (prefix-keymap "file" "2347" :web/save-source)
+                  (get global-keymap (chord "124"))))
+
 (defmode web "A web page, read as a document."
   :parent :document :title "Web"
-  :bindings {(letter "7") :web/back            # backspace
+  :bindings {(chord "124") web-file-keys      # spc+f, with S for the source
+             (letter "7") :web/back            # backspace
              (chord "7") :web/back
              [:dots (cells/dots "8")] :web/activate    # return
              (chord "8") :web/activate

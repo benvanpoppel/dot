@@ -14,6 +14,7 @@
 # Pages read are local files, so no network is needed; without Chromium
 # (sudo apt install chromium-headless-shell) they're skipped.
 
+(import spork/sh)
 (use ./helpers)
 (import ../dot/buffer :as b)
 (import ../dot/commands :as e)
@@ -70,6 +71,23 @@
     (send ed (typed "134"))
     (check "m goes to the main content"
            (= "Lettuce" (get-in sample-page [:document :meta (sample-page :line) :title])))
+    # spc+f S saves the page's source; spc+f s still saves the braille.
+    (def src-dir (string (os/getenv "TMPDIR" "/tmp") "/dot-web-source"))
+    (sh/rm src-dir)
+    (os/mkdir src-dir)
+    (put sample-page :directory src-dir)
+    (send ed (chord "124") (typed "2347"))
+    (check "spc+f S asks where to save the source" (ed :waiting))
+    (send ed (typed "8"))
+    (def saved (string src-dir "/Sample page.html"))
+    (check "and saves it, named for the page's title" (until ed |(os/stat saved)))
+    (check "as HTML, as the page stands"
+           (let [t (slurp saved)] (and (string/has-prefix? "<!DOCTYPE html>" t) (string/find "Lettuce" t))))
+    (check "spc+f s in a web page is save, as everywhere"
+           (= :save (get (get-in e/mode-keymaps [:web (e/chord "124")]) (e/letter "234"))))
+    (check "and the rest of spc+f is there too"
+           (= :save-as (get (get-in e/mode-keymaps [:web (e/chord "124")]) (e/letter "1"))))
+    (sh/rm src-dir)
     (def real-url (get-in sample-page [:page :url]))
     (put (sample-page :page) :url "https://example.org/")
     (check "a page on the web can't lead to this machine's files"
