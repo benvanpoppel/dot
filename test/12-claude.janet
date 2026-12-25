@@ -565,4 +565,20 @@
   (copy-all literal)
   (check "braille characters in print are left alone" (= "\"⠶⠀\"" (paste-into to))))
 
+# spc+h 16 in a conversation says what print the cell came from.
+(let [ed (editor-with "notes")]
+  (s/set-global :claude/program fake)
+  (s/set-global :claude/folder work)
+  (e/call-command ed :claude/open)
+  (def buf (e/current ed))
+  ((get-in (require "../dot/claude") ['show-entry :value]) buf {:who :claude :text "An arrow → here."})
+  (def arrow (get (n/louis-translate (doc/table-for buf) "→") :braille))
+  (def l (find-index |(string/find arrow (n/utf8-encode $)) (buf :lines)))
+  (def line (n/utf8-encode (in (buf :lines) l)))
+  (b/goto buf [l (length (n/utf8-decode (string/slice line 0 (string/find arrow line))))])
+  (e/call-command ed :describe-char)
+  (check "spc+h 16 in a conversation says the print character"
+         (string/has-prefix? "rightwards arrow, U+2192" (get-in ed [:message :text])))
+  (e/remove-buffer ed buf))
+
 (finish)

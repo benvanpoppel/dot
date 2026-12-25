@@ -348,7 +348,9 @@
     (protect
       (let [tree (document/read buf tmp)
             shown (document/render buf (link-files buf tree found))]
-        {:lines (shown :lines) :files (files-shown buf tree shown found)})))
+        {:lines (shown :lines) :files (files-shown buf tree shown found)
+         # What print each line's cells came from, for describe-char.
+         :sources (seq [[row ss] :pairs (or (shown :sources) {}) s :in ss] (merge s {:row row}))})))
   (protect (os/rm tmp))
   (if ok
     res
@@ -364,10 +366,12 @@
 (defn- entry-shown
   "What an entry of the conversation shows as: {:lines :files}."
   [buf entry]
-  (defn with-prefix [setting-name {:lines lines :files files}]
+  (defn with-prefix [setting-name {:lines lines :files files :sources sources}]
     (def by (length (n/utf8-decode (setting buf setting-name))))
+    (defn shift [xs] (map |(if (= 0 ($ :row)) (merge $ {:from (+ by ($ :from)) :to (+ by ($ :to))}) $) (or xs [])))
     {:lines (prefixed buf setting-name lines)
-     :files (map |(if (= 0 ($ :row)) (merge $ {:from (+ by ($ :from)) :to (+ by ($ :to))}) $) files)})
+     :files (shift files)
+     :sources (shift sources)})
   (case (entry :who)
     :you (with-prefix :claude/your-prefix (markdown-shown buf (entry :text)))
     # A note's file is what follows its first colon.
@@ -393,7 +397,7 @@
   (array/push (st :entries) entry)
   (def at (input-line buf))
   # A blank line between entries, but not before the first.
-  (def {:lines shown :files files} (or ready (entry-shown buf entry)))
+  (def {:lines shown :files files :sources sources} (or ready (entry-shown buf entry)))
   (def lines (array/concat (if (> at 0) @[@[]] @[]) shown))
   (array/insert (buf :lines) at ;lines)
   (put buf :input-start [(+ at (length lines)) 0])
@@ -404,6 +408,11 @@
   (array/push (st :starts) start)
   (unless (st :files) (put st :files @[]))
   (each f files (array/push (st :files) (merge f {:row (+ start (f :row))})))
+  (unless (st :sources) (put st :sources @{}))
+  (each s (or sources [])
+    (def row (+ start (s :row)))
+    (unless (get-in st [:sources row]) (put-in st [:sources row] @[]))
+    (array/push (get-in st [:sources row]) s))
   # A turn's first words from Claude are where spc+35 and spc+26 stop.
   (when (and (= (entry :who) :claude) (st :turn-open))
     (put st :turn-open false)
@@ -439,6 +448,7 @@
   (put st :entries @[])
   (put st :starts @[])
   (put st :files @[])
+  (put st :sources @{})
   (put st :replies @[])
   (put st :follow false)
   # As a conversation opened again: a turn opens at each thing you said.
@@ -513,6 +523,7 @@
   (put buf :lines @[@[]])
   (put buf :input-start [0 0])
   (put buf :directory folder)
+  (put buf :print-at (fn [buf l c] (document/source-at (get-in buf [:claude :sources l]) c)))
   (put buf :claude @{:id id :folder folder :entries @[] :starts @[] :replies @[] :busy nil :follow true
                      :incognito incognito})
   (put buf :on-close (fn []

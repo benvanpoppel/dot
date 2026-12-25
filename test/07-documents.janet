@@ -461,4 +461,31 @@ Table (block):
   (send ed (typed "1345"))
   (sh/rm dir))
 
+# spc+h 16 in a document says what print the cell came from.
+(let [ed (editor-with "")
+      dir (string (os/getenv "TMPDIR" "/tmp") "/dot-doc-char")]
+  (os/mkdir dir)
+  (spit (string dir "/c.md") "# Café\n\nAn arrow → and [é](http://x).\n\n```\nx → y\n```\n")
+  (def buf (doc/view ed (string dir "/c.md")))
+  (defn line-with [cells] (find-index |(string/find cells (n/utf8-encode $)) (buf :lines)))
+  (defn said [l cells]
+    (def l (or l (line-with cells)))
+    (def c (string/find cells (n/utf8-encode (b/line-at buf l))))
+    (b/goto buf [l (length (n/utf8-decode (string/slice (n/utf8-encode (b/line-at buf l)) 0 c)))])
+    (e/call-command ed :describe-char)
+    (get-in ed [:message :text]))
+  (def arrow (get (n/louis-translate (doc/table-for buf) "→") :braille))
+  (check "spc+h 16 on a symbol's cells in a document says the print character"
+         (string/has-prefix? "rightwards arrow, U+2192" (said nil arrow)))
+  (check "in a heading" (string/has-prefix? "latin small letter e with acute" (said 0 (get (n/louis-translate (doc/table-for buf) "é") :braille))))
+  (check "in a link" (string/has-prefix? "latin small letter e with acute"
+                                         (said (line-with arrow) (get (n/louis-translate (doc/table-for buf) "é") :braille))))
+  (b/goto buf [(dec (b/line-count buf)) 2])
+  (e/call-command ed :describe-char)
+  (check "in code" (string/has-prefix? "rightwards arrow" (get-in ed [:message :text])))
+  (b/goto buf [(inc (line-with arrow)) 0])
+  (e/call-command ed :describe-char)
+  (check "a blank line is still the end of the line" (= "end of line" (get-in ed [:message :text])))
+  (sh/rm dir))
+
 (finish)

@@ -382,6 +382,11 @@
                        (not= 0x2800 (in out c)) (not= 0x2800 (in out (dec c))))
               (array/push spans {:from (+ base c) :to (+ base c) :break true
                                  :split (split-at p c)}))))
+        # What print the cells came from, for describe-char: translated
+        # again when asked, not kept cell by cell.
+        (array/push spans {:from base :to (+ base (length out)) :source text
+                           :forms (when (some |(not= 0 $) forms) forms)
+                           :table (ctx :table) :unhandled (ctx :unhandled)})
         (eachp [k r] group
           (when (or (r :link) (r :note))
             (def a (in starts k))
@@ -397,7 +402,9 @@
   (var tail (length cells))
   (while (and (> tail lead) (= 0x2800 (in cells (dec tail)))) (-- tail))
   {:cells (array/slice cells lead tail)
-   :spans (map |(merge $ {:from (max 0 (- ($ :from) lead)) :to (min (- tail lead) (- ($ :to) lead))}) spans)})
+   :spans (map |(merge $ {:from (max 0 (- ($ :from) lead)) :to (min (- tail lead) (- ($ :to) lead))}
+                       (if ($ :source) {:skip (+ (get $ :skip 0) (max 0 (- lead ($ :from))))} {}))
+               spans)})
 
 # ------------------------------------------------------------------
 # Blocks
@@ -424,7 +431,12 @@
   (put ctx :first-indent 0)
   (def l (length lines))
   (each s (or spans [])
-    (if (s :break)
+    (cond
+      (s :source)
+      (when (< (s :from) (s :to))
+        (unless (get-in ctx [:sources l]) (put-in ctx [:sources l] @[]))
+        (array/push (get-in ctx [:sources l]) (merge s {:from (+ (s :from) (length head)) :to (+ (s :to) (length head))})))
+      (s :break)
       (do (unless (get-in ctx [:breaks l]) (put-in ctx [:breaks l] @[]))
           (array/push (get-in ctx [:breaks l]) (+ (s :from) (length head)))
           (when (s :split)
@@ -525,7 +537,7 @@
   "The blocks of a table cell (or anything else) as one run of braille."
   [ctx blocks]
   (def sub (merge-into @{} ctx))
-  (merge-into sub @{:lines @[] :meta @[] :spans @[] :breaks @{} :splits @{} :gap 0 :indent 0 :prefix nil
+  (merge-into sub @{:lines @[] :meta @[] :spans @[] :breaks @{} :splits @{} :sources @{} :gap 0 :indent 0 :prefix nil
                     :joined false :run-in nil :first-indent 0 :list-depth 0})
   (render-blocks sub blocks)
   (def out @[])
@@ -603,7 +615,9 @@
     (def st (style (ctx :buf) :code-block))
     (gap ctx (st :gap))
     (each line (string/split "\n" (in c 1))
-      (emit ctx (n/utf8-decode ((louis-in ctx (ctx :code-table) line) :braille)) {:kind :code}))
+      (def cells (n/utf8-decode ((louis-in ctx (ctx :code-table) line) :braille)))
+      (emit ctx cells {:kind :code}
+            [{:from 0 :to (length cells) :source line :table (ctx :code-table) :unhandled (ctx :unhandled)}]))
     (gap ctx (st :gap))))
 
 (define-renderer "LineBlock"
@@ -689,7 +703,7 @@
              # Code within a line has a table of its own only if you set one.
              :inline-code-table (setting buf :document/code-table)
              :unhandled (setting buf :show-unhandled-characters)
-             :lines @[] :meta @[] :spans @[] :breaks @{} :splits @{} :notes @[]
+             :lines @[] :meta @[] :spans @[] :breaks @{} :splits @{} :sources @{} :notes @[]
              :gap 0 :indent 0 :first-indent 0 :joined false})
   (when-let [title (get-in tree [:meta :title])]
     (when (= "MetaInlines" (title :t)) (heading ctx 1 nil (title :c) :title)))
@@ -733,7 +747,7 @@
   (def ctx (start-render buf tree))
   (render-top ctx (get tree :blocks []) 0 (fn [_] false))
   (finish-render ctx)
-  {:lines (ctx :lines) :meta (ctx :meta) :spans (ctx :spans) :notes (ctx :note-texts)})
+  {:lines (ctx :lines) :meta (ctx :meta) :spans (ctx :spans) :sources (ctx :sources) :notes (ctx :note-texts)})
 
 # ------------------------------------------------------------------
 # Reading files
@@ -975,6 +989,26 @@
   [buf l]
   (if-let [vis (get-in buf [:document :visible])] (get vis l (last vis)) l))
 
+(defn source-at
+  "Of `sources` (a line's translated stretches, as render files them),
+  the print cell `c` was translated from: [code-points index], the index
+  being the character the cell begins; nil if no stretch has the cell (a
+  blank, a bullet)."
+  [sources c]
+  (when-let [s (find |(and (<= ($ :from) c) (< c ($ :to))) (or sources []))]
+    (def res (with-dyns [:dot/unhandled (get s :unhandled (dyn :dot/unhandled))]
+               (n/louis-translate (s :table) (s :source) nil nil (s :forms))))
+    (def cps (n/utf8-decode (s :source)))
+    (when-let [i (get (res :input-pos) (+ (- c (s :from)) (get s :skip 0)))]
+      (when (< i (length cps)) [cps i]))))
+
+(defn print-at
+  "The print buffer line `l`'s cell `c` was translated from, as
+  source-at gives it."
+  [buf l c]
+  (def tl (if-let [vis (get-in buf [:document :visible])] (get vis l (last vis)) l))
+  (source-at (get-in buf [:document :sources tl]) c))
+
 (defn- shown-line
   "Which buffer line shows document line `l`, or nil if it's folded away."
   [buf l]
@@ -1203,6 +1237,8 @@
     # however many are folded away at the moment.
     (put shown :breaks (ctx :breaks))
     (put shown :splits (ctx :splits))
+    (put shown :sources (ctx :sources))
+    (put buf :print-at print-at)
     # Where display lines may start inside a line's runs of joined words.
     (put buf :whole
          {:lines (fn [buf] (get-in buf [:document :lines]))

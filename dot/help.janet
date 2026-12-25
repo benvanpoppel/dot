@@ -157,7 +157,8 @@
 
 (defcommand describe-char
   "Say what the character at the cursor is: its Unicode name and code
-  point; an emoji by its name, the whole emoji however many characters
+  point (in a document shown as braille, of the print the cell under
+  the cursor begins); an emoji by its name, the whole emoji however many characters
   it takes (a skin tone, a flag's two letters, people joined into a
   family). Names come from Unicode's own lists, as the system has them
   (the package unicode-data) or where unicode-data-path says, read
@@ -170,6 +171,8 @@
   (if (>= col (length line))
     (message "end of line")
     (let [dir (setting buf :unicode-data-path)
+          # In a document shown as braille, the print the cell came from.
+          [line col] (or (when-let [f (buf :print-at)] (f buf (buf :line) col)) [line col])
           [s e name] (charnames/describe line col dir)
           codes (string/join (map |(string/format "U+%04X" $) (array/slice line s e)) " ")]
       (message (cond
