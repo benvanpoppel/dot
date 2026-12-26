@@ -1666,6 +1666,18 @@ List the page's fields and buttons; return goes to one.
 
 Keys: f3+f, spc+m f in Web mode.
 
+## `web/download`
+
+Download what the link at the cursor leads to, to a file: you're asked where, the name it has offered. It comes in the background, with any cookies the page has for it (as if you'd followed it signed in).
+
+Keys: d in Web mode.
+
+## `web/downloads`
+
+List the downloads under way: each file, how much of it has come and of how much, and the percentage, kept up to date as you read. Return says where one is going.
+
+Keys: f3+d, spc+m d in Web mode.
+
 ## `web/main`
 
 Move to the page's main content.
@@ -2766,7 +2778,9 @@ Keys:
 
 - 7: `web/back`
 - 8: `web/activate`
+- d: `web/download`
 - f3+a: `web/address`
+- f3+d: `web/downloads`
 - f3+f: `web/controls`
 - f3+g: `web/reload`
 - f3+l: `document/links`
@@ -2780,6 +2794,7 @@ Keys:
 - spc+8: `web/activate`
 - spc+f 2347: `web/save-source`
 - spc+m a: `web/address`
+- spc+m d: `web/downloads`
 - spc+m f: `web/controls`
 - spc+m g: `web/reload`
 - spc+m l: `document/links`

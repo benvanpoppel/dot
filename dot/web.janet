@@ -35,6 +35,7 @@
 # Chromium keeps its cookies and logins in ~/.dot.d/web/profile.
 
 (import spork/path)
+(import ./native :as n)
 (import ./buffer :as b)
 (import ./json)
 (import ./cells)
@@ -1020,6 +1021,157 @@
       (spit to html)
       (message ed (string "saved " (short-home to))))))
 
+(defn- percent-decode [text]
+  (string (peg/replace-all ~(* "%" (/ (<- (2 :h)) ,|(string/from-bytes (scan-number $ 16)))) |$1 text)))
+
+(defn- download-name
+  "A file name for what `url` leads to: the last part of its path, else
+  its site's name, without what a name can't have."
+  [url]
+  (def path (first (string/split "?" (first (string/split "#" url)))))
+  (def parts (filter |(not (empty? $)) (string/split "/" (string/replace "://" "/" path))))
+  (def base (if (> (length parts) 2) (percent-decode (last parts)) (string (get parts 1 "download") ".html")))
+  (def clean (string/trim (string/from-bytes ;(map |(if (or (< $ 32) (index-of $ (string/bytes "/\\:*?\"<>|"))) 32 $)
+                                                   (string/bytes base)))
+                          " ."))
+  (if (empty? clean) "download" (string/slice clean 0 (min 120 (length clean)))))
+
+(defn- cookie-header
+  "The browser's cookies for `url`, as a Cookie header's value, so what
+  needs you signed in downloads as it would in the page; nil if none."
+  [page url]
+  (def [ok res] (protect (call "Network.getCookies" {:urls [url]} (page :session) true)))
+  (def cs (if ok (get res :cookies []) []))
+  (unless (empty? cs)
+    (string/join (map |(string ($ :name) "=" ($ :value)) cs) "; ")))
+
+(defn- config-quote [text]
+  (string "\"" (string/replace-all "\"" "\\\"" (string/replace-all "\\" "\\\\" text)) "\""))
+
+# Downloads under way, for spc+m d: @{:name :to :part :headers :total}.
+(def- downloads @[])
+
+(defn- amount
+  "A number of bytes, briefly: 300 bytes, 12.5 KB, 3.4 MB, 1.2 GB."
+  [n]
+  (cond
+    (< n 1024) (string n " bytes")
+    (< n 1048576) (string/format "%.1f KB" (/ n 1024))
+    (< n 1073741824) (string/format "%.1f MB" (/ n 1048576))
+    (string/format "%.1f GB" (/ n 1073741824))))
+
+(defn- total-of
+  "How big a download is, from the headers curl has written so far (the
+  last response's Content-Length, after any redirects), or nil."
+  [d]
+  (or (d :total)
+      (when-let [h (d :headers)]
+        (def [ok text] (protect (slurp h)))
+        (when ok
+          (def blocks (string/split "\r\n\r\n" (string text)))
+          (def last-block (last (filter |(not (empty? (string/trim $))) blocks)))
+          (when last-block
+            (some |(when (string/has-prefix? "content-length:" (string/ascii-lower $))
+                     (scan-number (string/trim (string/slice $ 15))))
+                  (string/split "\r\n" last-block)))))))
+
+(defn- download-line [d]
+  (def got (or (os/stat (d :part) :size) 0))
+  (def total (total-of d))
+  (string (d :name) ", "
+          (if (and total (> total 0))
+            (string (amount got) " of " (amount total) ", " (math/floor (* 100 (/ got total))) "%")
+            (string (amount got) " so far"))))
+
+(defcommand web/download
+  "Download what the link at the cursor leads to, to a file: you're asked
+  where, the name it has offered. It comes in the background, with any
+  cookies the page has for it (as if you'd followed it signed in)." [ed]
+  (commit-composition ed)
+  (def buf (web-buffer))
+  (def page (buf :page))
+  (def s (or (link-here buf) (error "no link here")))
+  (def url (get-in s [:link :url]))
+  (when (string/has-prefix? control-scheme url) (error "that's a field or button, not a link"))
+  (unless (may-lead? page url) (error (string "a page can't lead there: " url)))
+  (def folder (string/trimr (expand-home (or (buf :directory) "~")) "/"))
+  (def typed (path-typed (read-field ed "download to:" :tables (ed-setting ed :code-table)
+                                     :initial (short-home (string folder "/" (download-name url)))
+                                     :completer file-completer :history :file)))
+  (when (empty? typed) (cancelled))
+  (def to (absolute (if (= :directory (os/stat typed :mode))
+                      (string (string/trimr typed "/") "/" (download-name url))
+                      typed)))
+  (unless (= :directory (os/stat (path/dirname to) :mode))
+    (error (string "no folder " (short-home (path/dirname to)))))
+  (when (= :directory (os/stat to :mode)) (error (string (short-home to) " is a folder")))
+  (when (and (os/lstat to) (not (y-or-n? ed (string (path/basename to) " is there; replace it?")))) (cancelled))
+  (def name (path/basename to))
+  (def part (string to "." (os/getpid) ".part"))
+  (def headers (string part ".headers"))
+  (def local (string/has-prefix? "file://" url))
+  (def d @{:name name :to to :part part :headers (unless local headers)
+           :total (when local (os/stat (percent-decode (string/slice url 7)) :size))})
+  (array/push downloads d)
+  (message ed (string "downloading " name))
+  (ev/spawn
+    (def [ok err]
+      (protect
+        (if (string/has-prefix? "file://" url)
+          (spit part (slurp (percent-decode (string/slice url 7))))
+          (let [prog (or (find-program "curl") (error "can't find curl, to download with; sudo apt install curl"))
+                cookie (cookie-header page url)
+                # Given on its standard input, where others can't see it.
+                config (string "url = " (config-quote url) "\n"
+                               "output = " (config-quote part) "\n"
+                               "dump-header = " (config-quote headers) "\n"
+                               (if-let [r (page :url)] (string "referer = " (config-quote r) "\n") "")
+                               (if cookie (string "header = " (config-quote (string "Cookie: " cookie)) "\n") ""))
+                r (program-result [prog "--silent" "--show-error" "--fail" "--location"
+                                   "--proto" "=http,https" "--proto-redir" "=http,https" "--config" "-"]
+                                  config)]
+            (unless (= 0 (r :status))
+              (error (let [e (string/trim (r :err))] (if (empty? e) "the download failed" e))))))
+        (os/rename part to)))
+    (unless ok (protect (os/rm part)))
+    (protect (os/rm headers))
+    (when-let [i (index-of d downloads)] (array/remove downloads i))
+    (post ed (fn [ed] (if ok
+                        (message ed (string "downloaded " (short-home to)))
+                        (error-message ed (string name ": " err)))))))
+
+(defn- show-downloads
+  "Put the downloads as they are now in list buffer `buf`, the cursor
+  kept on the same download and in the same place on its line."
+  [buf]
+  (def [l c] (b/point buf))
+  (def here (get (buf :items) l))
+  (def items (array/slice downloads))
+  (put buf :items items)
+  (put buf :lines (if (empty? items) @[@[]] (map |(array ;(n/utf8-decode (download-line $))) items)))
+  (def at (or (index-of here items) (min l (max 0 (dec (length items))))))
+  (b/goto buf [at (min c (length (in (buf :lines) at)))]))
+
+(defcommand web/downloads
+  "List the downloads under way: each file, how much of it has come and
+  of how much, and the percentage, kept up to date as you read. Return
+  says where one is going." [ed]
+  (commit-composition ed)
+  (when (empty? downloads) (error "no downloads"))
+  (def buf (list-buffer "downloads" downloads download-line
+                        (fn [ed d] (message ed (short-home (d :to))))))
+  # Once a second, while the list is open.
+  (ev/spawn
+    (forever
+      (ev/sleep 1)
+      (unless (index-of buf (ed :buffers)) (break))
+      (post ed (fn [ed]
+                 (when (index-of buf (ed :buffers))
+                   (def before (length (buf :items)))
+                   (show-downloads buf)
+                   (when (and (> before 0) (empty? (buf :items)))
+                     (message ed "all downloads finished"))))))))
+
 # spc+f s saves the braille as usual; spc+f S (dots 2347) the page's
 # source. The rest of spc+f is as everywhere else.
 (def- web-file-keys
@@ -1033,11 +1185,13 @@
              (chord "7") :web/back
              [:dots (cells/dots "8")] :web/activate    # return
              (chord "8") :web/activate
+             (letter "145") :web/download              # d
              (letter "1345") :web/next-control         # n
              (letter "1234") :web/previous-control     # p
              (letter "134") :web/main                  # m
              (letter "1245") :web/reload}              # g
   :mode-keys {"135" :web/open                  # o
+              "145" :web/downloads             # d
               "1245" :web/reload               # g
               "1" :web/address                 # a
               "124" :web/controls              # f

@@ -1191,6 +1191,8 @@ opens as a document:
 | routing key on a link | Follow it, in the same buffer |
 | backspace (dot 7) | Back to the page before |
 | spc+m l | The page's links, to pick one |
+| d | Download what the link at the cursor leads to, to a file: you're asked where, its own name offered. It comes in the background, with the page's cookies for it, as if you'd followed it signed in |
+| spc+m d | The downloads under way: each file, how much has come of how much, and the percentage, kept up to date once a second. "no downloads" if there are none |
 | m | The page's main content, where reading starts |
 | spc+m o | Open another address, or search |
 | spc+m g | Fetch the page again |
