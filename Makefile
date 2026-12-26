@@ -28,11 +28,15 @@ ifeq ($(UNAME),Darwin)
   SHARED = -bundle -undefined dynamic_lookup
 else
   SHARED = -shared
+  # Look in PREFIX/lib before the system's libraries, so a distribution
+  # libbrlapi pulled in by some other package (QEMU's, say) doesn't
+  # shadow the BRLTTY that is running, with its own key file.
+  RPATH = -Wl,-rpath,$(PREFIX)/lib
 endif
 
 build/dotnative.so: native/dotnative.c
 	mkdir -p build
-	$(CC) $(CFLAGS) $(JANET_CFLAGS) $(SHARED) -o $@ $< $(LIBS)
+	$(CC) $(CFLAGS) $(JANET_CFLAGS) $(SHARED) -o $@ $< $(LIBS) $(RPATH)
 
 test: build/dotnative.so
 	janet test/test-native.janet
