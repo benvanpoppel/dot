@@ -1732,6 +1732,10 @@ Search the web.
 
 Asks for: text (string).
 
+## `web/search-key`
+
+Put in your key for Brave's search service, so that searches go there; with nothing put in, forget it. It's kept in ~/.dot.d/web/brave-key, which only you can read.
+
 ## `web/submit`
 
 Press Enter in the field at the cursor, which sends most forms.
@@ -2372,9 +2376,15 @@ Type: string. Default: `"chromium-headless-shell"`.
 
 #### `web/search`
 
-Where plain words are searched for: an address the words go on the end of.
+Where plain words are searched for: an address the words go on the end of. With a key for Brave's search service (web/search-key), searches go there instead.
 
-Type: string. Default: `"https://html.duckduckgo.com/html/?q="`.
+Type: string. Default: `"https://marginalia-search.com/search?query="`.
+
+#### `web/search-country`
+
+The country Brave's results are for, as two letters (AU, GB), or ALL.
+
+Type: string. Default: `"ALL"`.
 
 #### `web/timeout`
 

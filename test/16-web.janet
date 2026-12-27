@@ -248,6 +248,59 @@
     (e/call-command ed :web/submit)
     (check "spc+m s sends the form" (until ed |(= "web: Second page" ((page) :name))))
     (check "with what was filled in" (string/find "who=Ben" (get-in (page) [:page :url])))
-    (e/remove-buffer ed (e/current ed))))
+    (e/remove-buffer ed (e/current ed))
+    # Searching: an address the words go on, or Brave's service with a key.
+    (def search-address (get-in W ['search-address :value]))
+    (check "a search goes to the setting's address, its words made safe"
+           (= (string (s/setting nil :web/search) "C%23+%26+salad") (search-address " C# & salad ")))
+    (if (not (and (e/find-program "python3") (e/find-program "curl")))
+      (print "(no python3 or curl here: Brave's search not tested)")
+      (do
+        (def server (os/spawn ["python3" "test/web/brave-server.py"] :p))
+        (ev/sleep 1)
+        (put (get-in W ['brave-address :ref]) 0 "http://127.0.0.1:8767/search")
+        (def key-file ((get-in W ['key-file :value])))
+        (defn says [t]
+          (def text (map (fn [block] (case (block :t)
+                                       "Header" (doc/plain-text (get-in block [:c 2]))
+                                       "Para" (doc/plain-text (block :c))
+                                       ""))
+                         (get-in (page) [:page :tree :blocks] [])))
+          (string/find t (string/join text "\n")))
+        (defn put-key [k]
+          (e/start-command ed (fn [] (e/call-command ed :web/search-key)))
+          (until-asked)
+          (send ed ;(comp k) (typed "8")))
+        (put-key "good-key")
+        (check "web/search-key keeps the key" (until ed |(and (os/stat key-file) (= "good-key\n" (string (slurp key-file))))))
+        (check "where only you can read it" (= "rw-------" (os/stat key-file :permissions)))
+        (web/open ed "C# & salad")
+        (check "with a key, words are searched for with Brave"
+               (until ed |(= "web: Search: C# & salad" ((page) :name))))
+        (def links (filter |($ :link) (get-in (page) [:document :spans])))
+        (check "each result is a link, only to the web"
+               (deep= @["https://example.org/salad" "brave-search:1:C%23%20%26%20salad"]
+                      (map |(get-in $ [:link :url]) links)))
+        (check "its title without marks" (= "Salad & leaves 0" (get-in links [0 :link :text])))
+        (check "the words arrive as typed" (says "Asked for C# & salad"))
+        (((page) :follow-link) ed (page) (get-in links [1 :link :url]))
+        (check "more results are the next page" (until ed |(says "leaves 1")))
+        (check "the last page offers no more" (not (says "more results")))
+        (e/call-command ed :web/back)
+        (check "backspace goes back to the first" (until ed |(says "leaves 0")))
+        (def results (page))
+        (put (results :page) :url "https://example.org/")
+        (check "a page on the web can't start a search"
+               (not (first (protect ((results :follow-link) ed results "brave-search:0:x")))))
+        (put (results :page) :url "brave-search:0:C%23%20%26%20salad")
+        (spit key-file "bad-key\n")
+        (put ed :message nil)
+        (e/call-command ed :web/reload)
+        (check "a refusal says why"
+               (until ed |(string/find "The key is invalid" (get-in ed [:message :text] ""))))
+        (put-key "")
+        (check "an empty key forgets it" (until ed |(not (os/stat key-file))))
+        (os/proc-kill server true)
+        (e/remove-buffer ed (page))))))
 
 (finish)

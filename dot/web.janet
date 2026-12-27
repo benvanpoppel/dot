@@ -49,9 +49,14 @@
   (the whole browser, which a few sites treat better)."
   :type :string :group :web)
 
-(defsetting web/search "https://html.duckduckgo.com/html/?q="
+(defsetting web/search "https://marginalia-search.com/search?query="
   "Where plain words are searched for: an address the words go on the
-  end of."
+  end of. With a key for Brave's search service (web/search-key),
+  searches go there instead."
+  :type :string :group :web)
+
+(defsetting web/search-country "ALL"
+  "The country Brave's results are for, as two letters (AU, GB), or ALL."
   :type :string :group :web)
 
 (defsetting web/timeout 30
@@ -341,6 +346,40 @@
 # ------------------------------------------------------------------
 # Pages
 
+(defn- percent-encode [text]
+  (string/join (seq [c :in (string/bytes text)]
+                 (if (peg/match '(+ :w (set "-._~")) (string/from-bytes c))
+                   (string/from-bytes c)
+                   (string/format "%%%02X" c)))))
+
+(defn- percent-decode [text]
+  (string (peg/replace-all ~(* "%" (/ (<- (2 :h)) ,|(string/from-bytes (scan-number $ 16)))) |$1 text)))
+
+# Brave's search service, for programs: it answers in JSON, for a key of
+# your own. A search there has an address of Dot's own, so that going
+# back and fetching again work as for any page: brave-search:PAGE:WORDS.
+(def- brave-scheme "brave-search:")
+(var- brave-address "https://api.search.brave.com/res/v1/web/search")
+
+(defn- key-file [] (string (dot-home) "/web/brave-key"))
+
+(defn- search-key
+  "Your key for Brave's search service, or nil."
+  []
+  (def [ok text] (protect (slurp (key-file))))
+  (def key (if ok (string/trim (string text)) ""))
+  (unless (empty? key) key))
+
+(defn- brave-search? [url] (string/has-prefix? brave-scheme (or url "")))
+
+(defn- search-address
+  "The address that searches for `text`."
+  [text]
+  (def words (percent-encode (string/trim text)))
+  (if (search-key)
+    (string brave-scheme "0:" words)
+    (string (setting nil :web/search) (string/replace-all "%20" "+" words))))
+
 (defn- address
   "What you typed as an address: as it is with a scheme, https:// put
   in front of what looks like a site, and anything else searched for."
@@ -349,7 +388,7 @@
   (cond
     (peg/match '(* (some (range "az")) "://") text) text
     (and (not (string/find " " text)) (string/find "." text)) (string "https://" text)
-    (string (setting nil :web/search) (string/join (map |(string/replace-all " " "+" $) [text]) ""))))
+    (search-address text)))
 
 (var- show-page nil)
 (var- open-link nil)
@@ -456,6 +495,8 @@
   machine's files, as Chromium itself wouldn't let it."
   [page url]
   (or (peg/match '(* "http" (? "s") "://") url)
+      # More of the same search, from its own results only.
+      (and (brave-search? url) (brave-search? (page :url)))
       (and (string/has-prefix? "file://" url) (string/has-prefix? "file://" (get page :url "")))))
 
 (defn- attach
@@ -499,15 +540,83 @@
   (when (and browser others target) (ev/spawn (protect (call "Target.closeTarget" {:targetId target}))))
   (put page :session nil))
 
+(defn- config-quote [text]
+  (string "\"" (string/replace-all "\"" "\\\"" (string/replace-all "\\" "\\\\" text)) "\""))
+
+(defn- plain-text
+  "A result's title or description, without the marks it may have."
+  [text]
+  (def named {"lt" "<" "gt" ">" "quot" "\"" "apos" "'" "nbsp" " " "amp" "&"})
+  (def bare (peg/replace-all '(* "<" (? "/") (+ "strong" "em" "b") ">") "" (if (string? text) text "")))
+  (one-line (string (peg/replace-all
+                      ~(+ (/ (* "&" (<- (+ "lt" "gt" "quot" "apos" "nbsp" "amp")) ";") ,named)
+                          (/ (* "&#" (+ "x27" "39" "039") ";") "'"))
+                      (fn [whole &opt c] (or c "'")) bare))))
+
+(defn- results->document
+  "Brave's answer as a document: each result a heading that's a link, then
+  its address and what it says."
+  [text at res]
+  (def link (fn [text url] {:t "Link" :c [["" [] []] (words text) [url ""]]}))
+  (def head (fn [level inl] {:t "Header" :c [level ["" [] []] inl]}))
+  (def title (string "Search: " text))
+  (def found (filter |(and (string? ($ :url)) (peg/match '(* "http" (? "s") "://") ($ :url)))
+                     (get-in res [:web :results] [])))
+  (def blocks @[{:t "WebMain"} (head 1 (words title))])
+  (each r found
+    (def name (plain-text (r :title)))
+    (def about (plain-text (r :description)))
+    (array/push blocks (head 2 @[(link (if (empty? name) (r :url) name) (r :url))]))
+    (array/push blocks {:t "Para" :c (words (r :url))})
+    (unless (empty? about) (array/push blocks {:t "Para" :c (words about)})))
+  (when (empty? found) (array/push blocks {:t "Para" :c (words "nothing found")}))
+  # Ten pages is as far as it goes.
+  (when (and (get-in res [:query :more_results_available]) (< at 9))
+    (array/push blocks {:t "Para" :c @[(link "more results" (string brave-scheme (inc at) ":" (percent-encode text)))]}))
+  @{:blocks blocks :controls @{} :live @[] :has-main true
+    :meta @{:title {:t "MetaInlines" :c (words title)}}})
+
+(defn- brave-results
+  "Ask Brave for the search at `url`, as read-page gives a page."
+  [url wait]
+  (def [at text] (or (peg/match ~(* ,brave-scheme (number :d+) ":" (<- (any 1))) url) (error "that isn't a search")))
+  (def text (percent-decode text))
+  (def key (or (search-key) (error "no Brave search key; web/search-key puts one in")))
+  (def prog (or (find-program "curl") (error "can't find curl, to search with; sudo apt install curl")))
+  (def query (string "?q=" (percent-encode text) "&count=20&offset=" at "&text_decorations=false"
+                     "&country=" (percent-encode (setting nil :web/search-country))))
+  # Given on its standard input, where others can't see the key.
+  (def r (program-result [prog "--silent" "--show-error" "--compressed" "--max-time" (string wait)
+                          "--write-out" "\n%{http_code}" "--config" "-"]
+                         (string "url = " (config-quote (string brave-address query)) "\n"
+                                 "header = \"Accept: application/json\"\n"
+                                 "header = " (config-quote (string "X-Subscription-Token: " key)) "\n")))
+  (unless (= 0 (r :status)) (error (string "couldn't search: " (string/trim (r :err)))))
+  (def cut (last (string/find-all "\n" (r :out))))
+  (def status (string/slice (r :out) (inc cut)))
+  (def [ok res] (protect (json/decode (string/slice (r :out) 0 cut))))
+  (def res (if (and ok (dictionary? res)) res {}))
+  (unless (= "200" status)
+    (error (string "Brave wouldn't search: " (get-in res [:error :detail] (string "error " status)))))
+  {:url url :loader (string url " " (os/clock)) :tree (results->document text at res)})
+
 (set load-page
   # Fetch `url` in `buf`'s tab, in the background, and show it there.
   (fn [ed buf url]
     (def page (buf :page))
     (def wait (setting buf :web/timeout))
-    (message ed (string "opening " url))
+    (def search (brave-search? url))
+    (message ed (if search "searching" (string "opening " url)))
     (new-turn page)
     (in-background ed page
-      (fn []
+      (if search
+       (fn []
+        (def got (brave-results url wait))
+        # The page left isn't to carry on unseen.
+        (when (and browser (page :session) (= browser (page :browser)))
+          (protect (call "Page.navigate" {:url "about:blank"} (page :session))))
+        got)
+       (fn []
         # Chromium may have stopped since; a new one knows nothing of the tab.
         (unless (and browser (page :session) (= browser (page :browser)))
           (attach ed page)
@@ -518,7 +627,7 @@
         # A place within the same page loads nothing.
         (when (res :loaderId) (loaded wait))
         (settle page 5)
-        (read-page page))
+        (read-page page)))
       (fn [ed got] (show-page ed page got)))))
 
 (defn- spans [buf] (get-in buf [:document :spans] []))
@@ -966,7 +1075,27 @@
     (open ed text)))
 
 (defcommand web/search "Search the web." [ed (text :string "search")]
-  (open ed (string (setting nil :web/search) (string/replace-all " " "+" (string/trim text)))))
+  (open ed (search-address text)))
+
+(defcommand web/search-key
+  "Put in your key for Brave's search service, so that searches go
+  there; with nothing put in, forget it. It's kept in
+  ~/.dot.d/web/brave-key, which only you can read." [ed]
+  (def key (string/trim (read-field ed "Brave search key (empty for none):" :tables (ed-setting ed :code-table))))
+  (def file (key-file))
+  (if (empty? key)
+    (do
+      (when (os/stat file) (os/rm file))
+      (message ed "no Brave key: searches go to web/search's address"))
+    (do
+      (unless (peg/match '(* (some (range "!~")) -1) key) (error "that doesn't look like a key"))
+      (os/mkdir (string (dot-home) "/web"))
+      # Made private before the key goes in.
+      (def f (os/open file :wct 8r600))
+      (os/chmod file 8r600)
+      (:write f (string key "\n"))
+      (:close f)
+      (message ed "searches go to Brave now"))))
 
 (defcommand web/back "Back to the page before this one." [ed]
   (def buf (web-buffer))
@@ -1003,6 +1132,7 @@
   (commit-composition ed)
   (def buf (web-buffer))
   (def page (buf :page))
+  (when (brave-search? (page :url)) (error "search results have no source to save"))
   (def folder (string/trimr (expand-home (or (buf :directory) "~")) "/"))
   (def typed (path-typed (read-field ed "save source as:" :tables (ed-setting ed :code-table)
                                      :initial (short-home (string folder "/" (source-name buf)))
@@ -1020,9 +1150,6 @@
       (unless (string? html) (error "the page gave no source"))
       (spit to html)
       (message ed (string "saved " (short-home to))))))
-
-(defn- percent-decode [text]
-  (string (peg/replace-all ~(* "%" (/ (<- (2 :h)) ,|(string/from-bytes (scan-number $ 16)))) |$1 text)))
 
 (defn- download-name
   "A file name for what `url` leads to: the last part of its path, else
@@ -1044,9 +1171,6 @@
   (def cs (if ok (get res :cookies []) []))
   (unless (empty? cs)
     (string/join (map |(string ($ :name) "=" ($ :value)) cs) "; ")))
-
-(defn- config-quote [text]
-  (string "\"" (string/replace-all "\"" "\\\"" (string/replace-all "\\" "\\\\" text)) "\""))
 
 # Downloads under way, for spc+m d: @{:name :to :part :headers :total}.
 (def- downloads @[])
@@ -1093,6 +1217,7 @@
   (def s (or (link-here buf) (error "no link here")))
   (def url (get-in s [:link :url]))
   (when (string/has-prefix? control-scheme url) (error "that's a field or button, not a link"))
+  (when (brave-search? url) (error "that's more results, not a file"))
   (unless (may-lead? page url) (error (string "a page can't lead there: " url)))
   (def folder (string/trimr (expand-home (or (buf :directory) "~")) "/"))
   (def typed (path-typed (read-field ed "download to:" :tables (ed-setting ed :code-table)
@@ -1125,7 +1250,7 @@
                 config (string "url = " (config-quote url) "\n"
                                "output = " (config-quote part) "\n"
                                "dump-header = " (config-quote headers) "\n"
-                               (if-let [r (page :url)] (string "referer = " (config-quote r) "\n") "")
+                               (if-let [r (unless (brave-search? (page :url)) (page :url))] (string "referer = " (config-quote r) "\n") "")
                                (if cookie (string "header = " (config-quote (string "Cookie: " cookie)) "\n") ""))
                 r (program-result [prog "--silent" "--show-error" "--fail" "--location"
                                    "--proto" "=http,https" "--proto-redir" "=http,https" "--config" "-"]

@@ -1182,8 +1182,7 @@ descriptions. It needs `sudo apt install chromium-headless-shell`;
 
 Choose web on the spc+13478 menu, or run `web/open`, and give an address
 (`example.com` will do) or words to search for (`web/search` searches
-too, with `web/search`'s address, DuckDuckGo to start with). The page
-opens as a document:
+too). The page opens as a document:
 
 | Keys | |
 | --- | --- |
@@ -1199,6 +1198,22 @@ opens as a document:
 | spc+m a | Say the page's address |
 | spc+f s | Save the page as you read it, in braille |
 | spc+f S (dots 2347) | Save the page's source: its HTML as it stands now, with what its scripts have added. The name offered is the page's title |
+
+Searches go to the address in the `web/search` setting, Marginalia to
+start with: a small, independent search engine, best for blogs, manuals
+and small sites, and weak on news and shops. Most of the big ones turn
+Dot's Chromium away as a robot.
+
+For results from the whole web, Dot can use Brave's search service,
+which is made for programs. It needs a key of your own, from
+`https://api-dashboard.search.brave.com`; Brave asks for a payment card,
+and charges past a monthly allowance. Run `web/search-key` and put the
+key in, and searches go there from then on; run it again with nothing
+put in to go back to `web/search`. The key is kept in
+`~/.dot.d/web/brave-key`, which only you can read. Each result is a
+heading that's a link, so spc+35 goes from one to the next and return
+follows it; "more results" is at the end. `web/search-country` (`AU`,
+say) favours a country's results.
 
 Chromium keeps its cookies and logins in `~/.dot.d/web/profile`, and
 stops when the last page is closed. `DOT_WEB_LOG=file` logs everything
