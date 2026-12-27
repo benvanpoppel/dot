@@ -98,66 +98,66 @@
 (put e/all-settings :secret-thing nil)
 
 (let [ed (editor-with "abc")]
-  (send ed (chord "125") (typed "1236") ;(type-braille "⠗⠕⠥⠞") (chord "45") (typed "8"))
+  (send (chord "125") (typed "1236") ;(type-braille "⠗⠕⠥⠞") (chord "45") (typed "8"))
   (check "spc+h v describes a setting, completing its name"
-         (and (string/has-prefix? "route-style: :park\nfrom: default" (text-of ed))
-              (string/find "contraction" (text-of ed)))))
+         (and (string/has-prefix? "route-style: :park\nfrom: default" (text-of))
+              (string/find "contraction" (text-of)))))
 
 (let [ed (editor-with "abc")]
   (def code |(get (n/louis-translate "en-us-comp8-ext.utb" $) :braille))
-  (send ed (chord "1346") ;(type-braille (code "change-setting")) (typed "8")
+  (send (chord "1346") ;(type-braille (code "change-setting")) (typed "8")
         ;(type-braille (code "status-cells")) (typed "8") ;(type-braille (code "[:modified]")) (typed "8"))
   (check "change-setting sets a value for this buffer"
-         (and (deep= [:modified] (e/setting (e/current ed) :status-cells))
-              (= "buffer" (e/setting-source (e/current ed) :status-cells))))
-  (send ed (chord "1346") ;(type-braille "⠅⠊⠇⠇⠤⠇") (chord "45") (typed "8")
+         (and (deep= [:modified] (e/setting (e/current) :status-cells))
+              (= "buffer" (e/setting-source (e/current) :status-cells))))
+  (send (chord "1346") ;(type-braille "⠅⠊⠇⠇⠤⠇") (chord "45") (typed "8")
         ;(type-braille (code "status-cells")) (typed "8"))
-  (check "kill-local-setting drops it" (= "default" (e/setting-source (e/current ed) :status-cells)))
-  (send ed (chord "136") (chord "12") (typed "1235"))
+  (check "kill-local-setting drops it" (= "default" (e/setting-source (e/current) :status-cells)))
+  (send (chord "136") (chord "12") (typed "1235"))
   (check "spc+u before a toggle sets it for every buffer"
          (and (= :expand (e/setting (b/new) :route-style))
-              (= "global" (e/setting-source (e/current ed) :route-style))))
+              (= "global" (e/setting-source (e/current) :route-style))))
   (put e/global :route-style nil)
-  (send ed (chord "12") (typed "1235"))
-  (check "without it, just this buffer" (and (= "buffer" (e/setting-source (e/current ed) :route-style))
+  (send (chord "12") (typed "1235"))
+  (check "without it, just this buffer" (and (= "buffer" (e/setting-source (e/current) :route-style))
                                             (= :park (e/setting (b/new) :route-style))))
-  (send ed (chord "1346") ;(type-braille "⠇⠊⠎⠞⠤⠎⠑⠞⠞⠊⠝⠛⠎") (typed "8"))
+  (send (chord "1346") ;(type-braille "⠇⠊⠎⠞⠤⠎⠑⠞⠞⠊⠝⠛⠎") (typed "8"))
   (check "list-settings lists them with where each comes from"
-         (string/find "route-style :expand, buffer" (text-of ed))))
+         (string/find "route-style :expand, buffer" (text-of))))
 
 (print "-- source formats and views")
 
 (let [ed (editor-with "⠮⠀⠅⠀⠷⠀⠺⠕⠗⠇⠙" :kind :braille)]
-  (check "a braille buffer shows its braille" (string/has-prefix? "⠮⠀⠅⠀⠷" (line-shown ed)))
-  (send ed (chord "12") (typed "1236"))
-  (put ed :message nil) (e/redraw ed)
+  (check "a braille buffer shows its braille" (string/has-prefix? "⠮⠀⠅⠀⠷" (line-shown)))
+  (send (chord "12") (typed "1236"))
+  (put ed :message nil) (e/redraw)
   (check "spc+b v shows its print, back-translated, in computer braille"
-         (string/has-prefix? "⠞⠓⠑⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑⠀⠕⠋⠀⠺⠕⠗⠇⠙" (line-shown ed)))
-  (send ed (route 8))
+         (string/has-prefix? "⠞⠓⠑⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑⠀⠕⠋⠀⠺⠕⠗⠇⠙" (line-shown)))
+  (send (route 8))
   (check "routing in the print view lands on the braille cell it came from"
-         (= 2 ((e/current ed) :col)))
+         (= 2 ((e/current) :col)))
   (check "and the cursor shows on the print word"
          (= cells/dots-7-8 (band 0xC0 (in ((ed :frame) :dots) 4))))
-  (send ed (typed "1"))
+  (send (typed "1"))
   (check "derived print can't be typed into"
-         (and (= "⠮⠀⠅⠀⠷⠀⠺⠕⠗⠇⠙" (text-of ed)) (string/find "spc+b v" (get-in ed [:message :text]))))
-  (send ed (chord "123") (chord "234") ;(type-braille "⠺⠕⠗"))
+         (and (= "⠮⠀⠅⠀⠷⠀⠺⠕⠗⠇⠙" (text-of)) (string/find "spc+b v" (get-in ed [:message :text]))))
+  (send (chord "123") (chord "234") ;(type-braille "⠺⠕⠗"))
   (check "isearch in the print view searches the print"
-         (deep= [0 6] (b/point (e/current ed))))
-  (send ed (typed "8") (chord "12") (typed "1236"))
-  (put ed :message nil) (e/redraw ed)
-  (check "and spc+b v goes back to braille" (string/has-prefix? "⠮⠀⠅⠀⠷" (line-shown ed))))
+         (deep= [0 6] (b/point (e/current))))
+  (send (typed "8") (chord "12") (typed "1236"))
+  (put ed :message nil) (e/redraw)
+  (check "and spc+b v goes back to braille" (string/has-prefix? "⠮⠀⠅⠀⠷" (line-shown))))
 
 (let [ed (editor-with "Hi")]
-  (send ed (chord "12") (typed "1236"))
-  (put ed :message nil) (e/redraw ed)
-  (send ed (chord "456"))
+  (send (chord "12") (typed "1236"))
+  (put ed :message nil) (e/redraw)
+  (send (chord "456"))
   (check "a print buffer's print view shows the exact text in computer braille"
-         (string/has-prefix? "⡓⠊" (braille-of (frame-dots ed))))
-  (send ed ;(type-braille "⠠⠀⠲⠆⠮"))
-  (check "and takes typing in computer braille, a character per cell" (= "Hi, 42!" (text-of ed)))
-  (send ed (typed "7"))
-  (check "with dot 7 still backspace" (= "Hi, 42" (text-of ed))))
+         (string/has-prefix? "⡓⠊" (braille-of (frame-dots))))
+  (send ;(type-braille "⠠⠀⠲⠆⠮"))
+  (check "and takes typing in computer braille, a character per cell" (= "Hi, 42!" (text-of)))
+  (send (typed "7"))
+  (check "with dot 7 still backspace" (= "Hi, 42" (text-of))))
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-formats")]
   (os/mkdir dir)
@@ -173,9 +173,9 @@
      :views @{:braille {:render (fn [buf text cursor]
                                   (f/translate "en-ueb-g1.ctb" (string/ascii-upper text)))
                         :input :code :search :print}}})
-  (e/set-local (e/current ed) :source-format :shout)
-  (e/redraw ed)
-  (check "new source formats can be defined" (string/has-prefix? "⠠⠠⠁⠃⠉" (line-shown ed)))
+  (e/set-local (e/current) :source-format :shout)
+  (e/redraw)
+  (check "new source formats can be defined" (string/has-prefix? "⠠⠠⠁⠃⠉" (line-shown)))
   (put f/formats :shout nil))
 
 (print "-- layout and wrapping")
@@ -193,41 +193,41 @@
          (and (all |(>= $ 36) (slice rw 0 -2)) (< (length rw) (length lw)))))
 
 (let [ed (editor-with "one two\nthree four" :width 40)]
-  (check "a paragraph shows as one display line" (string/has-prefix? "⠐⠕⠀⠞⠺⠕⠀⠹⠗⠑⠑⠀⠋⠳⠗" (line-shown ed)))
-  (send ed (route 8))
-  (check "routing into the second line of text lands there" (deep= [1 2] (b/point (e/current ed))))
-  (send ed (chord "123456") (route 0 true) (route 12))
-  (e/redraw ed)
+  (check "a paragraph shows as one display line" (string/has-prefix? "⠐⠕⠀⠞⠺⠕⠀⠹⠗⠑⠑⠀⠋⠳⠗" (line-shown)))
+  (send (route 8))
+  (check "routing into the second line of text lands there" (deep= [1 2] (b/point (e/current))))
+  (send (chord "123456") (route 0 true) (route 12))
+  (e/redraw)
   (check "the region runs across the joined lines"
          (and (= cells/dots-7-8 (band 0xC0 (in ((ed :frame) :dots) 0)))
               (= cells/dots-7-8 (band 0xC0 (in ((ed :frame) :dots) 10))))))
 
 (let [ed (editor-with (string prose "\n\nend") :width 40)]
-  (send ed (chord "4"))
+  (send (chord "4"))
   (check "spc+4 moves by display line when reflowing"
-         (let [[l c] (b/point (e/current ed))] (and (= 0 l) (> c 30))))
-  (send ed (chord "12") (typed "2456"))
+         (let [[l c] (b/point (e/current))] (and (= 0 l) (> c 30))))
+  (send (chord "12") (typed "2456"))
   (put ed :message nil)
-  (send ed (chord "123") (chord "4"))
+  (send (chord "123") (chord "4"))
   (check "spc+b w keeps lines instead; spc+4 then moves by line of text"
-         (deep= [1 0] (b/point (e/current ed))))
-  (send ed {:kind :key :name :thumb-next :space false :dots 0})
-  (check "the thumb keys still move by display line" (deep= [1 40] (b/point (e/current ed)))))
+         (deep= [1 0] (b/point (e/current))))
+  (send {:kind :key :name :thumb-next :space false :dots 0})
+  (check "the thumb keys still move by display line" (deep= [1 40] (b/point (e/current)))))
 
 (let [ed (editor-with "(defn f []\n  1)" :mode :janet)]
-  (check "Janet buffers keep their lines" (= :lines (r/wrap-mode (e/current ed)))))
+  (check "Janet buffers keep their lines" (= :lines (r/wrap-mode (e/current)))))
 
 (let [ed (editor-with "⠁⠃\n⠉⠙" :kind :braille)]
-  (check "braille keeps its lines by default" (= :lines (r/wrap-mode (e/current ed)))))
+  (check "braille keeps its lines by default" (= :lines (r/wrap-mode (e/current)))))
 
 (print "-- translation engines")
 
 (let [ed (editor-with "Café, 42% understanding.")]
-  (e/set-local (e/current ed) :route-style :expand)
-  (b/goto (e/current ed) [0 7])
-  (e/redraw ed)
+  (e/set-local (e/current) :route-style :expand)
+  (b/goto (e/current) [0 7])
+  (e/redraw)
   (check "expand writes the word uncontracted with liblouis too, not computer braille"
-         (string/has-prefix? "⠠⠉⠁⠋⠘⠌⠑⠂⠀⠼⠙⠃⠨⠴⠀⠐⠥⠌⠯⠬⠲" (line-shown ed))))
+         (string/has-prefix? "⠠⠉⠁⠋⠘⠌⠑⠂⠀⠼⠙⠃⠨⠴⠀⠐⠥⠌⠯⠬⠲" (line-shown))))
 
 (check "a paragraph splits into sentences for translation"
        (= 3 (length (r/sentence-units (n/utf8-decode "One. Two? THREE. FOUR. Five.")))))
@@ -238,25 +238,25 @@
   (print "     (janet-braille isn't installed: skipping its checks)")
   (do
     (let [ed (editor-with "the knowledge of the world")]
-      (e/set-local (e/current ed) :output-table "g3m.janet")
-      (b/goto (e/current ed) [0 26])
-      (e/redraw ed)
-      (check "a .janet table translates with janet-braille" (string/has-prefix? "⠮⠐⠅⠀⠷⠮⠸⠺" (line-shown ed)))
-      (e/set-local (e/current ed) :output-table "ueb-g2.janet")
-      (e/redraw ed)
-      (check "and UEB through it matches liblouis" (string/has-prefix? "⠮⠀⠅⠀⠷⠀⠮⠀⠸⠺" (line-shown ed)))
+      (e/set-local (e/current) :output-table "g3m.janet")
+      (b/goto (e/current) [0 26])
+      (e/redraw)
+      (check "a .janet table translates with janet-braille" (string/has-prefix? "⠮⠐⠅⠀⠷⠮⠸⠺" (line-shown)))
+      (e/set-local (e/current) :output-table "ueb-g2.janet")
+      (e/redraw)
+      (check "and UEB through it matches liblouis" (string/has-prefix? "⠮⠀⠅⠀⠷⠀⠮⠀⠸⠺" (line-shown)))
       (check "its tables are offered for completion"
              (find |(string/has-suffix? "/g3m.janet" $) (n/louis-list-tables)))
-      (send ed (chord "12") (typed "2345") (typed "1") (typed "13456")
+      (send (chord "12") (typed "2345") (typed "1") (typed "13456")
             ;(type-braille "⠺⠕⠗⠙⠀⠭⠀⠂") (typed "8"))
       (check "liblouis rules aren't added for a janet-braille table"
              (string/find "table file itself" (get-in ed [:message :text]))))
     (let [ed (editor-with "⠮⠐⠅" :kind :braille)]
-      (e/set-local (e/current ed) :input-table "g3m.janet")
-      (send ed (chord "12") (typed "1236"))
-      (put ed :message nil) (e/redraw ed)
+      (e/set-local (e/current) :input-table "g3m.janet")
+      (send (chord "12") (typed "1236"))
+      (put ed :message nil) (e/redraw)
       (check "a braille buffer's print view reads back through janet-braille (G3M by search)"
-             (string/has-prefix? "⠞⠓⠑⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑" (line-shown ed))))))
+             (string/has-prefix? "⠞⠓⠑⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑" (line-shown))))))
 
 (print "-- typed settings")
 
@@ -272,24 +272,24 @@
 
 
 (let [ed (editor-with "")]
-  (def result (run-in-command ed |(e/read-field ed "name:" :initial "abc" :history :test)))
-  (send ed (typed "7") (typed "1245") (typed "8"))
+  (def result (run-in-command |(e/read-field "name:" :initial "abc" :history :test)))
+  (send (typed "7") (typed "1245") (typed "8"))
   (check "an edit field starts from its value" (= "abg" (result)))
-  (def r2 (run-in-command ed |(e/read-field ed "name:" :history :test)))
-  (send ed (chord "1") (typed "8"))
+  (def r2 (run-in-command |(e/read-field "name:" :history :test)))
+  (send (chord "1") (typed "8"))
   (check "spc+1 brings back the last answer" (= "abg" (r2))))
 
 (let [ed (editor-with "")]
-  (def result (run-in-command ed |(e/choose ed "salad" [{:text "dressing" :selectable false} :crisp :tired :glutinous])))
-  (e/redraw ed)
+  (def result (run-in-command |(e/choose "salad" [{:text "dressing" :selectable false} :crisp :tired :glutinous])))
+  (e/redraw)
   (check "a menu starts on its first selectable line" (string/has-prefix? "⠉⠗⠊⠎⠏" (braille-of (last ((ed :display) :frames)))))
-  (send ed (chord "4") (typed "8"))
+  (send (chord "4") (typed "8"))
   (check "spc+4 moves, return picks" (= :tired (result)))
-  (def r2 (run-in-command ed |(e/choose ed "salad" [:crisp :tired :glutinous])))
-  (send ed (typed "1245") (typed "8"))
+  (def r2 (run-in-command |(e/choose "salad" [:crisp :tired :glutinous])))
+  (send (typed "1245") (typed "8"))
   (check "a typed letter jumps to the line starting with it" (= :glutinous (r2)))
-  (def r3 (run-in-command ed |(e/choose-many ed "cells" [:modified :region :time] :chosen [:time])))
-  (send ed (typed "8") (chord "4") (chord "4") (typed "8") (chord "8"))
+  (def r3 (run-in-command |(e/choose-many "cells" [:modified :region :time] :chosen [:time])))
+  (send (typed "8") (chord "4") (chord "4") (typed "8") (chord "8"))
   (check "a multi-select menu ticks with dot 8, finishes with spc+8" (deep= [:modified] (r3))))
 
 (print "-- Customise")
@@ -298,32 +298,32 @@
 (os/setenv "DOT_HOME" custom-home)
 
 (let [ed (editor-with "")]
-  (send ed (chord "1346") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8"))
+  (send (chord "1346") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8"))
   (check "Customise opens on the top groups"
-         (and (= "customise" ((e/current ed) :name))
-              (string/has-prefix? "save for future sessions: nothing to save\nbraille: group\ndisplay: group" (text-of ed))))
-  (send ed (chord "4") (chord "4") (typed "8"))
-  (check "return opens a group" (string/find "region style: block" (text-of ed)))
-  (b/goto (e/current ed) [(index-of "region style: block" (string/split "\n" (text-of ed))) 0])
-  (send ed (typed "8"))
+         (and (= "customise" ((e/current) :name))
+              (string/has-prefix? "save for future sessions: nothing to save\nbraille: group\ndisplay: group" (text-of))))
+  (send (chord "4") (chord "4") (typed "8"))
+  (check "return opens a group" (string/find "region style: block" (text-of)))
+  (b/goto (e/current) [(index-of "region style: block" (string/split "\n" (text-of))) 0])
+  (send (typed "8"))
   (check "dot 8 cycles a choice of a few states"
-         (and (= :mark (e/setting nil :region-style)) (string/find "region style: mark" (text-of ed))))
-  (b/goto (e/current ed) [(index-of "mark blink: none" (string/split "\n" (text-of ed))) 0])
-  (send ed (typed "8") ;(type-braille "⠼⠃") (typed "8"))
+         (and (= :mark (e/setting nil :region-style)) (string/find "region style: mark" (text-of))))
+  (b/goto (e/current) [(index-of "mark blink: none" (string/split "\n" (text-of))) 0])
+  (send (typed "8") ;(type-braille "⠼⠃") (typed "8"))
   (check "a number gets an edit field after the colon" (= 2 (e/setting nil :mark-blink)))
-  (b/goto (e/current ed) [0 0])
-  (send ed (typed "8"))
-  (b/goto (e/current ed) [(index-of "status cells: none" (string/split "\n" (text-of ed))) 0])
-  (send ed (typed "8") (typed "8") (chord "4") (typed "8") (chord "8"))
+  (b/goto (e/current) [0 0])
+  (send (typed "8"))
+  (b/goto (e/current) [(index-of "status cells: none" (string/split "\n" (text-of))) 0])
+  (send (typed "8") (typed "8") (chord "4") (typed "8") (chord "8"))
   (check "a set gets a menu with ticks" (deep= [:modified :region] (e/setting nil :status-cells)))
-  (send ed (chord "123456"))
-  (check "spc+123456 goes up a group" (string/find "status: group" (text-of ed)))
-  (send ed (chord "123456"))
+  (send (chord "123456"))
+  (check "spc+123456 goes up a group" (string/find "status: group" (text-of)))
+  (send (chord "123456"))
   (check "and up to the top, which counts the unsaved changes"
-         (string/has-prefix? "save for future sessions: 3 changes" (text-of ed)))
-  (send ed (chord "123456"))
+         (string/has-prefix? "save for future sessions: 3 changes" (text-of)))
+  (send (chord "123456"))
   (check "leaving asks whether to save" (not (nil? (ed :waiting))))
-  (send ed (typed "13456"))
+  (send (typed "13456"))
   (def saved (parse (slurp (config/custom-file))))
   (check "and saves to custom.janet, as data"
          (and (= :mark (saved :region-style)) (= 2 (saved :mark-blink))
@@ -333,15 +333,15 @@
   (e/defsetting salad-preference :crisp "How you like your salad."
     :type :choice :choices [:crisp :tired :glutinous] :group :display)
   (e/defsetting dressing :oil "Dressing." :type :choice :choices [:oil :vinegar :mayo :none-at-all :tahini])
-  (send ed (chord "1346") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8") (chord "4") (chord "4") (typed "8"))
-  (b/goto (e/current ed) [(index-of "salad preference: crisp" (string/split "\n" (text-of ed))) 0])
-  (send ed (typed "8") (typed "8"))
+  (send (chord "1346") ;(type-braille "⠉⠥⠎⠞⠕⠍⠊⠎⠑") (typed "8") (chord "4") (chord "4") (typed "8"))
+  (b/goto (e/current) [(index-of "salad preference: crisp" (string/split "\n" (text-of))) 0])
+  (send (typed "8") (typed "8"))
   (check "salad preference cycles crisp, tired, glutinous" (= :glutinous (e/setting nil :salad-preference)))
-  (send ed (chord "123456"))
-  (b/goto (e/current ed) [(index-of "dressing: oil" (string/split "\n" (text-of ed))) 0])
-  (send ed (typed "8"))
+  (send (chord "123456"))
+  (b/goto (e/current) [(index-of "dressing: oil" (string/split "\n" (text-of))) 0])
+  (send (typed "8"))
   (check "a choice of many opens a menu instead" (not (nil? (ed :waiting))))
-  (send ed (chord "4") (chord "4") (typed "8"))
+  (send (chord "4") (chord "4") (typed "8"))
   (check "which picks from it" (= :mayo (e/setting nil :dressing)))
   (put e/all-settings :salad-preference nil) (put e/all-settings :dressing nil)
   (table/clear config/customised))
@@ -352,7 +352,7 @@
 (os/mkdir (string custom-home "/apps"))
 (spit (config/custom-file) "{:wrap :lines :not-a-setting 3}")
 (spit (string custom-home "/apps/salad.janet")
-      "(defcommand salad \"Salad.\" [ed] (message ed \"salad\"))\n(register-application \"salad\" :salad)")
+      "(defcommand salad \"Salad.\" [] (message \"salad\"))\n(register-application \"salad\" :salad)")
 (spit (config/init-file) "(set-global :status-side :left)\n(error \"oops\")")
 (let [problems (config/start)]
   (check "custom.janet applies first" (= :lines (e/setting nil :wrap)))
@@ -408,11 +408,11 @@
   (os/mkdir dir)
   (spit (string dir "/soup.janet")
         (string "(defsetting soup/salt 1 \"Salt.\" :type :number)\n"
-                "(defcommand soup/make \"Make soup.\" [ed (n :number \"bowls\")] (message ed (string \"soup \" n)))\n"
-                "(defcommand soup/stir \"Stir.\" [ed] (message ed \"stirred\"))\n"
+                "(defcommand soup/make \"Make soup.\" [(n :number \"bowls\")] (message (string \"soup \" n)))\n"
+                "(defcommand soup/stir \"Stir.\" [] (message \"stirred\"))\n"
                 "(defmode soup \"Soup notes.\" :parent :text :settings {:wrap :lines} :files [\".soup\"])\n"
                 "(defmode stew \"Stew.\" :parent :list :files [\".stew\"]\n"
-                "  :open (fn [ed path] (list-buffer ed \"stew\" [path] string (fn [ed it] nil))))\n"
+                "  :open (fn [path] (list-buffer \"stew\" [path] string (fn [it] nil))))\n"
                 "(register-application \"soup\" :soup/make)\n"))
   (spit (string dir "/broth.janet") "(error \"burnt\")\n")
   (def problems (e/index-modules))
@@ -425,13 +425,13 @@
   (check "what was found is kept" (string/find ":soup/make" (slurp (string custom-home "/cache/lazy.jdn"))))
   (check "a module that can't be read is a problem, not a crash"
          (find |(and (string/find "broth couldn't be read" $) (string/find "burnt" $)) problems))
-  (e/call-command ed :soup/make 2)
+  (e/call-command :soup/make 2)
   (check "running a command loads the module and runs the real one, with its arguments"
          (and (= "soup 2" (get-in ed [:message :text])) (e/modes :soup) (e/all-settings :soup/salt)
               (nil? (get-in e/commands [:soup/make :autoload]))))
   (check "the module loads once" (true? (e/autoloads "soup")))
   (check "a command in a module that couldn't be read still tries it"
-         (string/find "couldn't load broth" (string (try (e/call-command ed :broth/boil) ([err] err)))))
+         (string/find "couldn't load broth" (string (try (e/call-command :broth/boil) ([err] err)))))
   # By file. (Forgetting it was loaded, so that it loads again.)
   (defn unload-soup []
     (put e/autoloads "soup" false)
@@ -439,16 +439,16 @@
     (each m [:soup :stew] (put e/modes m nil)))
   (unload-soup)
   (spit (string custom-home "/pea.soup") "peas\n")
-  (e/visit ed (string custom-home "/pea.soup"))
+  (e/visit (string custom-home "/pea.soup"))
   (check "opening a file its mode claims loads it"
-         (and (= :soup ((e/current ed) :mode)) (= :lines (r/wrap-mode (e/current ed)))))
+         (and (= :soup ((e/current) :mode)) (= :lines (r/wrap-mode (e/current)))))
   (unload-soup)
-  (e/visit ed (string custom-home "/beef.stew"))
-  (check "and a mode with :open shows such files its own way" (= "stew" ((e/current ed) :name)))
+  (e/visit (string custom-home "/beef.stew"))
+  (check "and a mode with :open shows such files its own way" (= "stew" ((e/current) :name)))
   # A module that changes is read again.
-  (spit (string dir "/broth.janet") "(defcommand broth/boil \"Boil it.\" [ed] (message ed \"boiling\"))\n")
+  (spit (string dir "/broth.janet") "(defcommand broth/boil \"Boil it.\" [] (message \"boiling\"))\n")
   (check "a changed module is read again" (empty? (e/index-modules)))
-  (e/call-command ed :broth/boil)
+  (e/call-command :broth/boil)
   (check "and its commands run" (= "boiling" (get-in ed [:message :text])))
   (each c [:soup/make :soup/stir :broth/boil :soup-mode :stew-mode] (put e/commands c nil))
   (each m [:soup :stew] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/mode-autoloads m nil))
@@ -469,20 +469,20 @@
                 "(defn- secret [] 42)\n"
                 "(defn boil [] (secret))\n"
                 "(def same-buffer (= b/goto (get-in (curenv) ['buffer/goto :value])))\n"
-                "(defcommand pot/fill \"Fill the pot.\" [ed] (message ed \"filled\"))\n"
+                "(defcommand pot/fill \"Fill the pot.\" [] (message \"filled\"))\n"
                 "(defmode pot \"A pot.\" :parent :text :files [\".pot\"])\n"
                 "(register-application \"pot\" :pot/fill)\n"))
   (spit (string dir "/kettle.janet")
         (string "(import pot)\n"
                 "(defn whistle [] (pot/boil))\n"
-                "(defcommand kettle/boil \"Boil the kettle.\" [ed] (message ed (string \"boiled \" (whistle))))\n"))
+                "(defcommand kettle/boil \"Boil the kettle.\" [] (message (string \"boiled \" (whistle))))\n"))
   (def problems (e/index-modules))
   (check "a module that imports another is read without trouble" (empty? problems))
   (check "and the other's commands, modes and menu entries stay the other's"
          (and (= "pot" (get-in e/commands [:pot/fill :autoload]))
               (= "kettle" (get-in e/commands [:kettle/boil :autoload]))
               (= "pot" (e/mode-autoloads :pot))))
-  (e/call-command ed :kettle/boil)
+  (e/call-command :kettle/boil)
   (check "running its command loads both, the one importing the other by name"
          (and (= "boiled 42" (get-in ed [:message :text])) (true? (e/autoloads "kettle"))))
   (e/load-module "pot")
@@ -531,15 +531,15 @@
   (check "the notes buffer is print by default"
          (and (= :text (notes :mode)) (not (f/braille-canonical? notes))))
   (e/set-global :translate-notes-buffer? false)
-  (e/remove-buffer ed (e/current ed))
-  (def after (e/current ed))
+  (e/remove-buffer (e/current))
+  (def after (e/current))
   (check "with translate-notes-buffer? off, closing the last buffer gives braille notes"
          (and (= "notes" (after :name)) (= :braille (after :mode)) (f/braille-canonical? after)))
-  (send ed (chord "1346") ;(type-braille "⠞⠑⠭⠞⠤⠍⠕⠙⠑") (typed "8"))
+  (send (chord "1346") ;(type-braille "⠞⠑⠭⠞⠤⠍⠕⠙⠑") (typed "8"))
   (check "text-mode makes the empty braille notes print"
          (and (= :text (after :mode)) (not (f/braille-canonical? after))))
-  (send ed ;(type-braille "⠮⠀"))
-  (check "so what's typed is translated" (= "the " (text-of ed)))
+  (send ;(type-braille "⠮⠀"))
+  (check "so what's typed is translated" (= "the " (text-of)))
   (put e/global :translate-notes-buffer? nil))
 
 # On/off settings end in ?; their old names still work wherever they're named.

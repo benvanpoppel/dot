@@ -165,18 +165,19 @@
 
 (defn- ask
   "Ask something of the reader once no other prompt is open."
-  [ed f]
+  [f]
+  (def ed (editor))
   (if (ed :waiting)
-    (ev/spawn (ev/sleep 0.3) (post ed (fn [ed] (ask ed f))))
+    (ev/spawn (ev/sleep 0.3) (post (fn [] (ask f))))
     (do
       # A message would hide the question.
       (put ed :message nil)
-      (start-command ed f))))
+      (start-command f))))
 
 (defn- pair
   "Pair with a device, asking and telling the reader what it wants asked
   and told. Waits; an error if it can't be paired."
-  [ed dev]
+  [dev]
   (def proc (spawn-program [(program) "--agent" "KeyboardDisplay"] :in :pipe :err :out))
   (defn put-in-line [text] (protect (:write (proc :in) (string text "\n"))))
   # What it has printed since it was last made sense of.
@@ -190,7 +191,7 @@
     (set ended true))
   (defn question [f]
     (def ch (ev/chan 1))
-    (post ed (fn [ed] (ask ed (fn []
+    (post (fn [] (ask (fn []
                                 (def [ok v] (protect (f)))
                                 (ev/give ch (if ok v nil))))))
     # Not answering is answering no.
@@ -232,14 +233,14 @@
       (has "(yes/no)")
       (let [code (number-after "Confirm passkey")]
         (buffer/clear got)
-        (def yes (question |(y-or-n? ed (if code
+        (def yes (question |(y-or-n? (if code
                                           (string "does " name " show " code "?")
                                           (string "let " name " pair?")))))
         (put-in-line (if yes "yes" "no")))
       (or (has "Enter PIN code:") (has "Enter passkey"))
       (do (buffer/clear got)
-          (def code (question |(string/trim (read-field ed (string "code for " name ":")
-                                                        :tables (ed-setting ed :code-table)))))
+          (def code (question |(string/trim (read-field (string "code for " name ":")
+                                                        :tables (ed-setting :code-table)))))
           (if (and code (not (empty? code)) (peg/match '(* (some (range "09" "az" "AZ")) -1) code))
             (put-in-line code)
             (finish "pairing cancelled")))
@@ -247,7 +248,7 @@
       (let [code (or (number-after "Passkey") (number-after "PIN code"))]
         (when (and code (not= code told))
           (set told code)
-          (post ed (fn [ed] (message ed (string "type " code " on " name ", then its return key")))))))
+          (post (fn [] (message (string "type " code " on " name ", then its return key")))))))
     (when (and (nil? result) ended) (finish "Bluetooth stopped answering"))
     (when (and (nil? result) (> (os/clock) until)) (finish (string "pairing with " name " took too long"))))
   (unless (= result :ok) (put-in-line (string "cancel-pairing " (dev :address))))
@@ -268,51 +269,52 @@
           (cond (dev :connected) ", connected" (dev :paired) ", paired" ", new")
           (if (dev :battery) (string ", battery " (dev :battery) " percent") "")))
 
-(defn- in-background [ed work done]
+(defn- in-background [work done]
   (ev/spawn
     (def [ok res] (protect (work)))
-    (post ed (fn [ed] (if ok (done ed res) (error-message ed (string res)))))))
+    (post (fn [] (if ok (done res) (error-message (string res)))))))
 
-(defn- refresh [ed buf &opt said]
-  (in-background ed devices
-    (fn [ed devs]
+(defn- refresh [buf &opt said]
+  (in-background devices
+    (fn [devs]
+      (def ed (editor))
       (when (index-of buf (ed :buffers)) (set-list-items buf devs |(line-for buf $) |($ :address)))
-      (when said (message ed said)))))
+      (when said (message said)))))
 
 (defn- busy [buf] (when (buf :working) (error (string "still " (buf :working)))))
 
 (defn- attempt
   "Do `work`, saying `doing` meanwhile and `did` after."
-  [ed buf doing did work]
+  [buf doing did work]
   (busy buf)
   (put buf :working doing)
-  (message ed doing)
-  (in-background ed
+  (message doing)
+  (in-background
     (fn [] (protect (work)))
-    (fn [ed [ok res]]
+    (fn [[ok res]]
       (put buf :working nil)
       (if ok
-        (refresh ed buf did)
-        (do (refresh ed buf) (error-message ed (string res)))))))
+        (refresh buf did)
+        (do (refresh buf) (error-message (string res)))))))
 
-(defn- look [ed buf]
+(defn- look [buf]
   (def secs (setting buf :bluetooth/scan-seconds))
-  (attempt ed buf "looking for devices" "looked"
+  (attempt buf "looking for devices" "looked"
            (fn [] (bounded ["--timeout" (string secs) "scan" "on"] (+ 10 secs)))))
 
-(defn- use-device [ed buf dev]
+(defn- use-device [buf dev]
   (busy buf)
   (def name (printable (dev :name)))
   (def address (dev :address))
   (if (dev :connected)
     (do
       (guard dev "disconnect")
-      (attempt ed buf (string "disconnecting " name) (string name " disconnected")
+      (attempt buf (string "disconnecting " name) (string name " disconnected")
                (fn [] (ctl "disconnect" address))))
-    (attempt ed buf (string (if (dev :paired) "connecting " "pairing with ") name) (string name " connected")
+    (attempt buf (string (if (dev :paired) "connecting " "pairing with ") name) (string name " connected")
              (fn []
                (unless (dev :paired)
-                 (pair ed dev)
+                 (pair dev)
                  # So it can connect by itself from now on.
                  (ctl "trust" address))
                (ctl "connect" address)))))
@@ -325,23 +327,23 @@
   (put-in buf [:lines i] (n/utf8-decode (line-for buf dev)))
   (b/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
 
-(defn- forget [ed buf]
+(defn- forget [buf]
   (busy buf)
   (def devs (filter |(get-in buf [:doomed ($ :address)]) (buf :items)))
   (when (empty? devs) (error "nothing is marked to be forgotten"))
   (each dev devs (guard dev "forget"))
   (put buf :working "forgetting devices")
-  (in-background ed
+  (in-background
     (fn [] (protect (each dev devs (ctl "remove" (dev :address)))))
-    (fn [ed [ok res]]
+    (fn [[ok res]]
       (put buf :working nil)
       (put buf :doomed @{})
-      (refresh ed buf)
-      (unless ok (error-message ed (string res))))))
+      (refresh buf)
+      (unless ok (error-message (string res))))))
 
 (defn- powered? [] (string/find "Powered: yes" (ctl "show")))
 
-(defn- toggle-power [ed buf]
+(defn- toggle-power [buf]
   (busy buf)
   (def on (powered?))
   (when on
@@ -351,8 +353,8 @@
       (error (string (dev :name) " is the braille display; Dot won't turn Bluetooth off")))
     (if-let [dev (find |(not (harmless? $)) joined)]
       (guard dev "disconnect")
-      (unless (y-or-n? ed "turn Bluetooth off?") (cancelled))))
-  (attempt ed buf (if on "turning Bluetooth off" "turning Bluetooth on") (if on "Bluetooth off" "Bluetooth on")
+      (unless (y-or-n? "turn Bluetooth off?") (cancelled))))
+  (attempt buf (if on "turning Bluetooth off" "turning Bluetooth on") (if on "Bluetooth off" "Bluetooth on")
            (fn []
              (unless on
                (when-let [rf (find-program "rfkill")] (program-result [rf "unblock" "bluetooth"])))
@@ -367,19 +369,19 @@
   (def devs (devices))
   (def buf
     (list-buffer "bluetooth" devs |(line-for nil $)
-                 (fn [ed dev] (use-device ed (current ed) dev))
-                 :keys {(letter "145") (fn [ed dev i] (doom (current ed) dev i))      # d
-                        (letter "1346") (fn [ed dev i] (forget ed (current ed)))}))      # x
+                 (fn [dev] (use-device (current) dev))
+                 :keys {(letter "145") (fn [dev i] (doom (current) dev i))      # d
+                        (letter "1346") (fn [dev i] (forget (current)))}))      # x
   (put buf :doomed @{})
   # These work in an empty list too.
   (def for-items (buf :key-handler))
   (put buf :key-handler
-       (fn [ed ev]
+       (fn [ev]
          (def k (event-key ev))
          (cond
-           (= k (letter "1245")) (fn [ed] (look ed (current ed)))                # g
-           (= k (letter "135")) (fn [ed] (toggle-power ed (current ed)))         # o
-           (for-items ed ev))))
+           (= k (letter "1245")) (fn [] (look (current)))                # g
+           (= k (letter "135")) (fn [] (toggle-power (current)))         # o
+           (for-items ev))))
   (message (if (powered?)
              (if (empty? devs) "no devices; g looks for some" "g looks for more devices")
              "Bluetooth is off; o turns it on")))

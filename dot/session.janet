@@ -28,40 +28,41 @@
 # ------------------------------------------------------------------
 # The editor in force
 #
-# Most of Dot's functions take the editor first. Code needn't pass it:
-# a function defined with defed, and a command whose argument list
-# doesn't start with ed, uses the editor in force, (dyn :editor). The
-# newest editor is in force, as is the one an event is for; code that
-# works with more than one binds it with (with-dyns [:editor ed] ...).
+# There is one editor in force, which functions find with (editor)
+# rather than being passed it. new-editor makes the editor it creates
+# the one in force; code that works with more than one, such as a test,
+# makes another the one in force for a while with with-editor.
 
 (def- editor-proto "What every editor inherits from, so it can be told from other tables." @{})
 
 (defn editor? "Whether `x` is an editor." [x]
   (and (table? x) (= (table/getproto x) editor-proto)))
 
+(var- in-force nil)
+
 (defn editor "The editor in force." []
-  (or (dyn :editor) (error "no editor in force")))
+  (or in-force (error "no editor in force")))
 
-(defmacro defed
-  "Define a function as defn does, whose first parameter is the editor,
-  which callers may leave out to use the editor in force:
+(defn use-editor
+  "Make `ed` the editor in force. Code seldom needs this: new-editor
+  does it, and with-editor does it for a while."
+  [ed]
+  (set in-force ed))
 
-    (defed message \"doc\" [ed text] body...)
-    (message ed \"hi\")  or  (message \"hi\")
+(defn editor-in-force "The editor in force, or nil if there's none." [] in-force)
 
-  Whether it was left out is told by whether the first argument is an
-  editor."
-  [name docstring params & body]
-  (def f (gensym))
-  (def args (gensym))
-  # editor? and editor are embedded as values, so the macro works from
-  # any module or evaluated buffer.
-  ~(def ,name
-     ,(string "(" name " " (string/join (map |(string/format "%j" $) params) " ") ")\n\n"
-              docstring "\n\nThe editor may be left out.")
-     (do (def ,f (fn ,name ,params ,;body))
-         (fn ,name [& ,args]
-           (if (,editor? (get ,args 0)) (,f ;,args) (,f (,editor) ;,args))))))
+(defmacro with-editor
+  "Run `body` with `ed` as the editor in force, then put back the one
+  that was in force before, even if `body` fails. The one before is
+  noted before `ed` is evaluated, so (with-editor (new-editor d) ...)
+  works too."
+  [ed & body]
+  (def old (gensym))
+  # The functions are embedded as values, so the macro works from any
+  # module or evaluated buffer.
+  ~(let [,old (,editor-in-force)]
+     (,use-editor ,ed)
+     (defer (,use-editor ,old) ,;body)))
 
 # ------------------------------------------------------------------
 # State
@@ -86,46 +87,49 @@
                             :frame nil
                             :ticks 0}
                           editor-proto))
-  (setdyn :editor ed)
+  (use-editor ed)
   ed)
 
-(defed current "The buffer that is showing." [ed] (ed :buffer))
+(defn current "The buffer that is showing." [] (def ed (editor)) (ed :buffer))
 
-(defed ed-setting
+(defn ed-setting
   "A setting's value for the current buffer."
-  [ed name]
-  (setting (current ed) name))
+  [name]
+  (setting (current) name))
 
-(defn- run-leave [ed buf] (run-hooks-safely :leave-buffer ed buf))
+(defn- run-leave [buf] (run-hooks-safely :leave-buffer buf))
 
 (defn note-viewed
   "Keep the record of which buffers were looked at most recently
   (ed :recent, newest first) up to date with the one showing now."
-  [ed]
+  []
+  (def ed (editor))
   (unless (ed :recent) (put ed :recent @[]))
   (def recent (ed :recent))
   (def buf (ed :buffer))
   (when (and buf (not= buf (first recent)))
     (when-let [old (first recent)]
-      (when (index-of old (ed :buffers)) (run-leave ed old)))
+      (when (index-of old (ed :buffers)) (run-leave old)))
     (when-let [i (index-of buf recent)] (array/remove recent i))
     (array/insert recent 0 buf))
   recent)
 
-(defed show-buffer
+(defn show-buffer
   "Make `buf` the buffer that is showing, and return it. The one that
   was showing is left as leaving a buffer always is (its place
   remembered)."
-  [ed buf]
+  [buf]
+  (def ed (editor))
   (put ed :buffer buf)
-  (note-viewed ed)
+  (note-viewed)
   buf)
 
-(defed add-buffer "Add `buf` to the editor and show it." [ed buf]
-  (note-viewed ed)
+(defn add-buffer "Add `buf` to the editor and show it." [buf]
+  (def ed (editor))
+  (note-viewed)
   (array/push (ed :buffers) buf)
   (put ed :buffer buf)
-  (note-viewed ed)
+  (note-viewed)
   buf)
 
 (defn notes-buffer
@@ -136,68 +140,72 @@
     (b/new :name "notes")
     (b/new :name "notes" :format :braille :mode :braille)))
 
-(defed remove-buffer
+(defn remove-buffer
   "Close a buffer. If it was showing, show the one before it. A buffer's
   :on-close function, if it has one, runs first."
-  [ed buf]
-  (run-leave ed buf)
+  [buf]
+  (def ed (editor))
+  (run-leave buf)
   (when-let [f (buf :on-close)] (put buf :on-close nil) (f))
-  (def recent (note-viewed ed))
+  (def recent (note-viewed))
   (when-let [i (index-of buf (ed :buffers))] (array/remove (ed :buffers) i))
   (when-let [i (index-of buf recent)] (array/remove recent i))
-  (when (= buf (current ed))
+  (when (= buf (current))
     (put ed :buffer nil)
     (if (empty? (ed :buffers))
-      (add-buffer ed (notes-buffer))
+      (add-buffer (notes-buffer))
       # Back to the buffer you were looking at before this one.
       (put ed :buffer (or (find |(index-of $ (ed :buffers)) recent) (last (ed :buffers)))))
-    (note-viewed ed)))
+    (note-viewed)))
 
-(defed bury-buffer
+(defn bury-buffer
   "Leave a buffer without closing it: show the one you were looking at
   before, and put this one at the back of the queue. Returns the buffer
   now showing, or nil if there is no other."
-  [ed buf]
-  (def recent (note-viewed ed))
+  [buf]
+  (def ed (editor))
+  (def recent (note-viewed))
   (when-let [other (find |(and (not= $ buf) (index-of $ (ed :buffers))) recent)]
     (when-let [i (index-of buf recent)] (array/remove recent i))
     (array/push recent buf)
-    (when (= buf (current ed))
+    (when (= buf (current))
       (put ed :buffer other)
-      (note-viewed ed))
+      (note-viewed))
     other))
 
 (def- message-log-limit 500)
 
-(defed message
+(defn message
   "Flash `text` on the line, and keep it in the message log."
-  [ed text &opt tables]
+  [text &opt tables]
+  (def ed (editor))
   (def text (string text))
   (array/push (ed :message-log) text)
   (when (> (length (ed :message-log)) message-log-limit)
     (array/remove (ed :message-log) 0))
   (put ed :message {:text text
-                    :tables (or tables (ed-setting ed :message-table))
+                    :tables (or tables (ed-setting :message-table))
                     :time (os/clock)}))
 
-(defed tip
+(defn tip
   "Offer `text` as a tip, said as a message, if show-tips? is on; else say
   nothing. For help you didn't ask for: what's said in answer to you
   goes through message."
-  [ed text]
-  (when (ed-setting ed :show-tips?) (message ed text)))
+  [text]
+  (when (ed-setting :show-tips?) (message text)))
 
-(defed error-message
+(defn error-message
   "Say what went wrong: the display flashes every dot for error-flash
   seconds, then shows `text` as a message."
-  [ed text]
-  (message ed text)
-  (def t (ed-setting ed :error-flash))
+  [text]
+  (def ed (editor))
+  (message text)
+  (def t (ed-setting :error-flash))
   (when (and t (> t 0))
     (put ed :flash-until (+ (os/clock :monotonic) t))
     # Once it's over, the display is drawn again (a :call redraws).
     (when-let [ch (ed :channel)]
-      (ev/spawn (ev/sleep t) (ev/give ch {:kind :call :fn (fn [ed] nil)})))))
+      (ev/spawn (ev/sleep t) (ev/give ch {:kind :call :fn (fn [] nil)})))))
 
 # ------------------------------------------------------------------
 # Commands
@@ -246,15 +254,11 @@
   before the argument list to have a numeric argument run the command
   that many times.
 
-  The body finds the editor with (editor), or functions that take it
-  first can leave it out. If the arguments start with the symbol ed, it
-  is the editor: (defcommand name \"doc\" [ed] (message ed \"hi\"))."
+  The body finds the editor, if it needs it, with (editor)."
   [name docstring & more]
   (def rep (= (first more) :repeat))
   (def [params & body] (if rep (slice more 1) more))
-  (def [ed-sym specs] (if (= 'ed (first params))
-                        [(first params) (slice params 1)]
-                        [(gensym) params]))
+  (def specs params)
   (def names (map |(if (tuple? $) (first $) $) specs))
   (def arg-specs (map |(if (tuple? $) [(get $ 1) (get $ 2)] [nil nil]) specs))
   (def args (gensym))
@@ -265,7 +269,7 @@
              :repeat ,rep
              :args ,(tuple/brackets ;(map |(tuple/brackets ;$) arg-specs))
              :arg-names ,(tuple/brackets ;(map string names))
-             :fn (fn [,ed-sym & ,args]
+             :fn (fn [& ,args]
                    ,;(if (empty? names) [] [~(def ,(tuple/brackets ;names) ,args)])
                    ,;body)})
        ,(keyword name)))
@@ -276,7 +280,7 @@
 # Keys are tuples: [:chord m] (space + dots), [:dots m] (typed cell),
 # [:key name] or [:key name m] (a display key, alone or with dots),
 # [:key-space name], [:route], [:route-space].
-# Values are command names, functions of `ed`, or prefix keymaps
+# Values are command names, functions of no arguments, or prefix keymaps
 # (tables with a :name). Every control is its own key, inside a prefix
 # as anywhere: after spc+f, the letter s and spc+s are different keys.
 #
@@ -349,21 +353,22 @@
   @{[:chord (cells/dots "48")] :next-completion
     [:chord (cells/dots "17")] :previous-completion})
 
-(defn- transient-binding [ed ev]
-  (some (fn [[active? km]] (and (active? ed) (lookup-in km ev))) transient-keymaps))
+(defn- transient-binding [ev]
+  (some (fn [[active? km]] (and (active?) (lookup-in km ev))) transient-keymaps))
 
 (defn key-binding
   "What `ev` is bound to in the current state, or nil."
-  [ed ev]
-  (def buf (current ed))
+  [ev]
+  (def ed (editor))
+  (def buf (current))
   # What the buffer's own handler, or a keymap in force for now, says:
   # asked once each.
   (var mine nil)
   (cond
     (ed :prefix) (lookup-in (ed :prefix) ev)
     # A buffer can take keys itself first (a game waiting for a key).
-    (set mine (and (buf :key-handler) ((buf :key-handler) ed ev))) mine
-    (set mine (transient-binding ed ev)) mine
+    (set mine (and (buf :key-handler) ((buf :key-handler) ev))) mine
+    (set mine (transient-binding ev)) mine
     # Typed cells reach the keymaps only as dots 7 and 8 alone, and only
     # when the buffer uses them as editing keys - except in read-only
     # buffers, where nothing is typed and letters can be keys.

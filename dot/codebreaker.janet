@@ -294,18 +294,19 @@
   "Play codebreaker: guess a code of letters, a to f unless you change
   it. Type a guess and press dot 8; each is marked with how close it
   came. Dot 7 takes a letter out, routing keys move the cursor or copy
-  an earlier guess, spc+123456 stops." [ed]
+  an earlier guess, spc+123456 stops." []
+  (def ed (editor))
   (commit-composition)
   (put ed :message nil)
   (defn fresh []
-    (new-game (ed-setting ed :codebreaker/pegs) (ed-setting ed :codebreaker/letters)
-              (ed-setting ed :codebreaker/guesses) (ed-setting ed :codebreaker/repeats?)))
+    (new-game (ed-setting :codebreaker/pegs) (ed-setting :codebreaker/letters)
+              (ed-setting :codebreaker/guesses) (ed-setting :codebreaker/repeats?)))
   (def game @{:game (fresh)})
   (defn g [] (game :game))
   (defn finished [result]
     (def r (note-game (= result :won)))
     (def tally (string/format "won %d of %d" (r :won) (r :played)))
-    (message ed
+    (message
       (if (= result :won)
         (let [n (length ((g) :guesses))]
           (string/format "codebreaker: broken in %d guess%s; %s; dot 8 again"
@@ -314,16 +315,17 @@
                        (letter-text ((g) :code)) tally))))
   (defn try-guess []
     (case (guess (g))
-      nil (message ed (string/format "codebreaker: %d letters a guess"
+      nil (message (string/format "codebreaker: %d letters a guess"
                                      ((g) :pegs)))
       :more nil
       (finished ((g) :over))))
   (put game :render
-       (fn [ed width blink]
-         (in (line (g) width blink (ed-setting ed :message-table)
-                   (ed-setting ed :codebreaker/clues)) 0)))
+       (fn [width blink]
+         (in (line (g) width blink (ed-setting :message-table)
+                   (ed-setting :codebreaker/clues)) 0)))
   (put game :handle
-       (fn [ed ev]
+       (fn [ev]
+         (def ed (editor))
          (def kind (ev :kind))
          (def dots (get ev :dots 0))
          (def letter (letter-of ev))
@@ -331,12 +333,12 @@
          (cond
            (not (input-kinds kind)) nil
            (cancel? ev) (do (put ed :modal nil)
-                            (message ed (string "codebreaker stopped; the code was "
+                            (message (string "codebreaker stopped; the code was "
                                                 (letter-text ((g) :code)))))
            panning (pan (g) panning)
            (= kind :route)
-           (match (get (in (line (g) ((ed :display) :width) true (ed-setting ed :message-table)
-                                   (ed-setting ed :codebreaker/clues)) 1)
+           (match (get (in (line (g) ((ed :display) :width) true (ed-setting :message-table)
+                                   (ed-setting :codebreaker/clues)) 1)
                        (ev :cell))
              [:slot i] (move-cursor (g) i)
              [:guess j] (copy-guess (g) j))

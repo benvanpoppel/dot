@@ -72,12 +72,13 @@
 
 (defn editor-with [text &named kind mode width]
   (def ed (e/new-editor (display/test :width (or width 40))))
-  (e/add-buffer ed (b/new :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
-  (e/redraw ed)
+  (e/add-buffer (b/new :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
+  (e/redraw)
   ed)
 
-(defn send [ed & evs]
-  (each ev evs (e/handle-event ed ev) (e/redraw ed))
+(defn send [& evs]
+  (def ed (e/editor))
+  (each ev evs (e/handle-event ev) (e/redraw))
   ed)
 
 (defn typed [s] {:kind :dots :dots (d s)})
@@ -96,22 +97,23 @@
 # Key events for typing `text` in computer braille (replaces Janet's comp).
 (defn comp [text] (type-braille (get (n/louis-translate "en-us-comp8-ext.utb" text) :braille)))
 
-(defn text-of [ed] (b/text (e/current ed)))
-(defn line-shown [ed] (braille-of (map |(band $ 0x3F) ((ed :frame) :dots))))
+(defn text-of [] (b/text (e/current)))
+(defn line-shown [] (def ed (e/editor)) (braille-of (map |(band $ 0x3F) ((ed :frame) :dots))))
 
 
-(defn words-forward [ed n] (repeat n (e/call-command ed :next-word)) (e/redraw ed) ed)
+(defn words-forward [n] (repeat n (e/call-command :next-word)) (e/redraw) (e/editor))
 
 (defn prompt-text
   "The last frame, without trailing blank cells (dots 7-8 kept)."
-  [ed]
+  []
+  (def ed (e/editor))
   (def cs (seq [x :in (last ((ed :display) :frames))] x))
   (while (and (not (empty? cs)) (= 0 (last cs))) (array/pop cs))
   (braille-of cs))
 
-(defn frame-dots [ed] (seq [x :in (last ((ed :display) :frames))] x))
+(defn frame-dots [] (def ed (e/editor)) (seq [x :in (last ((ed :display) :frames))] x))
 
-(defn has78? [ed k] (= cells/dots-7-8 (band 0xC0 (in (frame-dots ed) k))))
+(defn has78? [k] (= cells/dots-7-8 (band 0xC0 (in (frame-dots) k))))
 
 (def setdir (string (os/getenv "TMPDIR" "/tmp") "/dot-settings"))
 
@@ -139,9 +141,9 @@
 
 (defn run-in-command
   "Start `f` as a command and return a function giving its result."
-  [ed f]
+  [f]
   (def box @{})
-  (e/start-command ed (fn [] (put box :v (f))))
+  (e/start-command (fn [] (put box :v (f))))
   (fn [] (box :v)))
 
 (def custom-home (string (os/getenv "TMPDIR" "/tmp") "/dot-custom"))
@@ -163,48 +165,49 @@
 
 (def tmp (string (os/getenv "TMPDIR" "/tmp") "/dot-test.brf"))
 
-(defn doc-lines [ed] (string/split "\n" (text-of ed)))
+(defn doc-lines [] (string/split "\n" (text-of)))
 
 (defn route-at
   "Press the routing key over buffer position `pos`."
-  [ed pos]
-  (b/goto (e/current ed) pos)
-  (e/redraw ed)
+  [pos]
+  (def ed (e/editor))
+  (b/goto (e/current) pos)
+  (e/redraw)
   (def cell (find-index |(deep= $ pos) ((ed :frame) :positions)))
-  (send ed (route (+ cell (get ed :text-offset 0)))))
+  (send (route (+ cell (get ed :text-offset 0)))))
 
 (def sample (string (os/cwd) "/test/documents/sample.md"))
 
 (defn settle
   "Let the story's interpreter answer, and show what it said."
-  [ed]
+  []
   (var quiet 0)
   (var t 0)
   (while (and (< quiet 15) (< t 800))
     (ev/sleep 0.01) (++ t)
-    (if (> (e/run-posted ed) 0) (set quiet 0) (++ quiet)))
-  (e/redraw ed))
+    (if (> (e/run-posted) 0) (set quiet 0) (++ quiet)))
+  (e/redraw))
 
-(defn line-at-cursor [ed]
-  (def buf (e/current ed))
+(defn line-at-cursor []
+  (def buf (e/current))
   (n/utf8-encode (b/line-at buf (buf :line))))
 
-(defn play-command [ed s] (send ed ;(type-braille s) (typed "8")) (settle ed))
+(defn play-command [s] (send ;(type-braille s) (typed "8")) (settle))
 
 
-(defn at [ed pos] (b/goto (e/current ed) pos) (e/redraw ed) ed)
+(defn at [pos] (b/goto (e/current) pos) (e/redraw) (e/editor))
 
-(defn name-command [ed name & keys]
-  (send ed (chord "1346") ;(type-braille name) (typed "8") ;keys))
+(defn name-command [name & keys]
+  (send (chord "1346") ;(type-braille name) (typed "8") ;keys))
 
 (defn synced
   "Wait for a mail sync to finish and report."
-  [ed]
+  []
   (var t 0)
   (while (and (mail/status :syncing) (< t 3000))
     (ev/sleep 0.01) (++ t)
-    (e/run-posted ed))
-  (settle ed))
+    (e/run-posted))
+  (settle))
 
 (defn true-line-of [buf]
   (if-let [vis (get-in buf [:document :visible])] (in vis (buf :line)) (buf :line)))

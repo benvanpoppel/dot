@@ -281,10 +281,11 @@
 
 (def- input-kinds {:dots true :chord true :key true :route true})
 
-(defn- finish-game [ed g why]
+(defn- finish-game [g why]
+  (def ed (editor))
   (put ed :modal nil)
   (def best (note-score (g :score)))
-  (message ed (string/format "fourfall %s: %d rows, level %d, score %d%s"
+  (message (string/format "fourfall %s: %d rows, level %d, score %d%s"
                              why (g :cleared) (g :level) (g :score)
                              (if best ", your best" ""))))
 
@@ -292,39 +293,40 @@
   "Play fourfall: pieces come in from the right and slide to the floor
   at the left of the line. Dots 1 and 3 move a piece up and down, dots 2
   and 5 turn it, dot 4 steps it towards the floor and space drops it.
-  Dot 8 pauses, spc+123456 stops." [ed]
+  Dot 8 pauses, spc+123456 stops." []
+  (def ed (editor))
   (commit-composition)
   (put ed :message nil)
-  (def rows-a-level (ed-setting ed :fourfall/rows-a-level))
-  (def g (new-game (* 2 (ed-setting ed :fourfall/depth))))
+  (def rows-a-level (ed-setting :fourfall/rows-a-level))
+  (def g (new-game (* 2 (ed-setting :fourfall/depth))))
   (put g :paused false)
   (def game @{:game g})
   (defn playing? [] (= (ed :modal) game))
   (defn after-landing []
-    (when (g :over) (finish-game ed g "over")))
+    (when (g :over) (finish-game g "over")))
   (defn run-clock []
-    (when (and (ed :channel) (ed-setting ed :fourfall/timed?))
+    (when (and (ed :channel) (ed-setting :fourfall/timed?))
       (ev/spawn
         (while (playing?)
-          (ev/sleep (interval (ed-setting ed :fourfall/speed) (g :level)))
-          (post ed (fn [ed]
+          (ev/sleep (interval (ed-setting :fourfall/speed) (g :level)))
+          (post (fn []
                      (when (and (playing?) (not (g :paused)))
                        (fall g rows-a-level)
                        (after-landing))))))))
   (put game :render
-       (fn [ed width blink]
+       (fn [width blink]
          (if (g :paused)
-           (show-text ed "fourfall paused: dot 8 carries on" width)
+           (show-text "fourfall paused: dot 8 carries on" width)
            (line g width
-                 (and (ed-setting ed :fourfall/blink-piece?) (not blink))
-                 (ed-setting ed :message-table)))))
+                 (and (ed-setting :fourfall/blink-piece?) (not blink))
+                 (ed-setting :message-table)))))
   (put game :handle
-       (fn [ed ev]
+       (fn [ev]
          (def kind (ev :kind))
          (def dots (get ev :dots 0))
          (cond
            (not (input-kinds kind)) nil
-           (cancel? ev) (finish-game ed g "stopped")
+           (cancel? ev) (finish-game g "stopped")
            (g :paused) (when (and (= kind :dots) (= dots 0x80)) (put g :paused false))
            (= kind :dots)
            (case dots
@@ -332,7 +334,7 @@
              0x04 (try-move g 1 0)
              0x02 (try-turn g 1)
              0x10 (try-turn g -1)
-             0x08 (do (if (ed-setting ed :fourfall/timed?)
+             0x08 (do (if (ed-setting :fourfall/timed?)
                         (try-move g 0 -1)
                         (fall g rows-a-level))
                       (after-landing))

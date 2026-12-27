@@ -214,10 +214,10 @@
     (protect (os/rm file))
     (error "Gutenberg has no epub of that, or it couldn't be fetched")))
 
-(defn- save-book [ed book]
+(defn- save-book [book]
   (def folder (string/trimr (expand-home (setting nil :gutenberg/folder)) "/"))
   (def start (short-home (free-path (string folder "/" (file-name (book :title))))))
-  (def typed (path-typed (read-field ed "save as:" :tables (ed-setting ed :code-table) :initial start
+  (def typed (path-typed (read-field "save as:" :tables (ed-setting :code-table) :initial start
                                      :completer file-completer :history :file)))
   (when (empty? typed) (cancelled))
   (def to (absolute (if (= :directory (os/stat typed :mode))
@@ -226,13 +226,13 @@
   (unless (= :directory (os/stat (path/dirname to) :mode))
     (error (string "no folder " (short-home (path/dirname to)))))
   (when (= :directory (os/stat to :mode)) (error (string (short-home to) " is a folder")))
-  (when (and (os/lstat to) (not (y-or-n? ed (string (path/basename to) " is there; replace it?")))) (cancelled))
-  (message ed (string "fetching " (printable (book :title))))
+  (when (and (os/lstat to) (not (y-or-n? (string (path/basename to) " is there; replace it?")))) (cancelled))
+  (message (string "fetching " (printable (book :title))))
   (def part (string to "." (os/getpid) ".part"))
   (ev/spawn
     (def [ok err] (protect (do (fetch-book (book :id) part) (os/rename part to))))
     (unless ok (protect (os/rm part)))
-    (post ed (fn [ed] (if ok (message ed (string "saved " (short-home to))) (error-message ed (string err)))))))
+    (post (fn [] (if ok (message (string "saved " (short-home to))) (error-message (string err)))))))
 
 # ------------------------------------------------------------------
 # Finding one
@@ -241,17 +241,17 @@
   (def by (author-text (book :authors)))
   (printable (string (book :title) (if (empty? by) "" (string ", by " by)))))
 
-(defn- show [ed by words]
+(defn- show [by words]
   (def found (search by words))
   (if (empty? found)
-    (message ed (string "nothing at Gutenberg by that " (if (= by :author) "author" "title")))
+    (message (string "nothing at Gutenberg by that " (if (= by :author) "author" "title")))
     (do
-      (list-buffer ed "gutenberg" found line-for save-book)
-      (message ed (string (length found) (if (= 1 (length found)) " book" " books"))))))
+      (list-buffer "gutenberg" found line-for save-book)
+      (message (string (length found) (if (= 1 (length found)) " book" " books"))))))
 
 (defcommand gutenberg/find
   "Find books at Project Gutenberg, by author (a) or title (t); return in
-  the list saves one." [ed]
+  the list saves one." []
   (commit-composition)
   (def by (choose "gutenberg: a author, t title" [{:text "a author" :value :author} {:text "t title" :value :title}]
                :at -1 :keys {(letter "1") :author (letter "2345") :title}))
@@ -261,21 +261,21 @@
   (defn refresh [then]
     (ev/spawn
       (def [ok err] (protect (fetch-catalogue)))
-      (post ed (fn [ed] (if ok (then ed) (error-message ed (string err)))))))
+      (post (fn [] (if ok (then) (error-message (string err)))))))
   (if age
     (do
-      (show ed by words)
+      (show by words)
       # Out of date is good enough for now; a newer one for next time.
       (when (> age (setting nil :gutenberg/days))
         (ev/spawn (protect (fetch-catalogue)))))
     (do
       (message "fetching Gutenberg's catalogue, this first time")
-      (refresh (fn [ed] (show ed by words))))))
+      (refresh (fn [] (show by words))))))
 
-(defcommand gutenberg/refresh "Fetch Gutenberg's catalogue again now." [ed]
+(defcommand gutenberg/refresh "Fetch Gutenberg's catalogue again now." []
   (message "fetching Gutenberg's catalogue")
   (ev/spawn
     (def [ok err] (protect (fetch-catalogue)))
-    (post ed (fn [ed] (if ok (message ed "Gutenberg's catalogue is up to date") (error-message ed (string err)))))))
+    (post (fn [] (if ok (message "Gutenberg's catalogue is up to date") (error-message (string err)))))))
 
 (register-application "gutenberg" :gutenberg/find)

@@ -185,20 +185,20 @@
   (def i (or (and on (find-index |(= ($ :path) on) es)) line 0))
   (b/goto buf [(max 0 (min i (dec (length es)))) 0]))
 
-(defed relist "List the folder again, keeping the cursor on entry `on` if given." [ed &opt on]
-  (def buf (current ed))
+(defn relist "List the folder again, keeping the cursor on entry `on` if given." [&opt on]
+  (def buf (current))
   (list-folder buf (buf :directory) on (buf :line)))
 
-(defed entry-here "The entry on the cursor's line in the file manager." [ed] (get-in (current ed) [:items ((current ed) :line)]))
+(defn entry-here "The entry on the cursor's line in the file manager." [] (get-in (current) [:items ((current) :line)]))
 
-(defed targets
+(defn targets
   "The marked entries, or the one under the cursor."
-  [ed]
-  (def buf (current ed))
+  []
+  (def buf (current))
   (def marked (filter |(get-in buf [:marks ($ :path)]) (buf :items)))
   (cond
     (not (empty? marked)) marked
-    (and (entry-here ed) (not ((entry-here ed) :up))) @[(entry-here ed)]
+    (and (entry-here) (not ((entry-here) :up))) @[(entry-here)]
     (error "nothing to act on")))
 
 (defn what "How to name some entries in a message: the one's name, or how many." [es] (if (= 1 (length es)) ((first es) :name) (string (length es) " entries")))
@@ -206,18 +206,19 @@
 # ------------------------------------------------------------------
 # Commands
 
-(defed open-folder
+(defn open-folder
   "Show the file manager on folder `dir`."
-  [ed dir]
+  [dir]
+  (def ed (editor))
   (def dir (absolute dir))
   (unless (dir? dir) (error (string dir " isn't a folder")))
   (def old (find |(= ($ :mode) :files) (ed :buffers)))
-  (def buf (or old (add-buffer ed (b/new :name "files" :read-only true))))
-  (show-buffer ed buf)
+  (def buf (or old (add-buffer (b/new :name "files" :read-only true))))
+  (show-buffer buf)
   (unless (= (buf :mode) :files)
-    (set-major-mode ed buf :files)
+    (set-major-mode buf :files)
     (put buf :marks @{})
-    (put buf :activate (fn [ed e] (call-command ed :files/visit))))
+    (put buf :activate (fn [e] (call-command :files/visit))))
   (list-folder buf dir)
   buf)
 
@@ -337,10 +338,10 @@
   (list-buffer "trash" names
             |(string (path/basename (get-in idx [$ :path])) ", from " (folder-of (get-in idx [$ :path]))
                      ", " (date-text (get-in idx [$ :time])))
-            (fn [ed name]
+            (fn [name]
               (def path (untrash name))
-              (unless (empty? (trash-index)) (call-command ed :files/restore-from-trash))
-              (message ed (string "restored " path)))))
+              (unless (empty? (trash-index)) (call-command :files/restore-from-trash))
+              (message (string "restored " path)))))
 
 (defcommand files/empty-trash "Delete everything in the trash, for good." []
   (def idx (trash-index))
@@ -353,7 +354,7 @@
 # ------------------------------------------------------------------
 # The mode
 
-(defn- where [_ buf]
+(defn- where [buf]
   (def es (filter |(not ($ :up)) (get buf :items [])))
   (def folders (count |($ :dir) es))
   (def marked (count |(get-in buf [:marks ($ :path)]) es))

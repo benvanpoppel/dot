@@ -224,7 +224,7 @@
 
 (defn where
   "Where the cursor is in Janet source, as text for spc+i."
-  [ed buf]
+  [buf]
   (def cps (n/utf8-decode (buffer-run buf)))
   (def forms (forms-of buf))
   (def off (offset-of buf (b/point buf)))
@@ -250,20 +250,20 @@
 (defcommand describe-this-function
   "Show the documentation of the Janet function, variable or special
   form named at the cursor, in any buffer, without asking. On a keyword
-  that names a command (:open-file), that command's." [ed]
+  that names a command (:open-file), that command's." []
   (commit-composition)
-  (def name (or (symbol-at (current ed)) (error "no name at the cursor")))
+  (def name (or (symbol-at (current)) (error "no name at the cursor")))
   (def command (when (string/has-prefix? ":" name) (keyword (string/slice name 1))))
   (if (and command (command-entry command))
-    (call-command ed :describe-command command)
-    (call-command ed :describe-function name)))
+    (call-command :describe-command command)
+    (call-command :describe-function name)))
 
 # spc+h f (and any :symbol argument) starts from the name under the
 # cursor in Janet buffers.
 (put arg-readers :symbol
-     (fn [ed p]
-       (def buf (current ed))
-       (string/trim (read-field ed p :tables (ed-setting ed :code-table)
+     (fn [p]
+       (def buf (current))
+       (string/trim (read-field p :tables (ed-setting :code-table)
                                 :completer symbol-completer
                                 :initial (when (index-of :janet (mode-chain (buf :mode)))
                                            (symbol-at buf))))))
@@ -370,7 +370,7 @@
 # and its value come after it. What's above can be read and copied from,
 # but not changed. spc+m p and spc+m n bring back what you typed before.
 
-(defn- repl-buffer [ed] (find |(= ($ :mode) :janet-repl) (ed :buffers)))
+(defn- repl-buffer [] (def ed (editor)) (find |(= ($ :mode) :janet-repl) (ed :buffers)))
 
 (defn- input-text [buf]
   (def [l c] (buf :input-start))
@@ -395,7 +395,8 @@
 (defn- repl-evaluate
   "Evaluate `text` (from `file`, if given), and put what it printed and
   its value, or its error, after what's in the REPL. Returns how it went."
-  [ed buf text &opt file]
+  [buf text &opt file]
+  (def ed (editor))
   (def r (evaluate text file))
   (def printed (string/trimr (r :out) "\n"))
   (append-lines buf (string (if (empty? printed) "" (string printed "\n"))
@@ -407,10 +408,11 @@
 
 (defn- open-repl
   "The REPL's buffer, started if need be, without showing it."
-  [ed]
-  (or (repl-buffer ed)
+  []
+  (def ed (editor))
+  (or (repl-buffer)
       (let [buf (b/new :name "janet repl")]
-        (set-major-mode ed buf :janet-repl)
+        (set-major-mode buf :janet-repl)
         (put buf :lines @[@[]])
         (put buf :input-start [0 0])
         (put buf :history @[])
@@ -421,10 +423,10 @@
   "Evaluate `text` in the REPL: a line there says what it was, then what
   it printed and its value follow, and the value is said here too.
   What you were typing in the REPL is kept."
-  [ed text what file]
-  (def here (current ed))
+  [text what file]
+  (def here (current))
   (when (= :janet-repl (here :mode)) (error "this is the REPL: type a form and press return"))
-  (def repl (open-repl ed))
+  (def repl (open-repl))
   (def typed (input-text repl))
   (set-input repl "")
   (def line-count (length (string/split "\n" (string/trimr text "\n"))))
@@ -432,30 +434,30 @@
   (array/pop (repl :lines))
   (array/push (repl :lines) (array ;(n/utf8-decode (string "# " what ", " line-count
                                                            (if (= 1 line-count) " line" " lines")))))
-  (def r (repl-evaluate ed repl text file))
+  (def r (repl-evaluate repl text file))
   (set-input repl typed)
-  (report ed r))
+  (report r))
 
 (defcommand eval-region-in-repl
   "Evaluate the region's Janet in the REPL, where what it printed and
-  its value are kept; its value is said here too." [ed]
+  its value are kept; its value is said here too." []
   (commit-composition)
   (def buf (current))
   (unless (buf :mark) (error "no region"))
   (def [a z] (b/ordered (buf :mark) (b/point buf)))
-  (send-to-repl ed (n/utf8-encode (b/slice-range buf a z)) (string "region of " (buf :name))
+  (send-to-repl (n/utf8-encode (b/slice-range buf a z)) (string "region of " (buf :name))
                 (when (buf :file) (absolute (buf :file)))))
 
 (defcommand eval-buffer-in-repl
   "Evaluate this buffer's Janet in the REPL, where what it printed and
-  its value are kept; its value is said here too." [ed]
+  its value are kept; its value is said here too." []
   (commit-composition)
   (def buf (current))
-  (send-to-repl ed (b/text buf) (buf :name) (when (buf :file) (absolute (buf :file)))))
+  (send-to-repl (b/text buf) (buf :name) (when (buf :file) (absolute (buf :file)))))
 
 (defcommand janet-repl/return
   "Evaluate what you've typed if it's a whole form, showing what it
-  printed and its value; otherwise start a new line of it." [ed]
+  printed and its value; otherwise start a new line of it." []
   (commit-composition)
   (def buf (current))
   (def text (input-text buf))
@@ -467,7 +469,7 @@
       (def history (buf :history))
       (unless (= text (last history)) (array/push history text))
       (put buf :history-at nil)
-      (def r (repl-evaluate ed buf text))
+      (def r (repl-evaluate buf text))
       (when (r :error) (message "janet-backtrace says where")))))
 
 (defn- step-history [dir]
@@ -491,10 +493,10 @@
   :mode-keys {"1234" :janet-repl/previous     # p
               "1345" :janet-repl/next})       # n
 
-(defcommand janet-repl "Show the Janet REPL, starting it if need be." [ed]
+(defcommand janet-repl "Show the Janet REPL, starting it if need be." []
   (commit-composition)
-  (def new (nil? (repl-buffer ed)))
-  (show-buffer (open-repl ed))
+  (def new (nil? (repl-buffer)))
+  (show-buffer (open-repl))
   (when new (message "type a form, then return")))
 
 (register-application "janet repl" :janet-repl)

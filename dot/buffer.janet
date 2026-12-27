@@ -115,12 +115,12 @@
 #
 # For a mode or app to set, and Dot to act on:
 #   :on-close (fn [])            called once when the buffer is closed
-#   :key-handler (fn [ed ev])    asked first what a key does: returns a
+#   :key-handler (fn [ev])       asked first what a key does: returns a
 #                                command name or function, or nil
 #   :input-start [line col]      typing before here goes to the end
 #                                (a story's or a shell's input line)
 #   :items :activate             a list buffer's items, one a line, and
-#                                (fn [ed item]) for return on one
+#                                (fn [item]) for return on one
 #   :directory                   the folder it is about, if not its file's
 #   :whole                       it shows only some lines of something
 #                                (a folded document): a table of

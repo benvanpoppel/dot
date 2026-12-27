@@ -483,7 +483,8 @@
   each entry shows is worked out between your keys, and the buffer
   changes when all are done. Then `done` is called. A later call puts an
   earlier one off. Without an event loop, or with little to do, at once."
-  [ed buf done]
+  [buf done]
+  (def ed (editor))
   (def st (state buf))
   (def job @{})
   (put st :redrawing job)
@@ -507,19 +508,20 @@
               (put job :percent (math/floor (* 100 (/ (length ready) (length (st :entries))))))
               # Keys come first.
               (ev/sleep 0.005))))
-        (post ed (fn [ed]
+        (post (fn []
                    (if ok
                      (finish ready)
                      (do (when (= job (st :redrawing)) (put st :redrawing nil))
-                         (error-message ed (string "couldn't show the conversation again: " err))))))))))
+                         (error-message (string "couldn't show the conversation again: " err))))))))))
 
-(defn- new-buffer [ed folder &opt id incognito]
-  (when-let [old (find |($ :claude) (ed :buffers))] (remove-buffer ed old))
+(defn- new-buffer [folder &opt id incognito]
+  (def ed (editor))
+  (when-let [old (find |($ :claude) (ed :buffers))] (remove-buffer old))
   # No other conversation is open now, so any incognito one left is done
   # with, save one still stopping, which erases its own when it has.
   (each left (pending) (erase-record left))
   (def buf (b/new :name (if incognito "claude incognito" "claude") :format :braille :mode :claude))
-  (set-major-mode ed buf :claude)
+  (set-major-mode buf :claude)
   (put buf :lines @[@[]])
   (put buf :input-start [0 0])
   (put buf :directory folder)
@@ -533,7 +535,7 @@
                          (stop-program p)
                          # One still answering is erased when it has stopped.
                          (when (and (st :incognito) (st :id)) (erase-record (st :id))))))
-  (add-buffer ed buf)
+  (add-buffer buf)
   buf)
 
 # ------------------------------------------------------------------
@@ -576,7 +578,7 @@
 
 (defn- answered
   "Give a question its answer, once, and move on to the next."
-  [ed a allow &opt why]
+  [a allow &opt why]
   (unless (a :done)
     (put a :done true)
     (when-let [timer (a :timer)] (protect (ev/cancel timer "answered")))
@@ -586,39 +588,41 @@
       (unless allow (array/push (st :refused) (brief (a :tool) (a :input))))
       (show-entry buf {:who :note :text (string (if allow "allowed: " "refused: ") (brief (a :tool) (a :input)))})))
   (when (= asking a) (set asking nil))
-  (post ed (fn [ed] (ask-next ed))))
+  (post (fn [] (ask-next))))
 
 (set ask-next
   # Ask the next question waiting, if nothing else is being asked.
-  (fn [ed]
+  (fn []
+    (def ed (editor))
     (when (and (nil? asking) (not (empty? asks)))
       (if (ed :waiting)
         # Another prompt is open: ask once it's done.
-        (ev/spawn (ev/sleep 0.5) (post ed (fn [ed] (ask-next ed))))
+        (ev/spawn (ev/sleep 0.5) (post (fn [] (ask-next))))
         (let [a (first asks)]
           (array/remove asks 0)
           (if (a :done)
-            (ask-next ed)
+            (ask-next)
             (do
               (set asking a)
               # A message would hide the question.
               (put ed :message nil)
-              (start-command ed
+              (start-command
                 (fn []
                   (put a :fiber (fiber/current))
                   # spc+123456 cancels the question: that's a no too.
-                  (def allow (try (y-or-n? ed (string "claude: allow " (about (a :tool) (a :input)) "?"))
+                  (def allow (try (y-or-n? (string "claude: allow " (about (a :tool) (a :input)) "?"))
                                ([_] false)))
-                  (answered ed a allow))))))))))
+                  (answered a allow))))))))))
 
 (defn- give-up
   "A question unanswered in time, or whose turn is over: a no."
-  [ed a why]
+  [a why]
+  (def ed (editor))
   (unless (a :done)
     (when (and (= asking a) (= (get-in ed [:waiting :fiber]) (a :fiber)))
       (put ed :waiting nil))
-    (answered ed a false why)
-    (message ed (string "claude: " why))))
+    (answered a false why)
+    (message (string "claude: " why))))
 
 (defn- answer-permit
   "One question from claude-permit.janet: ask, and send the answer back.
@@ -639,12 +643,12 @@
             a @{:turn (req :turn) :tool (get req :tool_name "tool") :input (get req :input {}) :reply reply}
             mins (setting (turn :buf) :claude/permission-timeout)]
         (array/push asks a)
-        (post ed (fn [ed] (ask-next ed)))
+        (post (fn [] (ask-next)))
         # Cancelled once it's answered.
         (put a :timer
              (ev/spawn
                (try (do (ev/sleep (* 60 mins))
-                        (post ed (fn [ed] (give-up ed a "no answer in time; refused"))))
+                        (post (fn [] (give-up a "no answer in time; refused"))))
                     ([_] nil)))))
       (ev/give reply {:allow false :message "Dot couldn't tell what the question was for."}))
     (def answer (ev/take reply))
@@ -672,7 +676,8 @@
 
 (defn- permit-args
   "The arguments that have Claude Code ask Dot, for a turn in `buf`."
-  [ed buf]
+  [buf]
+  (def ed (editor))
   (++ turn-count)
   (def token (string (os/getpid) "-" turn-count))
   (put turns token {:ed ed :buf buf})
@@ -687,17 +692,17 @@
 
 (defn- end-asking
   "A turn is over: its questions are no longer wanted."
-  [ed buf]
+  [buf]
   (when-let [token (get (state buf) :turn)]
-    (each a (array/slice asks) (when (= (a :turn) token) (give-up ed a "the turn ended; refused")))
-    (when (and asking (= (asking :turn) token)) (give-up ed asking "the turn ended; refused"))
+    (each a (array/slice asks) (when (= (a :turn) token) (give-up a "the turn ended; refused")))
+    (when (and asking (= (asking :turn) token)) (give-up asking "the turn ended; refused"))
     (put turns token nil)
     (put (state buf) :turn nil))
   (when (empty? turns) (stop-listening)))
 
 (defn- handle
   "Act on one event from Claude Code."
-  [ed buf ev]
+  [buf ev]
   (def st (state buf))
   (case (ev :type)
     "system"
@@ -705,7 +710,7 @@
       "init" (when-let [id (ev :session_id)]
                (put st :id id)
                (when (st :incognito) (note-incognito id)))
-      "api_retry" (message ed (string "claude: waiting to try again (attempt " (get ev :attempt "?") ")"))
+      "api_retry" (message (string "claude: waiting to try again (attempt " (get ev :attempt "?") ")"))
       nil)
     "assistant"
     # What its helpers say among themselves isn't the conversation.
@@ -771,11 +776,11 @@
 (defn- save-given
   "Ask where to save file `name` of those Claude has given you, and move
   it there."
-  [ed buf name]
+  [buf name]
   (def from (string (outbox) "/" name))
   (unless (= :file (os/lstat from :mode)) (error (string (printable name) " isn't there any more")))
   (def start (short-home (free-path (string (os/getenv "HOME") "/" name))))
-  (def typed (path-typed (read-field ed "save as:" :tables (ed-setting ed :code-table) :initial start
+  (def typed (path-typed (read-field "save as:" :tables (ed-setting :code-table) :initial start
                                      :completer file-completer :history :file)))
   (def to (absolute (if (or (empty? typed) (string/has-suffix? "/" typed) (= :directory (os/stat typed :mode)))
                       (string (if (empty? typed) (os/getenv "HOME") (string/trimr typed "/")) "/" name)
@@ -783,37 +788,38 @@
   (when (= :directory (os/stat to :mode)) (error (string (short-home to) " is a folder")))
   (unless (= :directory (os/stat (path/dirname to) :mode))
     (error (string "no folder " (short-home (path/dirname to)))))
-  (when (and (os/lstat to) (not (y-or-n? ed (string (short-home to) " is there; replace it?")))) (cancelled))
+  (when (and (os/lstat to) (not (y-or-n? (string (short-home to) " is there; replace it?")))) (cancelled))
   # Not a plain rename: it may be going to another disk.
   (def r (program-result ["mv" "-f" "--" from to]))
   (unless (= 0 (r :status)) (error (string "couldn't save it: " (string/trim (r :err)))))
   (unless (buf :closed)
     (show-entry buf {:who :note :text (string "saved: " (short-home to))})
     (save-transcript (state buf)))
-  (message ed (string "saved " (short-home to))))
+  (message (string "saved " (short-home to))))
 
 (var- offer-files nil)
 (set offer-files
   # Ask about each file given, once nothing else is being asked; not if
   # you're in the middle of typing, when a letter would be an answer.
-  (fn [ed buf names]
+  (fn [buf names]
+    (def ed (editor))
     (cond
       (or (buf :closed) (empty? names)) nil
-      (ed :waiting) (ev/spawn (ev/sleep 0.5) (post ed (fn [ed] (offer-files ed buf names))))
-      (or (not (empty? ((current ed) :composition))) (ed :prefix) (and (= buf (current ed)) (typing? buf)))
-      (message ed "claude has a file for you; return on its line saves it")
+      (ed :waiting) (ev/spawn (ev/sleep 0.5) (post (fn [] (offer-files buf names))))
+      (or (not (empty? ((current) :composition))) (ed :prefix) (and (= buf (current)) (typing? buf)))
+      (message "claude has a file for you; return on its line saves it")
       (do
         (put ed :message nil)
-        (start-command ed
+        (start-command
           (fn []
             (each name names
               (def [ok err]
-                (protect (when (y-or-n? ed (string "save " (printable name) "?")) (save-given ed buf name))))
-              (unless (or ok (= err :cancelled)) (error-message ed (string err))))))))))
+                (protect (when (y-or-n? (string "save " (printable name) "?")) (save-given buf name))))
+              (unless (or ok (= err :cancelled)) (error-message (string err))))))))))
 
 (defn- files-given
   "A turn is over: note the files it left for you, and ask about them."
-  [ed buf]
+  [buf]
   (def st (state buf))
   (def before (get st :outbox @{}))
   (def now (outbox-files))
@@ -825,10 +831,10 @@
 
 (defn- finish
   "The program has ended: the turn is over."
-  [ed buf status err]
+  [buf status err]
   (def st (state buf))
   (put st :busy nil)
-  (end-asking ed buf)
+  (end-asking buf)
   (cond
     (st :stopped) (show-entry buf {:who :note :text "stopped"})
     (not (st :answered))
@@ -837,16 +843,16 @@
                                    (let [said (last (filter |(not (empty? $)) (string/split "\n" (string/trim err))))]
                                      (if said (string ": " said) ""))
                                    (if (= status 127) "; is Claude Code installed? See Claude in the manual" ""))}))
-  (def given (files-given ed buf))
+  (def given (files-given buf))
   (unless (st :incognito) (save-transcript st))
-  (if (= buf (current ed))
-    (message ed (if (st :stopped) "stopped" "claude has answered"))
-    (message ed "claude has answered; it's in the claude buffer"))
-  (offer-files ed buf given))
+  (if (= buf (current))
+    (message (if (st :stopped) "stopped" "claude has answered"))
+    (message "claude has answered; it's in the claude buffer"))
+  (offer-files buf given))
 
 (defn- start-turn
   "Send `text` to Claude and follow what it does."
-  [ed buf text]
+  [buf text]
   (def st (state buf))
   (def prog (or (find-program (setting buf :claude/program))
                 (error (string "can't find " (setting buf :claude/program)
@@ -864,7 +870,7 @@
   (when (st :incognito)
     (array/concat args ["--settings" (json/encode {:autoMemoryEnabled false})]))
   (when (setting buf :claude/ask-permission?)
-    (array/concat args (permit-args ed buf)))
+    (array/concat args (permit-args buf)))
   (def proc (spawn-program args :in :pipe :dir (st :folder)))
   (put st :busy proc)
   (put st :answered false)
@@ -893,7 +899,7 @@
         (buffer/push pending rest)
         (def [ok ev] (protect (json/decode line)))
         (when (and ok (dictionary? ev))
-          (post ed (fn [ed] (unless (buf :closed) (handle ed buf ev)))))))
+          (post (fn [] (unless (buf :closed) (handle buf ev)))))))
     (while true
       (def chunk (ev/read (proc :out) 65536))
       (unless chunk (break))
@@ -903,10 +909,10 @@
     (take-lines)
     (def status (os/proc-wait proc))
     (put st :ended proc)
-    (post ed (fn [ed]
+    (post (fn []
                (if (buf :closed)
                  (when (and (st :incognito) (st :id)) (erase-record (st :id)))
-                 (finish ed buf status (string err)))))))
+                 (finish buf status (string err)))))))
 
 (defn- fenced
   "A file's text in a Markdown code block, fenced with more backticks
@@ -927,7 +933,7 @@
                   (map |(string "Attached file: " ($ :path) "\n\n" (fenced ($ :text))) attached))
     "\n\n"))
 
-(defcommand claude/send "Send Claude what you've typed, with any files attached." [ed]
+(defcommand claude/send "Send Claude what you've typed, with any files attached." []
   (def buf (chat-buffer))
   (def st (state buf))
   (when (st :busy) (error "claude is still answering; spc+m s stops it"))
@@ -945,27 +951,27 @@
   (show-entry buf {:who :you :text (if (empty? text) "(files attached)" text)})
   (each a attached (show-entry buf {:who :note :text (string "attached: " (short-home (a :path)))}))
   (b/goto buf (buf :input-start))
-  (start-turn ed buf (with-attachments text attached))
+  (start-turn buf (with-attachments text attached))
   # Kept if Claude couldn't be started, to go with the next try.
   (put st :attachments @[]))
 
-(defn- open-named [ed buf file]
+(defn- open-named [buf file]
   (def p (file :path))
   (unless (os/stat p) (error (string (short-home p) " isn't there any more")))
   (def given (and (= (path/dirname p) (path/dirname (string (outbox) "/x")))
                   (= :file (os/lstat p :mode))))
   # One of those Claude has given you is still to be saved.
-  (def what (if given (choose ed (printable (path/basename p)) [:save :open]) :open))
+  (def what (if given (choose (printable (path/basename p)) [:save :open]) :open))
   (if (= what :save)
-    (save-given ed buf (path/basename p))
-    (do (visit ed p)
+    (save-given buf (path/basename p))
+    (do (visit p)
         (when-let [l (file :goto)]
-          (b/goto (current ed) [(max 0 (min (dec l) (dec (b/line-count (current ed))))) 0])))))
+          (b/goto (current) [(max 0 (min (dec l) (dec (b/line-count (current))))) 0])))))
 
 (defcommand claude/return
   "On a line of the conversation that names a file or folder, open it (or
   save it, if it's one Claude has for you); anywhere else, send what
-  you've typed." [ed]
+  you've typed." []
   (def buf (chat-buffer))
   (def [l col] (b/point buf))
   (def files (if (< l (input-line buf))
@@ -974,11 +980,11 @@
   (def here (find |(and (<= ($ :from) col) (< col ($ :to))) files))
   (def paths (distinct (map |($ :path) files)))
   (cond
-    (empty? files) (call-command ed :claude/send)
-    (and here (> col 0)) (open-named ed buf here)
-    (= 1 (length paths)) (open-named ed buf (first files))
-    (open-named ed buf
-                (let [p (choose ed "open" (map |{:text (short-home $) :value $} paths))]
+    (empty? files) (call-command :claude/send)
+    (and here (> col 0)) (open-named buf here)
+    (= 1 (length paths)) (open-named buf (first files))
+    (open-named buf
+                (let [p (choose "open" (map |{:text (short-home $) :value $} paths))]
                   (find |(= p ($ :path)) files)))))
 
 (defcommand claude/attach
@@ -1013,19 +1019,20 @@
   "Show this conversation with another translation table (spc+u first:
   use it for every document and conversation from now on); empty for
   the usual one: your output table, else text mode's own."
-  [ed (table-name :table "document table")]
+  [(table-name :table "document table")]
+  (def ed (editor))
   (def buf (chat-buffer))
   (when (ed :arg) (set-global :document/table table-name))
   (set-local buf :document/table table-name)
   (def later (and (ed :channel) (> (length (get-in buf [:claude :entries])) at-once)))
   (when later
-    (message ed "this will take a while; carry on, and it will change when it's ready"))
-  (redraw-soon ed buf
+    (message "this will take a while; carry on, and it will change when it's ready"))
+  (redraw-soon buf
     (fn []
       (def said (string "shown with " (document/table-for buf)))
       # You may be somewhere else by now, or in the middle of typing.
-      (when (or (not later) (and (= buf (current ed)) (empty? (buf :composition)) (not (ed :waiting))))
-        (message ed said)))))
+      (when (or (not later) (and (= buf (current)) (empty? (buf :composition)) (not (ed :waiting))))
+        (message said)))))
 
 # ------------------------------------------------------------------
 # Conversations
@@ -1036,8 +1043,9 @@
 
 (defn- open-conversation
   "Show conversation `id` again, with what was said before."
-  [ed id folder]
-  (def buf (new-buffer ed folder id))
+  [id folder]
+  (def ed (editor))
+  (def buf (new-buffer folder id))
   (def st (state buf))
   (put st :follow false)
   # The last of it now; the rest of a long one while you read.
@@ -1049,39 +1057,40 @@
   (put st :turn-open false)
   (put st :entries entries)
   (b/goto buf (buf :input-start))
-  (when (> from 0) (redraw-soon ed buf (fn [])))
+  (when (> from 0) (redraw-soon buf (fn [])))
   buf)
 
 (defcommand claude/new
   "Start a new conversation with Claude, working in this buffer's folder
-  (or the claude/folder setting's)." [ed]
-  (commit-composition ed)
+  (or the claude/folder setting's)." []
+  (commit-composition)
   (def folder (start-folder))
-  (new-buffer ed folder)
-  (message ed (string "a new conversation, working in " (short-home folder))))
+  (new-buffer folder)
+  (message (string "a new conversation, working in " (short-home folder))))
 
 (defcommand claude/incognito
   "Start an incognito conversation with Claude, working where claude/new
   would: Dot keeps no copy of it, and Claude Code's own record of it is
   erased when you close it, start another, or quit. Claude is told not
-  to remember anything from it." [ed]
-  (commit-composition ed)
+  to remember anything from it." []
+  (commit-composition)
   (def folder (start-folder))
-  (new-buffer ed folder nil true)
-  (message ed (string "incognito, working in " (short-home folder))))
+  (new-buffer folder nil true)
+  (message (string "incognito, working in " (short-home folder))))
 
 (defcommand claude/open
   "Talk with Claude: the conversation that is open, else the last one
-  you had, else a new one." [ed]
-  (commit-composition ed)
+  you had, else a new one." []
+  (def ed (editor))
+  (commit-composition)
   (if-let [buf (find |($ :claude) (ed :buffers))]
-    (show-buffer ed buf)
+    (show-buffer buf)
     (let [index (conversations)
           latest (first (sort-by |(- (get-in index [$ :time] 0)) (keys index)))]
       (if latest
-        (do (open-conversation ed latest (get-in index [latest :folder] (start-folder)))
-            (message ed "your last conversation; spc+m n starts a new one"))
-        (call-command ed :claude/new)))))
+        (do (open-conversation latest (get-in index [latest :folder] (start-folder)))
+            (message "your last conversation; spc+m n starts a new one"))
+        (call-command :claude/new)))))
 
 (defn- conversation-line
   "How conversation `id` shows in the list; a - marks it for deletion."
@@ -1092,17 +1101,18 @@
           (if (> (length title) 60) (string (string/slice title 0 60) "...") title)
           ", " (time-text (get c :time 0)) ", in " (short-home (get c :folder ""))))
 
-(defn- open-conversation? [ed id]
+(defn- open-conversation? [id]
+  (def ed (editor))
   (find |(= id (get-in $ [:claude :id])) (ed :buffers)))
 
 (defn- doom-conversation
   "Mark the conversation at `i` for deletion and move on to the next, or
   unmark it and stay."
-  [ed buf id i]
+  [buf id i]
   (unless (buf :doomed) (put buf :doomed @{}))
   (def was (get-in buf [:doomed id]))
   # It would be kept again at the end of its next turn.
-  (when (and (not was) (open-conversation? ed id))
+  (when (and (not was) (open-conversation? id))
     (error "that conversation is open; close it first"))
   (put-in buf [:doomed id] (if was nil true))
   (put-in buf [:lines i] (n/utf8-decode (conversation-line buf id (get (conversations) id {}))))
@@ -1111,11 +1121,11 @@
 (defn- expunge-conversations
   "Delete Dot's copies of the conversations marked for deletion. Claude
   Code's own records of them aren't touched."
-  [ed buf]
+  [buf]
   (def ids (filter |(get-in buf [:doomed $]) (buf :items)))
   (when (empty? ids) (error "nothing is marked for deletion"))
   # One may have been opened since it was marked.
-  (when (some |(open-conversation? ed $) ids)
+  (when (some |(open-conversation? $) ids)
     (error "a conversation marked for deletion is open; close it first"))
   (def index (conversations))
   (each id ids
@@ -1129,15 +1139,16 @@
   (def before (count |(index-of $ ids) (array/slice (buf :items) 0 here)))
   (each id ids (remove-list-item buf (index-of id (buf :items))))
   (if (empty? (buf :items))
-    (do (remove-buffer ed buf) (message ed "no conversations left"))
+    (do (remove-buffer buf) (message "no conversations left"))
     (b/goto buf [(min (- here before) (dec (length (buf :items)))) 0])))
 
 (defcommand claude/rename-conversation
   "Name a conversation, for the list of them: this one, or in that list
   the one under the cursor. An empty name goes back to what you first
-  said." [ed (name :string "name")]
+  said." [(name :string "name")]
+  (def ed (editor))
   (def name (let [n (string/trim name)] (if (empty? n) nil n)))
-  (def buf (current ed))
+  (def buf (current))
   (def [id st] (cond
                  (state buf) [((state buf) :id) (state buf)]
                  (= "conversations" (buf :name)) [(get-in buf [:items (buf :line)]) nil]
@@ -1152,7 +1163,7 @@
   (when-let [list (find |(= "conversations" ($ :name)) (ed :buffers))
              i (and id (index-of id (list :items)))]
     (put-in list [:lines i] (n/utf8-decode (conversation-line list id (get (conversations) id {})))))
-  (message ed (if name (string "named " name) "named by what you first said")))
+  (message (if name (string "named " name) "named by what you first said")))
 
 (defcommand claude/conversations
   "List your conversations with Claude, newest first; return opens one,
@@ -1164,20 +1175,20 @@
   (when (empty? ids) (error "no conversations yet"))
   (list-buffer "conversations" ids
             (fn [id] (conversation-line nil id (index id)))
-            (fn [ed id] (open-conversation ed id (get-in index [id :folder] (start-folder))))
-            :keys {(letter "1235") (fn [ed id i] (call-command ed :claude/rename-conversation))  # r
-                   (letter "145") (fn [ed id i] (doom-conversation ed (current ed) id i))      # d
-                   (letter "1346") (fn [ed id i] (expunge-conversations ed (current ed)))}))   # x
+            (fn [id] (open-conversation id (get-in index [id :folder] (start-folder))))
+            :keys {(letter "1235") (fn [id i] (call-command :claude/rename-conversation))  # r
+                   (letter "145") (fn [id i] (doom-conversation (current) id i))      # d
+                   (letter "1346") (fn [id i] (expunge-conversations (current)))}))   # x
 
 (defcommand claude/resume
   "Carry on a Claude Code conversation by its id: one begun outside Dot,
   or brought from the cloud with claude --teleport. What was said before
   isn't shown, but Claude has it."
-  [ed (id :code "conversation id")]
+  [(id :code "conversation id")]
   (def id (string/trim id))
   (when (empty? id) (error "no id given"))
-  (new-buffer ed (start-folder) id)
-  (message ed "carrying on; what was said before isn't shown here"))
+  (new-buffer (start-folder) id)
+  (message "carrying on; what was said before isn't shown here"))
 
 # ------------------------------------------------------------------
 # Getting about
@@ -1195,7 +1206,7 @@
 (defcommand claude/next-reply "Move to the start of Claude's next answer." :repeat [] (move-reply 1))
 (defcommand claude/previous-reply "Move to the start of this answer, or the one before." :repeat [] (move-reply -1))
 
-(defn- where [_ buf]
+(defn- where [buf]
   (when-let [st (state buf)]
     (string (if (st :incognito) "incognito, " "") "working in " (short-home (st :folder)) ", "
             (if (st :busy) "answering" "waiting for you") ", "
@@ -1223,7 +1234,8 @@
 # here: stopped if it's answering, and erased once it has stopped (or
 # after a few seconds; then the next conversation started erases it).
 (add-hook :quit
-  (fn [ed]
+  (fn []
+    (def ed (editor))
     (each buf (filter |(get-in $ [:claude :incognito]) (ed :buffers))
       (def st (state buf))
       (put buf :closed true)

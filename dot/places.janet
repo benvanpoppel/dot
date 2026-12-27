@@ -119,9 +119,9 @@
   (def l (max 0 (min (dec total) line)))
   [l (min (get place :col 0) (length (in lines l)))])
 
-(defed remember
+(defn remember
   "Note where the cursor is in `buf`, if it shows a file."
-  [ed buf]
+  [buf]
   (when-let [key (key-for buf)]
     # Not a document still on its way to the place it was left at.
     (when (and (setting buf :places/remember?) (not (buf :place-pending)) (os/stat (key-path key)))
@@ -135,7 +135,7 @@
 
 (defn- go-back
   "Put the cursor where it was left in this file."
-  [_ buf]
+  [buf]
   (when-let [key (key-for buf)
              place (get (known) key)]
     (when (setting buf :places/remember?)
@@ -205,19 +205,19 @@
   (when (or (nil? marks) (empty? marks)) (error "no bookmarks here; spc+j a adds one"))
   (def items (map |(merge $ {:line (first (resolve buf $))}) marks))
   (excerpt-list "bookmarks" buf items
-                (fn [ed it]
-                  (show-buffer ed buf)
+                (fn [it]
+                  (show-buffer buf)
                   (goto-place buf [(it :line) (min (get it :col 0) (length (in (all-lines buf) (it :line))))]))
                 # d removes the bookmark under the cursor.
                 {(letter "145")
-                 (fn [ed it i]
-                   (def list (current ed))
+                 (fn [it i]
+                   (def list (current))
                    (array/remove marks i)
                    (remove-list-item list i)
                    (save-places)
                    (if (empty? marks)
-                     (do (remove-buffer ed list) (message ed "no bookmarks left"))
-                     (message ed "bookmark removed")))}))
+                     (do (remove-buffer list) (message "no bookmarks left"))
+                     (message "bookmark removed")))}))
 
 # ------------------------------------------------------------------
 # Recent files
@@ -239,14 +239,15 @@
                            (string ", " (math/round (* 100 (/ (place :line) (max 1 (dec total))))) " percent")
                            "")
                          ", " (fm/date-text (get place :time 0))))
-               (fn [ed p]
+               (fn [p]
+                 (def ed (editor))
                  # The buffer, if it's open; else open it.
                  (cond
                    (find |(= (key-for $) p) (ed :buffers))
-                   (show-buffer ed (find |(= (key-for $) p) (ed :buffers)))
+                   (show-buffer (find |(= (key-for $) p) (ed :buffers)))
                    # A document opens in the viewer again.
-                   (string/has-prefix? "view:" p) (do (ensure-mode :document) ((get-in modes [:document :open]) ed (key-path p)))
-                   (visit ed p)))))
+                   (string/has-prefix? "view:" p) (do (ensure-mode :document) ((get-in modes [:document :open]) (key-path p)))
+                   (visit p)))))
 
 (register-application "recent files" :places/recent-files)
 

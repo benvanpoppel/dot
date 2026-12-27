@@ -54,12 +54,13 @@
 (defn- show-page
   "Show `text` in the read-only buffer `name` in `mode`, replacing what
   it had, and give it `fields`."
-  [ed name mode text fields]
+  [name mode text fields]
+  (def ed (editor))
   (def old (find |(= ($ :name) name) (ed :buffers)))
   (def buf (b/new :name name :mode mode :read-only true :text text))
-  (when old (remove-buffer ed old))
+  (when old (remove-buffer old))
   (merge-into buf fields)
-  (add-buffer ed buf)
+  (add-buffer buf)
   buf)
 
 # ------------------------------------------------------------------
@@ -151,7 +152,7 @@
 (defn- man-page
   "Show the manual page for `topic`: a name, a name and section (\"3
   printf\", \"printf(3)\", \"printf.3\")."
-  [ed topic]
+  [topic]
   (def topic (string/trim topic))
   (def args (if-let [[name sec] (peg/match ~(* (<- (some (if-not "(" 1))) "(" (<- (some (if-not ")" 1))) ")" -1) topic)]
               [sec name]
@@ -160,24 +161,24 @@
   (when (empty? (string/trim (res :out)))
     (error (let [e (string/trim (res :err))] (if (empty? e) (string "no manual entry for " topic) (first (string/split "\n" e))))))
   (def [text heads] (tidy-man (res :out)))
-  (def buf (show-page ed (string "man " topic) :man text {:headings heads}))
-  (message ed (string "man " topic)))
+  (def buf (show-page (string "man " topic) :man text {:headings heads}))
+  (message (string "man " topic)))
 
 (defcommand man
   "Show a manual page: a name (ls), or a section then a name (3 printf).
-  spc+45 completes the name." [ed]
+  spc+45 completes the name." []
   (commit-composition)
   (def here (let [w (word-here (current))] (when (not (empty? w)) w)))
   (def topic (string/trim (read-field "man:" :tables (ed-setting :code-table) :initial here
                                       :completer man-completer :history :man)))
   (when (empty? topic) (cancelled))
-  (man-page ed topic))
+  (man-page topic))
 
-(defcommand man/follow "Show the page named under the cursor (ls(1))." [ed]
+(defcommand man/follow "Show the page named under the cursor (ls(1))." []
   (def buf (current))
   (def r (ref-at man-refs buf))
   (unless r (error "no reference here"))
-  (man-page ed (in r 2)))
+  (man-page (in r 2)))
 
 (defcommand man/next-reference "Go to the next reference to another page." []
   (move-ref (current) man-refs 1))
@@ -185,8 +186,8 @@
   (move-ref (current) man-refs -1))
 
 (def- man-syntax
-  {:move-heading (fn [ed dir]
-                   (def buf (current ed))
+  {:move-heading (fn [dir]
+                   (def buf (current))
                    (def hs (or (buf :headings) []))
                    (move-to-line buf dir |(index-of $ hs)
                                  (if (> dir 0) "no more headings" "no heading before this")))})
@@ -362,22 +363,22 @@
   (when-let [m (find-index |(string/has-prefix? "* Menu:" $) out)] (array/push heads m))
   [(string/join out "\n") (sort heads)])
 
-(defn- info-buffer [ed] (find |(= ($ :mode) :info) (ed :buffers)))
+(defn- info-buffer [] (def ed (editor)) (find |(= ($ :mode) :info) (ed :buffers)))
 
 (defn- show-node
   "Show node `node-name` of manual `manual` in the info buffer,
   remembering where it was for backspace unless `back?`."
-  [ed manual node-name &opt back?]
+  [manual node-name &opt back?]
   (def m (load-manual manual))
   (def node (or (find-node m node-name) (error (string "no node " node-name " in " (m :name)))))
-  (def old (info-buffer ed))
+  (def old (info-buffer))
   (def history (if old (old :history) @[]))
   (when (and old (not back?))
     (array/push history [(old :manual) (old :node) (b/point old)]))
   (def [text heads] (tidy-info (node :text)))
-  (show-page ed (string "info " (m :name)) :info text
+  (show-page (string "info " (m :name)) :info text
              {:manual (m :name) :node (node :node) :links node :headings heads :history history})
-  (message ed (string "(" (m :name) ") " (node :node))))
+  (message (string "(" (m :name) ") " (node :node))))
 
 (defn- dir-entry
   "The target of the directory's menu entry labelled `topic`, or nil."
@@ -410,16 +411,16 @@
             (when-let [nd (find-node m w)] (set found [name (nd :node)])))))))
   found)
 
-(defn- info-topic [ed topic]
+(defn- info-topic [topic]
   (def topic (string/trim topic))
   (cond
-    (empty? topic) (show-node ed "dir" "Top")
-    (string/has-prefix? "(" topic) (let [[f nd] (split-target topic)] (show-node ed f nd))
-    (info-file topic) (show-node ed topic "Top")
+    (empty? topic) (show-node "dir" "Top")
+    (string/has-prefix? "(" topic) (let [[f nd] (split-target topic)] (show-node f nd))
+    (info-file topic) (show-node topic "Top")
     (if-let [t (dir-entry topic)]
-      (let [[f nd] (split-target t)] (show-node ed (or f "dir") nd))
+      (let [[f nd] (split-target t)] (show-node (or f "dir") nd))
       (if-let [[f nd] (node-search topic)]
-        (show-node ed f nd)
+        (show-node f nd)
         (error (string "no info manual or node for " topic))))))
 
 (defn- info-completer [text]
@@ -434,44 +435,44 @@
 
 (defcommand info
   "Read an info manual: its name (coreutils), or a topic in the
-  directory of manuals; nothing for the directory itself." [ed]
+  directory of manuals; nothing for the directory itself." []
   (commit-composition)
   (def topic (read-field "info:" :tables (ed-setting :code-table) :completer info-completer :history :info))
-  (info-topic ed topic))
+  (info-topic topic))
 
 (defn- this-info []
   (def buf (current))
   (unless (= :info (buf :mode)) (error "this isn't an info manual"))
   buf)
 
-(defn- go-link [ed which none]
+(defn- go-link [which none]
   (def buf (this-info))
   (def t (get-in buf [:links which]))
   (when (or (nil? t) (empty? t)) (error none))
   (def [f nd] (split-target t))
-  (show-node ed (or f (buf :manual)) nd))
+  (show-node (or f (buf :manual)) nd))
 
-(defcommand info/follow "Go where the reference under the cursor leads." [ed]
+(defcommand info/follow "Go where the reference under the cursor leads." []
   (def buf (this-info))
   (def r (ref-at info-refs buf))
   (unless r (error "no reference here"))
   (def [f nd] (split-target (in r 2)))
-  (show-node ed (or f (buf :manual)) nd))
+  (show-node (or f (buf :manual)) nd))
 
-(defcommand info/next-node "Go to the next node." [ed] (go-link ed :next "no next node"))
-(defcommand info/previous-node "Go to the previous node." [ed] (go-link ed :prev "no previous node"))
-(defcommand info/up "Go up to the node this one is part of." [ed] (go-link ed :up "this is the top"))
-(defcommand info/top "Go to this manual's first node." [ed]
+(defcommand info/next-node "Go to the next node." [] (go-link :next "no next node"))
+(defcommand info/previous-node "Go to the previous node." [] (go-link :prev "no previous node"))
+(defcommand info/up "Go up to the node this one is part of." [] (go-link :up "this is the top"))
+(defcommand info/top "Go to this manual's first node." []
   (def buf (this-info))
-  (show-node ed (buf :manual) ((load-manual (buf :manual)) :first)))
-(defcommand info/directory "Go to the directory of every manual." [ed] (show-node ed "dir" "Top"))
+  (show-node (buf :manual) ((load-manual (buf :manual)) :first)))
+(defcommand info/directory "Go to the directory of every manual." [] (show-node "dir" "Top"))
 
-(defcommand info/back "Go back to the node you were reading before." [ed]
+(defcommand info/back "Go back to the node you were reading before." []
   (def buf (this-info))
   (def h (buf :history))
   (when (empty? h) (error "nothing before this"))
   (def [m nd pos] (array/pop h))
-  (show-node ed m nd true)
+  (show-node m nd true)
   (b/goto (current) pos))
 
 (defcommand info/where "Say which manual and node this is." []
@@ -486,7 +487,7 @@
 (defmode info "A node of an info manual." :parent :text :title "Info"
   :settings {:wrap :lines}
   :syntax man-syntax
-  :info (fn [ed buf] (string "(" (buf :manual) ") " (buf :node)))
+  :info (fn [buf] (string "(" (buf :manual) ") " (buf :node)))
   :bindings {[:dots (cells/dots "8")] :info/follow
              (chord "8") :info/follow
              (letter "1345") :info/next-reference         # n

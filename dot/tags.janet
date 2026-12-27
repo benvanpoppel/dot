@@ -184,8 +184,8 @@
   (def a (absolute p))
   (if (= :directory (os/stat a :mode)) (path/join a "tags") a))
 
-(defn- current-table [ed]
-  (or (setting (current ed) :tags-table)
+(defn- current-table []
+  (or (setting (current) :tags-table)
       (error "no tags table: build-tags-file makes one, set-global-tags-table chooses one")))
 
 # ------------------------------------------------------------------
@@ -215,18 +215,19 @@
 
 (def- trail-limit "How many places return-from-definition can go back through." 100)
 
-(defn- go-to [ed place]
+(defn- go-to [place]
+  (def ed (editor))
   (def file (absolute (place :file)))
   (unless (os/stat file) (error (string (short-home file) " isn't there any more")))
-  (def from (current ed))
-  (def buf (buffer-for-file ed file))
+  (def from (current))
+  (def buf (buffer-for-file file))
   (def l (line-index buf place))
   # Where you were, for return-from-definition.
   (unless (ed :definition-trail) (put ed :definition-trail @[]))
   (def trail (ed :definition-trail))
   (array/push trail {:buffer from :file (when-let [f (from :file)] (absolute f)) :point (b/point from)})
   (when (> (length trail) trail-limit) (array/remove trail 0))
-  (show-buffer ed buf)
+  (show-buffer buf)
   (def text (n/utf8-encode (b/line-at buf l)))
   # On the name itself, if the line has it.
   (def col (if-let [k (string/find (place :name) text)]
@@ -237,7 +238,8 @@
 
 (defcommand return-from-definition
   "Go back to where you were before the last goto-definition or
-  goto-this-definition; again, to where you were before that." [ed]
+  goto-this-definition; again, to where you were before that." []
+  (def ed (editor))
   (commit-composition)
   (def trail (get ed :definition-trail @[]))
   (when (empty? trail) (error "no definition to come back from"))
@@ -245,9 +247,9 @@
   (def back (cond
               (index-of buf (ed :buffers)) buf
               # Its buffer was closed: open the file again.
-              (and file (os/stat file)) (buffer-for-file ed file)
+              (and file (os/stat file)) (buffer-for-file file)
               (error "the buffer you came from is gone")))
-  (show-buffer ed back)
+  (show-buffer back)
   (b/goto back [(min (in at 0) (dec (length (back :lines)))) (in at 1)])
   (b/clamp-point back))
 
@@ -255,10 +257,10 @@
   (string (path/basename (p :file)) " " (or (p :kind) "")
           (if (p :line) (string " line " (inc (p :line))) "")))
 
-(defn- go-to-one [ed name places]
-  (go-to ed (if (= 1 (length places))
+(defn- go-to-one [name places]
+  (go-to (if (= 1 (length places))
               (first places)
-              (choose ed (string name ", which?")
+              (choose (string name ", which?")
                       (map |{:text (place-text $) :value $ :selectable true}
                            (sort-by |[($ :file) (get $ :line 0)] (array ;places)))))))
 
@@ -273,12 +275,12 @@
 
 (defcommand goto-definition
   "Ask for a name, completing from the tags table, and go to where it is
-  defined. If it's defined in several places, a menu asks which." [ed]
-  (def names (read-tags (current-table ed)))
-  (def name (string/trim (read-string ed "definition:" (ed-setting ed :code-table)
+  defined. If it's defined in several places, a menu asks which." []
+  (def names (read-tags (current-table)))
+  (def name (string/trim (read-string "definition:" (ed-setting :code-table)
                                       (fn [_] (keys names)))))
   (when (empty? name) (cancelled))
-  (go-to-one ed name (or (lookup names name) (error (string "no definition of " name " in the tags table")))))
+  (go-to-one name (or (lookup names name) (error (string "no definition of " name " in the tags table")))))
 
 (defn- name-char-for [buf]
   (if (index-of :janet (mode-chain (buf :mode)))
@@ -300,11 +302,11 @@
   "Go to where the name at the cursor is defined, as the tags table
   says. A Janet name with a module prefix, b/goto, finds goto if
   b/goto itself isn't there, and a keyword, :open-file, finds the
-  command open-file." [ed]
+  command open-file." []
   (commit-composition)
-  (def name (or (name-at (current ed)) (error "no name at the cursor")))
-  (def names (read-tags (current-table ed)))
-  (go-to-one ed name (or (lookup names name) (error (string "no definition of " name " in the tags table")))))
+  (def name (or (name-at (current)) (error "no name at the cursor")))
+  (def names (read-tags (current-table)))
+  (go-to-one name (or (lookup names name) (error (string "no definition of " name " in the tags table")))))
 
 # ------------------------------------------------------------------
 # Making and choosing tables
@@ -317,15 +319,15 @@
   if the file is in its folder or one inside it, else in a table in
   the file's own folder. It becomes the global table
   if there isn't one yet."
-  [ed (p :file "tags for")]
+  [(p :file "tags for")]
   (def target (absolute p))
   (def mode (os/stat target :mode))
   (unless mode (error (string (short-home target) " isn't there")))
   (def folder? (= mode :directory))
-  (def deep (and folder? (y-or-n? ed "the folders inside too?")))
+  (def deep (and folder? (y-or-n? "the folders inside too?")))
   # A file goes into the table in use if it's in that table's folder
   # or one inside it, else into a table in its own folder.
-  (def in-use (setting (current ed) :tags-table))
+  (def in-use (setting (current) :tags-table))
   (def out (cond
              folder? (path/join target "tags")
              (and in-use (string/has-prefix? (string (folder-of (absolute in-use)) "/") target))
@@ -340,10 +342,10 @@
                              :when (and (not (string/has-prefix? "." name)) (= :file (os/stat f :mode)))]
                          f)
                [target]))
-  (def [count nfiles] (write-tags (setting (current ed) :ctags-program) out files deep (not folder?)))
+  (def [count nfiles] (write-tags (setting (current) :ctags-program) out files deep (not folder?)))
   (def global? (nil? (setting nil :tags-table)))
   (when global? (set-global :tags-table out))
-  (message ed (string count " definitions from " nfiles (if (= 1 nfiles) " file" " files")
+  (message (string count " definitions from " nfiles (if (= 1 nfiles) " file" " files")
                       " in " (short-home out) (if global? ", now the global tags table" ""))))
 
 (defn- check-table [p]
@@ -354,14 +356,14 @@
 
 (defcommand set-local-tags-table
   "Choose the tags table this buffer uses: a tags file, or a folder
-  with one. Other buffers keep the global one." [ed (p :file "tags table")]
+  with one. Other buffers keep the global one." [(p :file "tags table")]
   (def file (check-table p))
-  (set-local (current ed) :tags-table file)
-  (message ed (string "this buffer uses " (short-home file))))
+  (set-local (current) :tags-table file)
+  (message (string "this buffer uses " (short-home file))))
 
 (defcommand set-global-tags-table
   "Choose the tags table every buffer uses unless it has its own: a tags
-  file, or a folder with one." [ed (p :file "tags table")]
+  file, or a folder with one." [(p :file "tags table")]
   (def file (check-table p))
   (set-global :tags-table file)
-  (message ed (string "tags table " (short-home file))))
+  (message (string "tags table " (short-home file))))

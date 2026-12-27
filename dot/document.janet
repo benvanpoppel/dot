@@ -1183,10 +1183,11 @@
   fills in behind you. Options: :source, what it was made from (a file,
   a web address), so showing the same again replaces it; :table, the
   table for this showing; :mode, a major mode whose parent is document."
-  [ed name tree &named source table mode]
+  [name tree &named source table mode]
+  (def ed (editor))
   (def path source)
   (def buf (b/new :name name :format :braille :mode (or mode :document) :read-only true))
-  (set-major-mode ed buf (or mode :document))
+  (set-major-mode buf (or mode :document))
   (when table (set-local buf :document/table table))
   # A book is a big tree; collecting garbage less often while it's
   # read and rendered makes that several times quicker.
@@ -1224,9 +1225,9 @@
               (put shown :progress (/ at (length blocks)))
               (progress)
               (ev/sleep 0.002))
-            (unless (buf :closed) (finish) (post ed (fn [ed] nil))))
+            (unless (buf :closed) (finish) (post (fn [] nil))))
           ([err] (put shown :loading nil)
-                 (post ed (fn [ed] (message ed (string "stopped part way through " name ": " err))))))
+                 (post (fn [] (message (string "stopped part way through " name ": " err))))))
         (gcsetinterval gc)
         (gccollect)))
     (when (empty? (ctx :lines)) (array/push (ctx :lines) @[]) (array/push (ctx :meta) {:kind :blank}))
@@ -1250,19 +1251,19 @@
           :split (fn [buf l i]
                    (when-let [f (get-in buf [:document :splits (true-line buf l) i])] (f)))}))
   (when-let [old (and path (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (ed :buffers)))]
-    (remove-buffer ed old))
-  (add-buffer ed buf)
-  (run-hooks :after-visit ed buf)
+    (remove-buffer old))
+  (add-buffer buf)
+  (run-hooks :after-visit buf)
   buf)
 
-(defed view
+(defn view
   "Show the document in file `path` as braille, in a new read-only
   buffer. A long document appears at once and fills in behind you.
   `table`, if given, is the table for this showing of it."
-  [ed path &opt table]
+  [path &opt table]
   (def path (expand-home path))
   (unless (os/stat path) (error (string "no file " path)))
-  (view-tree ed (path/basename path) (fn [buf] (read buf path)) :source path :table table))
+  (view-tree (path/basename path) (fn [buf] (read buf path)) :source path :table table))
 
 
 (defcommand document/view
@@ -1277,7 +1278,7 @@
 # here, among the headings on show.
 (def- document-syntax
      {:move-heading
-      (fn [_ dir]
+      (fn [dir]
         (def buf (doc-buffer))
         (def here [(cursor-line buf) (buf :col)])
         (def on-show (filter |(shown-line buf (first $)) (headings buf)))
@@ -1305,8 +1306,8 @@
   (def at (last (filter |(<= (first $) here) hs)))
   (list-buffer "outline" hs
                (fn [_] "")
-               (fn [ed [l _]]
-                 (show-buffer ed buf)
+               (fn [[l _]]
+                 (show-buffer buf)
                  (goto-line buf l))
                # The headings in the document's own braille, deeper ones
                # indented.
@@ -1322,15 +1323,15 @@
   (when (empty? links) (error "no links"))
   (list-buffer "links" links
                (fn [s] (string (get-in s [:link :text]) ": " (get-in s [:link :url])))
-               (fn [ed s]
-                 (show-buffer ed buf)
+               (fn [s]
+                 (show-buffer buf)
                  (goto-line buf (s :line) (s :from)))))
 
 (defcommand document/route
   "On a link, say where it goes (or go there, inside the document); on a
-  note's number, read the note; elsewhere, move the cursor." [ed]
+  note's number, read the note; elsewhere, move the cursor." []
   (def buf (current))
-  (when-let [[vl c] (route-pos ed)]
+  (when-let [[vl c] (route-pos)]
     (def l (true-line buf vl))
     (def s (find |(and (= ($ :line) l) (<= ($ :from) c) (< c ($ :to)))
                  (get-in buf [:document :spans] [])))
@@ -1344,7 +1345,7 @@
           target (goto-line buf (first target))
           # A buffer can say what following a link means (a web page
           # opens it); otherwise it's only said.
-          (buf :follow-link) ((buf :follow-link) ed buf url)
+          (buf :follow-link) ((buf :follow-link) buf url)
           (message url)))
       (b/goto buf [vl c]))))
 
@@ -1353,7 +1354,7 @@
    :code "code" :line "line" :rule "rule" :table-row "table row" :caption "caption"
    :definition-term "term" :blank "blank line"})
 
-(defn- where [_ buf]
+(defn- where [buf]
   (when-let [shown (buf :document)]
     (def hs (headings buf))
     (def here (cursor-line buf))
@@ -1378,24 +1379,25 @@
 (defn- reshow
   "Show a document again, with `table`: from its file, or as its
   buffer's :reshow says (a web page is fetched again)."
-  [ed buf table]
+  [buf table]
   (if-let [f (buf :reshow)]
-    (f ed buf table)
-    (view ed (get-in buf [:document :source]) table)))
+    (f buf table)
+    (view (get-in buf [:document :source]) table)))
 
 (defcommand document/redisplay
   "Show this document again from its file, as the settings are now:
-  after changing how elements look, or if the file has changed." [ed]
+  after changing how elements look, or if the file has changed." []
   (def buf (doc-buffer))
-  (reshow ed buf (get-in buf [:locals :document/table])))
+  (reshow buf (get-in buf [:locals :document/table])))
 
 (defcommand document/set-table
   "Show this document with another translation table (spc+u first: use
   it for every document from now on); empty for the usual one."
-  [ed (table-name :table "document table")]
+  [(table-name :table "document table")]
+  (def ed (editor))
   (def buf (doc-buffer))
   (when (ed :arg) (set-global :document/table table-name))
-  (def shown (reshow ed buf table-name))
+  (def shown (reshow buf table-name))
   (message (string "shown with " (table-for shown))))
 
 (defmode document "A document shown as braille to read."
@@ -1426,7 +1428,7 @@
 
 # What's saved is the whole document, whatever is folded away.
 (add-hook :before-save
-  (fn [_ buf]
+  (fn [buf]
     (when-let [shown (buf :document)]
       (when (shown :hidden)
         (put shown :hidden nil)
@@ -1435,11 +1437,11 @@
 
 # Saving the braille makes it an ordinary braille file to edit.
 (add-hook :after-save
-  (fn [ed buf]
+  (fn [buf]
     (when (buf :document)
       (put buf :document nil)
       (put buf :whole nil)
       (put buf :read-only false)
       (put buf :name (path/basename (buf :file)))
-      (set-major-mode ed buf :text)
-      (message ed (string "saved " (buf :file) "; it's now a braille file you can edit")))))
+      (set-major-mode buf :text)
+      (message (string "saved " (buf :file) "; it's now a braille file you can edit")))))

@@ -179,17 +179,18 @@
 (defn- one-line [text]
   (string/join (filter |(not (empty? $)) (map string/trim (string/split "\n" text))) " "))
 
-(defed report
+(defn report
   "Say how an evaluation went: what it printed, if anything, and its
   value; or the error, its stack trace kept for janet-backtrace."
-  [ed r]
+  [r]
+  (def ed (editor))
   (def printed (one-line (r :out)))
   (if (r :error)
     (do (put ed :janet-trace (r :trace))
         (error (string (if (empty? printed) "" (string printed " | "))
                        "error: " (r :error) (if (r :trace) "; janet-backtrace says where" ""))))
-    (message ed (string (if (empty? printed) "" (string printed " => ")) (string/format "%q" (r :value)))
-             (ed-setting ed :code-table))))
+    (message (string (if (empty? printed) "" (string printed " => ")) (string/format "%q" (r :value)))
+             (ed-setting :code-table))))
 
 (defn- eval-before-cursor []
   (commit-composition)
@@ -205,8 +206,9 @@
 (defn- completing-here?
   "Whether the last thing done was completing the name the cursor is
   still at the end of."
-  [ed]
-  (def buf (current ed))
+  []
+  (def ed (editor))
+  (def buf (current))
   (and (buf :completion)
        (index-of (ed :last-command) [:complete-symbol :next-completion :previous-completion])
        (deep= (buf :completion-point) (b/point buf))))
@@ -214,14 +216,14 @@
 (defn- complete-here
   "Complete the Janet name before the cursor: with no `step`, as spc+45
   does; with 1 or -1, the next or previous candidate."
-  [ed &opt step]
-  (commit-composition ed)
-  (def buf (current ed))
+  [&opt step]
+  (commit-composition)
+  (def buf (current))
   (def line (b/line-at buf (buf :line)))
   (var start (buf :col))
   (while (and (> start 0) (symbol-char? (in line (dec start)))) (-- start))
   (def text (n/utf8-encode (array/slice line start (buf :col))))
-  (unless (completing-here? ed)
+  (unless (completing-here?)
     (put buf :completion (make-completion symbol-completer)))
   (def new (if step (((buf :completion) :step) text step) (((buf :completion) :next) text)))
   (unless new (error "no completions"))
@@ -232,8 +234,8 @@
 (defcommand complete-symbol
   "Complete the Janet name before the cursor; again to cycle. Straight
   after, spc+48 and spc+17 step forward and back through the candidates."
-  [ed]
-  (complete-here ed))
+  []
+  (complete-here))
 
 # Straight after completing a name, completion-keymap is in force:
 # spc+48 and spc+17 choose among the candidates. At any other time
@@ -241,12 +243,12 @@
 (array/push transient-keymaps [completing-here? completion-keymap])
 
 (defcommand next-completion
-  "Show the next completion of the name before the cursor." [ed]
-  (complete-here ed 1))
+  "Show the next completion of the name before the cursor." []
+  (complete-here 1))
 
 (defcommand previous-completion
-  "Show the previous completion of the name before the cursor." [ed]
-  (complete-here ed -1))
+  "Show the previous completion of the name before the cursor." []
+  (complete-here -1))
 
 (defcommand next-word "Move to the next word." :repeat []
   (commit-composition)

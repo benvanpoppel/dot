@@ -15,21 +15,21 @@
 # Hooks: named moments at which Dot calls whatever functions have been
 # added for them.
 #
-#   (add-hook :after-save (fn [ed buf] ...))
+#   (add-hook :after-save (fn [buf] ...))
 #
 # Dot runs these:
 #
-#   :<mode>-mode (ed buf)        a buffer entered the mode (or an heir of it)
-#   :after-major-mode (ed buf)   a buffer changed major mode
-#   :<minor>-mode (ed buf on?)   a minor mode was switched on or off
-#   :after-visit (ed buf)        a file was opened
-#   :before-save (ed buf)        a buffer is about to be saved
-#   :after-save (ed buf)         a buffer was saved
-#   :leave-buffer (ed buf)       a buffer stopped being the one showing,
+#   :<mode>-mode (buf)           a buffer entered the mode (or an heir of it)
+#   :after-major-mode (buf)      a buffer changed major mode
+#   :<minor>-mode (buf on?)      a minor mode was switched on or off
+#   :after-visit (buf)           a file was opened
+#   :before-save (buf)           a buffer is about to be saved
+#   :after-save (buf)            a buffer was saved
+#   :leave-buffer (buf)          a buffer stopped being the one showing,
 #                                was closed, or Dot is quitting: for
 #                                remembering where you were
 #   :setting-declared (name)     a setting was declared
-#   :quit (ed)                   Dot is quitting, its buffers still open
+#   :quit ()                     Dot is quitting, its buffers still open
 #
 # An app may run hooks of its own with run-hooks.
 

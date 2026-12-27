@@ -98,8 +98,8 @@ JANET_FN(cfun_thing,
 (def ed (editor-with "notes"))
 (def tags (string root "/tags"))
 
-(run-in-command ed |(e/call-command ed :build-tags-file root))
-(send ed (typed "13456"))
+(run-in-command |(e/call-command :build-tags-file root))
+(send (typed "13456"))
 (def names ((tf 'read-tags) tags))
 (check "build-tags-file on a folder, the folders inside too: what's in sub"
        (and (names "bump") (names "counter") (names "compare") (names "time-text")))
@@ -113,19 +113,19 @@ JANET_FN(cfun_thing,
          (and (deep= lines (sorted lines))
               (index-of "bump\tsub/two.janet\t/^(defn bump [] (++ counter))$/;\"\tfunction\tline:2" lines))))
 
-(run-in-command ed |(e/call-command ed :build-tags-file root))
-(send ed (typed "1345"))
+(run-in-command |(e/call-command :build-tags-file root))
+(send (typed "1345"))
 (check "no to the question: only the folder's own files"
        (let [n ((tf 'read-tags) tags)] (and (n "time-text") (nil? (n "bump")))))
 
 (spit (string root "/one.janet") "(defn renamed [] 1)\n")
-(e/call-command ed :build-tags-file (string root "/sub/two.janet"))
+(e/call-command :build-tags-file (string root "/sub/two.janet"))
 (let [n ((tf 'read-tags) tags)]
   (check "a single file under the table in use: updated there, the rest kept"
          (and (n "bump") (n "time-text")))
   (check "and the message doesn't claim the table again"
          (= (string "2 definitions from 1 file in " (e/short-home tags)) (get-in ed [:message :text]))))
-(e/call-command ed :build-tags-file (string root "/one.janet"))
+(e/call-command :build-tags-file (string root "/one.janet"))
 (let [n ((tf 'read-tags) tags)]
   (check "building a file again replaces what the table said of it"
          (and (n "renamed") (nil? (n "time-text")) (n "bump"))))
@@ -141,110 +141,110 @@ JANET_FN(cfun_thing,
   :caller)
 (defcommand caller "Doc." [] nil)
 ``)
-(run-in-command ed |(e/call-command ed :build-tags-file root))
-(send ed (typed "13456"))
+(run-in-command |(e/call-command :build-tags-file root))
+(send (typed "13456"))
 
 # Going to definitions.
-(e/visit ed (string root "/one.janet"))
-(def one (e/current ed))
-(at ed [6 5])
+(e/visit (string root "/one.janet"))
+(def one (e/current))
+(at [6 5])
 (put ed :message nil)
-(e/call-command ed :goto-this-definition)
+(e/call-command :goto-this-definition)
 (check "goto-this-definition: the name at the cursor, to its line, on the name, saying nothing"
-       (and (= one (e/current ed)) (deep= [0 6] (b/point one)) (nil? (ed :message))))
-(at ed [7 6])
-(e/call-command ed :goto-this-definition)
+       (and (= one (e/current)) (deep= [0 6] (b/point one)) (nil? (ed :message))))
+(at [7 6])
+(e/call-command :goto-this-definition)
 (check "a module prefix that isn't defined is dropped" (deep= [0 6] (b/point one)))
 
-(at ed [8 3])
+(at [8 3])
 (put ed :message nil)
-(run-in-command ed |(e/call-command ed :goto-this-definition))
-(e/redraw ed)
+(run-in-command |(e/call-command :goto-this-definition))
+(e/redraw)
 (check "a name defined twice: a menu asks which, each choice its file, kind and line"
        (string/has-prefix? (label-braille "one.janet function line 6") (braille-of (last ((ed :display) :frames)))))
-(send ed (chord "4") (typed "8"))
+(send (chord "4") (typed "8"))
 (check "and the one chosen is gone to" (deep= [9 12] (b/point one)))
 
-(at ed [1 0])
+(at [1 0])
 (check "no name at the cursor: says so"
-       (= "no name at the cursor" (get-in (protect (e/call-command ed :goto-this-definition)) [1])))
+       (= "no name at the cursor" (get-in (protect (e/call-command :goto-this-definition)) [1])))
 
-(def r (run-in-command ed |(e/call-command ed :goto-definition)))
-(send ed ;(comp "bump") (typed "8"))
-(def two (e/current ed))
+(def r (run-in-command |(e/call-command :goto-definition)))
+(send ;(comp "bump") (typed "8"))
+(def two (e/current))
 (check "goto-definition asks for a name and opens its file"
        (and (= "two.janet" (two :name)) (deep= [1 6] (b/point two))))
 (def count (length (ed :buffers)))
-(e/show-buffer ed one)
-(run-in-command ed |(e/call-command ed :goto-definition))
-(send ed ;(comp "counter") (typed "8"))
+(e/show-buffer one)
+(run-in-command |(e/call-command :goto-definition))
+(send ;(comp "counter") (typed "8"))
 (check "a file already open is used, not opened again"
-       (and (= two (e/current ed)) (= count (length (ed :buffers))) (deep= [0 5] (b/point two))))
+       (and (= two (e/current)) (= count (length (ed :buffers))) (deep= [0 5] (b/point two))))
 
-(run-in-command ed |(e/call-command ed :goto-definition))
-(send ed ;(comp "nothing-here") (typed "8"))
+(run-in-command |(e/call-command :goto-definition))
+(send ;(comp "nothing-here") (typed "8"))
 (check "a name not in the table: says so"
        (= "no definition of nothing-here in the tags table" (get-in ed [:message :text])))
 
 # Choosing tables.
-(run-in-command ed |(e/call-command ed :build-tags-file other))
-(send ed (typed "1345"))
+(run-in-command |(e/call-command :build-tags-file other))
+(send (typed "1345"))
 (check "with a global table already, a new one doesn't replace it"
        (= tags (s/setting nil :tags-table)))
-(e/call-command ed :set-local-tags-table other)
+(e/call-command :set-local-tags-table other)
 (check "set-local-tags-table takes a folder, for this buffer only"
        (and (= (string other "/tags") (s/setting two :tags-table))
             (= tags (s/setting one :tags-table))))
-(run-in-command ed |(e/call-command ed :goto-definition))
-(send ed ;(comp "elsewhere") (typed "8"))
+(run-in-command |(e/call-command :goto-definition))
+(send ;(comp "elsewhere") (typed "8"))
 (check "and that buffer finds its definitions there"
-       (= "three.janet" ((e/current ed) :name)))
-(e/show-buffer ed one)
-(run-in-command ed |(e/call-command ed :goto-definition))
-(send ed ;(comp "elsewhere") (typed "8"))
+       (= "three.janet" ((e/current) :name)))
+(e/show-buffer one)
+(run-in-command |(e/call-command :goto-definition))
+(send ;(comp "elsewhere") (typed "8"))
 (check "while the others use the global one"
-       (and (= one (e/current ed)) (= "no definition of elsewhere in the tags table" (get-in ed [:message :text]))))
-(e/call-command ed :set-global-tags-table (string other "/tags"))
+       (and (= one (e/current)) (= "no definition of elsewhere in the tags table" (get-in ed [:message :text]))))
+(e/call-command :set-global-tags-table (string other "/tags"))
 (check "set-global-tags-table sets it for all" (= (string other "/tags") (s/setting one :tags-table)))
 (check "a table that isn't there is refused"
-       (not (first (protect (e/call-command ed :set-global-tags-table (string root "/sub"))))))
+       (not (first (protect (e/call-command :set-global-tags-table (string root "/sub"))))))
 
 # Coming back, and the keys.
-(e/call-command ed :set-global-tags-table tags)
+(e/call-command :set-global-tags-table tags)
 (table/clear (two :locals))
 (put ed :definition-trail nil)
-(e/show-buffer ed two)
-(at ed [1 18])
-(send ed (chord "245") (typed "14578"))
+(e/show-buffer two)
+(at [1 18])
+(send (chord "245") (typed "14578"))
 (check "spc+j ⣙: the definition at the cursor"
-       (and (= two (e/current ed)) (deep= [0 5] (b/point two))))
-(send ed (chord "245") (typed "145") ;(comp "time-text") (typed "8"))
-(check "spc+j d: asks for one" (and (= one (e/current ed)) (deep= [0 6] (b/point one))))
+       (and (= two (e/current)) (deep= [0 5] (b/point two))))
+(send (chord "245") (typed "145") ;(comp "time-text") (typed "8"))
+(check "spc+j d: asks for one" (and (= one (e/current)) (deep= [0 6] (b/point one))))
 (put ed :message nil)
-(send ed (chord "245") (typed "7"))
+(send (chord "245") (typed "7"))
 (check "spc+j backspace: back to where you were before the last, saying nothing"
-       (and (= two (e/current ed)) (deep= [0 5] (b/point two)) (nil? (ed :message))))
-(send ed (chord "245") (typed "7"))
-(check "and again, to before the one before" (and (= two (e/current ed)) (deep= [1 18] (b/point two))))
-(send ed (chord "245") (typed "7"))
+       (and (= two (e/current)) (deep= [0 5] (b/point two)) (nil? (ed :message))))
+(send (chord "245") (typed "7"))
+(check "and again, to before the one before" (and (= two (e/current)) (deep= [1 18] (b/point two))))
+(send (chord "245") (typed "7"))
 (check "and then says there's nowhere"
        (= "no definition to come back from" (get-in ed [:message :text])))
-(at ed [1 18])
-(send ed (chord "245") (typed "14578"))
-(e/remove-buffer ed two)
-(e/show-buffer ed one)
-(send ed (chord "245") (typed "7"))
+(at [1 18])
+(send (chord "245") (typed "14578"))
+(e/remove-buffer two)
+(e/show-buffer one)
+(send (chord "245") (typed "7"))
 (check "a buffer closed since is opened again, at the place"
-       (and (= "two.janet" ((e/current ed) :name)) (not= two (e/current ed))
-            (deep= [1 18] (b/point (e/current ed)))))
+       (and (= "two.janet" ((e/current) :name)) (not= two (e/current))
+            (deep= [1 18] (b/point (e/current)))))
 
 # A table ctags made: search patterns rather than line numbers.
 (spit tags (string "!_TAG_FILE_SORTED\t1\t//\n"
                    "twice\tone.janet\t/^(defmacro twice [f] ~(do ,f ,f))$/;\"\tf\n"
                    "x\tone.janet\t/^(def- x 1)$/;\"\tf\n"))
-(e/call-command ed :set-global-tags-table tags)
-(run-in-command ed |(e/call-command ed :goto-definition))
-(send ed ;(comp "twice") (typed "8"))
+(e/call-command :set-global-tags-table tags)
+(run-in-command |(e/call-command :goto-definition))
+(send ;(comp "twice") (typed "8"))
 (check "a ctags table with search patterns works too" (deep= [3 10] (b/point one)))
 
 ))  # end of the tests that need ctags
@@ -252,31 +252,31 @@ JANET_FN(cfun_thing,
 # Opening the file named at the cursor.
 (def ed2 (editor-with (string "see sub/two.janet:2:7, or " root "/one.janet, ~/nowhere.txt (gone) "
                               "and sub/two.janet. Then sub; and sub/three.c:1")))
-(put (e/current ed2) :directory root)
-(at ed2 [0 6])
-(send ed2 (chord "124") (typed "13578"))
-(def two2 (e/current ed2))
+(put (e/current) :directory root)
+(at [0 6])
+(send (chord "124") (typed "13578"))
+(def two2 (e/current))
 (check "spc+f ⣕: the file named at the cursor, from the buffer's folder, at file:line:column"
        (and (= "two.janet" (two2 :name)) (deep= [1 6] (b/point two2))))
 (def notes2 (first (ed2 :buffers)))
-(e/show-buffer ed2 notes2)
-(at ed2 [0 90])
-(e/call-command ed2 :open-this-file)
+(e/show-buffer notes2)
+(at [0 90])
+(e/call-command :open-this-file)
 (check "a file already open is shown, not opened again; ending punctuation left off"
-       (and (= two2 (e/current ed2)) (= 2 (length (ed2 :buffers)))))
-(e/show-buffer ed2 notes2)
-(at ed2 [0 35])
-(e/call-command ed2 :open-this-file)
-(check "a whole path" (= "one.janet" ((e/current ed2) :name)))
-(e/show-buffer ed2 notes2)
+       (and (= two2 (e/current)) (= 2 (length (ed2 :buffers)))))
+(e/show-buffer notes2)
+(at [0 35])
+(e/call-command :open-this-file)
+(check "a whole path" (= "one.janet" ((e/current) :name)))
+(e/show-buffer notes2)
 (def gone-at (string/find "~/nowhere" (b/text notes2)))
-(at ed2 [0 (+ 2 (length (n/utf8-decode (string/slice (b/text notes2) 0 gone-at))))])
+(at [0 (+ 2 (length (n/utf8-decode (string/slice (b/text notes2) 0 gone-at))))])
 (check "a file that isn't there says so"
-       (= "no file ~/nowhere.txt" (get-in (protect (e/call-command ed2 :open-this-file)) [1])))
+       (= "no file ~/nowhere.txt" (get-in (protect (e/call-command :open-this-file)) [1])))
 (def c-at (length (n/utf8-decode (string/slice (b/text notes2) 0 (string/find "sub/three.c" (b/text notes2))))))
-(at ed2 [0 (+ c-at 2)])
-(e/call-command ed2 :open-this-file)
-(check "file:line alone" (and (= "three.c" ((e/current ed2) :name)) (deep= [0 0] (b/point (e/current ed2)))))
+(at [0 (+ c-at 2)])
+(e/call-command :open-this-file)
+(check "file:line alone" (and (= "three.c" ((e/current) :name)) (deep= [0 0] (b/point (e/current)))))
 (check "the helpers: a place from text, a path at the cursor"
        (and (deep= [(string root "/sub/two.janet") 1 nil] (e/place-named root "sub/two.janet:2"))
             (deep= [(string root "/sub/two.janet") 1 nil] (e/place-named root "sub/two.janet:2:"))

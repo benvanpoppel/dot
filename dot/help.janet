@@ -60,10 +60,10 @@
     (set t (table/getproto t)))
   (sort-by first out))
 
-(defed keys-for
+(defn keys-for
   "Readable names of the keys that run `command` in the current buffer."
-  [ed command]
-  (def buf (current ed))
+  [command]
+  (def buf (current))
   (def pairs (array/concat
                (mapcat |(all-bindings (get minor-mode-keymaps $ @{})) (buf :minor-modes))
                (all-bindings (major-keymap buf))))
@@ -85,7 +85,8 @@
     (get commands (keyword name "/open")) @[(keyword name "/open")]
     (map keyword (sort (filter |(string/has-prefix? name $) (map string (keys commands)))))))
 
-(defcommand execute-command "Run a command by name." [ed]
+(defcommand execute-command "Run a command by name." []
+  (def ed (editor))
   (commit-composition)
   # The named command sees the command before this one, so that e.g.
   # paste-older works after a paste, and keeps any numeric argument.
@@ -140,18 +141,19 @@
 (defn- help-text "Show `text` in the help buffer, in help mode." [text]
   (text-buffer "help" text :help))
 
-(defn- run-binding [ed v]
-  (cond (keyword? v) (call-command ed v)
-        (function? v) (v ed)))
+(defn- run-binding [v]
+  (cond (keyword? v) (call-command v)
+        (function? v) (v)))
 
-(defcommand describe-key "Say what the next key does." [ed]
+(defcommand describe-key "Say what the next key does." []
+  (def ed (editor))
   (put ed :prefix nil)
   (var km nil)
   (var v nil)
   (while (or (nil? v) (table? v))
-    (def ev (read-key (fn [ed width blink]
-                        (show-text ed (if km (string (km :name) " -") "describe key -") width))))
-    (set v (or (if km (lookup-in km ev) (key-binding ed ev)) :unbound))
+    (def ev (read-key (fn [width blink]
+                        (show-text (if km (string (km :name) " -") "describe key -") width))))
+    (set v (or (if km (lookup-in km ev) (key-binding ev)) :unbound))
     (when (table? v) (set km v)))
   (message (if (= v :unbound) "not bound" (describe-binding v))))
 
@@ -163,9 +165,9 @@
   family). Names come from Unicode's own lists, as the system has them
   (the package unicode-data) or where unicode-data-path says, read
   only when asked for; without them,
-  the code points alone. Read in your message table like any message." [ed]
+  the code points alone. Read in your message table like any message." []
   (commit-composition)
-  (def buf (current ed))
+  (def buf (current))
   (def line (b/line-at buf (buf :line)))
   (def col (buf :col))
   (if (>= col (length line))
@@ -197,18 +199,18 @@
 # they change lasts until Dot quits; (bind ...) in init.janet is for
 # keeps.
 
-(defed read-key-sequence
+(defn read-key-sequence
   "Read a key from the display, following prefix keymaps from `top`
   until a press that isn't a prefix. Returns [keys names]: the keys as
   keymaps hold them, and their names (\"spc+f x\")."
-  [ed top lbl]
+  [top lbl]
   (def ks @[])
   (def names @[])
   (var km nil)
   (var done false)
   (while (not done)
-    (def ev (read-key ed (fn [ed width blink]
-                           (show-text ed (string lbl ": " (string/join names " ") (if (empty? names) "" " ") "-") width))))
+    (def ev (read-key (fn [width blink]
+                           (show-text (string lbl ": " (string/join names " ") (if (empty? names) "" " ") "-") width))))
     (when (cancel? ev) (cancelled))
     # Any control counts, after a prefix as much as on its own: a
     # letter, a chord, a thumb key, a routing key.
@@ -237,42 +239,43 @@
   (put m (last ks) binding)
   binding)
 
-(defn- rebind [ed keymap where]
-  (commit-composition ed)
+(defn- rebind [keymap where]
+  (def ed (editor))
+  (commit-composition)
   (put ed :prefix nil)
-  (def [ks names] (read-key-sequence ed keymap "bind key"))
+  (def [ks names] (read-key-sequence keymap "bind key"))
   (var at keymap)
   (each k (slice ks 0 -2) (set at (get at k)))
   (def now (get at (last ks)))
   (def answer (string/trim (string/ascii-lower
-                             (read-field ed (string "bind " names (if now (string " (" (binding-name now) ")") "") " to:")
+                             (read-field (string "bind " names (if now (string " (" (binding-name now) ")") "") " to:")
                                          :completer command-completer :history :command))))
   (if (empty? answer)
     (do (bind-sequence keymap ks nil)
         (def left (get at (last ks)))
-        (message ed (if left
+        (message (if left
                       (string names " is back to " (binding-name left))
                       (string names " now does nothing" where))))
     (let [matches (complete-command answer)]
       (case (length matches)
         0 (error (string "no command " answer))
         1 (do (bind-sequence keymap ks (first matches))
-              (message ed (string names " now runs " (first matches) where)))
+              (message (string names " now runs " (first matches) where)))
         (error (string/join (map string (take 5 matches)) " "))))))
 
 (defcommand bind-key-globally
   "Change what a key does everywhere: press the key, then name the
-  command. An empty answer takes the binding away." [ed]
-  (rebind ed global-keymap ""))
+  command. An empty answer takes the binding away." []
+  (rebind global-keymap ""))
 
 (defcommand bind-key-locally
   "Change what a key does in this buffer's mode: press the key, then
   name the command. An empty answer gives the key back what it does
-  everywhere." [ed]
+  everywhere." []
   (def mode ((current) :mode))
   (unless (mode-keymaps mode)
     (put mode-keymaps mode (table/setproto @{} global-keymap)))
-  (rebind ed (mode-keymaps mode) (string " in " (mode-title mode) " mode")))
+  (rebind (mode-keymaps mode) (string " in " (mode-title mode) " mode")))
 
 (defcommand describe-command "Show what a command does, and its keys, in the help buffer." [(cmd :command "command")]
   (def ks (keys-for cmd))
@@ -312,7 +315,8 @@
                                     "The Janet reference (spc+h d j) describes it; make janet-reference writes it.")))
     (error (string "no function " name))))
 
-(defcommand janet-backtrace "Show where the last Janet error came from: its stack trace." [ed]
+(defcommand janet-backtrace "Show where the last Janet error came from: its stack trace." []
+  (def ed (editor))
   (def trace (or (ed :janet-trace) (error "no Janet error to trace")))
   (text-buffer "backtrace" trace))
 
@@ -338,17 +342,18 @@
                (all-bindings (major-keymap buf))))
   (list-buffer "keys" pairs
                (fn [[k v]] (string k " " (binding-name v)))
-               (fn [ed [k v]] (unless (table? v) (run-binding ed v)))))
+               (fn [[k v]] (unless (table? v) (run-binding v)))))
 
 (defcommand describe-prefix-bindings
   "List the keys that follow the prefix just pressed. Pressing spc+h
-  after any prefix runs this." [ed]
+  after any prefix runs this." []
+  (def ed (editor))
   (def {:keymap km :names names} (or (ed :help-prefix) (error "press a prefix, then spc+h")))
   (def pairs (all-bindings km (string/join names " ")))
   (when (empty? pairs) (error (string (string/join names " ") " has no keys yet")))
   (list-buffer "keys" pairs
                (fn [[k v]] (string k " " (binding-name v)))
-               (fn [ed [k v]] (unless (table? v) (run-binding ed v)))))
+               (fn [[k v]] (unless (table? v) (run-binding v)))))
 
 (defcommand describe-mode "Describe this buffer's modes, its tables, and the keys its modes add." []
   (def buf (current))
@@ -375,13 +380,14 @@
       "\n")
     :list))
 
-(defed change-setting
+(defn change-setting
   "Set a setting from a command: for this buffer, or for every buffer if
   a numeric argument (spc+u) was given. Returns the value."
-  [ed name value]
+  [name value]
+  (def ed (editor))
   (if (ed :arg)
     (set-global name value)
-    (set-local (current ed) name value)))
+    (set-local (current) name value)))
 
 (defn- show-value [v] (string/format "%j" v))
 
@@ -401,7 +407,8 @@
 (defcommand change-setting
   "Change a setting for this buffer (spc+u first: for every buffer). The
   value is typed as Janet data, e.g. :expand, 5, [:modified :time]."
-  [ed (name :setting "change") (value :data "value")]
+  [(name :setting "change") (value :data "value")]
+  (def ed (editor))
   (change-setting name value)
   (message (string name " " (show-value value) (if (ed :arg) " everywhere" ""))))
 
@@ -414,9 +421,9 @@
   (def buf (current))
   (list-buffer "settings" (sort (keys all-settings))
                (fn [k] (string k " " (show-value (setting buf k)) ", " (setting-source buf k)))
-               (fn [ed k]
-                 (show-buffer ed buf)
-                 (call-command ed :describe-setting k))))
+               (fn [k]
+                 (show-buffer buf)
+                 (call-command :describe-setting k))))
 
 (defcommand reload-file-settings "Read this buffer's folder and file settings again." []
   (def buf (current))
@@ -424,7 +431,8 @@
   (def problems (load-file-settings buf (buf :file) (string/join (map n/utf8-encode (take 3 (buf :lines))) "\n")))
   (message (if (empty? problems) "settings reloaded" (string/join problems "; "))))
 
-(defcommand view-messages "Show recent messages in a buffer." [ed]
+(defcommand view-messages "Show recent messages in a buffer." []
+  (def ed (editor))
   (def log (array/slice (ed :message-log)))
   (def buf (text-buffer "messages" (string/join log "\n")))
   (b/goto buf [(dec (b/line-count buf)) 0]))
@@ -452,7 +460,8 @@
 
 (defcommand insert-date
   "Put today's date at the cursor; with spc+u first, the time too. In a
-  braille buffer it goes in as braille, in your output table." [ed]
+  braille buffer it goes in as braille, in your output table." []
+  (def ed (editor))
   (commit-composition)
   (def buf (current))
   (def text (date-text (ed :arg)))
@@ -465,6 +474,6 @@
 
 (defcommand buffer-info
   "Say where you are and what the buffer is: its name, position, state,
-  modes, and whatever the modes add (like Emacs's mode line)." [ed]
-  (message (mode-line ed (current))))
+  modes, and whatever the modes add (like Emacs's mode line)." []
+  (message (mode-line (current))))
 

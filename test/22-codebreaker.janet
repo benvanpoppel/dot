@@ -76,57 +76,57 @@
   (check "running out of guesses loses" (= :lost (g :over))))
 
 (let [ed (editor-with "notes")]
-  (e/call-command ed :codebreaker/play)
+  (e/call-command :codebreaker/play)
   (def game (ed :modal))
   (put (game :game) :code @[0 1 2 3])
-  (e/redraw ed)
+  (e/redraw)
   (check "codebreaker/play takes over the line: four letters to come, the cursor on the first"
-         (deep= @[(bor 0x24 0xC0) 0x24 0x24 0x24 0] (array/slice (frame-dots ed) 0 5)))
-  (send ed (typed "1") (typed "15") (typed "14"))
+         (deep= @[(bor 0x24 0xC0) 0x24 0x24 0x24 0] (array/slice (frame-dots) 0 5)))
+  (send (typed "1") (typed "15") (typed "14"))
   (check "letters typed go into the guess"
-         (deep= @[0x01 0x11 0x09] (array/slice (frame-dots ed) 0 3)))
-  (send ed {:kind :char :text "f"})
+         (deep= @[0x01 0x11 0x09] (array/slice (frame-dots) 0 3)))
+  (send {:kind :char :text "f"})
   (check "a computer keyboard's letters too" (deep= @[0 4 2 5] ((game :game) :entry)))
-  (send ed (typed "8"))
+  (send (typed "8"))
   (check "dot 8 makes the guess; it shows after the guesses left, with its clue"
-         (let [f (frame-dots ed)]
+         (let [f (frame-dots)]
            (and (= 1 (length ((game :game) :guesses)))
                 # a and c in place: dots 4 5
                 (deep= @[0x01 0x11 0x09 0x0B 0x18] (array/slice f 8 13)))))
-  (send ed (route 9))
+  (send (route 9))
   (check "a routing key on an earlier guess copies it" (deep= @[0 4 2 5] ((game :game) :entry)))
-  (send ed (route 1))
-  (send ed (typed "12"))
+  (send (route 1))
+  (send (typed "12"))
   (check "one on a letter of the guess moves the cursor there" (deep= @[0 1 2 5] ((game :game) :entry)))
-  (send ed (typed "7"))
+  (send (typed "7"))
   (check "dot 7 takes out the letter before the cursor" (deep= @[0 nil 2 5] ((game :game) :entry)))
-  (send ed (chord "123456"))
+  (send (chord "123456"))
   (check "spc+123456 stops the game and gives the code"
          (and (nil? (ed :modal))
               (= "codebreaker stopped; the code was abcd" (get-in ed [:message :text]))))
-  (check "and the buffer is untouched" (= "notes" (text-of ed))))
+  (check "and the buffer is untouched" (= "notes" (text-of))))
 
 (let [ed (editor-with "notes")]
   (s/set-global :codebreaker/clues :places)
-  (e/call-command ed :codebreaker/play)
+  (e/call-command :codebreaker/play)
   (def game (ed :modal))
   (put (game :game) :code @[0 1 2 3])
-  (send ed (typed "1") (typed "14") (typed "15") (typed "15") (typed "8"))
+  (send (typed "1") (typed "14") (typed "15") (typed "15") (typed "8"))
   (check "with places clues, dot 8 on a letter in place, dot 7 on one elsewhere"
-         (deep= @[0x81 0x49 0x11 0x11] (array/slice (frame-dots ed) 8 12)))
-  (send ed (typed "1") (typed "12") (typed "14") (typed "145") (typed "8"))
+         (deep= @[0x81 0x49 0x11 0x11] (array/slice (frame-dots) 8 12)))
+  (send (typed "1") (typed "12") (typed "14") (typed "145") (typed "8"))
   (check "breaking the code says so"
          (and (= :won ((game :game) :over))
               (string/has-prefix? "codebreaker: broken in 2 guesses" (get-in ed [:message :text]))))
-  (e/handle-event ed {:kind :tick})
+  (e/handle-event {:kind :tick})
   (put ed :message nil)
-  (e/redraw ed)
+  (e/redraw)
   (check "and the code shows in place of the guess"
-         (deep= @[0x01 0x03 0x09 0x19] (array/slice (frame-dots ed) 0 4)))
-  (send ed (typed "8"))
+         (deep= @[0x01 0x03 0x09 0x19] (array/slice (frame-dots) 0 4)))
+  (send (typed "8"))
   (check "dot 8 starts another" (and (= (ed :modal) game) (nil? ((game :game) :over))
                                     (empty? ((game :game) :guesses))))
-  (send ed (chord "123456"))
+  (send (chord "123456"))
   (s/set-global :codebreaker/clues :counts))
 
 (finish)

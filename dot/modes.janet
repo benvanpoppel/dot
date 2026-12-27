@@ -39,8 +39,8 @@
 #              :isearch "en-us-comp8-ext.utb"}  # its parent's if not given
 #     :syntax {:indent (fn [buf line] ...)}    # what it knows of its
 #                                        #   text's structure (mode-syntax)
-#     :info (fn [ed buf] "in defn main")   # added to spc+i
-#     :open (fn [ed path] ...))          # such files aren't read in as
+#     :info (fn [buf] "in defn main")      # added to spc+i
+#     :open (fn [path] ...))             # such files aren't read in as
 #                                        #   text: this shows them instead
 #
 #   (defminor spelling "Mark misspelt words."
@@ -52,7 +52,7 @@
 # Changing major mode clears the buffer's own setting values (except
 # permanent ones, such as its source format) and its minor modes, then
 # runs the hooks of the mode's ancestors and the mode itself, oldest
-# first: (add-hook :janet-mode (fn [ed buf] ...)).
+# first: (add-hook :janet-mode (fn [buf] ...)).
 
 (import spork/sh)
 (import ./paths)
@@ -77,7 +77,7 @@
 #                                    `pos` is, or nil
 #   :expression-end (fn [buf pos])   where the expression after `pos` ends
 #   :comment-line? (fn [buf line])   whether a line ends in a comment
-#   :move-heading (fn [ed dir])      go to the next (dir 1) or previous
+#   :move-heading (fn [dir])         go to the next (dir 1) or previous
 #                                    (-1) heading
 
 (def mode-prefix-key
@@ -104,9 +104,9 @@
 
 (defn run-mode-hooks
   "Run the hooks for `buf`'s major mode and its ancestors, oldest first."
-  [ed buf]
+  [buf]
   (each m (reverse (mode-chain (buf :mode)))
-    (run-hooks (keyword m "-mode") ed buf)))
+    (run-hooks (keyword m "-mode") buf)))
 
 # ------------------------------------------------------------------
 # Loading when first used
@@ -361,17 +361,17 @@
        (def mode (try (ensure-mode mode) ([err] (eprint err) :text)))
        (if (and (modes mode) (not (get-in modes [mode :open]))) mode :text)))
 
-(defed set-major-mode
+(defn set-major-mode
   "Put `buf` in major mode `name`: clear its own settings (all but
   permanent ones) and minor modes, then run the mode hooks."
-  [ed buf name]
+  [buf name]
   (ensure-mode name)
   (unless (modes name) (error (string "no major mode " name)))
   (kill-all-locals buf)
   (array/clear (buf :minor-modes))
   (put buf :mode name)
-  (run-mode-hooks ed buf)
-  (run-hooks :after-major-mode ed buf)
+  (run-mode-hooks buf)
+  (run-hooks :after-major-mode buf)
   buf)
 
 (defn define-mode
@@ -415,7 +415,7 @@
   (define-command (keyword name "-mode")
     @{:doc (string "Switch this buffer to " (mode-title name) " mode: " docstring)
       :repeat false :args [] :arg-names []
-      :fn (fn [ed] (set-major-mode ed (current ed) name))})
+      :fn (fn [] (set-major-mode (current) name))})
   name)
 
 (defmacro defmode
@@ -428,15 +428,15 @@
 
 (defn minor-mode-on? "Whether minor mode `name` is on in `buf`." [buf name] (truthy? (index-of name (buf :minor-modes))))
 
-(defed set-minor-mode
+(defn set-minor-mode
   "Switch minor mode `name` on or off in `buf`, running its hook."
-  [ed buf name on]
+  [buf name on]
   (unless (minor-modes name) (error (string "no minor mode " name)))
   (def ms (buf :minor-modes))
   (if on
     (unless (index-of name ms) (array/insert ms 0 name))
     (when-let [i (index-of name ms)] (array/remove ms i)))
-  (run-hooks (keyword name "-mode") ed buf on)
+  (run-hooks (keyword name "-mode") buf on)
   on)
 
 (defn define-minor-mode
@@ -452,10 +452,10 @@
   (define-command (keyword name "-mode")
     @{:doc (string "Switch " (or title (string name)) " on or off in this buffer: " docstring)
       :repeat false :args [] :arg-names []
-      :fn (fn [ed]
-            (def buf (current ed))
-            (def on (set-minor-mode ed buf name (not (minor-mode-on? buf name))))
-            (message ed (string (or title (string name)) (if on " on" " off"))))})
+      :fn (fn []
+            (def buf (current))
+            (def on (set-minor-mode buf name (not (minor-mode-on? buf name))))
+            (message (string (or title (string name)) (if on " on" " off"))))})
   name)
 
 (defmacro defminor
@@ -469,17 +469,17 @@
 (defn mode-info
   "What the buffer's modes say about where you are: the major mode's
   :info (or its nearest ancestor's), then each minor mode's."
-  [ed buf]
+  [buf]
   (def major (some |(get-in modes [$ :info]) (mode-chain (buf :mode))))
   (filter |(and $ (not (empty? $)))
           (array/concat
-            @[(when major (major ed buf))]
-            (map |(when-let [f (get-in minor-modes [$ :info])] (f ed buf)) (buf :minor-modes)))))
+            @[(when major (major buf))]
+            (map |(when-let [f (get-in minor-modes [$ :info])] (f buf)) (buf :minor-modes)))))
 
 (defn mode-line
   "A line about the buffer, like Emacs's mode line: name, position,
   state, modes, and what the modes add."
-  [ed buf]
+  [buf]
   (string/join
     (filter truthy?
             [(buf :name)
@@ -495,5 +495,5 @@
                           " ")
              (when (not= (f/view-name buf) ((f/format-of buf) :default-view))
                (string (f/view-name buf) " view"))
-             ;(mode-info ed buf)])
+             ;(mode-info buf)])
     ", "))

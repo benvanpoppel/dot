@@ -271,10 +271,11 @@
   (when (empty? found) (error (string "no " text " in " dir)))
   (list-buffer "found" found
                (fn [m] (string (string/slice (m :path) (inc (length dir))) ", line " (inc (m :line)) ": " (m :text)))
-               (fn [ed m]
+               (fn [m]
+                 (def ed (editor))
                  (def open (find |(and ($ :file) (os/stat ($ :file)) (= (os/realpath ($ :file)) (os/realpath (m :path))))
                                  (ed :buffers)))
-                 (def target (if open (do (show-buffer ed open) open) (visit ed (m :path))))
+                 (def target (if open (do (show-buffer open) open) (visit (m :path))))
                  (when (and target (not (target :document)))
                    (b/goto target [(min (m :line) (dec (b/line-count target))) 0]))))
   (message (string (length found) (if (= 1 (length found)) " line" " lines") " found")))

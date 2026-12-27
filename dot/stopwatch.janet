@@ -57,7 +57,8 @@
 (defcommand stopwatch/start
   "Get the stopwatch ready: any key starts it (spc+123456 instead cancels),
   and any key then stops it, saying the time to a thousandth of a
-  second and putting it in the copy ring." [ed]
+  second and putting it in the copy ring." []
+  (def ed (editor))
   (commit-composition)
   (def interval (ed-setting :stopwatch/refresh-interval))
   # :start is nil until a key starts it.
@@ -70,24 +71,25 @@
       (ev/spawn
         (while (= (ed :modal) watch)
           (ev/sleep interval)
-          (when (= (ed :modal) watch) (post (fn [_] nil)))))))
+          (when (= (ed :modal) watch) (post (fn [] nil)))))))
   (put ed :message nil)
   (put watch :render
-       (fn [ed width blink]
-         (show-text ed (if (watch :start)
+       (fn [width blink]
+         (show-text (if (watch :start)
                          (time-text (elapsed) (places-for interval))
                          "stopwatch: press any key to start")
                     width)))
   (put watch :handle
-       (fn [ed ev]
+       (fn [ev]
+         (def ed (editor))
          (cond
            (watch :start)
            (let [t (elapsed)
                  text (time-text t 3)]
              (put ed :modal nil)
-             (ring-push ed (n/utf8-decode text))
-             (message ed (string "stopwatch: " text ", copied")))
+             (ring-push (n/utf8-decode text))
+             (message (string "stopwatch: " text ", copied")))
            (cancel? ev)
-           (do (put ed :modal nil) (message ed "stopwatch cancelled"))
+           (do (put ed :modal nil) (message "stopwatch cancelled"))
            (do (put watch :start (now)) (run-display)))))
   (put ed :modal watch))

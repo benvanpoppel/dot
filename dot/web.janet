@@ -394,18 +394,18 @@
 (var- open-link nil)
 (var- load-page nil)
 
-(defn- page-buffer [ed page] (find |(= page ($ :page)) (ed :buffers)))
+(defn- page-buffer [page] (def ed (editor)) (find |(= page ($ :page)) (ed :buffers)))
 
 (defn- in-background
   "Run `work` where it can wait for Chromium, then `done` with the editor
   and what it gave, unless `page` has been closed or sent elsewhere."
-  [ed page work done]
+  [page work done]
   (def turn (get page :turn 0))
   (ev/spawn
     (def [ok res] (protect (work)))
-    (post ed (fn [ed]
-               (when (and (page-buffer ed page) (= turn (get page :turn 0)))
-                 (if ok (done ed res) (error-message ed (string res))))))))
+    (post (fn []
+               (when (and (page-buffer page) (= turn (get page :turn 0)))
+                 (if ok (done res) (error-message (string res))))))))
 
 (defn- new-turn
   "What was being waited for, on this page, isn't any more."
@@ -462,29 +462,30 @@
 (defn- ask
   "Ask something of the reader once no other prompt is open: `f` runs as
   a command of its own."
-  [ed f]
+  [f]
+  (def ed (editor))
   (if (ed :waiting)
-    (ev/spawn (ev/sleep 0.3) (post ed (fn [ed] (ask ed f))))
+    (ev/spawn (ev/sleep 0.3) (post (fn [] (ask f))))
     (do
       # A message would hide the question.
       (put ed :message nil)
-      (start-command ed f))))
+      (start-command f))))
 
 (defn- dialog
   "A page's alert, or a question it asks, which it stops for."
-  [ed page params]
+  [page params]
   (defn answer [accept &opt text]
     (ev/spawn (protect (call "Page.handleJavaScriptDialog"
                              {:accept accept :promptText (or text "")} (page :session)))))
   (def said (one-line (get params :message "")))
   (case (params :type)
-    "alert" (do (message ed said) (put page :said said) (answer true))
+    "alert" (do (message said) (put page :said said) (answer true))
     "beforeunload" (answer true)
-    (ask ed (fn []
+    (ask (fn []
               (def [ok res]
                 (protect (if (= "confirm" (params :type))
-                           (y-or-n? ed said)
-                           (read-field ed (string said ":") :initial (get params :defaultPrompt "")))))
+                           (y-or-n? said)
+                           (read-field (string said ":") :initial (get params :defaultPrompt "")))))
               (if (= "confirm" (params :type))
                 (answer (and ok res))
                 (answer ok (when ok res)))))))
@@ -501,16 +502,16 @@
 
 (defn- attach
   "Give `page` a tab of Chromium's, and listen to it."
-  [ed page]
+  [page]
   (merge-into page (new-page))
   (def br (ensure-browser))
   (defn heard [m]
     (def params (get m :params {}))
     (cond
       (and (= (m :sessionId) (page :session)) (= (m :method) "Page.javascriptDialogOpening"))
-      (post ed (fn [ed]
-                 (if (page-buffer ed page)
-                   (dialog ed page params)
+      (post (fn []
+                 (if (page-buffer page)
+                   (dialog page params)
                    (ev/spawn (protect (call "Page.handleJavaScriptDialog" {:accept false} (page :session)))))))
       # A window the page opens comes to this buffer instead.
       (and (= (m :method) "Target.targetCreated")
@@ -521,12 +522,12 @@
         (def [ok info] (protect (call "Target.getTargetInfo" {:targetId id})))
         (def url (if ok (get-in info [:targetInfo :url] "") ""))
         (protect (call "Target.closeTarget" {:targetId id}))
-        (post ed (fn [ed]
-                   (when-let [buf (page-buffer ed page)]
+        (post (fn []
+                   (when-let [buf (page-buffer page)]
                      (if (may-lead? page url)
                        (do (array/push (page :back) (page :url))
-                           (load-page ed buf url))
-                       (message ed "the page opened a window with nothing to read"))))))))
+                           (load-page buf url))
+                       (message "the page opened a window with nothing to read"))))))))
   (put page :heard heard)
   (array/push (br :events) heard))
 
@@ -602,13 +603,13 @@
 
 (set load-page
   # Fetch `url` in `buf`'s tab, in the background, and show it there.
-  (fn [ed buf url]
+  (fn [buf url]
     (def page (buf :page))
     (def wait (setting buf :web/timeout))
     (def search (brave-search? url))
-    (message ed (if search "searching" (string "opening " url)))
+    (message (if search "searching" (string "opening " url)))
     (new-turn page)
-    (in-background ed page
+    (in-background page
       (if search
        (fn []
         (def got (brave-results url wait))
@@ -619,7 +620,7 @@
        (fn []
         # Chromium may have stopped since; a new one knows nothing of the tab.
         (unless (and browser (page :session) (= browser (page :browser)))
-          (attach ed page)
+          (attach page)
           (put page :browser browser))
         (def loaded (listen "Page.loadEventFired" (page :session)))
         (def res (call "Page.navigate" {:url url} (page :session)))
@@ -628,7 +629,7 @@
         (when (res :loaderId) (loaded wait))
         (settle page 5)
         (read-page page)))
-      (fn [ed got] (show-page ed page got)))))
+      (fn [got] (show-page page got)))))
 
 (defn- spans [buf] (get-in buf [:document :spans] []))
 
@@ -694,20 +695,21 @@
 
 (defn- display-page
   "Show `page` as last read, in place of its buffer. Returns the new one."
-  [ed page]
-  (def old (page-buffer ed page))
-  (def shown (= old (current ed)))
-  (def was (current ed))
+  [page]
+  (def ed (editor))
+  (def old (page-buffer page))
+  (def shown (= old (current)))
+  (def was (current))
   (def tree (page :tree))
   (def title (doc/plain-text (get-in tree [:meta :title :c] [])))
-  (def buf (doc/view-tree ed (string "web: " (if (empty? title) (page :url) title)) tree
+  (def buf (doc/view-tree (string "web: " (if (empty? title) (page :url) title)) tree
                           :mode :web :table (page :table)))
   (put buf :page page)
-  (put buf :follow-link (fn [ed buf link] (open-link ed buf link)))
-  (put buf :reshow (fn [ed buf table]
+  (put buf :follow-link (fn [buf link] (open-link buf link)))
+  (put buf :reshow (fn [buf table]
                      (def place (place-of buf))
                      (put (buf :page) :table table)
-                     (def new (display-page ed (buf :page)))
+                     (def new (display-page (buf :page)))
                      (when place (when-there new |(go-back-to $ place)))
                      new))
   (put buf :on-close (fn []
@@ -719,44 +721,44 @@
   (when (and old (not= old buf))
     (put old :on-close nil)
     (put old :closed true)
-    (remove-buffer ed old))
+    (remove-buffer old))
   # Something else was being read: leave it showing.
-  (unless shown (show-buffer ed was))
+  (unless shown (show-buffer was))
   buf)
 
 (set show-page
-     (fn [ed page {:url url :loader loader :tree tree}]
+     (fn [page {:url url :loader loader :tree tree}]
        (put page :url url)
        (put page :loader loader)
        (put page :tree tree)
-       (def buf (display-page ed page))
+       (def buf (display-page page))
        (when (tree :has-main)
          (when-there buf (fn [buf]
                            (when-let [l (main-line buf)] (go buf l 0) true))))
-       (message ed (string (buf :name)))))
+       (message (string (buf :name)))))
 
 (defn- show-changes
   "Show the page as it is after something was done to it: the same page,
   the place in it kept, or the one it has gone on to."
-  [ed page got]
+  [page got]
   (def before (page :tree))
   (def new-page (not= (got :loader) (page :loader)))
   (when (and (page :url) (not= (got :url) (page :url)))
     (array/push (page :back) (page :url)))
   (if new-page
-    (show-page ed page got)
-    (let [place (place-of (page-buffer ed page))]
+    (show-page page got)
+    (let [place (place-of (page-buffer page))]
       (put page :url (got :url))
       (put page :tree (got :tree))
       (unless (deep= (before :blocks) (get-in got [:tree :blocks]))
-        (def buf (display-page ed page))
+        (def buf (display-page page))
         (when place (when-there buf |(go-back-to $ place))))
       # What the page has to say about it, if anything.
       (def news (filter |(not (index-of $ (before :live))) (get-in got [:tree :live])))
       (cond
-        (not (empty? news)) (message ed (string/join news "; "))
+        (not (empty? news)) (message (string/join news "; "))
         (page :said) nil
-        (deep= (before :blocks) (get-in got [:tree :blocks])) (message ed "nothing changed"))))
+        (deep= (before :blocks) (get-in got [:tree :blocks])) (message "nothing changed"))))
   (put page :said nil))
 
 # ------------------------------------------------------------------
@@ -781,15 +783,15 @@
 
 (defn- act
   "Do something to the page, then show what came of it."
-  [ed page f]
+  [page f]
   (new-turn page)
-  (def wait (setting (page-buffer ed page) :web/timeout))
-  (in-background ed page
+  (def wait (setting (page-buffer page) :web/timeout))
+  (in-background page
     (fn []
       (f)
       (settle page wait)
       (read-page page))
-    (fn [ed got] (show-changes ed page got))))
+    (fn [got] (show-changes page got))))
 
 (defn- tolerant
   "`f`, but a page left as a result of it isn't an error."
@@ -797,8 +799,8 @@
   (try (f) ([err] (unless (or (string/find "navigated" (string err)) (string/find "context was destroyed" (string err)))
                     (error err)))))
 
-(defn- press [ed page node]
-  (act ed page (fn [] (tolerant |(on-node page node "function() { this.focus && this.focus(); this.click(); }")))))
+(defn- press [page node]
+  (act page (fn [] (tolerant |(on-node page node "function() { this.focus && this.focus(); this.click(); }")))))
 
 (def- describe-js
   ``function() {
@@ -838,9 +840,9 @@
 
 (defn- fill
   "Put `text` in a field, typed over what was there."
-  [ed page node what text]
+  [page node what text]
   (def secret (= "password" (what :type)))
-  (act ed page
+  (act page
     (fn []
       (if (or (what :editable)
               (index-of (what :type) ["text" "search" "email" "url" "tel" "password" "number" "textarea" ""]))
@@ -863,26 +865,26 @@
 
 (defn- edit-in-buffer
   "A field of several lines, in a buffer of its own."
-  [ed page control what]
+  [page control what]
   (def buf (b/new :name (string "field: " (control :name)) :mode :web-field
                   :text (string/replace-all "\r" "" (get what :value ""))))
-  (set-major-mode ed buf :web-field)
+  (set-major-mode buf :web-field)
   (put buf :field {:page page :node (control :node) :what what})
-  (add-buffer ed buf)
-  (message ed "spc+m s puts this in the page; closing the buffer leaves it"))
+  (add-buffer buf)
+  (message "spc+m s puts this in the page; closing the buffer leaves it"))
 
 (defn- ask-field
   "Ask for what goes in a control, and put it there."
-  [ed page control what]
+  [page control what]
   (def lbl (string (if (empty? (control :name)) (control-words (control :role))
                        (string/trimr (control :name) ":")) ":"))
   (def node (control :node))
   (cond
     (= "file" (what :type))
-    (let [path (expand-home (string/trim (read-arg ed :file "file to send")))]
+    (let [path (expand-home (string/trim (read-arg :file "file to send")))]
       (unless (= :file (os/stat path :mode)) (error (string "no file " path)))
       (def full (os/realpath path))
-      (act ed page (fn [] (call "DOM.setFileInputFiles" {:files [full] :backendNodeId node} (page :session)))))
+      (act page (fn [] (call "DOM.setFileInputFiles" {:files [full] :backendNodeId node} (page :session)))))
     (what :options)
     (let [opts (what :options)
           items (seq [i :range [0 (length opts)] :let [o (in opts i)] :when (not (o :off))]
@@ -894,45 +896,45 @@
         (if (what :multiple)
           (let [label-of (fn [i] (string (inc i) " " (get-in opts [i :text])))
                 labels (map |(label-of ($ :value)) items)
-                got (choose-many ed lbl labels :chosen (map label-of on))]
+                got (choose-many lbl labels :chosen (map label-of on))]
             (map |(in (map (fn [it] (it :value)) items) (index-of $ labels)) got))
-          [(choose ed lbl items :initial (first on))]))
+          [(choose lbl items :initial (first on))]))
       # Those that can't be chosen stay as they are.
       (def kept (if (what :multiple) (filter |(get-in opts [$ :off]) on) []))
-      (act ed page (fn [] (tolerant |(on-node page node choose-js [;picked ;kept])))))
+      (act page (fn [] (tolerant |(on-node page node choose-js [;picked ;kept])))))
     (or (= "textarea" (what :tag)) (and (what :editable) (string/find "\n" (string/trimr (get what :value "")))))
-    (edit-in-buffer ed page control what)
+    (edit-in-buffer page control what)
     (let [plain (index-of (what :type) ["text" "search" "textarea" "" "select-one"])
-          text (read-field ed lbl :initial (string/trimr (get what :value "") "\n")
-                           :tables (ed-setting ed (if plain :prompt-table :code-table)))]
-      (fill ed page node what text))))
+          text (read-field lbl :initial (string/trimr (get what :value "") "\n")
+                           :tables (ed-setting (if plain :prompt-table :code-table)))]
+      (fill page node what text))))
 
 (def- filled-roles
   {"textbox" true "searchbox" true "combobox" true "spinbutton" true "slider" true "listbox" true
    "Date" true "DateTime" true "InputTime" true "ColorWell" true})
 
-(defn- use-control [ed page control]
+(defn- use-control [page control]
   (when (control :disabled) (error (string (control :text) " can't be used now")))
   (when (and (control :readonly) (filled-roles (control :role))) (error "that field is only for reading"))
   (def node (control :node))
   (if (index-of (control :role) ["link" "checkbox" "radio" "switch" "tab" "DisclosureTriangle"])
-    (press ed page node)
+    (press page node)
     # What it really is decides how it's used: it may call itself anything.
-    (in-background ed page
+    (in-background page
       (fn [] (on-node page node describe-js))
-      (fn [ed what]
+      (fn [what]
         (if (or (what :options) (= "file" (what :type)) (what :editable) (= "textarea" (what :tag))
                 (and (= "input" (what :tag))
                      (not (index-of (what :type) ["button" "submit" "reset" "image" "checkbox" "radio"]))))
-          (ask ed (fn [] (ask-field ed page control what)))
-          (press ed page node))))))
+          (ask (fn [] (ask-field page control what)))
+          (press page node))))))
 
 (defn- go-to-fragment
   "Go to the place a link within the page leads to: the heading at it,
   or the first one after."
-  [ed page url]
+  [page url]
   (def name (string/slice url (inc (string/find "#" url))))
-  (in-background ed page
+  (in-background page
     (fn []
       (def found
         (call "Runtime.evaluate"
@@ -949,13 +951,13 @@
       {:main main
        :heading (when object
                   (string (get-in (call "DOM.describeNode" {:objectId object} (page :session)) [:node :backendNodeId])))})
-    (fn [ed {:heading id :main main}]
-      (def buf (page-buffer ed page))
+    (fn [{:heading id :main main}]
+      (def buf (page-buffer page))
       (def line (and id (find-index |(= id ($ :id)) (get-in buf [:document :meta]))))
       (cond
         (and main (main-line buf)) (go buf (main-line buf) 0)
         line (go buf line 0)
-        (message ed "that place in the page isn't there to go to")))))
+        (message "that place in the page isn't there to go to")))))
 
 (defn- without-fragment [url] (first (string/split "#" url)))
 
@@ -963,26 +965,26 @@
   # Follow `link` from page `buf`: in the same buffer, the page left
   # kept for backspace. Chromium gives links whole, so they need no
   # resolving. A control is used.
-  (fn [ed buf link]
+  (fn [buf link]
     (def page (buf :page))
     (cond
       (string/has-prefix? control-scheme link)
-      (use-control ed page (or (get-in page [:tree :controls link]) (error "that's gone from the page")))
+      (use-control page (or (get-in page [:tree :controls link]) (error "that's gone from the page")))
       (and (string/find "#" link) (page :url) (= (without-fragment link) (without-fragment (page :url)))
            # #/ and #! are pages of their own, on some sites.
            (not (index-of (get link (inc (string/find "#" link))) [(chr "/") (chr "!")])))
-      (go-to-fragment ed page link)
+      (go-to-fragment page link)
       (not (may-lead? page link)) (error (string "a page can't lead there: " link))
       (do (array/push (page :back) (page :url))
-          (load-page ed buf link)))))
+          (load-page buf link)))))
 
 (defn open
   "Open `text` (an address, or words to search for) in a new page."
-  [ed text]
+  [text]
   (def holder (b/new :name "web" :mode :web :read-only true))
   (put holder :page @{:back @[]})
-  (add-buffer ed holder)
-  (load-page ed holder (address text))
+  (add-buffer holder)
+  (load-page holder (address text))
   holder)
 
 (defn- web-buffer []
@@ -997,10 +999,10 @@
 
 (defcommand web/activate
   "Follow the link, or use the field or button, at the cursor; elsewhere,
-  fold or unfold the section." [ed]
+  fold or unfold the section." []
   (def buf (web-buffer))
   (if-let [s (link-here buf)]
-    (open-link ed buf (get-in s [:link :url]))
+    (open-link buf (get-in s [:link :url]))
     (call-command :document/fold-section)))
 
 (defn- control-spans [buf]
@@ -1031,62 +1033,62 @@
   (when (empty? cs) (error "no fields or buttons"))
   (list-buffer "fields" cs
                (fn [s] (get-in page [:tree :controls (get-in s [:link :url]) :text] ""))
-               (fn [ed s]
+               (fn [s]
                  # The page may have been shown again since.
-                 (def buf (or (page-buffer ed page) (error "that page is closed")))
+                 (def buf (or (page-buffer page) (error "that page is closed")))
                  (def now (find |(= (get-in s [:link :url]) (get-in $ [:link :url])) (spans buf)))
-                 (show-buffer ed buf)
+                 (show-buffer buf)
                  (if now (go buf (now :line) (now :from)) (error "that's gone from the page")))))
 
-(defcommand web/submit "Press Enter in the field at the cursor, which sends most forms." [ed]
+(defcommand web/submit "Press Enter in the field at the cursor, which sends most forms." []
   (def buf (web-buffer))
   (def page (buf :page))
   (def s (link-here buf))
   (def control (and s (get-in page [:tree :controls (get-in s [:link :url])])))
   (unless control (error "no field here"))
-  (act ed page (fn []
+  (act page (fn []
                  (on-node page (control :node) "function() { this.focus(); }")
                  (tolerant |(key-press page "Enter" 13 "\r")))))
 
-(defcommand web/put-field "Put this in the page's field, and go back to the page." [ed]
+(defcommand web/put-field "Put this in the page's field, and go back to the page." []
   (commit-composition)
   (def buf (current))
   (def field (or (buf :field) (error "this isn't a page's field")))
   (def page (field :page))
-  (def web (or (page-buffer ed page) (error "that page is closed")))
+  (def web (or (page-buffer page) (error "that page is closed")))
   # Asked first, while what's typed is still here to keep.
   (def text (b/text buf))
-  (in-background ed page
+  (in-background page
     (fn [] (node-object page (field :node)))
-    (fn [ed _]
-      (remove-buffer ed buf)
-      (show-buffer ed web)
-      (fill ed page (field :node) (field :what) text))))
+    (fn [_]
+      (remove-buffer buf)
+      (show-buffer web)
+      (fill page (field :node) (field :what) text))))
 
 (defmode web-field "A field of a web page, several lines long, being filled in."
   :parent :text :title "Web field"
   :mode-keys {"234" :web/put-field})       # s
 
-(defcommand web/open "Open a web address, or search for words." [ed (text :string "address or search")]
+(defcommand web/open "Open a web address, or search for words." [(text :string "address or search")]
   (if (and (= :web ((current) :mode)) ((current) :page))
     (let [buf (current)]
       (when-let [url (get-in buf [:page :url])] (array/push (get-in buf [:page :back]) url))
-      (load-page ed buf (address text)))
-    (open ed text)))
+      (load-page buf (address text)))
+    (open text)))
 
-(defcommand web/search "Search the web." [ed (text :string "search")]
-  (open ed (search-address text)))
+(defcommand web/search "Search the web." [(text :string "search")]
+  (open (search-address text)))
 
 (defcommand web/search-key
   "Put in your key for Brave's search service, so that searches go
   there; with nothing put in, forget it. It's kept in
-  ~/.dot.d/web/brave-key, which only you can read." [ed]
-  (def key (string/trim (read-field ed "Brave search key (empty for none):" :tables (ed-setting ed :code-table))))
+  ~/.dot.d/web/brave-key, which only you can read." []
+  (def key (string/trim (read-field "Brave search key (empty for none):" :tables (ed-setting :code-table))))
   (def file (key-file))
   (if (empty? key)
     (do
       (when (os/stat file) (os/rm file))
-      (message ed "no Brave key: searches go to web/search's address"))
+      (message "no Brave key: searches go to web/search's address"))
     (do
       (unless (peg/match '(* (some (range "!~")) -1) key) (error "that doesn't look like a key"))
       (os/mkdir (string (dot-home) "/web"))
@@ -1095,17 +1097,17 @@
       (os/chmod file 8r600)
       (:write f (string key "\n"))
       (:close f)
-      (message ed "searches go to Brave now"))))
+      (message "searches go to Brave now"))))
 
-(defcommand web/back "Back to the page before this one." [ed]
+(defcommand web/back "Back to the page before this one." []
   (def buf (web-buffer))
   (def back (get-in buf [:page :back]))
   (when (empty? back) (error "no page before this one"))
-  (load-page ed buf (array/pop back)))
+  (load-page buf (array/pop back)))
 
-(defcommand web/reload "Fetch this page again." [ed]
+(defcommand web/reload "Fetch this page again." []
   (def buf (web-buffer))
-  (load-page ed buf (get-in buf [:page :url])))
+  (load-page buf (get-in buf [:page :url])))
 
 (defcommand web/address "Say this page's address." []
   (message (get-in (web-buffer) [:page :url] "")))
@@ -1128,13 +1130,13 @@
 (defcommand web/save-source
   "Save the page's source, its HTML as it stands now (with what its
   scripts have added), to a file. spc+f s saves what you read, the
-  braille." [ed]
-  (commit-composition ed)
+  braille." []
+  (commit-composition)
   (def buf (web-buffer))
   (def page (buf :page))
   (when (brave-search? (page :url)) (error "search results have no source to save"))
   (def folder (string/trimr (expand-home (or (buf :directory) "~")) "/"))
-  (def typed (path-typed (read-field ed "save source as:" :tables (ed-setting ed :code-table)
+  (def typed (path-typed (read-field "save source as:" :tables (ed-setting :code-table)
                                      :initial (short-home (string folder "/" (source-name buf)))
                                      :completer file-completer :history :file)))
   (when (empty? typed) (cancelled))
@@ -1143,13 +1145,13 @@
                       typed)))
   (unless (= :directory (os/stat (path/dirname to) :mode))
     (error (string "no folder " (short-home (path/dirname to)))))
-  (when (and (os/lstat to) (not (y-or-n? ed (string (path/basename to) " is there; replace it?")))) (cancelled))
-  (in-background ed page
+  (when (and (os/lstat to) (not (y-or-n? (string (path/basename to) " is there; replace it?")))) (cancelled))
+  (in-background page
     (fn [] (evaluate page "(document.doctype ? new XMLSerializer().serializeToString(document.doctype) + '\\n' : '') + document.documentElement.outerHTML + '\\n'"))
-    (fn [ed html]
+    (fn [html]
       (unless (string? html) (error "the page gave no source"))
       (spit to html)
-      (message ed (string "saved " (short-home to))))))
+      (message (string "saved " (short-home to))))))
 
 (defn- download-name
   "A file name for what `url` leads to: the last part of its path, else
@@ -1210,8 +1212,8 @@
 (defcommand web/download
   "Download what the link at the cursor leads to, to a file: you're asked
   where, the name it has offered. It comes in the background, with any
-  cookies the page has for it (as if you'd followed it signed in)." [ed]
-  (commit-composition ed)
+  cookies the page has for it (as if you'd followed it signed in)." []
+  (commit-composition)
   (def buf (web-buffer))
   (def page (buf :page))
   (def s (or (link-here buf) (error "no link here")))
@@ -1220,7 +1222,7 @@
   (when (brave-search? url) (error "that's more results, not a file"))
   (unless (may-lead? page url) (error (string "a page can't lead there: " url)))
   (def folder (string/trimr (expand-home (or (buf :directory) "~")) "/"))
-  (def typed (path-typed (read-field ed "download to:" :tables (ed-setting ed :code-table)
+  (def typed (path-typed (read-field "download to:" :tables (ed-setting :code-table)
                                      :initial (short-home (string folder "/" (download-name url)))
                                      :completer file-completer :history :file)))
   (when (empty? typed) (cancelled))
@@ -1230,7 +1232,7 @@
   (unless (= :directory (os/stat (path/dirname to) :mode))
     (error (string "no folder " (short-home (path/dirname to)))))
   (when (= :directory (os/stat to :mode)) (error (string (short-home to) " is a folder")))
-  (when (and (os/lstat to) (not (y-or-n? ed (string (path/basename to) " is there; replace it?")))) (cancelled))
+  (when (and (os/lstat to) (not (y-or-n? (string (path/basename to) " is there; replace it?")))) (cancelled))
   (def name (path/basename to))
   (def part (string to "." (os/getpid) ".part"))
   (def headers (string part ".headers"))
@@ -1238,7 +1240,7 @@
   (def d @{:name name :to to :part part :headers (unless local headers)
            :total (when local (os/stat (percent-decode (string/slice url 7)) :size))})
   (array/push downloads d)
-  (message ed (string "downloading " name))
+  (message (string "downloading " name))
   (ev/spawn
     (def [ok err]
       (protect
@@ -1261,9 +1263,9 @@
     (unless ok (protect (os/rm part)))
     (protect (os/rm headers))
     (when-let [i (index-of d downloads)] (array/remove downloads i))
-    (post ed (fn [ed] (if ok
-                        (message ed (string "downloaded " (short-home to)))
-                        (error-message ed (string name ": " err)))))))
+    (post (fn [] (if ok
+                        (message (string "downloaded " (short-home to)))
+                        (error-message (string name ": " err)))))))
 
 (defn- show-downloads
   "Put the downloads as they are now in list buffer `buf`, the cursor
@@ -1280,22 +1282,24 @@
 (defcommand web/downloads
   "List the downloads under way: each file, how much of it has come and
   of how much, and the percentage, kept up to date as you read. Return
-  says where one is going." [ed]
-  (commit-composition ed)
+  says where one is going." []
+  (def ed (editor))
+  (commit-composition)
   (when (empty? downloads) (error "no downloads"))
   (def buf (list-buffer "downloads" downloads download-line
-                        (fn [ed d] (message ed (short-home (d :to))))))
+                        (fn [d] (message (short-home (d :to))))))
   # Once a second, while the list is open.
   (ev/spawn
     (forever
       (ev/sleep 1)
       (unless (index-of buf (ed :buffers)) (break))
-      (post ed (fn [ed]
+      (post (fn []
+                 (def ed (editor))
                  (when (index-of buf (ed :buffers))
                    (def before (length (buf :items)))
                    (show-downloads buf)
                    (when (and (> before 0) (empty? (buf :items)))
-                     (message ed "all downloads finished"))))))))
+                     (message "all downloads finished"))))))))
 
 # spc+f s saves the braille as usual; spc+f S (dots 2347) the page's
 # source. The rest of spc+f is as everywhere else.

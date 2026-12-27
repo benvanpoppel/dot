@@ -178,38 +178,40 @@
     (buf :mark) (do (put buf :mark nil) (message "mark cleared"))
     nil))
 
-(defn- unsaved [ed] (filter |(and ($ :modified) ($ :file)) (ed :buffers)))
+(defn- unsaved [] (def ed (editor)) (filter |(and ($ :modified) ($ :file)) (ed :buffers)))
 
 (defcommand save-some-buffers
-  "Save the files with unsaved changes: each, y saves it and n leaves it." [ed]
+  "Save the files with unsaved changes: each, y saves it and n leaves it." []
   (commit-composition)
-  (def bufs (unsaved ed))
+  (def bufs (unsaved))
   (when (empty? bufs) (error "nothing to save"))
   (var saved 0)
   (each buf bufs
     (when (y-or-n? (string "save " (buf :name) "?"))
-      (run-hooks :before-save ed buf)
+      (run-hooks :before-save buf)
       (b/save-file buf)
-      (run-hooks :after-save ed buf)
+      (run-hooks :after-save buf)
       (++ saved)))
   (message (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
 
 (defcommand query-then-quit
   "Leave Dot. For each file with unsaved changes, y saves it and n
-  leaves it; if any are still unsaved, asks yes or no before leaving." [ed]
+  leaves it; if any are still unsaved, asks yes or no before leaving." []
+  (def ed (editor))
   (commit-composition)
-  (each buf (unsaved ed)
+  (each buf (unsaved)
     (when (y-or-n? (string "save " (buf :name) "?"))
-      (run-hooks :before-save ed buf)
+      (run-hooks :before-save buf)
       (b/save-file buf)
-      (run-hooks :after-save ed buf)))
-  (def left (unsaved ed))
+      (run-hooks :after-save buf)))
+  (def left (unsaved))
   (when (or (empty? left)
             (yes-or-no? (string "unsaved: " (string/join (map |($ :name) left) ", ")
                                    "; really quit?")))
     (put ed :quit true)))
 
-(defcommand silently-quit "Leave Dot at once, saving nothing and asking nothing." [ed]
+(defcommand silently-quit "Leave Dot at once, saving nothing and asking nothing." []
+  (def ed (editor))
   (put ed :quit true))
 
 # ------------------------------------------------------------------
@@ -450,7 +452,7 @@
   "Switch a computer keyboard between typing mode, where keys type their
   characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8
   (Caps Lock does this). Switching to typing mode in a braille buffer
-  asks first, as typing there does." [ed]
+  asks first, as typing there does." []
   (if (= (keys/keyboard-mode) :typing)
     (do (keys/set-keyboard-mode :perkins) (message "Perkins"))
     (let [buf (current)]
@@ -523,7 +525,7 @@
   every character shows exactly. The parent of the modes for particular
   languages."
   :parent :text :title "Program"
-  :info (fn [_ buf] (string "indent " (length (take-while |(= $ 32) (b/line-at buf (buf :line))))))
+  :info (fn [buf] (string "indent " (length (take-while |(= $ 32) (b/line-at buf (buf :line))))))
   # Files where every line and character matters: build files, scripts,
   # source in languages with no mode of their own, configuration, data.
   # (A file starting #! is a script whatever it's called; see
@@ -563,9 +565,9 @@
 
 (def- markdown-syntax
      {:move-heading
-      (fn [ed dir]
-        (commit-composition ed)
-        (def buf (current ed))
+      (fn [dir]
+        (commit-composition)
+        (def buf (current))
         (def here (b/point buf))
         (if-let [l (if (> dir 0)
                      (find |(> $ (buf :line)) (md-headings buf))
@@ -596,28 +598,29 @@
 
 # Readers for the argument kinds that complete.
 (merge-into arg-readers
-  @{:setting (fn [ed p]
-               (def name (string/trim (read-string ed p nil (fn [_] (map string (keys all-settings))))))
+  @{:setting (fn [p]
+               (def name (string/trim (read-string p nil (fn [_] (map string (keys all-settings))))))
                (def k (keyword name))
                (unless (all-settings k) (error (string "no setting " name)))
                k)
-    :data (fn [ed p]
-            (def text (read-string ed p (ed-setting ed :code-table)))
+    :data (fn [p]
+            (def text (read-string p (ed-setting :code-table)))
             (def parsed (protect (parse text)))
             (unless (first parsed) (error (string "can't read " text)))
             (get parsed 1))
-    :file (fn [ed p] (read-path ed p))
-    :symbol (fn [ed p] (string/trim (read-string ed p (ed-setting ed :code-table) symbol-completer)))
-    :table (fn [_ p] (read-table p))
-    :command (fn [ed p]
-               (def name (string/trim (string/ascii-lower (read-string ed p nil command-completer))))
+    :file (fn [p] (read-path p))
+    :symbol (fn [p] (string/trim (read-string p (ed-setting :code-table) symbol-completer)))
+    :table (fn [p] (read-table p))
+    :command (fn [p]
+               (def name (string/trim (string/ascii-lower (read-string p nil command-completer))))
                (def matches (complete-command name))
                (case (length matches)
                  0 (error (string "no command " name))
                  1 (first matches)
                  (error (string/join (map string (take 5 matches)) " "))))
-    :buffer (fn [ed p]
-              (def name (string/ascii-lower (string/trim (read-string ed p nil (buffer-completer ed)))))
+    :buffer (fn [p]
+              (def ed (editor))
+              (def name (string/ascii-lower (string/trim (read-string p nil (buffer-completer)))))
               (or (find |(string/has-prefix? name (string/ascii-lower ($ :name))) (ed :buffers))
                   (error (string "no buffer " name))))})
 

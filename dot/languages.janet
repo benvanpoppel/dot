@@ -272,7 +272,7 @@
    :impl "impl" :trait "trait" :mod "mod" :type "type" :macro "macro"})
 
 (defn- where
-  [_ buf]
+  [buf]
   (def lang (lang-of buf))
   (def l (buf :line))
   (def ind (indent-of (line-text buf l)))

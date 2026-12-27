@@ -58,11 +58,12 @@
   (put buf :lines (map |(n/utf8-decode (line-for $)) items))
   (b/clamp-point buf))
 
-(defn- open-group [ed g &opt line]
+(defn- open-group [g &opt line]
+  (def ed (editor))
   (def old (find |(= ($ :name) "customise") (ed :buffers)))
   (when old (remove-buffer old))
   (def buf (list-buffer "customise" (items-for g) line-for
-                        (fn [ed item] (call-command ed :customise/activate))))
+                        (fn [item] (call-command :customise/activate))))
   (set-major-mode buf :customise)
   (put buf :customise-group g)
   (b/goto buf [(or line 0) 0])
@@ -105,23 +106,23 @@
                   |(let [[ok x] (protect (parse $))]
                      (if ok x (error (string "can't read " $)))))))
 
-(defcommand customise/activate "Open the group, or change the setting, on this line of Customise." [ed]
+(defcommand customise/activate "Open the group, or change the setting, on this line of Customise." []
   (def buf (current))
   (def item (get-in buf [:items (buf :line)]))
   (when item
     (case (item :kind)
       :save (message (string "saved in " (config/save-custom)))
-      :group (open-group ed (item :name))
+      :group (open-group (item :name))
       :setting (let [name (item :name)]
                  (config/customise-setting name (check-value name (new-value name)))))
     (when (= buf (current)) (refresh buf))))
 
-(defcommand customise/up "Go up a group in Customise; from the top, leave it." [ed]
+(defcommand customise/up "Go up a group in Customise; from the top, leave it." []
   (def buf (current))
   (def g (buf :customise-group))
   (def parent (get-in groups [g :parent]))
   (if parent
-    (open-group ed parent (index-of g (map |($ :name) (items-for parent))))
+    (open-group parent (index-of g (map |($ :name) (items-for parent))))
     (do
       (when (and (> (config/state :unsaved) 0)
                  (y-or-n? "save changes for future sessions?"))
@@ -137,7 +138,7 @@
 (defcommand customise/save "Save Customise's changes for future sessions." []
   (message (string "saved in " (config/save-custom))))
 
-(defcommand customise/open "Browse and change Dot's settings." [ed]
+(defcommand customise/open "Browse and change Dot's settings." []
   (commit-composition)
   # Every app's settings, whether or not it has been used yet.
   (each problem (load-all-modules) (message problem))
@@ -145,7 +146,7 @@
   (unless (empty? config/waiting)
     (message (string "custom.janet: no setting called "
                         (string/join (map string (sort (keys config/waiting))) ", "))))
-  (open-group ed :dot))
+  (open-group :dot))
 
 (defmode customise "Customise: groups and settings, one a line; return opens or changes one."
   :parent :list :title "Customise"

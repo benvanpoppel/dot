@@ -84,61 +84,61 @@
 (print "-- searching")
 
 (let [ed (editor-with "one two\nthree two\nfour")
-      buf (e/current ed)]
-  (e/call-command ed :re-search-forward "t[wh]")
+      buf (e/current)]
+  (e/call-command :re-search-forward "t[wh]")
   (check "re-search-forward goes to the start of the match" (= [0 4] (b/point buf)))
   (check "and leaves the mark where it began" (deep= [0 0] (buf :mark)))
-  (e/call-command ed :re-search-forward "")
+  (e/call-command :re-search-forward "")
   (check "nothing typed searches again, past this match" (= [1 0] (b/point buf)))
   (check "the mark stays where the run began" (deep= [0 0] (buf :mark)))
-  (e/call-command ed :re-search-forward "")
+  (e/call-command :re-search-forward "")
   (check "and on" (= [1 6] (b/point buf)))
-  (e/call-command ed :re-search-forward "")
+  (e/call-command :re-search-forward "")
   (check "with none left it stays" (and (= [1 6] (b/point buf))
                                         (string/find "not found" (get-in ed [:message :text]))))
-  (e/call-command ed :re-search-backward "t[wh]")
+  (e/call-command :re-search-backward "t[wh]")
   (check "re-search-backward finds the one before" (= [1 0] (b/point buf)))
-  (e/call-command ed :re-search-backward "")
+  (e/call-command :re-search-backward "")
   (check "across lines" (= [0 4] (b/point buf)))
-  (e/call-command ed :re-search-backward "")
+  (e/call-command :re-search-backward "")
   (check "and stops at the first" (= [0 4] (b/point buf)))
   # From the keys: the name, the pattern in computer braille, return.
   (b/goto buf [0 0])
-  (send ed (chord "1346") ;(comp "re-search-forward") (typed "8") ;(comp "f.u") (typed "8"))
+  (send (chord "1346") ;(comp "re-search-forward") (typed "8") ;(comp "f.u") (typed "8"))
   (check "it runs by name, the regexp typed in computer braille" (= [2 0] (b/point buf))))
 
 (let [ed (editor-with "⠁⠃" :kind :braille)
-      buf (e/current ed)]
+      buf (e/current)]
   (when (= :braille (b/source-format buf))
     (check "a braille view says regexps search print"
-           (not (first (protect (e/call-command ed :re-search-forward "a")))))))
+           (not (first (protect (e/call-command :re-search-forward "a")))))))
 
 (print "-- replacing")
 
 (let [ed (editor-with "the cat sat\ncat cat\nno")
-      buf (e/current ed)]
+      buf (e/current)]
   (b/goto buf [1 2])
-  (e/call-command ed :replace-string "cat" "dog")
-  (check "replace-string replaces every one" (= "the dog sat\ndog dog\nno" (text-of ed)))
+  (e/call-command :replace-string "cat" "dog")
+  (check "replace-string replaces every one" (= "the dog sat\ndog dog\nno" (text-of)))
   (check "says how many" (= "3 replacements" (get-in ed [:message :text])))
   (check "the cursor stays" (= [1 2] (b/point buf)))
-  (e/call-command ed :undo)
-  (check "one undo puts them all back" (= "the cat sat\ncat cat\nno" (text-of ed)))
-  (e/call-command ed :replace-string "zebra" "x")
+  (e/call-command :undo)
+  (check "one undo puts them all back" (= "the cat sat\ncat cat\nno" (text-of)))
+  (e/call-command :replace-string "zebra" "x")
   (check "none to replace says so" (= "nothing to replace" (get-in ed [:message :text])))
-  (check "and changes nothing" (= "the cat sat\ncat cat\nno" (text-of ed)))
-  (e/call-command ed :replace-string "." "!")
-  (check "a plain string is plain" (= "the cat sat\ncat cat\nno" (text-of ed)))
-  (e/call-command ed :replace-string "cat" `\1`)
-  (check "and so is its replacement" (= "the \\1 sat\n\\1 \\1\nno" (text-of ed)))
-  (e/call-command ed :undo)
+  (check "and changes nothing" (= "the cat sat\ncat cat\nno" (text-of)))
+  (e/call-command :replace-string "." "!")
+  (check "a plain string is plain" (= "the cat sat\ncat cat\nno" (text-of)))
+  (e/call-command :replace-string "cat" `\1`)
+  (check "and so is its replacement" (= "the \\1 sat\n\\1 \\1\nno" (text-of)))
+  (e/call-command :undo)
   (check "an empty string can't be replaced"
-         (not (first (protect (e/call-command ed :replace-string "" "x"))))))
+         (not (first (protect (e/call-command :replace-string "" "x"))))))
 
 (defn after [text pattern to]
   (def ed (editor-with text))
-  (e/call-command ed :replace-regexp pattern to)
-  (text-of ed))
+  (e/call-command :replace-regexp pattern to)
+  (text-of))
 
 (each [text pattern to want]
       [["cat sat" "[cs]at" "x" "x x"]
@@ -156,49 +156,49 @@
     (check (string "replace-regexp " pattern " in " text) (= want (after text pattern to)))))
 
 (let [ed (editor-with "a1 b2")]
-  (e/call-command ed :replace-regexp `\d` "#")
-  (e/call-command ed :undo)
-  (e/call-command ed :replace-regexp "" "!")
-  (check "nothing typed uses the last regexp" (= "a! b!" (text-of ed)))
+  (e/call-command :replace-regexp `\d` "#")
+  (e/call-command :undo)
+  (e/call-command :replace-regexp "" "!")
+  (check "nothing typed uses the last regexp" (= "a! b!" (text-of)))
   (check "a replacement naming no group is an error"
-         (not (first (protect (e/call-command ed :replace-regexp "a" `\3`))))))
+         (not (first (protect (e/call-command :replace-regexp "a" `\3`))))))
 
 (let [ed (editor-with "cat cat\ncat cat\ncat cat")
-      buf (e/current ed)]
+      buf (e/current)]
   (put buf :mark [0 4])
   (b/goto buf [2 3])
   (put ed :arg 4)
-  (e/call-command ed :replace-string "cat" "dog")
+  (e/call-command :replace-string "cat" "dog")
   (check "spc+u first replaces in the region"
-         (= "cat dog\ndog dog\ndog cat" (text-of ed))))
+         (= "cat dog\ndog dog\ndog cat" (text-of))))
 
 (let [ed (editor-with "one\ntwo\nthree")
-      buf (e/current ed)]
+      buf (e/current)]
   (b/goto buf [2 1])
-  (e/call-command ed :replace-regexp "o" `\n`)
-  (check "a replacement can split lines" (= "\nne\ntw\n\nthree" (text-of ed)))
+  (e/call-command :replace-regexp "o" `\n`)
+  (check "a replacement can split lines" (= "\nne\ntw\n\nthree" (text-of)))
   (check "the cursor stays on its text" (= "three" (b/line-string buf (buf :line)))))
 
 (let [ed (editor-with "read only")
-      buf (e/current ed)]
+      buf (e/current)]
   (put buf :read-only true)
   (check "a read-only buffer can't be replaced in"
-         (not (first (protect (e/call-command ed :replace-string "read" "x"))))))
+         (not (first (protect (e/call-command :replace-string "read" "x"))))))
 
 (let [ed (editor-with "cat")
-      buf (e/current ed)]
+      buf (e/current)]
   (put buf :lines @[(n/utf8-decode "cat") (n/utf8-decode "cat")])
   (put buf :input-start [1 0])
-  (e/call-command ed :replace-string "cat" "dog")
-  (check "with an input area, only what's being typed changes" (= "cat\ndog" (text-of ed))))
+  (e/call-command :replace-string "cat" "dog")
+  (check "with an input area, only what's being typed changes" (= "cat\ndog" (text-of))))
 
 (let [ed (editor-with "x")
-      buf (e/add-buffer ed (b/new :name "b" :format :braille :text "⠁⠃⠁"))]
-  (e/call-command ed :replace-string "⠁" "⠉")
+      buf (e/add-buffer (b/new :name "b" :format :braille :text "⠁⠃⠁"))]
+  (e/call-command :replace-string "⠁" "⠉")
   (check "replace-string works on braille" (= "⠉⠃⠉" (b/text buf)))
   (check "replace-regexp says it can't"
-         (not (first (protect (e/call-command ed :replace-regexp "a" "b")))))
-  (send ed (chord "1346") ;(comp "replace-string") (typed "8")
+         (not (first (protect (e/call-command :replace-regexp "a" "b")))))
+  (send (chord "1346") ;(comp "replace-string") (typed "8")
         ;(type-braille "⠃") (typed "8") ;(type-braille "⠙") (typed "8"))
   (check "in a braille buffer a string is typed as its cells" (= "⠉⠙⠉" (b/text buf))))
 

@@ -53,12 +53,14 @@
 
 (defn- text-width
   "Cells the buffer's text gets on the line (the display less status cells)."
-  [ed]
+  []
+  (def ed (editor))
   (get-in ed [:frame :width] ((ed :display) :width)))
 
-(defed route-pos
+(defn route-pos
   "The position of the text under the routing key just pressed, or nil."
-  [ed]
+  []
+  (def ed (editor))
   (def frame (ed :frame))
   (when (and frame (frame :positions))
     # Routing keys over status cells (on the left) do nothing.
@@ -73,55 +75,55 @@
 (defn- display-line-move
   "Move to the start of the next or previous display line. Returns false
   at either end of the buffer."
-  [ed dir]
+  [dir]
   (commit-composition)
   (def buf (current))
   (def f (if (= dir :forward) r/next-display-line r/previous-display-line))
-  (if-let [p (f buf (b/point buf) (text-width ed))]
+  (if-let [p (f buf (b/point buf) (text-width))]
     (do (b/goto buf p) true)
     false))
 
-(defcommand pan-forward "Show the next display line." :repeat [ed] (display-line-move ed :forward))
-(defcommand pan-backward "Show the previous display line." :repeat [ed] (display-line-move ed :backward))
+(defcommand pan-forward "Show the next display line." :repeat [] (display-line-move :forward))
+(defcommand pan-backward "Show the previous display line." :repeat [] (display-line-move :backward))
 
 (defcommand next-line
   "Move to the next line: the next display line when paragraphs are
-  reflowed, the next line of text when lines matter (the wrap setting)." :repeat [ed]
+  reflowed, the next line of text when lines matter (the wrap setting)." :repeat []
   (if (= :reflow (r/wrap-mode (current)))
-    (display-line-move ed :forward)
+    (display-line-move :forward)
     (do (commit-composition) (b/line-forward (current)))))
 
 (defcommand previous-line
   "Move to the previous line: the previous display line when paragraphs
-  are reflowed, the previous line of text when lines matter." :repeat [ed]
+  are reflowed, the previous line of text when lines matter." :repeat []
   (if (= :reflow (r/wrap-mode (current)))
-    (display-line-move ed :backward)
+    (display-line-move :backward)
     (do (commit-composition) (b/line-backward (current)))))
 
 (defn- line-ends
   "Where the line the cursor is on starts and ends, a line being what
   next-line moves by. What's typed in an input area (a shell's, a
   story's) starts after its prompt."
-  [ed]
+  []
   (commit-composition)
   (def buf (current))
   (def here (b/point buf))
   (def [l _] here)
   (def [start end] (if (= :reflow (r/wrap-mode buf))
-                     (r/display-line-ends buf here (text-width ed))
+                     (r/display-line-ends buf here (text-width))
                      [[l 0] [l (b/line-length buf l)]]))
   (def input (buf :input-start))
   [(if (and input (b/pos< start input) (not (b/pos< here input))) input start) end])
 
 (defcommand beginning-of-line
   "Move to the start of the line: the display line when paragraphs are
-  reflowed, the line of text when lines matter (the wrap setting)." [ed]
-  (b/goto (current) (first (line-ends ed))))
+  reflowed, the line of text when lines matter (the wrap setting)." []
+  (b/goto (current) (first (line-ends))))
 
 (defcommand end-of-line
   "Move to the end of the line: the display line when paragraphs are
-  reflowed, the line of text when lines matter (the wrap setting)." [ed]
-  (b/goto (current) (last (line-ends ed))))
+  reflowed, the line of text when lines matter (the wrap setting)." []
+  (b/goto (current) (last (line-ends))))
 
 # ------------------------------------------------------------------
 # Jumps
@@ -201,16 +203,16 @@
 
 (defcommand chord-7
   "Backspace; in a braille buffer where dot 7 alone is backspace
-  (require-chord-for-backspace? off), type dot 7." :repeat [ed]
+  (require-chord-for-backspace? off), type dot 7." :repeat []
   (if (chord-types-dot? (current))
-    (self-insert ed (cells/dots "7"))
+    (self-insert (cells/dots "7"))
     (call-command :backspace)))
 
 (defcommand chord-8
   "New line; in a braille buffer where dot 8 alone is return
-  (require-chord-for-backspace? off), type dot 8." :repeat [ed]
+  (require-chord-for-backspace? off), type dot 8." :repeat []
   (if (chord-types-dot? (current))
-    (self-insert ed (cells/dots "8"))
+    (self-insert (cells/dots "8"))
     (call-command :newline)))
 
 # ------------------------------------------------------------------
@@ -222,13 +224,13 @@
 (defn- syntax-fn [buf key]
   (some |(get-in mode-syntax [$ key]) (mode-chain (buf :mode))))
 
-(defn- move-heading [ed dir]
+(defn- move-heading [dir]
   (def f (syntax-fn (current) :move-heading))
   (unless f (error (string (mode-title ((current) :mode)) " mode has no headings")))
-  (f ed dir))
+  (f dir))
 
-(defcommand next-heading "Move to the next heading." :repeat [ed] (move-heading ed 1))
-(defcommand previous-heading "Move to this heading, or the one before." :repeat [ed] (move-heading ed -1))
+(defcommand next-heading "Move to the next heading." :repeat [] (move-heading 1))
+(defcommand previous-heading "Move to this heading, or the one before." :repeat [] (move-heading -1))
 
 (def open-brackets "Opening brackets and what closes each, as code points." {40 41 91 93 123 125})   # ( ) [ ] { }
 (def close-brackets "Closing brackets, as code points." {41 true 93 true 125 true})
@@ -270,7 +272,8 @@
 (defcommand delete-indentation
   "Join this line to the one before, leaving one space where they meet
   (none after an opening bracket or before a closing one). With a
-  numeric argument, join the next line to this one." [ed]
+  numeric argument, join the next line to this one." []
+  (def ed (editor))
   (commit-composition)
   (def buf (current))
   (def l (if (ed :arg) (inc (buf :line)) (buf :line)))
@@ -341,7 +344,8 @@
   "Put ( and ) around the cursor, with the cursor between them. With a
   numeric argument, put them around that many expressions after the
   cursor (words, where the mode has no expressions). A space is added
-  before or after if they would otherwise run into a word." [ed]
+  before or after if they would otherwise run into a word." []
+  (def ed (editor))
   (commit-composition)
   (def buf (current))
   (print-only buf "insert-parentheses")
@@ -401,13 +405,14 @@
 
 (defcommand universal-argument
   "Give the next command a number: 4, or 16 if pressed twice, or type
-  digits (with or without the number sign)." [ed]
+  digits (with or without the number sign)." []
+  (def ed (editor))
   (var n nil)
   (var mult 4)
   (def digit-of {"1" 1 "12" 2 "14" 3 "145" 4 "15" 5 "124" 6 "1245" 7 "125" 8 "24" 9 "245" 0})
   (var done false)
   (while (not done)
-    (def ev (read-key (fn [ed width blink] (show-text ed (string "times " (or n mult)) width))))
+    (def ev (read-key (fn [width blink] (show-text (string "times " (or n mult)) width))))
     (def m (ev :dots))
     (def d (get digit-of (cells/dots->string m)))
     (cond
@@ -481,7 +486,8 @@
   "Set the mark at the cursor. If there was a mark already, pressing
   again straight away swaps the cursor and that mark instead: the
   region is as it was, with the cursor at its other end. Each further
-  press swaps them back and forth." [ed]
+  press swaps them back and forth." []
+  (def ed (editor))
   (commit-composition)
   (def buf (current))
   (def again (= (ed :last-command) :set-mark))
@@ -524,15 +530,17 @@
   "Remember if ring entry `cps` came from a braille buffer. Print can
   hold braille characters of its own, which a paste must leave alone,
   so the characters alone can't say."
-  [ed cps from-braille]
+  [cps from-braille]
+  (def ed (editor))
   (when from-braille
     (unless (ed :ring-braille) (put ed :ring-braille @{}))
     (put (ed :ring-braille) cps true)))
 
-(defed ring-push
+(defn ring-push
   "Put code points `cps` at the front of the copy ring, as copy does."
-  [ed cps]
-  (note-source ed cps (f/braille-canonical? (current ed)))
+  [cps]
+  (def ed (editor))
+  (note-source cps (f/braille-canonical? (current)))
   (array/insert (ed :copy-ring) 0 cps)
   (put ed :ring-index 0))
 
@@ -585,7 +593,8 @@
   ring, and go to the line before (`dir` -1) or the one that followed
   (1). Lines cut one after another with the same command are one entry
   in the ring, in the order they were in the buffer."
-  [ed dir name]
+  [dir name]
+  (def ed (editor))
   (commit-composition)
   (def buf (current))
   (def l (buf :line))
@@ -603,7 +612,7 @@
     (let [before (first ring)
           joined (if (> dir 0) (array/concat (array/slice before) gone)
                                (array/concat gone before))]
-      (note-source ed joined (or (get-in ed [:ring-braille before])
+      (note-source joined (or (get-in ed [:ring-braille before])
                                  (f/braille-canonical? buf)))
       (put ring 0 joined)
       (put ed :ring-index 0))
@@ -613,17 +622,18 @@
 
 (defcommand cut-line-up
   "Cut this line to the copy ring and go to the line before it. Again
-  straight away adds that line to the same cut." [ed]
-  (cut-line ed -1 :cut-line-up))
+  straight away adds that line to the same cut." []
+  (cut-line -1 :cut-line-up))
 
 (defcommand cut-line-down
   "Cut this line to the copy ring and go to the line after it. Again
-  straight away adds that line to the same cut." [ed]
-  (cut-line ed 1 :cut-line-down))
+  straight away adds that line to the same cut." []
+  (cut-line 1 :cut-line-down))
 
 (def- paste-commands [:paste :paste-older :paste-newer])
 
-(defn- paste-at-pointer [ed]
+(defn- paste-at-pointer []
+  (def ed (editor))
   (commit-composition)
   (def ring (ed :copy-ring))
   (when (empty? ring) (error "copy ring is empty"))
@@ -643,7 +653,8 @@
                   entry))
   (put ed :last-paste [start (b/point buf)]))
 
-(defn- rotate [ed step]
+(defn- rotate [step]
+  (def ed (editor))
   (def n (length (ed :copy-ring)))
   (when (= n 0) (error "copy ring is empty"))
   (put ed :ring-index (% (+ (ed :ring-index) step n) n)))
@@ -652,18 +663,19 @@
   "Paste the copy ring entry at the pointer. Braille copied from a
   braille buffer is read as print when pasted into a print buffer, with
   that buffer's input table; spc+u first pastes the characters as they
-  are." [ed]
+  are." []
+  (def ed (editor))
   # A plain paste never replaces: it adds another copy.
   (put ed :last-command nil)
-  (paste-at-pointer ed))
+  (paste-at-pointer))
 
-(defcommand paste-older "Move the ring pointer to an older entry and paste it." [ed]
-  (rotate ed 1)
-  (paste-at-pointer ed))
+(defcommand paste-older "Move the ring pointer to an older entry and paste it." []
+  (rotate 1)
+  (paste-at-pointer))
 
-(defcommand paste-newer "Move the ring pointer to a newer entry and paste it." [ed]
-  (rotate ed -1)
-  (paste-at-pointer ed))
+(defcommand paste-newer "Move the ring pointer to a newer entry and paste it." []
+  (rotate -1)
+  (paste-at-pointer))
 
 # ------------------------------------------------------------------
 # Incremental search
@@ -694,7 +706,8 @@
 
 (defn- isearch-start
   "Start an incremental search, :forward or :backward."
-  [ed dir]
+  [dir]
+  (def ed (editor))
   (commit-composition)
   (def buf (current))
   (def start (b/point buf))
@@ -729,7 +742,8 @@
     (put ed :modal nil)
     (unless (= start (b/point buf)) (put buf :mark start)))
   (put ed :modal
-       @{:render (fn [ed width blink]
+       @{:render (fn [width blink]
+                   (def ed (editor))
                    # A status cell at the left: s or r while searching,
                    # all six dots when the search is failing.
                    (def f (r/render-buffer buf (dec width) blink))
@@ -740,7 +754,8 @@
                                      (cells/dots "1235")))
                    (for k 0 (dec width) (put dots (inc k) (in (f :dots) k)))
                    dots)
-         :handle (fn [ed ev]
+         :handle (fn [ev]
+                   (def ed (editor))
                    (def m (ev :dots))
                    (def k (ev :kind))
                    (cond
@@ -755,12 +770,12 @@
                      (and (= k :chord) (= m (cells/dots "1235")))
                      (do (set direction :backward) (search :next))
                      (and (= k :chord) (= m (cells/dots "12345")))
-                     (message ed (string "search: " (n/utf8-encode (isearch-query buf q))))
+                     (message (string "search: " (n/utf8-encode (isearch-query buf q))))
                      # Anything else ends the search and then does its own job.
                      (do (finish) (put ed :replay ev))))}))
 
-(defcommand isearch "Search forward incrementally." [ed] (isearch-start ed :forward))
-(defcommand reverse-isearch "Search backward incrementally." [ed] (isearch-start ed :backward))
+(defcommand isearch "Search forward incrementally." [] (isearch-start :forward))
+(defcommand reverse-isearch "Search backward incrementally." [] (isearch-start :backward))
 
 # ------------------------------------------------------------------
 # Searching by regexp, and replacing
@@ -777,16 +792,17 @@
     (read-field lbl :tables (b/table-for buf :in) :history history)))
 
 (merge-into arg-readers
-  @{:regexp (fn [ed p] (read-field ed p :tables (ed-setting ed :code-table) :history :regexp))
-    :regexp-replacement (fn [ed p] (read-field ed p :tables (ed-setting ed :code-table)
+  @{:regexp (fn [p] (read-field p :tables (ed-setting :code-table) :history :regexp))
+    :regexp-replacement (fn [p] (read-field p :tables (ed-setting :code-table)
                                                :history :regexp-replacement))
-    :replace-from (fn [_ p] (read-plain p :replace-from))
-    :replace-to (fn [_ p] (read-plain p :replace-to))})
+    :replace-from (fn [p] (read-plain p :replace-from))
+    :replace-to (fn [p] (read-plain p :replace-to))})
 
 (defn- use-regexp
   "The compiled regexp for what was typed; nothing typed means the last
   one used."
-  [ed pattern]
+  [pattern]
+  (def ed (editor))
   (def text (if (empty? pattern)
               (or (ed :last-regexp) (error "no regexp to use again"))
               pattern))
@@ -797,8 +813,9 @@
 (defn- re-search
   "Go to the start of the next match, as isearch does, leaving the mark
   where a run of searches began."
-  [ed dir pattern]
-  (def re (use-regexp ed pattern))
+  [dir pattern]
+  (def ed (editor))
+  (def re (use-regexp pattern))
   (def buf (current))
   (when (and (f/braille-canonical? buf) (= :braille ((f/view-of buf) :search)))
     (error "regexps search print: spc+b v shows this buffer as print"))
@@ -830,18 +847,19 @@
 
 (defcommand re-search-forward
   "Go to the start of the next match of a regexp, typed in computer
-  braille. Nothing typed uses the last one again." [ed (pattern :regexp "search regexp")]
-  (re-search ed :forward pattern))
+  braille. Nothing typed uses the last one again." [(pattern :regexp "search regexp")]
+  (re-search :forward pattern))
 
 (defcommand re-search-backward
   "Go to the start of the previous match of a regexp, typed in computer
-  braille. Nothing typed uses the last one again." [ed (pattern :regexp "search back regexp")]
-  (re-search ed :backward pattern))
+  braille. Nothing typed uses the last one again." [(pattern :regexp "search back regexp")]
+  (re-search :backward pattern))
 
 (defn- replace-all
   "Replace every match in the buffer, or with spc+u first in the region,
   as one change to undo. The cursor stays where it was."
-  [ed re parts]
+  [re parts]
+  (def ed (editor))
   (def buf (current))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   (def end [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
@@ -874,17 +892,17 @@
 (defcommand replace-string
   "Replace every occurrence of a plain string in the buffer (spc+u
   first: in the region). It is one change to undo."
-  [ed (from :replace-from "replace") (to :replace-to "with")]
+  [(from :replace-from "replace") (to :replace-to "with")]
   (when (empty? from) (error "nothing to replace"))
-  (replace-all ed (rx/literal from) (rx/literal-template to)))
+  (replace-all (rx/literal from) (rx/literal-template to)))
 
 (defcommand replace-regexp
   "Replace every match of a regexp in the buffer (spc+u first: in the
   region), both typed in computer braille. In the replacement, \\0 is the
   match and \\1 to \\9 its groups. It is one change to undo."
-  [ed (pattern :regexp "replace regexp") (to :regexp-replacement "with")]
+  [(pattern :regexp "replace regexp") (to :regexp-replacement "with")]
   (when (f/braille-canonical? (current))
     (error "regexps replace print, and this buffer is braille: use replace-string"))
-  (def re (use-regexp ed pattern))
-  (replace-all ed re (rx/template re to)))
+  (def re (use-regexp pattern))
+  (replace-all re (rx/template re to)))
 

@@ -189,10 +189,10 @@
 
 (defcommand archives/compress
   "Compress or decompress: unpack the packed file under the cursor
-  here, or pack the marked entries (or this one)." [ed]
+  here, or pack the marked entries (or this one)." []
   (def buf (current))
   (def dir (buf :directory))
-  (def es (fm/targets ed))
+  (def es (fm/targets))
   (def result
     (if (and (= 1 (length es)) (not ((first es) :dir)) (kind-of ((first es) :name)))
       (unpack ((first es) :path) dir)
@@ -204,7 +204,7 @@
         (when (and name (or (empty? name) (string/find "/" name))) (error "a name, without slashes"))
         (pack dir names fmt name))))
   (table/clear (buf :marks))
-  (fm/relist ed result)
+  (fm/relist result)
   (message (string "made " (path/basename result))))
 
 (bind (letter "1356") :archives/compress (mode-keymaps :files))           # z
@@ -240,23 +240,24 @@
 
 (defn open
   "Show what's in a tar archive, to look through like a folder."
-  [ed archive]
+  [archive]
+  (def ed (editor))
   (def archive (absolute archive))
   (def names (members archive))
-  (def from (current ed))
+  (def from (current))
   (def old (find |(= ($ :name) "archive") (ed :buffers)))
-  (when old (remove-buffer ed old))
-  (def buf (add-buffer ed (b/new :name "archive" :read-only true)))
-  (set-major-mode ed buf :archive)
+  (when old (remove-buffer old))
+  (def buf (add-buffer (b/new :name "archive" :read-only true)))
+  (set-major-mode buf :archive)
   (put buf :archive @{:path archive :names names :inside ""})
   (put buf :directory (folder-of archive))
-  (put buf :activate (fn [ed e] (call-command ed :archives/open)))
+  (put buf :activate (fn [e] (call-command :archives/open)))
   # Files opened from it are copies; they go when the archive is closed.
   (put buf :on-close (fn [] (when-let [tmp (get-in buf [:archive :tmp])] (protect (sh/rm tmp)))))
   (show-level buf "")
   buf)
 
-(defcommand archives/open "Go into the folder, or open the file, under the cursor." [ed]
+(defcommand archives/open "Go into the folder, or open the file, under the cursor." []
   (def buf (current))
   (def a (buf :archive))
   (def e (get-in buf [:items (buf :line)]))
@@ -266,7 +267,7 @@
     (and (e :up) (empty? inside))
     # Out of the archive: back to the folder it's in, on it.
     (do (remove-buffer buf)
-        (def files (fm/open-folder ed (folder-of (a :path))))
+        (def files (fm/open-folder (folder-of (a :path))))
         (fm/list-folder files (files :directory) (a :path)))
     (e :up) (show-level buf (let [d (folder-of inside)] (if (= d ".") "" d)) (path/basename inside))
     (e :dir) (show-level buf (if (empty? inside) (e :name) (string inside "/" (e :name))))
@@ -292,7 +293,7 @@
   (def result (unpack (a :path) (folder-of (a :path))))
   (message (string "made " (path/basename result))))
 
-(defn- where [_ buf]
+(defn- where [buf]
   (when-let [a (buf :archive)]
     (def items (filter |(not ($ :up)) (get buf :items [])))
     (def folders (count |($ :dir) items))

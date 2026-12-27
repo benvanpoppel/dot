@@ -123,39 +123,39 @@
 (defn- in-background
   "Run `work` without holding anything up, then `done` with the editor
   and what it gave. A failure is said."
-  [ed work done]
+  [work done]
   (ev/spawn
     (def [ok res] (protect (work)))
-    (post ed (fn [ed] (if ok (done ed res) (error-message ed (string res)))))))
+    (post (fn [] (if ok (done res) (error-message (string res)))))))
 
-(defn- open? [ed buf] (index-of buf (ed :buffers)))
+(defn- open? [buf] (def ed (editor)) (index-of buf (ed :buffers)))
 
 (defn- refresh
   "Look again, and show what's there if the list is still open; then
   `said`, if anything."
-  [ed buf fresh &opt said]
-  (in-background ed
+  [buf fresh &opt said]
+  (in-background
     # Asked too often, NetworkManager won't look again; what it has will do.
     (fn [] (def [ok res] (protect (networks fresh))) (if ok res (networks false)))
-    (fn [ed nets]
-      (when (open? ed buf) (show buf nets))
-      (when said (message ed said)))))
+    (fn [nets]
+      (when (open? buf) (show buf nets))
+      (when said (message said)))))
 
 (defn- busy [buf] (when (buf :joining) (error "still joining a network")))
 
 (defn- attempt
   "Do `work` to a network, saying `doing` meanwhile and `did` after."
-  [ed buf doing did work]
+  [buf doing did work]
   (busy buf)
   (put buf :joining true)
-  (message ed doing)
-  (in-background ed
+  (message doing)
+  (in-background
     (fn [] (protect (work)))
-    (fn [ed [ok res]]
+    (fn [[ok res]]
       (put buf :joining nil)
       (if ok
-        (refresh ed buf false did)
-        (do (refresh ed buf false) (error-message ed (string res)))))))
+        (refresh buf false did)
+        (do (refresh buf false) (error-message (string res)))))))
 
 (defn- join-new
   "Save network `ssid` and join it; if it can't be joined, it's not kept."
@@ -193,38 +193,38 @@
     (error "a WiFi passphrase is 8 to 63 characters"))
   text)
 
-(defn- join [ed buf net]
+(defn- join [buf net]
   (busy buf)
   (def name (printable (net :ssid)))
   (def security (get net :security ""))
   (cond
     (net :joined)
-    (when (if (y-or-n? ed (string "leave " name "?")) true (cancelled))
-      (attempt ed buf (string "leaving " name) (string "left " name)
+    (when (if (y-or-n? (string "leave " name "?")) true (cancelled))
+      (attempt buf (string "leaving " name) (string "left " name)
                (fn [] (nmcli ["connection" "down" "uuid" (or (net :uuid) (error "NetworkManager has no record of it"))]))))
     (nil? (net :signal)) (error (string name " isn't in range"))
     (net :uuid)
-    (attempt ed buf (string "joining " name) (string "joined " name)
+    (attempt buf (string "joining " name) (string "joined " name)
              (fn [] (nmcli ["--wait" "45" "connection" "up" "uuid" (net :uuid)])))
     (string/find "802.1X" security) (error "that network needs a login, which Dot can't give yet")
     (string/find "WEP" security) (error "that network uses WEP, which is too weak to be worth joining")
     (do
       (def passphrase
         (if (empty? security)
-          (if (y-or-n? ed (string name " is open: anyone near can read what isn't encrypted; join?")) nil (cancelled))
+          (if (y-or-n? (string name " is open: anyone near can read what isn't encrypted; join?")) nil (cancelled))
           (ask-passphrase (net :ssid) security)))
-      (attempt ed buf (string "joining " name) (string "joined " name)
+      (attempt buf (string "joining " name) (string "joined " name)
                (fn [] (join-new (net :ssid) security passphrase false))))))
 
-(defn- join-hidden [ed buf]
+(defn- join-hidden [buf]
   (busy buf)
-  (def ssid (read-field ed "network's name:" :tables (ed-setting ed :code-table)))
+  (def ssid (read-field "network's name:" :tables (ed-setting :code-table)))
   (when (empty? ssid) (cancelled))
   (def passphrase
-    (read-field ed "passphrase (empty for none):" :tables (ed-setting ed :code-table)))
+    (read-field "passphrase (empty for none):" :tables (ed-setting :code-table)))
   (unless (or (empty? passphrase) (and (<= 8 (length passphrase) 64) (all |(<= 32 $ 126) passphrase)))
     (error "a WiFi passphrase is 8 to 63 characters"))
-  (attempt ed buf (string "joining " (printable ssid)) (string "joined " (printable ssid))
+  (attempt buf (string "joining " (printable ssid)) (string "joined " (printable ssid))
            (fn [] (join-new ssid "WPA2" (if (empty? passphrase) nil passphrase) true))))
 
 (defn- doom [buf net i]
@@ -234,59 +234,59 @@
   (put-in buf [:lines i] (n/utf8-decode (line-for buf net)))
   (b/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
 
-(defn- forget [ed buf]
+(defn- forget [buf]
   (busy buf)
   (def nets (filter |(and ($ :uuid) (get-in buf [:doomed ($ :ssid)])) (buf :items)))
   (when (empty? nets) (error "nothing is marked to be forgotten"))
   (put buf :joining true)
-  (in-background ed
+  (in-background
     (fn [] (protect (each net nets (nmcli ["connection" "delete" "uuid" (net :uuid)]))))
-    (fn [ed [ok res]]
+    (fn [[ok res]]
       (put buf :joining nil)
       (put buf :doomed @{})
-      (refresh ed buf false)
-      (unless ok (error-message ed (string res))))))
+      (refresh buf false)
+      (unless ok (error-message (string res))))))
 
-(defn- toggle-radio [ed buf]
+(defn- toggle-radio [buf]
   (busy buf)
   (def on (= "enabled" (string/trim (nmcli ["radio" "wifi"]))))
-  (when (and on (not (y-or-n? ed "turn WiFi off?"))) (cancelled))
+  (when (and on (not (y-or-n? "turn WiFi off?"))) (cancelled))
   (put buf :joining true)
-  (in-background ed
+  (in-background
     (fn []
       (protect (do (nmcli ["radio" "wifi" (if on "off" "on")])
                    # It takes a moment to find anything.
                    (unless on (ev/sleep 4)))))
-    (fn [ed [ok res]]
+    (fn [[ok res]]
       (put buf :joining nil)
       (if ok
-        (refresh ed buf (not on) (if on "WiFi off" "WiFi on"))
-        (error-message ed (string res))))))
+        (refresh buf (not on) (if on "WiFi off" "WiFi on"))
+        (error-message (string res))))))
 
 (defcommand wifi/networks
   "List WiFi networks. Return joins one, or leaves the one joined (a *
   marks it); d marks a saved one to be forgotten and x forgets those
   marked; g looks again; h joins one that hides its name; o turns WiFi
-  off or on." [ed]
+  off or on." []
   (commit-composition)
   (def nets (networks false))
   (def buf
     (list-buffer "wifi" nets |(line-for nil $)
-                 (fn [ed net] (join ed (current ed) net))
-                 :keys {(letter "145") (fn [ed net i] (doom (current ed) net i))      # d
-                        (letter "1346") (fn [ed net i] (forget ed (current ed)))}))      # x
+                 (fn [net] (join (current) net))
+                 :keys {(letter "145") (fn [net i] (doom (current) net i))      # d
+                        (letter "1346") (fn [net i] (forget (current)))}))      # x
   (put buf :doomed @{})
   # These work in an empty list too.
   (def for-items (buf :key-handler))
   (put buf :key-handler
-       (fn [ed ev]
+       (fn [ev]
          (def k (event-key ev))
          (cond
-           (= k (letter "125")) (fn [ed] (join-hidden ed (current ed)))          # h
-           (= k (letter "135")) (fn [ed] (toggle-radio ed (current ed)))         # o
-           (= k (letter "1245")) (fn [ed] (message ed "looking") (refresh ed (current ed) true "looked again"))
-           (for-items ed ev))))
+           (= k (letter "125")) (fn [] (join-hidden (current)))          # h
+           (= k (letter "135")) (fn [] (toggle-radio (current)))         # o
+           (= k (letter "1245")) (fn [] (message "looking") (refresh (current) true "looked again"))
+           (for-items ev))))
   (when (empty? nets) (message "no networks; o turns WiFi off or on"))
-  (refresh ed buf true))
+  (refresh buf true))
 
 (register-application "wifi" :wifi/networks)

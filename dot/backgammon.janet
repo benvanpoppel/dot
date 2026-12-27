@@ -491,10 +491,11 @@
 
 (defn- key-is [ev name] (and (= (ev :kind) :key) (= (ev :name) name)))
 
-(defn- start [ed g]
+(defn- start [g]
+  (def ed (editor))
   (put ed :message nil)
   (def game @{:game g})
-  (defn say [text] (message ed (string "backgammon: " text)))
+  (defn say [text] (message (string "backgammon: " text)))
   (defn dice-text [dice] (string/join (map string (slice dice 0 (min 2 (length dice)))) " "))
   (defn over-text []
     (def [who points] (g :over))
@@ -535,10 +536,11 @@
       (and (> (get-in g [:pos bar]) 0) (not= p bar)) (say "you come in from the bar first")
       (> (get-in g [:pos p] 0) 0) (say (string "no move from " (point-name p)))))
   (put game :render
-       (fn [ed width blink]
+       (fn [width blink]
          (in (line g width blink) 0)))
   (put game :handle
-       (fn [ed ev]
+       (fn [ev]
+         (def ed (editor))
          (def kind (ev :kind))
          (def dots (get ev :dots 0))
          (def letter (letter-of ev))
@@ -548,9 +550,9 @@
            (not (input-kinds kind)) nil
            (cancel? ev) (do (put ed :modal nil)
                             (if (g :over)
-                              (message ed "backgammon stopped")
+                              (message "backgammon stopped")
                               (do (save-game g)
-                                  (message ed "backgammon stopped; backgammon/play carries on"))))
+                                  (message "backgammon stopped; backgammon/play carries on"))))
            panning (let [w ((ed :display) :width)
                          [_ _ n] (line g w true)
                          p (+ (g :pan) (* panning w))]
@@ -558,7 +560,7 @@
            (= kind :route)
            (when-let [r (get (in (line g ((ed :display) :width) true) 1) (ev :cell))]
              (if (ev :space) (say (describe g (in r 1))) (unless (g :over) (routed (in r 1)))))
-           (g :over) (when (enter?) (put ed :modal nil) (start ed (new-game)))
+           (g :over) (when (enter?) (put ed :modal nil) (start (new-game)))
            (or (and (index-of kind [:dots :chord]) (= dots 0x40)) (key-is ev :backspace))
            (take-back g)
            (enter?) (end-turn)
@@ -573,25 +575,25 @@
   "Play backgammon against Dot, the board along the line, your home at
   the left. Routing keys pick up a checker and put it down, dot 7 takes
   a move back, dot 8 ends your turn; p the pips, r Dot's last move, h a
-  hint. spc+123456 stops; this carries on a game stopped." [ed]
+  hint. spc+123456 stops; this carries on a game stopped." []
   (commit-composition)
   (if-let [g (saved-game)]
     (do (put g :dice-ready true)
-        (start ed g)
-        (message ed (string "backgammon: carrying on; you " (string/join (map string (slice (g :dice) 0 (min 2 (length (g :dice))))) " "))))
-    (start ed (new-game))))
+        (start g)
+        (message (string "backgammon: carrying on; you " (string/join (map string (slice (g :dice) 0 (min 2 (length (g :dice))))) " "))))
+    (start (new-game))))
 
 (defcommand backgammon/rules
   "Read how backgammon is played, explained from scratch on Dot's
-  board." [ed]
+  board." []
   (def file (or (doc-file "backgammon.md") (error "the rules of backgammon aren't here")))
   (ensure-mode :document)
-  ((get-in modes [:document :open]) ed file))
+  ((get-in modes [:document :open]) file))
 
 (defcommand backgammon/new-game
-  "Start a new game of backgammon, leaving any game stopped." [ed]
+  "Start a new game of backgammon, leaving any game stopped." []
   (commit-composition)
   (forget-game)
-  (start ed (new-game)))
+  (start (new-game)))
 
 (register-application "backgammon" :backgammon/play)
