@@ -149,10 +149,19 @@
   (check "including prefixes" (string/find "spc+f i" (get-in ed [:message :text])))
   (send ed (chord "125") (typed "2456") ;(type-braille "⠁⠉⠞⠊⠧⠁⠞⠑⠤⠊⠞⠑⠍") (typed "8"))
   (check "and commands with no key here" (string/find "not on any key" (get-in ed [:message :text])))
+  (put ed :message nil)
   (send ed (chord "1346") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥⠋⠋⠑⠗") (typed "8"))
-  (check "running a bound command by name mentions its key"
+  (check "running a bound command by name mentions its key, show-tips? being on"
          (and (= 3 ((e/current ed) :col))
-              (= "end-of-buffer is on spc+456" (get-in ed [:message :text])))))
+              (= "end-of-buffer is on spc+456" (get-in ed [:message :text]))))
+  (e/set-global :show-tips? false)
+  (put ed :message nil)
+  (b/goto (e/current ed) [0 0])
+  (send ed (chord "1346") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥⠋⠋⠑⠗") (typed "8"))
+  (check "with show-tips? off, it doesn't"
+         (and (= 3 ((e/current ed) :col))
+              (not (string/find "is on" (get-in ed [:message :text] "")))))
+  (e/set-global :show-tips? true))
 
 (print "-- completion (spc+45)")
 
@@ -329,7 +338,7 @@
   (e/remove-buffer ed two) (e/remove-buffer ed list)
   (send ed (chord "124") (typed "12345"))
   (check "with no other buffer, there's nowhere to go"
-         (and (= one (e/current ed)) (= "there's no other buffer" (get-in ed [:message :text])))))
+         (and (= one (e/current ed)) (= "no other buffer" (get-in ed [:message :text])))))
 
 (let [ed (editor-with "a")]
   (e/add-buffer ed (b/new :name "b" :text "b"))

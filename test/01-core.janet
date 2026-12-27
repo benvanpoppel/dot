@@ -195,9 +195,9 @@
   (check "and spc+7 and spc+8 type dots 7 and 8" (= "⠁⣇⡀⢀" (text-of ed)))
   (send ed (typed "8"))
   (check "dot 8 alone is return" (= "⠁⣇⡀⢀\n" (text-of ed)))
-  (e/set-local (e/current ed) :require-chord-for-backspace true)
+  (e/set-local (e/current ed) :require-chord-for-backspace? true)
   (send ed (typed "7") (typed "8"))
-  (check "with require-chord-for-backspace on, dots 7 and 8 alone are typed"
+  (check "with require-chord-for-backspace? on, dots 7 and 8 alone are typed"
          (= "⠁⣇⡀⢀\n⡀⢀" (text-of ed)))
   (send ed (chord "7"))
   (check "and spc+7 is backspace" (= "⠁⣇⡀⢀\n⡀" (text-of ed))))
@@ -221,7 +221,7 @@
          (and (= "read-only text" (get-in ed [:message :text])) (= "said> " (text-of ed)))))
 
 (let [ed (editor-with "")]
-  (e/set-local (e/current ed) :require-chord-for-backspace true)
+  (e/set-local (e/current ed) :require-chord-for-backspace? true)
   (send ed (typed "7"))
   (check "a print buffer can type dot 7 too"
          (deep= @[(d "7")] ((e/current ed) :composition))))

@@ -101,7 +101,7 @@
   (check "and the buffer is untouched" (= "notes" (text-of ed))))
 
 (let [ed (editor-with "notes")]
-  (s/set-global :fourfall/timed false)
+  (s/set-global :fourfall/timed? false)
   (e/call-command ed :fourfall/play)
   (def g ((ed :modal) :game))
   (send ed (typed "3") (typed "3") (typed "3"))
@@ -109,6 +109,6 @@
   (check "untimed, dot 4 lands a piece that can go no further"
          (some |(some truthy? $) (g :well)))
   (send ed (chord "123456"))
-  (s/set-global :fourfall/timed true))
+  (s/set-global :fourfall/timed? true))
 
 (finish)

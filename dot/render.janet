@@ -310,7 +310,7 @@
       (set positions (array/slice positions k))))
   (if (empty? cs)
     @[{:cells @[] :positions @[] :start [a 0]}]
-    (let [split-ok (s/setting buf :split-sequences)
+    (let [split-ok (s/setting buf :split-sequences?)
           print? (not (f/braille-canonical? buf))
           marks (when split-ok
                   (cond

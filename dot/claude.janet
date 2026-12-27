@@ -18,7 +18,7 @@
 # signed in on this machine. It works in a folder of yours: it can read
 # and change the files there and run commands, within what you allow
 # (the claude/permission-mode and claude/allowed-tools settings); for
-# anything else, Dot asks you, y or n (claude/ask-permission). Dot runs
+# anything else, Dot asks you, y or n (claude/ask-permission?). Dot runs
 # it once for each thing you say, without its own screen, and reads
 # what it does as a stream of events:
 #
@@ -83,11 +83,11 @@
   its folder; plan lets it look and propose but change nothing; dontAsk
   refuses whatever would need asking; auto has a classifier judge each
   action; bypassPermissions allows everything. What the mode doesn't
-  allow, Dot asks you about (claude/ask-permission). See Claude Code's
+  allow, Dot asks you about (claude/ask-permission?). See Claude Code's
   permission modes."
   :type :string :group :claude)
 
-(defsetting claude/ask-permission true
+(defsetting claude/ask-permission? true
   "Whether Dot asks you, y or n, when Claude wants to do something the
   permission mode doesn't allow. Off, it is refused at once."
   :type :boolean :group :claude)
@@ -863,7 +863,7 @@
                       (if (st :incognito) (string (told) "\n\n" told-incognito) (told))])
   (when (st :incognito)
     (array/concat args ["--settings" (json/encode {:autoMemoryEnabled false})]))
-  (when (setting buf :claude/ask-permission)
+  (when (setting buf :claude/ask-permission?)
     (array/concat args (permit-args ed buf)))
   (def proc (spawn-program args :in :pipe :dir (st :folder)))
   (put st :busy proc)

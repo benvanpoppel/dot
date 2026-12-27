@@ -201,9 +201,68 @@
   [name dflt docstring & opts]
   ~(,define-setting ,(keyword name) ,dflt ,docstring ,;opts))
 
+(def renamed-settings
+  "Settings that had other names: old -> new. An old name is read as the
+  new wherever a setting is named (custom.janet, which is saved again
+  with the new; a file's or folder's settings; init.janet). Interactive
+  fiction's are now the dot-intfiction app's."
+  {
+   # On/off settings end in ? since December 2026.
+   :chess/dark-squares :chess/dark-squares?
+   :claude/ask-permission :claude/ask-permission?
+   :codebreaker/repeats :codebreaker/repeats?
+   :cursor-blink :cursor-blink?
+   :document/emphasis :document/emphasis?
+   :files/hidden :files/hidden?
+   :fourfall/blink-piece :fourfall/blink-piece?
+   :fourfall/timed :fourfall/timed?
+   :mail/send-at-once :mail/send-at-once?
+   :places/remember :places/remember?
+   :require-chord-for-backspace :require-chord-for-backspace?
+   :split-sequences :split-sequences?
+   :translate-notes-buffer :translate-notes-buffer?
+   :compress-format :archives/format
+   :document-emphasis :document/emphasis?
+   :document-pandoc :pandoc-program
+   :document-paragraphs :document/paragraphs
+   :document-pdftotext :document/pdftotext-program
+   :document-run-in-headings :document/run-in-headings
+   :document-styles :document/styles
+   :document-table :document/table
+   :document-tables :document/tables
+   :fiction-folder :intfiction/folder
+   :fiction-interpreters :intfiction/interpreters
+   :fiction-show-windows :intfiction/show-windows
+   :fiction-width :intfiction/width
+   :fiction/folder :intfiction/folder
+   :fiction/interpreters :intfiction/interpreters
+   :fiction/show-windows :intfiction/show-windows
+   :fiction/width :intfiction/width
+   :file-fields :files/fields
+   :file-hidden :files/hidden?
+   :file-sort :files/sort
+   :mail-account :mail/account
+   :mail-attachments-folder :mail/attachments-folder
+   :mail-himalaya :mail/himalaya-program
+   :mail-list-size :mail/list-limit
+   :mail-neverest :mail/neverest-program
+   :mail-sync-minutes :mail/sync-minutes
+   :mail-sync-timeout :mail/sync-timeout
+   :places-kept :places/limit
+   :remember-places :places/remember?
+   :search-file-limit :writing/search-limit
+   :spell-language :writing/spell-language
+   :spell-program :writing/spell-program})
+
+(defn setting-name
+  "A setting's name now: `name` itself, or what it was renamed to."
+  [name]
+  (get renamed-settings name name))
+
 (defn check-value
   "Error unless `value` is acceptable for setting `name`."
   [name value]
+  (def name (setting-name name))
   (def s (get all-settings name))
   (unless s (error (string "no setting " name)))
   (unless (type-ok? s value)
@@ -230,6 +289,7 @@
 (defn setting
   "The value of setting `name` for `buf` (buf may be nil for global)."
   [buf name]
+  (def name (setting-name name))
   (def s (get all-settings name))
   (unless s (error (string "no setting " name)))
   (var value nil)
@@ -246,12 +306,14 @@
 (defn setting-source
   "Where the value of `name` for `buf` comes from, as text."
   [buf name]
+  (def name (setting-name name))
   (or (some (fn [[where t]] (when (has? t name) where)) (sources buf))
       "default"))
 
 (defn set-local
   "Give `buf` its own value of a setting."
   [buf name value]
+  (def name (setting-name name))
   (check-value name value)
   (unless (buf :locals) (put buf :locals @{}))
   (put (buf :locals) name value)
@@ -268,7 +330,7 @@
 (defn kill-local
   "Drop `buf`'s own value, so it inherits again."
   [buf name]
-  (when-let [l (buf :locals)] (put l name nil))
+  (when-let [l (buf :locals)] (put l (setting-name name) nil))
   nil)
 
 (defn set-global
@@ -278,6 +340,7 @@
   first loads. Its name isn't checked, and a value it can't take is
   dropped then."
   [name value &opt declare]
+  (def name (setting-name name))
   (if (and declare (nil? (all-settings name)))
     (put declared-ahead name [value])
     (do
@@ -288,6 +351,7 @@
 (defn set-for-mode
   "Set a value for every buffer in major mode `mode`."
   [mode name value]
+  (def name (setting-name name))
   (check-value name value)
   (unless (mode-settings mode) (put mode-settings mode @{}))
   (put (mode-settings mode) name value)
@@ -326,6 +390,7 @@
   (defn take-from [src]
     (eachp [k v] src
       (unless (index-of k [:modes :mode :file-modes])
+        (def k (setting-name k))
         (def s (get all-settings k))
         (cond
           (nil? s) (array/push ignored k)
@@ -470,13 +535,19 @@
   for export and for mail: a name on your PATH, or a full path."
   :type :string :group :dot)
 
-(defsetting translate-notes-buffer true
+(defsetting translate-notes-buffer? true
   "Whether the notes buffer Dot starts with, or opens when the last
   buffer is closed, is print, translated (text mode), or braille and
   nothing else (braille mode)."
   :type :boolean :group :dot)
 
-(defsetting split-sequences true
+(defsetting show-tips? true
+  "Whether Dot offers tips you didn't ask for: after you run a command
+  by name, which keys it's on, for one. Off, Dot says only what you
+  asked for or need to know."
+  :type :boolean :group :prompts :safe true)
+
+(defsetting split-sequences? true
   "Whether words the braille runs together with no space between them
   (grade 3's sequencing) may be split between words at the end of a
   display line, to fill the line. The display line's end then ends the
@@ -526,7 +597,7 @@
   keyboard of its own, say. Caps Lock switches between them."
   :type :choice :choices [:typing :perkins] :group :braille :safe true)
 
-(defsetting require-chord-for-backspace false
+(defsetting require-chord-for-backspace? false
   "Whether backspace and return need space with dot 7 or dot 8 (on), so
   that dots 7 and 8 alone are typed as dots, or dots 7 and 8 alone are
   backspace and return (off). Off, in braille buffers, spc+7 and spc+8
@@ -543,7 +614,7 @@
   every that many half-second ticks."
   :type :number :nullable true :group :display :safe true)
 
-(defsetting cursor-blink true
+(defsetting cursor-blink? true
   "Whether the cursor blinks. Off, it is a steady dots 7-8, and the
   display is written only when something on it changes: for a display
   slow to take each line."

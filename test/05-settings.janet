@@ -525,21 +525,39 @@
 (array/remove e/applications (dec (length e/applications)))
 (clean-custom)
 
-# translate-notes-buffer: the notes buffer is print, or braille only.
+# translate-notes-buffer?: the notes buffer is print, or braille only.
 (let [ed (editor-with "a")]
   (def notes (e/notes-buffer))
   (check "the notes buffer is print by default"
          (and (= :text (notes :mode)) (not (f/braille-canonical? notes))))
-  (e/set-global :translate-notes-buffer false)
+  (e/set-global :translate-notes-buffer? false)
   (e/remove-buffer ed (e/current ed))
   (def after (e/current ed))
-  (check "with translate-notes-buffer off, closing the last buffer gives braille notes"
+  (check "with translate-notes-buffer? off, closing the last buffer gives braille notes"
          (and (= "notes" (after :name)) (= :braille (after :mode)) (f/braille-canonical? after)))
   (send ed (chord "1346") ;(type-braille "⠞⠑⠭⠞⠤⠍⠕⠙⠑") (typed "8"))
   (check "text-mode makes the empty braille notes print"
          (and (= :text (after :mode)) (not (f/braille-canonical? after))))
   (send ed ;(type-braille "⠮⠀"))
   (check "so what's typed is translated" (= "the " (text-of ed)))
-  (put e/global :translate-notes-buffer nil))
+  (put e/global :translate-notes-buffer? nil))
+
+# On/off settings end in ?; their old names still work wherever they're named.
+(let [buf (b/new :text "x")]
+  (e/set-global :cursor-blink false)
+  (check "an on/off setting's old name sets it" (= false (e/setting nil :cursor-blink?)))
+  (check "and reads it" (= false (e/setting nil :cursor-blink)))
+  (e/set-local buf :split-sequences false)
+  (check "for a buffer too" (= false (e/setting buf :split-sequences?)))
+  (def dir (string (os/getenv "TMPDIR" "/tmp") "/dot-old-names"))
+  (sh/rm dir)
+  (os/mkdir dir)
+  (spit (string dir "/.dot") "{:split-sequences false}")
+  (spit (string dir "/a.txt") "salad")
+  (def fbuf (b/new :text "salad"))
+  (e/load-file-settings fbuf (string dir "/a.txt") "salad")
+  (check "and in a folder's settings" (= false (e/setting fbuf :split-sequences?)))
+  (sh/rm dir)
+  (put e/global :cursor-blink? nil))
 
 (finish)

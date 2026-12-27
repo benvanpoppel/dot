@@ -20,7 +20,7 @@
 # is its number as a lower digit (dot 2 for 1 up to dots 2 3 6 for 8),
 # then its eight squares from your left. A piece is its letter, k q r b
 # n p, with dot 7 if it's yours and dot 8 if it's the engine's; an
-# empty square is blank (or, with chess/dark-squares, dot 3 if dark).
+# empty square is blank (or, with chess/dark-squares?, dot 3 if dark).
 #
 #   routing key       on one of your pieces: pick it up; it blinks.
 #                     Then on the square it goes to. A pawn reaching
@@ -65,7 +65,7 @@
   "Which side you play: white, black, or random each game."
   :type :choice :choices [:white :black :random] :group :chess :safe true)
 
-(defsetting chess/dark-squares false
+(defsetting chess/dark-squares? false
   "Whether an empty dark square shows dot 3, to help you count across a
   rank. Off, every empty square is blank."
   :type :boolean :group :chess :safe true)
@@ -668,7 +668,7 @@
                              (= (g :you) ((position g) :turn))))
     (put game :render
          (fn [ed width blink]
-           (def [cells] (line g width blink (ed-setting ed :chess/dark-squares)))
+           (def [cells] (line g width blink (ed-setting ed :chess/dark-squares?)))
            cells))
     (put game :handle
          (fn [ed ev]

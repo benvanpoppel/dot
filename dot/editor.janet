@@ -396,7 +396,7 @@
   (note-viewed ed)
   (def d (ed :display))
   (def width (d :width))
-  (def blink (or (not (d :blink)) (not (ed-setting ed :cursor-blink)) (ed :blink-on)))
+  (def blink (or (not (d :blink)) (not (ed-setting ed :cursor-blink?)) (ed :blink-on)))
   (put ed :text-offset 0)
   (def flashing (when-let [u (ed :flash-until)]
                   (if (< (os/clock :monotonic) u) true (do (put ed :flash-until nil) false))))

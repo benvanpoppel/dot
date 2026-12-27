@@ -150,7 +150,7 @@
   "Show the buffer you were looking at before this one; again goes
   further back." :repeat []
   (commit-composition)
-  (unless (bury-buffer (current)) (error "there's no other buffer"))
+  (unless (bury-buffer (current)) (error "no other buffer"))
   (message ((current) :name)))
 
 (defcommand next-buffer
@@ -159,7 +159,7 @@
   (commit-composition ed)
   (def recent (note-viewed ed))
   (def buf (last (filter |(and (not= $ (current ed)) (index-of $ (ed :buffers))) recent)))
-  (unless buf (error "there's no other buffer"))
+  (unless buf (error "no other buffer"))
   (show-buffer ed buf)
   (note-viewed ed)
   (message ed (buf :name)))
@@ -185,7 +185,7 @@
   were looking at before." []
   (commit-composition)
   (def buf (current))
-  (unless (bury-buffer buf) (error "there's no other buffer"))
+  (unless (bury-buffer buf) (error "no other buffer"))
   (message ((current) :name)))
 
 (defn buffer-folder

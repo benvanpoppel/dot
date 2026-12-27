@@ -316,13 +316,13 @@
          (and (= "deny" (get-in (last (filter |($ :decision) (logged))) [:decision :behavior]))
               (nil? (ed :waiting))))
   (s/set-global :claude/permission-timeout 10)
-  (s/set-global :claude/ask-permission false)
+  (s/set-global :claude/ask-permission? false)
   (say ed "⠁⠎⠅")
   (until-idle ed buf)
-  (check "with claude/ask-permission off, nothing is asked and it isn't allowed"
+  (check "with claude/ask-permission? off, nothing is asked and it isn't allowed"
          (and (nil? (index-of "--permission-prompt-tool" ((last (filter |($ :args) (logged))) :args)))
               (= "not allowed: Bash: rm -r build" (last (notes)))))
-  (s/set-global :claude/ask-permission true)
+  (s/set-global :claude/ask-permission? true)
   (sh/rm work))
 
 # A long conversation is shown in the background, with Dot still there.

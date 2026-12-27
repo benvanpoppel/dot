@@ -48,7 +48,7 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+k / spc+46 | Beginning / end of line: the display line where paragraphs are reflowed, else the line of text |
 | spc+17 / spc+48 | Previous / next paragraph |
 | spc+l / spc+456 | Beginning / end of buffer |
-| Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line; in braille, spc+7 / spc+8 type dots 7 and 8. With `require-chord-for-backspace` on, only spc+7 / spc+8, and dots 7 and 8 alone are typed |
+| Dot 7 / dot 8 (or spc+7 / spc+8) | Backspace / new line; in braille, spc+7 / spc+8 type dots 7 and 8. With `require-chord-for-backspace?` on, only spc+7 / spc+8, and dots 7 and 8 alone are typed |
 | spc+e | New line (in lists: act on the item; in Janet buffers: evaluate and insert) |
 | spc+d | Delete at the cursor |
 | spc+z / spc+the (spc+2346) | Undo / redo |
@@ -68,7 +68,7 @@ keys that can follow it, each with its command; return on a line runs it.
 | spc+12347 / spc+12348 | Move the pointer to an older / newer entry and paste it |
 | spc+s / spc+r | Incremental search forward / backward |
 | spc+123456 | Cancel one level; at top level, clear the mark |
-| spc+x | Run a command by name |
+| spc+x | Run a command by name. Then, if the command said nothing itself, which keys it's on, unless show-tips? is off |
 | spc+u | Numeric argument: 4, 16 with a second spc+u, or typed digits |
 | spc+q q | Quit: y or n to save each unsaved file, then yes or no if any are still unsaved |
 | spc+q 1234578 | Quit at once, saving nothing |
@@ -338,7 +338,7 @@ braille), shows them exactly as they are, and takes what you type as
 the cells you typed. No translation table has any part in it, so a
 contraction stays the cells you brailled. Dots 7 and 8 alone are
 backspace and return, as everywhere, and spc+7 and spc+8 type them. The
-setting `require-chord-for-backspace` on swaps them round: dots 7 and 8
+setting `require-chord-for-backspace?` on swaps them round: dots 7 and 8
 are typed like any other dot, spc+7 deletes and spc+8 starts a line
 (change-setting changes it for one buffer). Lines are kept as they are.
 
@@ -347,7 +347,7 @@ made with spc+b t b is in it. `braille-mode` (by name) switches an empty
 buffer, or one already in braille, to it; a buffer of print is refused,
 since calling print braille would not make it so. It has no print view;
 `text-mode` on the same buffer keeps the braille and allows spc+b v.
-An empty buffer, though (the notes buffer, with `translate-notes-buffer`
+An empty buffer, though (the notes buffer, with `translate-notes-buffer?`
 off), becomes print with `text-mode`, so what you type is translated.
 
 # Wrapping
@@ -381,7 +381,7 @@ a line's. In G3M, "influence is physically" ends one display line
 and TO and AT ending a display line are spelled out too, so none reads
 as punctuation. This works in text you are editing and in documents
 being viewed, but not in a braille file, which no longer has the print
-to say where its words begin. With the `split-sequences` setting off, a run is only
+to say where its words begin. With the `split-sequences?` setting off, a run is only
 split when it is longer than the display, and otherwise moves whole to
 the next line, which can leave the line before it short.
 
@@ -422,6 +422,9 @@ one), `:number`, `:string`, `:keyword`, `:table` or `:data`.
 # Settings
 
 Dot's variables are settings, declared with a default and a description.
+An on/off setting's name ends in a question mark (`show-tips?`,
+`split-sequences?`). The names these had before still work wherever a
+setting is named, and Customise saves them with the new.
 A setting's value for a buffer comes from the first of these that sets
 it:
 
@@ -774,7 +777,7 @@ This uses `tar`, `zip`, `unzip`, `gzip`, `bzip2` and `xz` from your
 system.
 
 Settings, in the files group of Customise: `files/fields` (size, date),
-`files/sort`, `files/hidden` and `archives/format`. Like any setting they can be set for a
+`files/sort`, `files/hidden?` and `archives/format`. Like any setting they can be set for a
 folder in its `.dot`.
 
 # Mail
@@ -913,13 +916,13 @@ reading, whose buffer is named `message:` and its subject.
 
 | Keys | Writing |
 | --- | --- |
-| spc+m s | Send. It asks first, then queues the message, which goes straight away (or at the next sync, with `mail/send-at-once` off) |
+| spc+m s | Send. It asks first, then queues the message, which goes straight away (or at the next sync, with `mail/send-at-once?` off) |
 | spc+m a | Attach a file (it adds an `Attach:` line; delete the line to take it off) |
 | spc+f s | Save as a draft, in `~/.dot.d/mail/drafts`; open it from there to carry on |
 
 Mail syncs when you open it, every ten minutes after that
 (`mail/sync-minutes`; 0 for never), as soon as you send (unless
-`mail/send-at-once` is off, when what you send waits for the next
+`mail/send-at-once?` is off, when what you send waits for the next
 one), and on s. A sync tells you only when there's news or trouble:
 "mail: 2 new, 1 sent". Trouble is named with its reason ("couldn't
 send "Hello": ..."), the first in the message and any more in the
@@ -1032,7 +1035,7 @@ is a no.
 | --- | --- |
 | `claude/permission-mode` | What it may do without asking. `acceptEdits` (the default) lets it change files in its folder. `plan` lets it look and propose, and change nothing. `dontAsk` refuses anything that would need asking, without asking you. `auto` has a classifier judge each action. `bypassPermissions` allows everything |
 | `claude/allowed-tools` | More it may do without asking, as Claude Code's rules, separated by commas: `Bash(git *),Bash(make *)` lets it run git and make |
-| `claude/ask-permission` | Whether Dot asks you about the rest (on); off, it is refused at once |
+| `claude/ask-permission?` | Whether Dot asks you about the rest (on); off, it is refused at once |
 | `claude/permission-timeout` | Minutes a question waits for your y or n, 10 |
 | `claude/folder` | The folder a new conversation works in; unset, the folder of the buffer you start from |
 | `claude/model` | The model to ask for; unset, Claude Code's own choice |
@@ -1040,7 +1043,7 @@ is a no.
 
 With the default, Claude can read, search and edit, and asks before a
 command such as `make test` unless `claude/allowed-tools` covers it.
-Something refused without asking you (with `claude/ask-permission`
+Something refused without asking you (with `claude/ask-permission?`
 off, or in `dontAsk` mode) is noted as `not allowed: Bash: git push`,
 so you can widen the settings and ask again.
 
@@ -1114,7 +1117,7 @@ styles, so that its lines have changed, you land the same way through.
 | spc+j b | This file's bookmarks, each shown as its line (in braille, for a document); return goes to one, d removes it |
 | spc+f r | Recent files, newest first: name, how far through, when. Return opens one where you left it. Also "recent files" on the spc+13478 menu |
 
-It's all kept in `~/.dot.d/places.jdn`, as data. `places/remember`
+It's all kept in `~/.dot.d/places.jdn`, as data. `places/remember?`
 turns it off; `places/limit` (300) is how many files are remembered.
 Bookmarks in a file you go on editing stay on their line numbers, not
 with their text.
@@ -1309,11 +1312,11 @@ In Customise, under fourfall:
 
 | Setting | |
 | --- | --- |
-| `fourfall/timed` | On, pieces fall by themselves. Off, a piece moves only when you move it, and lands when dot 4 can take it no further: as long as you like to read the line. |
+| `fourfall/timed?` | On, pieces fall by themselves. Off, a piece moves only when you move it, and lands when dot 4 can take it no further: as long as you like to read the line. |
 | `fourfall/speed` | Seconds a step takes at the first level (1.5); each level is a tenth quicker. |
 | `fourfall/depth` | How deep the well is, in cells (10, so 20 rows). |
 | `fourfall/rows-a-level` | Rows to clear for each new level (10). |
-| `fourfall/blink-piece` | Whether the falling piece blinks with the cursor, to tell it from what has landed. |
+| `fourfall/blink-piece?` | Whether the falling piece blinks with the cursor, to tell it from what has landed. |
 
 ## Codebreaker
 
@@ -1365,7 +1368,7 @@ In Customise, under codebreaker:
 | `codebreaker/pegs` | How many letters the code has (4). |
 | `codebreaker/letters` | How many letters it's made from, from a (6, so a to f; at most 8). |
 | `codebreaker/guesses` | How many guesses you have (10). |
-| `codebreaker/repeats` | Whether a letter can be in the code more than once (on). |
+| `codebreaker/repeats?` | Whether a letter can be in the code more than once (on). |
 | `codebreaker/clues` | counts or places, as above (counts). |
 
 ## Backgammon
@@ -1483,7 +1486,7 @@ your left:
 
 A piece is its letter, k q r b n p, with dot 7 if it's yours and dot 8
 if it's the engine's. An empty square is blank. To help count across a
-rank, turn on `chess/dark-squares`, and empty dark squares show dot 3.
+rank, turn on `chess/dark-squares?`, and empty dark squares show dot 3.
 
 While the engine thinks, dots 7 8 blink after the board.
 
@@ -1551,7 +1554,7 @@ In Customise, under chess:
 | `chess/skill` | How well the engine plays, 0 to 20 (3). Stockfish at 20 is far beyond any human. |
 | `chess/think-time` | Seconds the engine thinks over each move (1). |
 | `chess/colour` | white, black or random (white). |
-| `chess/dark-squares` | Dot 3 on empty dark squares (off). |
+| `chess/dark-squares?` | Dot 3 on empty dark squares (off). |
 
 # Man pages and info manuals
 
@@ -1715,7 +1718,7 @@ The common choices are settings, in the documents group of Customise:
 | --- | --- |
 | `document/paragraphs` | `blank-line`, `indent` (two cells, no blank line), `plain` |
 | `document/run-in-headings` | The level from which headings run in (4); 7 for none |
-| `document/emphasis` | Indicators on or off |
+| `document/emphasis?` | Indicators on or off |
 | `document/tables` | `rows`, or `cells`: a cell a line, after its column's heading |
 | `document/table` | The translation table, if not your output table |
 | `document/code-table` | The table for code, both code blocks and code within a line. Unset, code blocks use `code-table` (computer braille) and code within a line is the document's table, uncontracted |

@@ -106,11 +106,11 @@
             before (ed :message)]
         (when (and hs (not= (string cmd) (last hs))) (array/push hs (string cmd)))
         (call-command cmd)
-        # As Emacs does: if the command has a key, mention it, unless the
-        # command said something itself.
+        # With show-tips? on, as Emacs does: if the command has a key,
+        # mention it, unless the command said something itself.
         (def ks (keys-for cmd))
         (when (and (= before (ed :message)) (not (empty? ks)))
-          (message (string cmd " is on " (string/join (take 3 ks) ", ")))))
+          (tip (string cmd " is on " (string/join (take 3 ks) ", ")))))
     (message (string/join (map string (take 5 matches)) " "))))
 
 # ------------------------------------------------------------------

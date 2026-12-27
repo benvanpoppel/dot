@@ -94,7 +94,7 @@
   for only when you ask."
   :type :number :group :mail :check |(<= 0 $ 1440))
 
-(defsetting mail/send-at-once true
+(defsetting mail/send-at-once? true
   "Whether a message you send goes straight away (a sync starts at
   once) or waits for the next sync: the timed one, or s."
   :type :boolean :group :mail)
@@ -562,7 +562,7 @@ end
   (add-buffer ed buf)
   (set-major-mode ed buf :mail-message)
   (put buf :mail (merge target {:headers (msg :headers) :parts (get msg :parts [])}))
-  (set-local buf :places/remember false)
+  (set-local buf :places/remember? false)
   # Start on what it says, the headers above.
   (b/goto buf [(inc (or (find-index empty? (buf :lines)) -1)) 0])
   # Reading it marks it read.
@@ -773,7 +773,7 @@ end
                          :text (string (string/join head "\n") "\n\n" (if (empty? body) "" (string "\n\n" body)))))
   (add-buffer buf)
   (set-major-mode buf :mail-compose)
-  (set-local buf :places/remember false)
+  (set-local buf :places/remember? false)
   # On the To line if it's empty, else where the words go.
   (b/goto buf (if (empty? (get fields :to [])) [0 4] [(inc (length head)) 0]))
   buf)
@@ -865,7 +865,7 @@ end
   (remove-buffer buf)
   (def waiting (protect (drain)))
   (refresh-list ed)
-  (if (and (setting nil :mail/send-at-once) (ed :channel))
+  (if (and (setting nil :mail/send-at-once?) (ed :channel))
     (do
       # A sync already running may have started before this was queued:
       # another follows it.

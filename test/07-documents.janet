@@ -240,7 +240,7 @@ Table (block):
 (let [ed (editor-with "")]
   (s/set-global :document/paragraphs :indent)
   (s/set-global :document/run-in-headings 7)
-  (s/set-global :document/emphasis false)
+  (s/set-global :document/emphasis? false)
   (s/set-global :document/tables :cells)
   (s/set-global :document/styles {:heading-2 {:prefix "⠿⠀"} :quote {:indent 4}})
   (doc/view ed sample)
@@ -253,7 +253,7 @@ Table (block):
   (check "headings needn't run in" (find |(= "⠠⠌⠕⠗⠁⠛⠑" $) ls))
   (check "a table can be a cell a line, after its column's heading"
          (and (find |(= "⠠⠇⠂⠋⠒⠀⠠⠉⠕⠎" $) ls) (find |(= "⠠⠌⠁⠞⠑⠒⠀⠞⠊⠗⠫" $) ls)))
-  (each k [:document/paragraphs :document/run-in-headings :document/emphasis :document/tables :document/styles]
+  (each k [:document/paragraphs :document/run-in-headings :document/emphasis? :document/tables :document/styles]
     (s/set-global k ((s/all-settings k) :default)))
   (def old-rule (doc/renderers "HorizontalRule"))
   # The bullet is print, so each table writes its own.
@@ -301,9 +301,9 @@ Table (block):
          (= 3 (get-in (pl/known) [(os/realpath file) :line])))
   (def again (e/visit ed file))
   (check "opening it again goes back there" (deep= [3 2] (b/point again)))
-  (s/set-global :places/remember false)
+  (s/set-global :places/remember? false)
   (check "unless you'd rather it didn't" (deep= [0 0] (b/point (e/visit ed file))))
-  (s/set-global :places/remember true)
+  (s/set-global :places/remember? true)
   (e/remove-buffer ed (e/current ed))
   # Bookmarks.
   (put ed :buffer again)

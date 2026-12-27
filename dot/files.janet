@@ -49,7 +49,7 @@
   (newest first). Folders always come first."
   :type :choice :choices [:name :size :date] :group :files :safe true)
 
-(defsetting files/hidden false
+(defsetting files/hidden? false
   "Whether the file manager shows hidden files (names starting with a dot)."
   :type :boolean :group :files :safe true)
 
@@ -160,7 +160,7 @@
     (if (e :dir) "/" "")
     (cond
       (e :up) ""
-      (e :dir) (let [n (length (or (try (filter |(or (setting buf :files/hidden)
+      (e :dir) (let [n (length (or (try (filter |(or (setting buf :files/hidden?)
                                                          (not (string/has-prefix? "." $)))
                                                    (os/dir (e :path)))
                                          ([_] nil))
@@ -173,7 +173,7 @@
   "Show folder `dir` in `buf`, with the cursor on `on` (a path) if it's
   there, else on line `line`."
   [buf dir &opt on line]
-  (def es (entries dir (setting buf :files/hidden) (setting buf :files/sort)))
+  (def es (entries dir (setting buf :files/hidden?) (setting buf :files/sort)))
   (put buf :directory dir)
   # Named for its folder, so moving between buffers says where it is.
   (put buf :name (string "files: " (cond (= dir "/") "/"
@@ -323,9 +323,9 @@
 
 (defcommand files/toggle-hidden "Show or hide hidden files." []
   (def buf (current))
-  (set-local buf :files/hidden (not (setting buf :files/hidden)))
+  (set-local buf :files/hidden? (not (setting buf :files/hidden?)))
   (relist (get (entry-here) :path))
-  (message (if (setting buf :files/hidden) "hidden files shown" "hidden files hidden")))
+  (message (if (setting buf :files/hidden?) "hidden files shown" "hidden files hidden")))
 
 (defcommand files/refresh "List the folder again." []
   (relist (get (entry-here) :path)))

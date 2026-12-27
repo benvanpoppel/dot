@@ -170,7 +170,7 @@ Save the game going on, or the one stopped, as a PGN file in the chess folder in
 
 ## `chord-7`
 
-Backspace; in a braille buffer where dot 7 alone is backspace (require-chord-for-backspace off), type dot 7.
+Backspace; in a braille buffer where dot 7 alone is backspace (require-chord-for-backspace? off), type dot 7.
 
 Keys: spc+7.
 
@@ -178,7 +178,7 @@ A number given first with spc+u repeats it.
 
 ## `chord-8`
 
-New line; in a braille buffer where dot 8 alone is return (require-chord-for-backspace off), type dot 8.
+New line; in a braille buffer where dot 8 alone is return (require-chord-for-backspace? off), type dot 8.
 
 Keys: spc+8.
 
@@ -1802,7 +1802,7 @@ The pandoc program, which reads and writes documents for the viewer, for export 
 
 Type: string. Default: `"pandoc"`.
 
-#### `translate-notes-buffer`
+#### `translate-notes-buffer?`
 
 Whether the notes buffer Dot starts with, or opens when the last buffer is closed, is print, translated (text mode), or braille and nothing else (braille mode).
 
@@ -1850,7 +1850,7 @@ The mode a computer keyboard (the keyboard setting) starts in: typing, where its
 
 Type: choice (typing, perkins). Default: `:typing`. Safe in files.
 
-#### `require-chord-for-backspace`
+#### `require-chord-for-backspace?`
 
 Whether backspace and return need space with dot 7 or dot 8 (on), so that dots 7 and 8 alone are typed as dots, or dots 7 and 8 alone are backspace and return (off). Off, in braille buffers, spc+7 and spc+8 type dots 7 and 8; in print they are backspace and return as well.
 
@@ -1924,7 +1924,7 @@ Which side you play: white, black, or random each game.
 
 Type: choice (white, black, random). Default: `:white`. Safe in files.
 
-#### `chess/dark-squares`
+#### `chess/dark-squares?`
 
 Whether an empty dark square shows dot 3, to help you count across a rank. Off, every empty square is blank.
 
@@ -1958,7 +1958,7 @@ Tools Claude may use without asking, beyond what the permission mode allows, in 
 
 Type: string. Default: `""`.
 
-#### `claude/ask-permission`
+#### `claude/ask-permission?`
 
 Whether Dot asks you, y or n, when Claude wants to do something the permission mode doesn't allow. Off, it is refused at once.
 
@@ -1990,7 +1990,7 @@ Type: string. Default: `"\xE2\xA0\x92\xE2\xA0\x80"`.
 
 #### `claude/permission-mode`
 
-What Claude may do without asking: acceptEdits lets it change files in its folder; plan lets it look and propose but change nothing; dontAsk refuses whatever would need asking; auto has a classifier judge each action; bypassPermissions allows everything. What the mode doesn't allow, Dot asks you about (claude/ask-permission). See Claude Code's permission modes.
+What Claude may do without asking: acceptEdits lets it change files in its folder; plan lets it look and propose but change nothing; dontAsk refuses whatever would need asking; auto has a classifier judge each action; bypassPermissions allows everything. What the mode doesn't allow, Dot asks you about (claude/ask-permission?). See Claude Code's permission modes.
 
 Type: string. Default: `"acceptEdits"`.
 
@@ -2040,7 +2040,7 @@ How many letters the code has.
 
 Type: number. Default: `4`. Safe in files.
 
-#### `codebreaker/repeats`
+#### `codebreaker/repeats?`
 
 Whether a letter can be in the code more than once. Off, the code needs at least as many letters to choose from as it is long.
 
@@ -2050,7 +2050,7 @@ Type: boolean. Default: `true`. Safe in files.
 
 How things show on the line.
 
-#### `cursor-blink`
+#### `cursor-blink?`
 
 Whether the cursor blinks. Off, it is a steady dots 7-8, and the display is written only when something on it changes: for a display slow to take each line.
 
@@ -2086,7 +2086,7 @@ How the region shows: block puts dots 7-8 on every cell of it, mark only on the 
 
 Type: choice (block, mark). Default: `:block`. Safe in files.
 
-#### `split-sequences`
+#### `split-sequences?`
 
 Whether words the braille runs together with no space between them (grade 3's sequencing) may be split between words at the end of a display line, to fill the line. The display line's end then ends the sequence as a line's end does: the run is translated again as the end of one line and the start of the next (G3M writes IS out there, unjoined). Off, such a run moves whole to the next line whenever it fits there, leaving the line before it short.
 
@@ -2130,7 +2130,7 @@ Table for code in documents, both code blocks and code within a line. None uses 
 
 Type: table, or nothing. Default: `nil`. Safe in files.
 
-#### `document/emphasis`
+#### `document/emphasis?`
 
 Whether italics, bold and underlining are shown with braille indicators.
 
@@ -2188,7 +2188,7 @@ What each line shows after the name: size, date changed.
 
 Type: set (size, date). Default: `(:size :date)`. Safe in files.
 
-#### `files/hidden`
+#### `files/hidden?`
 
 Whether the file manager shows hidden files (names starting with a dot).
 
@@ -2204,7 +2204,7 @@ Type: choice (name, size, date). Default: `:name`. Safe in files.
 
 Fourfall, falling blocks on one line of braille.
 
-#### `fourfall/blink-piece`
+#### `fourfall/blink-piece?`
 
 Whether the falling piece blinks with the cursor, to tell it from what has landed.
 
@@ -2228,7 +2228,7 @@ Seconds a piece takes to fall one row at the first level. Each level after is a 
 
 Type: number. Default: `1.5`. Safe in files.
 
-#### `fourfall/timed`
+#### `fourfall/timed?`
 
 Whether pieces fall by themselves. Off, a piece moves only when you move it: dot 4 steps it towards the floor, and it lands when it can step no further.
 
@@ -2300,7 +2300,7 @@ The Neverest program, which syncs the mail store with your server.
 
 Type: string. Default: `"neverest"`.
 
-#### `mail/send-at-once`
+#### `mail/send-at-once?`
 
 Whether a message you send goes straight away (a sync starts at once) or waits for the next sync: the timed one, or s.
 
@@ -2337,6 +2337,12 @@ Messages and prompts.
 Seconds a message stays on the line; none keeps it until a key.
 
 Type: number, or nothing. Default: `3`. Safe in files.
+
+#### `show-tips?`
+
+Whether Dot offers tips you didn't ask for: after you run a command by name, which keys it's on, for one. Off, Dot says only what you asked for or need to know.
+
+Type: boolean. Default: `true`. Safe in files.
 
 ## Stopwatch
 
@@ -2440,7 +2446,7 @@ Keys:
 
 ### `braille`
 
-Braille and nothing else: the buffer holds braille cells, shows them as they are, and takes what you type as the cells you typed. No translation table has any part in it. Dots 7 and 8 alone are backspace and return, and spc+7 and spc+8 type them; require-chord-for-backspace on swaps them round.
+Braille and nothing else: the buffer holds braille cells, shows them as they are, and takes what you type as the cells you typed. No translation table has any part in it. Dots 7 and 8 alone are backspace and return, and spc+7 and spc+8 type them; require-chord-for-backspace? on swaps them round.
 
 Parent: `text`. Files: `.brf`. Settings: `:source-format :braille`.
 
@@ -5350,7 +5356,7 @@ Keep the record of which buffers were looked at most recently (ed :recent, newes
 
 Function: `(notes-buffer)`.
 
-A new, empty notes buffer: print in text mode, or braille in braille mode if translate-notes-buffer is off.
+A new, empty notes buffer: print in text mode, or braille in braille mode if translate-notes-buffer? is off.
 
 #### `prefix-keymap`
 
@@ -5369,6 +5375,12 @@ Close a buffer. If it was showing, show the one before it. A buffer's :on-close 
 Function: `(show-buffer ed buf)`.
 
 Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered). The editor may be left out.
+
+#### `tip`
+
+Function: `(tip ed text)`.
+
+Offer `text` as a tip, said as a message, if show-tips? is on; else say nothing. For help you didn't ask for: what's said in answer to you goes through message. The editor may be left out.
 
 #### `transient-keymaps`
 
@@ -5498,6 +5510,12 @@ Table or value.
 
 Values by major mode: mode -> table.
 
+#### `renamed-settings`
+
+Table or value.
+
+Settings that had other names: old -> new. An old name is read as the new wherever a setting is named (custom.janet, which is saved again with the new; a file's or folder's settings; init.janet). Interactive fiction's are now the dot-intfiction app's.
+
 #### `set-for-mode`
 
 Function: `(set-for-mode mode name value)`.
@@ -5521,6 +5539,12 @@ Give `buf` its own value of a setting.
 Function: `(setting buf name)`.
 
 The value of setting `name` for `buf` (buf may be nil for global).
+
+#### `setting-name`
+
+Function: `(setting-name name)`.
+
+A setting's name now: `name` itself, or what it was renamed to.
 
 #### `setting-source`
 

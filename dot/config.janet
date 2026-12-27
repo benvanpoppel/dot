@@ -59,45 +59,6 @@
         (set-global name v)
         (put customised name v)))))
 
-(def- renamed-settings
-  "Settings that had other names before November 2026: old -> new. A
-  custom.janet using the old names is read as if it used the new, and
-  saved with them. Interactive fiction's are now the dot-intfiction
-  app's."
-  {
-   :compress-format :archives/format
-   :document-emphasis :document/emphasis
-   :document-pandoc :pandoc-program
-   :document-paragraphs :document/paragraphs
-   :document-pdftotext :document/pdftotext-program
-   :document-run-in-headings :document/run-in-headings
-   :document-styles :document/styles
-   :document-table :document/table
-   :document-tables :document/tables
-   :fiction-folder :intfiction/folder
-   :fiction-interpreters :intfiction/interpreters
-   :fiction-show-windows :intfiction/show-windows
-   :fiction-width :intfiction/width
-   :fiction/folder :intfiction/folder
-   :fiction/interpreters :intfiction/interpreters
-   :fiction/show-windows :intfiction/show-windows
-   :fiction/width :intfiction/width
-   :file-fields :files/fields
-   :file-hidden :files/hidden
-   :file-sort :files/sort
-   :mail-account :mail/account
-   :mail-attachments-folder :mail/attachments-folder
-   :mail-himalaya :mail/himalaya-program
-   :mail-list-size :mail/list-limit
-   :mail-neverest :mail/neverest-program
-   :mail-sync-minutes :mail/sync-minutes
-   :mail-sync-timeout :mail/sync-timeout
-   :places-kept :places/limit
-   :remember-places :places/remember
-   :search-file-limit :writing/search-limit
-   :spell-language :writing/spell-language
-   :spell-program :writing/spell-program})
-
 (def state "Customise's state: {:unsaved how-many-changes}." @{:unsaved 0})
 
 (defn customise-setting
@@ -121,7 +82,7 @@
     (def data (when (and (not= (parser/status p) :error) (parser/has-more p)) (parser/produce p)))
     (if (dictionary? data)
       (eachp [k v] data
-        (def k (get renamed-settings k k))
+        (def k (setting-name k))
         (cond
           (nil? (all-settings k)) (put waiting k v)
           (type-ok? (all-settings k) v) (do (set-global k v) (put customised k v))

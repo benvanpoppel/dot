@@ -31,7 +31,7 @@
 #   dot 8             pause; dot 8 again carries on
 #   spc+123456        stop the game
 #
-# The pieces are the seven of four squares. With fourfall/timed off
+# The pieces are the seven of four squares. With fourfall/timed? off
 # nothing falls by itself: the piece moves only when you move it, and
 # stays where it lands when it can step no further.
 
@@ -41,7 +41,7 @@
 
 (defgroup fourfall "Fourfall, falling blocks on one line of braille." :parent :dot)
 
-(defsetting fourfall/timed true
+(defsetting fourfall/timed? true
   "Whether pieces fall by themselves. Off, a piece moves only when you
   move it: dot 4 steps it towards the floor, and it lands when it can
   step no further."
@@ -60,7 +60,7 @@
   "Rows to clear for each new level."
   :type :number :group :fourfall :safe true :check |(and (int? $) (<= 1 $ 100)))
 
-(defsetting fourfall/blink-piece false
+(defsetting fourfall/blink-piece? false
   "Whether the falling piece blinks with the cursor, to tell it from
   what has landed."
   :type :boolean :group :fourfall :safe true)
@@ -303,7 +303,7 @@
   (defn after-landing []
     (when (g :over) (finish-game ed g "over")))
   (defn run-clock []
-    (when (and (ed :channel) (ed-setting ed :fourfall/timed))
+    (when (and (ed :channel) (ed-setting ed :fourfall/timed?))
       (ev/spawn
         (while (playing?)
           (ev/sleep (interval (ed-setting ed :fourfall/speed) (g :level)))
@@ -316,7 +316,7 @@
          (if (g :paused)
            (show-text ed "fourfall paused: dot 8 carries on" width)
            (line g width
-                 (and (ed-setting ed :fourfall/blink-piece) (not blink))
+                 (and (ed-setting ed :fourfall/blink-piece?) (not blink))
                  (ed-setting ed :message-table)))))
   (put game :handle
        (fn [ed ev]
@@ -332,7 +332,7 @@
              0x04 (try-move g 1 0)
              0x02 (try-turn g 1)
              0x10 (try-turn g -1)
-             0x08 (do (if (ed-setting ed :fourfall/timed)
+             0x08 (do (if (ed-setting ed :fourfall/timed?)
                         (try-move g 0 -1)
                         (fall g rows-a-level))
                       (after-landing))

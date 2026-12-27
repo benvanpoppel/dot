@@ -36,7 +36,7 @@
 
 (defgroup known "Remembering where you were." :parent :dot)
 
-(defsetting places/remember true
+(defsetting places/remember? true
   "Whether Dot remembers where you were in each file and goes back there."
   :type :boolean :group :places)
 
@@ -124,7 +124,7 @@
   [ed buf]
   (when-let [key (key-for buf)]
     # Not a document still on its way to the place it was left at.
-    (when (and (setting buf :places/remember) (not (buf :place-pending)) (os/stat (key-path key)))
+    (when (and (setting buf :places/remember?) (not (buf :place-pending)) (os/stat (key-path key)))
       (def all (known))
       (unless (all key) (put all key @{:bookmarks @[]}))
       (def p (all key))
@@ -138,7 +138,7 @@
   [_ buf]
   (when-let [key (key-for buf)
              place (get (known) key)]
-    (when (setting buf :places/remember)
+    (when (setting buf :places/remember?)
       (defn there? [] (< (place :line) (length (all-lines buf))))
       (defn go [] (goto-place buf (resolve buf place)))
       (if (get-in buf [:document :loading])

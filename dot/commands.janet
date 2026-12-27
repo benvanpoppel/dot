@@ -495,7 +495,7 @@
   "Braille and nothing else: the buffer holds braille cells, shows them
   as they are, and takes what you type as the cells you typed. No
   translation table has any part in it. Dots 7 and 8 alone are backspace
-  and return, and spc+7 and spc+8 type them; require-chord-for-backspace
+  and return, and spc+7 and spc+8 type them; require-chord-for-backspace?
   on swaps them round."
   :parent :text :title "Braille"
   :files [".brf"]

@@ -65,7 +65,7 @@
   "How many guesses you have."
   :type :number :group :codebreaker :safe true :check |(and (int? $) (<= 1 $ 30)))
 
-(defsetting codebreaker/repeats true
+(defsetting codebreaker/repeats? true
   "Whether a letter can be in the code more than once. Off, the code
   needs at least as many letters to choose from as it is long."
   :type :boolean :group :codebreaker :safe true)
@@ -299,7 +299,7 @@
   (put ed :message nil)
   (defn fresh []
     (new-game (ed-setting ed :codebreaker/pegs) (ed-setting ed :codebreaker/letters)
-              (ed-setting ed :codebreaker/guesses) (ed-setting ed :codebreaker/repeats)))
+              (ed-setting ed :codebreaker/guesses) (ed-setting ed :codebreaker/repeats?)))
   (def game @{:game (fresh)})
   (defn g [] (game :game))
   (defn finished [result]

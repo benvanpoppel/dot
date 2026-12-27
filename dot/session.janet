@@ -130,9 +130,9 @@
 
 (defn notes-buffer
   "A new, empty notes buffer: print in text mode, or braille in braille
-  mode if translate-notes-buffer is off."
+  mode if translate-notes-buffer? is off."
   []
-  (if (setting nil :translate-notes-buffer)
+  (if (setting nil :translate-notes-buffer?)
     (b/new :name "notes")
     (b/new :name "notes" :format :braille :mode :braille)))
 
@@ -179,6 +179,13 @@
   (put ed :message {:text text
                     :tables (or tables (ed-setting ed :message-table))
                     :time (os/clock)}))
+
+(defed tip
+  "Offer `text` as a tip, said as a message, if show-tips? is on; else say
+  nothing. For help you didn't ask for: what's said in answer to you
+  goes through message."
+  [ed text]
+  (when (ed-setting ed :show-tips?) (message ed text)))
 
 (defed error-message
   "Say what went wrong: the display flashes every dot for error-flash
@@ -362,7 +369,7 @@
     # buffers, where nothing is typed and letters can be keys.
     (and (= (ev :kind) :dots)
          (not (buf :read-only))
-         (not (and (not (setting buf :require-chord-for-backspace))
+         (not (and (not (setting buf :require-chord-for-backspace?))
                    (index-of (ev :dots) [(cells/dots "7") (cells/dots "8")]))))
     nil
     (or (some |(when-let [km (get minor-mode-keymaps $)] (lookup-in km ev))

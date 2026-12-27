@@ -121,7 +121,7 @@ The core's names are there bare (`bind`, `message`, `set-global`,
 `defcommand`). Everything else is under its module's name and a slash,
 the module being the file in `dot/` that defines it:
 `buffer/goto`, `files/open-folder`, `document/define-style`,
-`places/remember`, `native/louis-translate`. To have a module's names
+`places/remember?`, `native/louis-translate`. To have a module's names
 bare, or under a prefix of your own:
 
 ```janet

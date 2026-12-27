@@ -282,7 +282,7 @@
       # A copy to read: not to be edited as if it were the real thing,
       # nor remembered as a place.
       (when (and opened (not= opened buf))
-        (set-local opened :places/remember false)
+        (set-local opened :places/remember? false)
         (unless (or (opened :document) (opened :game))
           (put opened :file nil)
           (put opened :read-only true))))))

@@ -96,7 +96,7 @@
   (def buf (e/current ed))
   (e/set-local buf :output-table "en-us-g2.ctb")
   (def joined (r/layout-block buf [0 0] 20))
-  (e/set-local buf :split-sequences false)
+  (e/set-local buf :split-sequences? false)
   (def whole (r/layout-block buf [0 0] 20))
   (defn fill [dls] (map |(length ($ :cells)) dls))
   (when (os/getenv "DOT_SHOW") (pp (fill joined)) (pp (fill whole))
@@ -172,7 +172,7 @@
   (def buf (doc/view ed file))
   (def l (find-index |(> (length $) 30) (buf :lines)))
   (def split (r/layout-block buf [l l] 20))
-  (e/set-local buf :split-sequences false)
+  (e/set-local buf :split-sequences? false)
   (def whole (r/layout-block buf [l l] 20))
   (check "a document's paragraph knows where its joined words begin"
          (not (empty? (get-in buf [:document :breaks l] []))))

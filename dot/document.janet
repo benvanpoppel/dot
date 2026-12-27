@@ -96,7 +96,7 @@
   standing on a line of their own. 7 means none do."
   :type :number :group :documents :safe true :check |(<= 1 $ 7))
 
-(defsetting document/emphasis true
+(defsetting document/emphasis? true
   "Whether italics, bold and underlining are shown with braille indicators."
   :type :boolean :group :documents :safe true)
 
@@ -183,7 +183,7 @@
                    {:gap 0 :indent 0})
       :table {:layout (setting buf :document/tables)}
       (if (and (index-of element [:emphasis :strong :underline])
-               (not (setting buf :document/emphasis)))
+               (not (setting buf :document/emphasis?)))
         {:typeform 0}
         {})))
   (merge base from-settings (get (setting buf :document/styles) element {})))
