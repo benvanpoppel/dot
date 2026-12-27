@@ -19,24 +19,24 @@
 (import ../dot/cells)
 (import ../dot/keys)
 (import ../dot/display)
-(import ../dot/buffer :as b)
-(import ../dot/render :as r)
+(import ../dot/buffer)
+(import ../dot/render)
 (import ../dot/commands :as e)
 (import ../dot/tables)
-(import ../dot/formats :as f)
+(import ../dot/formats)
 (import ../dot/customise)
-(import ../dot/janet :as jm)
-(import ../dot/files :as fm)
-(import ../dot/archives :as ar)
-(import ../dot/document :as doc)
-(import ../dot/places :as pl)
-(import ../dot/writing :as w)
+(import ../dot/janet)
+(import ../dot/files)
+(import ../dot/archives)
+(import ../dot/document)
+(import ../dot/places)
+(import ../dot/writing)
 (import ../dot/shell)
 (import ../dot/mail)
 (import ../dot/json)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 (import ../dot/config)
-(import ../dot/native :as n)
+(import ../dot/native)
 
 # Tests keep their Dot files out of your own ~/.dot.d.
 (def test-home (string (os/getenv "TMPDIR" "/tmp") "/dot-test-home"))
@@ -46,7 +46,7 @@
 
 # An error's flash would stand where tests read the message; the test
 # of the flash turns it on.
-(put-in s/all-settings [:error-flash :default] 0)
+(put-in settings/all-settings [:error-flash :default] 0)
 
 (defn import-lazy
   "Load Dot's module `name`, one that loads when first used, and bind
@@ -68,11 +68,11 @@
   (when ok (print "ok   " what)))
 
 (defn d [s] (cells/dots s))
-(defn braille-of [dots] (n/utf8-encode (map cells/cell->cp dots)))
+(defn braille-of [dots] (native/utf8-encode (map cells/cell->cp dots)))
 
 (defn editor-with [text &named kind mode width]
   (def ed (e/new-editor (display/test :width (or width 40))))
-  (e/add-buffer (b/new :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
+  (e/add-buffer (buffer/make :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
   (e/redraw)
   ed)
 
@@ -90,14 +90,14 @@
   "Events for typing a Unicode braille string."
   [s]
   (map |(if (= $ 0x2800) space {:kind :dots :dots (cells/cp->cell $)})
-       (n/utf8-decode s)))
+       (native/utf8-decode s)))
 
-(defn label-braille [text] (get (n/louis-translate "en-ueb-g2.ctb" text) :braille))
+(defn label-braille [text] (get (native/louis-translate "en-ueb-g2.ctb" text) :braille))
 
 # Key events for typing `text` in computer braille (replaces Janet's comp).
-(defn comp [text] (type-braille (get (n/louis-translate "en-us-comp8-ext.utb" text) :braille)))
+(defn comp [text] (type-braille (get (native/louis-translate "en-us-comp8-ext.utb" text) :braille)))
 
-(defn text-of [] (b/text (e/current)))
+(defn text-of [] (buffer/text (e/current)))
 (defn line-shown [] (def ed (e/editor)) (braille-of (map |(band $ 0x3F) ((ed :frame) :dots))))
 
 
@@ -133,9 +133,9 @@
 (defn display-widths [buf width]
   (def out @[])
   (var l 0)
-  (while (< l (b/line-count buf))
-    (def [a z] (r/block-of buf l))
-    (each dl (r/layout-block buf [a z] width) (array/push out (length (dl :cells))))
+  (while (< l (buffer/line-count buf))
+    (def [a z] (render/block-of buf l))
+    (each dl (render/layout-block buf [a z] width) (array/push out (length (dl :cells))))
     (set l (inc z)))
   out)
 
@@ -171,7 +171,7 @@
   "Press the routing key over buffer position `pos`."
   [pos]
   (def ed (e/editor))
-  (b/goto (e/current) pos)
+  (buffer/goto (e/current) pos)
   (e/redraw)
   (def cell (find-index |(deep= $ pos) ((ed :frame) :positions)))
   (send (route (+ cell (get ed :text-offset 0)))))
@@ -190,12 +190,12 @@
 
 (defn line-at-cursor []
   (def buf (e/current))
-  (n/utf8-encode (b/line-at buf (buf :line))))
+  (native/utf8-encode (buffer/line-at buf (buf :line))))
 
 (defn play-command [s] (send ;(type-braille s) (typed "8")) (settle))
 
 
-(defn at [pos] (b/goto (e/current) pos) (e/redraw) (e/editor))
+(defn at [pos] (buffer/goto (e/current) pos) (e/redraw) (e/editor))
 
 (defn name-command [name & keys]
   (send (chord "1346") ;(type-braille name) (typed "8") ;keys))

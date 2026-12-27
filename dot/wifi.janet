@@ -25,8 +25,8 @@
 # standard input, never as an argument, which anyone on the machine
 # could read.
 
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./commands :prefix "")
 
 (defgroup wifi "WiFi." :parent :dot)
@@ -231,8 +231,8 @@
   (unless (net :uuid) (error "that network isn't saved"))
   (def was (get-in buf [:doomed (net :ssid)]))
   (put-in buf [:doomed (net :ssid)] (if was nil true))
-  (put-in buf [:lines i] (n/utf8-decode (line-for buf net)))
-  (b/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
+  (put-in buf [:lines i] (native/utf8-decode (line-for buf net)))
+  (buffer/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
 
 (defn- forget [buf]
   (busy buf)

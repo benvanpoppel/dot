@@ -13,7 +13,7 @@
 
 (use ./helpers)
 (import ../dot/commands :as e)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 
 (import-lazy "codebreaker" "cb")
 
@@ -107,7 +107,7 @@
   (check "and the buffer is untouched" (= "notes" (text-of))))
 
 (let [ed (editor-with "notes")]
-  (s/set-global :codebreaker/clues :places)
+  (settings/set-global :codebreaker/clues :places)
   (e/call-command :codebreaker/play)
   (def game (ed :modal))
   (put (game :game) :code @[0 1 2 3])
@@ -127,6 +127,6 @@
   (check "dot 8 starts another" (and (= (ed :modal) game) (nil? ((game :game) :over))
                                     (empty? ((game :game) :guesses))))
   (send (chord "123456"))
-  (s/set-global :codebreaker/clues :counts))
+  (settings/set-global :codebreaker/clues :counts))
 
 (finish)

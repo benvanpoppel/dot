@@ -18,33 +18,33 @@
 (import ../dot/cells)
 (import ../dot/keys)
 (import ../dot/display)
-(import ../dot/buffer :as b)
-(import ../dot/render :as r)
+(import ../dot/buffer)
+(import ../dot/render)
 (import ../dot/commands :as e)
 (import ../dot/tables)
-(import ../dot/formats :as f)
+(import ../dot/formats)
 (import ../dot/customise)
-(import ../dot/janet :as jm)
-(import ../dot/files :as fm)
-(import ../dot/archives :as ar)
-(import ../dot/document :as doc)
-(import ../dot/places :as pl)
-(import ../dot/writing :as w)
+(import ../dot/janet)
+(import ../dot/files)
+(import ../dot/archives)
+(import ../dot/document)
+(import ../dot/places)
+(import ../dot/writing)
 (import ../dot/shell)
 (import ../dot/mail)
 (import ../dot/json)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 (import ../dot/config)
-(import ../dot/native :as n)
+(import ../dot/native)
 (use ./helpers)
 
 (print "-- prefixes, arguments, help")
 
 (let [ed (editor-with "one\ntwo\n\nthree\nfour\n\nfive")]
   (send (chord "48"))
-  (check "spc+48 moves to the next paragraph" (deep= [3 0] (b/point (e/current))))
+  (check "spc+48 moves to the next paragraph" (deep= [3 0] (buffer/point (e/current))))
   (send (chord "48") (chord "17"))
-  (check "spc+17 moves back a paragraph" (deep= [3 0] (b/point (e/current))))
+  (check "spc+17 moves back a paragraph" (deep= [3 0] (buffer/point (e/current))))
   (send (chord "245"))
   (check "a prefix key shows its name" (string/has-prefix? "⠚⠥⠍⠏⠀⠤" (braille-of (last ((ed :display) :frames)))))
   (send (typed "123") ;(type-braille "⠼⠑") (typed "8"))
@@ -85,7 +85,7 @@
   (send (chord "136") (typed "1") (typed "245") (chord "245") (typed "123"))
   (check "or the line comes from a numeric argument" (= 6 ((e/current) :line)))
   (send (chord "136") (typed "1") (typed "1") (chord "245") (typed "1234"))
-  (check "spc+j p jumps to a character position" (deep= [3 1] (b/point (e/current)))))
+  (check "spc+j p jumps to a character position" (deep= [3 1] (buffer/point (e/current)))))
 
 (let [ed (editor-with "abcdefghijklmnopqrstuvwxyz")]
   (send (chord "136") (chord "6"))
@@ -156,7 +156,7 @@
               (= "end-of-buffer is on spc+456" (get-in ed [:message :text]))))
   (e/set-global :show-tips? false)
   (put ed :message nil)
-  (b/goto (e/current) [0 0])
+  (buffer/goto (e/current) [0 0])
   (send (chord "1346") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥⠋⠋⠑⠗") (typed "8"))
   (check "with show-tips? off, it doesn't"
          (and (= 3 ((e/current) :col))
@@ -219,7 +219,7 @@
   (check "spc+17 the one before" (= "(string/triml" (text-of)))
   (send (chord "3") (chord "17"))
   (check "after anything else, spc+17 is whatever else it's bound to"
-         (and (= "(string/triml" (text-of)) (deep= [0 0] (b/point (e/current))))))
+         (and (= "(string/triml" (text-of)) (deep= [0 0] (buffer/point (e/current))))))
 
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-here")]
   (sh/rm dir)
@@ -229,14 +229,14 @@
   (put (e/current) :directory dir)
   (send (chord "124") (typed "135"))
   (check "a file prompt starts from the buffer's folder"
-         (string/has-suffix? (string (get (n/louis-translate "en-us-comp8-ext.utb" (string dir "/")) :braille) "⣀")
+         (string/has-suffix? (string (get (native/louis-translate "en-us-comp8-ext.utb" (string dir "/")) :braille) "⣀")
                              (prompt-text)))
   (send ;(comp "no") (chord "45") (chord "45") (typed "8"))
   (check "so a name in it is all that's typed" (= "milk" (text-of)))
   (put ed :buffer (first (ed :buffers)))
   (send (chord "124") (typed "135") ;(comp (string dir "/notes/to")) (chord "45"))
   (check "a path from the root can be typed straight after it, and completes"
-         (string/has-suffix? (string (get (n/louis-translate "en-us-comp8-ext.utb" (string "/" dir "/notes/todo.txt")) :braille) "⣀")
+         (string/has-suffix? (string (get (native/louis-translate "en-us-comp8-ext.utb" (string "/" dir "/notes/todo.txt")) :braille) "⣀")
                              (prompt-text)))
   (send (typed "8"))
   (check "and opens" (and (= "milk" (text-of)) (= (string dir "/notes/todo.txt") ((e/current) :file))))
@@ -250,12 +250,12 @@
          (and (= :files ((e/current) :mode)) (= dir ((e/current) :directory))))
   (send (chord "124") (typed "135") (chord "1") (chord "1"))
   (check "file prompts remember what you gave them"
-         (string/has-suffix? (string (get (n/louis-translate "en-us-comp8-ext.utb" "notes/todo.txt") :braille) "⣀") (prompt-text)))
+         (string/has-suffix? (string (get (native/louis-translate "en-us-comp8-ext.utb" "notes/todo.txt") :braille) "⣀") (prompt-text)))
   (send (chord "123456"))
   (sh/rm dir))
 
 (let [ed (editor-with "first")]
-  (e/add-buffer (b/new :name "shopping list" :text "eggs"))
+  (e/add-buffer (buffer/make :name "shopping list" :text "eggs"))
   (send (chord "124") (typed "12") ;(type-braille "⠎⠓") (chord "45") (typed "8"))
   (check "buffer names complete" (= "eggs" (text-of))))
 
@@ -263,14 +263,14 @@
   (os/mkdir dir) (os/mkdir (string dir "/notes"))
   (spit (string dir "/notes/todo.txt") "milk")
   (def ed (editor-with ""))
-  (def typed-path (get (n/louis-translate "en-us-comp8-ext.utb" (string dir "/no")) :braille))
+  (def typed-path (get (native/louis-translate "en-us-comp8-ext.utb" (string dir "/no")) :braille))
   (send (chord "124") (typed "135") ;(type-braille typed-path) (chord "45") (chord "45") (typed "8"))
   (check "file paths complete a folder, then a file in it" (= "milk" (text-of)))
   (os/rm (string dir "/notes/todo.txt")) (os/rmdir (string dir "/notes")) (os/rmdir dir))
 
 (let [ed (editor-with "")]
   (send (chord "12") (typed "2345") (typed "135")
-        ;(type-braille (get (n/louis-translate "en-us-comp8-ext.utb" "en-ueb-g") :braille))
+        ;(type-braille (get (native/louis-translate "en-us-comp8-ext.utb" "en-ueb-g") :braille))
         (chord "45") (chord "45") (typed "8"))
   (check "table names complete from liblouis's list"
          (string/has-prefix? "output table en-ueb-g" (get-in ed [:message :text]))))
@@ -285,14 +285,14 @@
 
 (let [ed (editor-with "")]
   (send (chord "125") (typed "124")
-        ;(type-braille (get (n/louis-translate "en-us-comp8-ext.utb" "read-num") :braille))
+        ;(type-braille (get (native/louis-translate "en-us-comp8-ext.utb" "read-num") :braille))
         (chord "45") (typed "8"))
   (check "spc+h f completes function names" (string/find "numeric argument" (text-of))))
 
 (print "-- buffers, reverse search, quit")
 
 (let [ed (editor-with "first")]
-  (e/add-buffer (b/new :name "second" :text "second"))
+  (e/add-buffer (buffer/make :name "second" :text "second"))
   (send (chord "56"))
   (check "spc+56 shows the next buffer" (= "first" (text-of)))
   (send (chord "23"))
@@ -315,8 +315,8 @@
 
 (let [ed (editor-with "one")]
   (def one (e/current))
-  (def two (e/add-buffer (b/new :name "two" :text "two")))
-  (def three (e/add-buffer (b/new :name "three" :text "three")))
+  (def two (e/add-buffer (buffer/make :name "two" :text "two")))
+  (def three (e/add-buffer (buffer/make :name "three" :text "three")))
   (e/redraw)
   # Look at one, then three, then close three: back to one, not two.
   (send (chord "124") (typed "12") ;(type-braille "⠥⠝⠞") (chord "45") (typed "8"))
@@ -328,7 +328,7 @@
   (check "spc+f q leaves a buffer without closing it" (and (= two (e/current)) (index-of one (ed :buffers))))
   (send (chord "124") (typed "12345"))
   (check "and goes to the back: leaving the next doesn't return to it yet" (= one (e/current)))
-  (def list (e/add-buffer (b/new :name "list" :text "a\nb" :read-only true)))
+  (def list (e/add-buffer (buffer/make :name "list" :text "a\nb" :read-only true)))
   (e/redraw)
   (send (typed "12345"))
   (check "q leaves a read-only buffer" (and (= one (e/current)) (index-of list (ed :buffers))))
@@ -341,9 +341,9 @@
          (and (= one (e/current)) (= "no other buffer" (get-in ed [:message :text])))))
 
 (let [ed (editor-with "a")]
-  (e/add-buffer (b/new :name "b" :text "b"))
-  (e/add-buffer (b/new :name "c" :text "c"))
-  (e/add-buffer (b/new :name "d" :text "d"))
+  (e/add-buffer (buffer/make :name "b" :text "b"))
+  (e/add-buffer (buffer/make :name "c" :text "c"))
+  (e/add-buffer (buffer/make :name "d" :text "d"))
   (e/redraw)
   (defn now [] (text-of))
   (send (chord "23"))
@@ -359,7 +359,7 @@
 
 (let [ed (editor-with "text")]
   (def text (e/current))
-  (e/add-buffer (b/new :name "other" :text "other"))
+  (e/add-buffer (buffer/make :name "other" :text "other"))
   (e/redraw)
   (send (chord "124") (typed "134") (typed "12") (typed "8"))
   (check "a list that led somewhere goes to the back" (= text (e/current)))

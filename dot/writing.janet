@@ -21,13 +21,13 @@
 #   spc+f e     export this buffer: to Word, OpenDocument, HTML, EPUB...
 
 (import spork/path)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./json)
-(import ./render :as r)
+(import ./render)
 (import ./commands :prefix "")
-(import ./document :as doc)
+(import ./document)
 
 (defgroup writing "Tools for writing." :parent :dot)
 
@@ -55,9 +55,9 @@
   (commit-composition)
   (def buf (current))
   (def [a z] (if (buf :mark)
-               (b/ordered (buf :mark) (b/point buf))
-               [[0 0] [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))]]))
-  (def c (count-text (b/slice-range buf a z)))
+               (buffer/ordered (buf :mark) (buffer/point buf))
+               [[0 0] [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))]]))
+  (def c (count-text (buffer/slice-range buf a z)))
   (defn n-of [k word] (string k " " word (if (= k 1) "" "s")))
   (message (string (n-of (c :words) "word") ", " (n-of (c :characters) "character") ", "
                    (n-of (c :lines) "line") (if (buf :mark) " in the region" ""))))
@@ -152,7 +152,7 @@
 (defn- col-of
   "The code point column of byte offset `at` in a line's text."
   [text at]
-  (length (n/utf8-decode (string/slice text 0 at))))
+  (length (native/utf8-decode (string/slice text 0 at))))
 
 (defcommand writing/check-spelling
   "Check spelling from the cursor to the end of the buffer. At each
@@ -162,7 +162,7 @@
   it to your dictionary and n asks for a correction." []
   (commit-composition)
   (def buf (current))
-  (when (= :braille (b/source-format buf))
+  (when (= :braille (buffer/source-format buf))
     (error "spelling is checked in print buffers; spc+b t b makes a print copy"))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   (def sp (start-speller buf))
@@ -172,8 +172,8 @@
   (defer (stop-speller sp)
     (var l (buf :line))
     (var from-col (buf :col))
-    (while (< l (b/line-count buf))
-      (def text (b/line-string buf l))
+    (while (< l (buffer/line-count buf))
+      (def text (buffer/line-string buf l))
       (var at 0)                        # byte offset to look for the next word from
       (each miss (misspellings sp text)
         (def word (miss :word))
@@ -183,7 +183,7 @@
           (def col (col-of text i))
           (when (and (>= col from-col) (not (skipped word)))
             (++ found)
-            (b/goto buf [l col])
+            (buffer/goto buf [l col])
             (def around (string/slice text (max 0 (- i 30)) (min (length text) (+ i (length word) 30))))
             # The word where it stands comes first; the suggestions
             # follow. s, the full cell, a and n act from any line.
@@ -209,16 +209,16 @@
               :skip-all (put skipped word true)
               :add (do (learn sp word) (put skipped word true)))
             (when (and fix (not= fix word) (not (empty? fix)))
-              (def end (+ col (length (n/utf8-decode word))))
-              (b/delete-range buf [l col] [l end])
-              (b/insert-string buf fix)
-              (b/undo-boundary buf)
+              (def end (+ col (length (native/utf8-decode word))))
+              (buffer/delete-range buf [l col] [l end])
+              (buffer/insert-string buf fix)
+              (buffer/undo-boundary buf)
               (++ changes)
               # The line changed under us: check the rest of it afresh.
-              (set from-col (+ col (length (n/utf8-decode fix))))
+              (set from-col (+ col (length (native/utf8-decode fix))))
               (break)))))
       # Next line, unless this one was changed and needs another look.
-      (if (= text (b/line-string buf l))
+      (if (= text (buffer/line-string buf l))
         (do (++ l) (set from-col 0))
         nil)))
   (message (cond (= found 0) "no spelling mistakes found"
@@ -277,7 +277,7 @@
                                  (ed :buffers)))
                  (def target (if open (do (show-buffer open) open) (visit (m :path))))
                  (when (and target (not (target :document)))
-                   (b/goto target [(min (m :line) (dec (b/line-count target))) 0]))))
+                   (buffer/goto target [(min (m :line) (dec (buffer/line-count target))) 0]))))
   (message (string (length found) (if (= 1 (length found)) " line" " lines") " found")))
 
 # ------------------------------------------------------------------
@@ -303,9 +303,9 @@
     (unless (empty? para)
       (array/push blocks {:t "Para" :c [{:t "Str" :c (string/join para " ")}]})
       (array/clear para)))
-  (def reflow (= :reflow (r/wrap-mode buf)))
-  (for l 0 (b/line-count buf)
-    (def text (string/trim (b/line-string buf l)))
+  (def reflow (= :reflow (render/wrap-mode buf)))
+  (for l 0 (buffer/line-count buf)
+    (def text (string/trim (buffer/line-string buf l)))
     (cond (empty? text) (end-para)
           reflow (array/push para text)
           (do (end-para) (array/push para text) (end-para))))
@@ -315,14 +315,14 @@
 (defn export
   "Write buffer `buf` to `path` in the format its name ends in."
   [buf path]
-  (when (= :braille (b/source-format buf))
+  (when (= :braille (buffer/source-format buf))
     (error "exporting is for print buffers; a braille buffer saves as it is (.brf for braille ASCII)"))
   (def pandoc (setting buf :pandoc-program))
   (def from (get source-formats (extension (or (buf :file) ""))))
   (def tmp (string path ".dot-export"))
   (defer (when (os/stat tmp) (os/rm tmp))
     (if from
-      (do (spit tmp (b/text buf))
+      (do (spit tmp (buffer/text buf))
           (run-program [pandoc "-f" from "-s" "-o" path tmp] "to export"))
       (do
         # Pandoc wants its own version on a tree it's handed.

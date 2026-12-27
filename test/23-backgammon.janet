@@ -13,8 +13,8 @@
 
 (use ./helpers)
 (import ../dot/commands :as e)
-(import ../dot/settings :as s)
-(import ../dot/native :as n)
+(import ../dot/settings)
+(import ../dot/native)
 
 (import-lazy "backgammon" "bg")
 
@@ -264,6 +264,6 @@
   (def buf (e/current))
   (check "backgammon/rules opens the rules in the viewer"
          (and (= :document (buf :mode))
-              (some |(string/find "⠁⠊⠍" (n/utf8-encode $)) (buf :lines)))))
+              (some |(string/find "⠁⠊⠍" (native/utf8-encode $)) (buf :lines)))))
 
 (finish)

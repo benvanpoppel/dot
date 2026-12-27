@@ -14,16 +14,16 @@
 # Commands by name, keys and help: naming keys, running a
 # command by name, describing things, rebinding keys.
 
-(import ./native :as n)
+(import ./native)
 (import ./charnames)
 (import spork/path)
 (import spork/sh)
 (import ./paths :prefix "" :export true)
 (import ./cells)
-(import ./buffer :as b)
-(import ./render :as r)
+(import ./buffer)
+(import ./render)
 (import ./tables)
-(import ./formats :as f)
+(import ./formats)
 (import ./editor :prefix "" :export true)
 (import ./modes :prefix "" :export true)
 (import ./editing :prefix "" :export true)
@@ -168,7 +168,7 @@
   the code points alone. Read in your message table like any message." []
   (commit-composition)
   (def buf (current))
-  (def line (b/line-at buf (buf :line)))
+  (def line (buffer/line-at buf (buf :line)))
   (def col (buf :col))
   (if (>= col (length line))
     (message "end of line")
@@ -366,10 +366,10 @@
           @[(string "inherits from: " (string/join (map mode-title (slice chain 1)) ", "))] @[])
         (map |(string (get-in minor-modes [$ :title] (string $)) ": " (get-in minor-modes [$ :doc] ""))
              (buf :minor-modes))
-        @[(string "source format: " (b/source-format buf) ", view: " (f/view-name buf))
-          (string "input table: " (b/table-for buf :in))
-          (string "output table: " (b/table-for buf :out))
-          (string "search table: " (b/table-for buf :isearch))]
+        @[(string "source format: " (buffer/source-format buf) ", view: " (formats/view-name buf))
+          (string "input table: " (buffer/table-for buf :in))
+          (string "output table: " (buffer/table-for buf :out))
+          (string "search table: " (buffer/table-for buf :isearch))]
         # The keys this mode itself adds, not those it inherits.
         (let [km (mode-keymaps (buf :mode))
               own (seq [[k v] :pairs (or km @{}) :unless (= k :name)] [(describe-key-name k) v])]
@@ -428,14 +428,14 @@
 (defcommand reload-file-settings "Read this buffer's folder and file settings again." []
   (def buf (current))
   (unless (buf :file) (error "this buffer has no file"))
-  (def problems (load-file-settings buf (buf :file) (string/join (map n/utf8-encode (take 3 (buf :lines))) "\n")))
+  (def problems (load-file-settings buf (buf :file) (string/join (map native/utf8-encode (take 3 (buf :lines))) "\n")))
   (message (if (empty? problems) "settings reloaded" (string/join problems "; "))))
 
 (defcommand view-messages "Show recent messages in a buffer." []
   (def ed (editor))
   (def log (array/slice (ed :message-log)))
   (def buf (text-buffer "messages" (string/join log "\n")))
-  (b/goto buf [(dec (b/line-count buf)) 0]))
+  (buffer/goto buf [(dec (buffer/line-count buf)) 0]))
 
 (def- day-names ["Sunday" "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday"])
 (def- month-names ["January" "February" "March" "April" "May" "June" "July" "August"
@@ -465,9 +465,9 @@
   (commit-composition)
   (def buf (current))
   (def text (date-text (ed :arg)))
-  (if (f/braille-canonical? buf)
-    (b/insert buf (n/utf8-decode (get (n/louis-translate (b/table-for buf :out) text) :braille)))
-    (b/insert-string buf text)))
+  (if (formats/braille-canonical? buf)
+    (buffer/insert buf (native/utf8-decode (get (native/louis-translate (buffer/table-for buf :out) text) :braille)))
+    (buffer/insert-string buf text)))
 
 (defcommand show-time "Say the time and the date." []
   (message (time-text)))

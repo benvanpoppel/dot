@@ -18,24 +18,24 @@
 (import ../dot/cells)
 (import ../dot/keys)
 (import ../dot/display)
-(import ../dot/buffer :as b)
-(import ../dot/render :as r)
+(import ../dot/buffer)
+(import ../dot/render)
 (import ../dot/commands :as e)
 (import ../dot/tables)
-(import ../dot/formats :as f)
+(import ../dot/formats)
 (import ../dot/customise)
-(import ../dot/janet :as jm)
-(import ../dot/files :as fm)
-(import ../dot/archives :as ar)
-(import ../dot/document :as doc)
-(import ../dot/places :as pl)
-(import ../dot/writing :as w)
+(import ../dot/janet)
+(import ../dot/files)
+(import ../dot/archives)
+(import ../dot/document)
+(import ../dot/places)
+(import ../dot/writing)
 (import ../dot/shell)
 (import ../dot/mail)
 (import ../dot/json)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 (import ../dot/config)
-(import ../dot/native :as n)
+(import ../dot/native)
 (use ./helpers)
 
 (print "-- joining lines, brackets, indentation")
@@ -44,7 +44,7 @@
 (let [ed (editor-with "one  \n   two\nthree")]
   (send (at [1 4]) (chord "357"))
   (check "spc+357 joins this line to the one before, with one space"
-         (and (= "one two\nthree" (text-of)) (deep= [0 3] (b/point (e/current)))))
+         (and (= "one two\nthree" (text-of)) (deep= [0 3] (buffer/point (e/current)))))
   (send (chord "136") (chord "357"))
   (check "with spc+u it joins the next line to this one" (= "one two three" (text-of)))
   (send (chord "357"))
@@ -69,12 +69,12 @@
 (let [ed (editor-with "(print  x)" :mode :janet)]
   (send (at [0 7]) (chord "12356"))
   (check "spc+12356 puts brackets round the cursor"
-         (and (= "(print () x)" (text-of)) (deep= [0 8] (b/point (e/current)))))
+         (and (= "(print () x)" (text-of)) (deep= [0 8] (buffer/point (e/current)))))
   (send ;(type-braille "⠁") (chord "456") (chord "3") (chord "12356"))
   (check "with a space before, after a word" (= "(print (a) x ())" (text-of)))
   (send (at [0 7]) (chord "136") (typed "12") (chord "12356"))
   (check "with a number, round that many expressions"
-         (and (= "(print ((a) x) ())" (text-of)) (deep= [0 8] (b/point (e/current)))))
+         (and (= "(print ((a) x) ())" (text-of)) (deep= [0 8] (buffer/point (e/current)))))
   (send (at [0 16]) (chord "136") (typed "12") (chord "12356"))
   (check "more than there are says so" (= "not that many expressions after the cursor" (get-in ed [:message :text]))))
 
@@ -85,10 +85,10 @@
 (let [ed (editor-with "(defn f [x]\n  (print x\n    )\n  )" :mode :janet)]
   (send (at [1 9]) (chord "23456"))
   (check "spc+23456 moves past the closing bracket, bringing it up, and starts an indented line"
-         (and (= "(defn f [x]\n  (print x)\n  \n  )" (text-of)) (deep= [2 2] (b/point (e/current)))))
+         (and (= "(defn f [x]\n  (print x)\n  \n  )" (text-of)) (deep= [2 2] (buffer/point (e/current)))))
   (send ;(type-braille "⠭") (chord "23456"))
   (check "again closes the next one" (and (= "(defn f [x]\n  (print x)\n  x)\n" (text-of))
-                                         (deep= [3 0] (b/point (e/current)))))
+                                         (deep= [3 0] (buffer/point (e/current)))))
   (send (chord "23456"))
   (check "with none left it says so" (= "no closing bracket after the cursor" (get-in ed [:message :text]))))
 
@@ -99,7 +99,7 @@
 (let [ed (editor-with "a list (of\n    things\n  ) here")]
   (send (at [1 6]) (chord "23456"))
   (check "in text, the new line starts under the one above"
-         (and (= "a list (of\n    things)\n    here" (text-of)) (deep= [2 4] (b/point (e/current))))))
+         (and (= "a list (of\n    things)\n    here" (text-of)) (deep= [2 4] (buffer/point (e/current))))))
 
 # Indentation agrees with spork's formatter on its own output.
 (let [source ``
@@ -137,19 +137,19 @@
       ed (editor-with source :mode :janet)
       buf (e/current)
       wrong @[]]
-  (for l 0 (b/line-count buf)
-    (def want (jm/indent-for buf l))
-    (def line (b/line-string buf l))
+  (for l 0 (buffer/line-count buf)
+    (def want (janet/indent-for buf l))
+    (def line (buffer/line-string buf l))
     (def have (- (length line) (length (string/triml line))))
     (when (and want (not= want have)) (array/push wrong [l want have])))
   (check "Janet indentation matches janet-format" (empty? wrong))
   (check "lines inside a string are left alone"
-         (nil? (jm/indent-for buf (find-index |(= "  lines\")" $) (map |(b/line-string buf $) (range (b/line-count buf)))))))
-  (b/goto buf [5 4])
-  (b/delete-range buf [5 0] [5 4])
+         (nil? (janet/indent-for buf (find-index |(= "  lines\")" $) (map |(buffer/line-string buf $) (range (buffer/line-count buf)))))))
+  (buffer/goto buf [5 4])
+  (buffer/delete-range buf [5 0] [5 4])
   (e/call-command :indent-line)
   (check "indent-line puts a line where it belongs"
-         (and (= "    bar" (b/line-string buf 5)) (deep= [5 4] (b/point buf)))))
+         (and (= "    bar" (buffer/line-string buf 5)) (deep= [5 4] (buffer/point buf)))))
 
 (print "-- programs stopped when Dot quits")
 
@@ -251,7 +251,7 @@
 (let [ed (editor-with "")
       buf (e/current)]
   (name-command "⠃⠗⠁⠊⠇⠇⠑⠤⠍⠕⠙⠑")
-  (check "braille-mode switches an empty buffer" (and (= :braille (buf :mode)) (= :braille (b/source-format buf))
+  (check "braille-mode switches an empty buffer" (and (= :braille (buf :mode)) (= :braille (buffer/source-format buf))
                                                       (string/find "Braille" (e/mode-line buf))))
   (send ;(type-braille "⠮⠀⠅⠝⠪") (chord "7") (typed "78"))
   (check "what you type is what goes in: no contractions undone, spc+7 types dot 7"
@@ -261,11 +261,11 @@
   (check "dot 7 deletes and dot 8 starts a line" (= "⠮⠀⠅⠝⠪⡀\n⠁" (text-of)))
   (send (chord "12") (typed "1236"))
   (check "there's no print view" (and (string/has-prefix? "braille mode is braille only" (get-in ed [:message :text]))
-                                     (= "braille" (string (f/view-name buf)))))
+                                     (= "braille" (string (formats/view-name buf)))))
   (name-command "⠞⠑⠭⠞⠤⠍⠕⠙⠑")
   (send (chord "12") (typed "1236"))
-  (check "text-mode keeps the braille and allows one" (and (= :braille (b/source-format buf)) (= "print" (string (f/view-name buf)))))
-  (def print-buf (e/add-buffer (b/new :name "p" :text "some print")))
+  (check "text-mode keeps the braille and allows one" (and (= :braille (buffer/source-format buf)) (= "print" (string (formats/view-name buf)))))
+  (def print-buf (e/add-buffer (buffer/make :name "p" :text "some print")))
   (e/redraw)
   (name-command "⠃⠗⠁⠊⠇⠇⠑⠤⠍⠕⠙⠑")
   (check "a buffer of print isn't called braille"
@@ -300,31 +300,31 @@
   (send ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
   (check "and says what it did" (= "spc+156 now runs end-of-buffer" (get-in ed [:message :text])))
   (send (chord "156"))
-  (check "the key runs the command" (deep= [2 5] (b/point buf)))
+  (check "the key runs the command" (deep= [2 5] (buffer/point buf)))
   # A key after a prefix.
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124"))
   (check "a prefix waits for the next press" (and (ed :waiting) (= (label-braille "bind key: spc+f -") (prompt-text))))
   (send (typed "1346") ;(type-braille "⠃⠑⠛⠊⠝⠝⠊⠝⠛⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
   (check "and the whole key is bound" (= "spc+f x now runs beginning-of-buffer" (get-in ed [:message :text])))
   (send (chord "124") (typed "1346"))
-  (check "it works" (deep= [0 0] (b/point buf)))
+  (check "it works" (deep= [0 0] (buffer/point buf)))
   (send (chord "156") (chord "124") (chord "2578"))
-  (check "the chord after the prefix is another key, and does nothing" (deep= [2 5] (b/point buf)))
+  (check "the chord after the prefix is another key, and does nothing" (deep= [2 5] (buffer/point buf)))
   # Any control can end a key: a chord and a thumb key as well as a letter.
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "124"))
   (check "a chord after a prefix is a key of its own"
          (= (string (label-braille "bind spc+f spc+f to:") "⠀⣀") (prompt-text)))
   (send ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
   (send (chord "124") (chord "124"))
-  (check "it runs its command" (deep= [2 5] (b/point buf)))
+  (check "it runs its command" (deep= [2 5] (buffer/point buf)))
   (send (chord "124") (typed "124"))
-  (check "and the letter after the prefix is left as it was" (deep= [2 5] (b/point buf)))
+  (check "and the letter after the prefix is left as it was" (deep= [2 5] (buffer/point buf)))
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") {:kind :key :name :thumb-left})
   (check "a thumb key after a prefix is a key too"
          (= (string (label-braille "bind spc+f thumb-left to:") "⠀⣀") (prompt-text)))
   (send ;(type-braille "⠃⠑⠛⠊⠝⠝⠊⠝⠛⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
   (send (chord "124") {:kind :key :name :thumb-left})
-  (check "and runs its command" (deep= [0 0] (b/point buf)))
+  (check "and runs its command" (deep= [0 0] (buffer/point buf)))
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124") (chord "234"))
   (check "a chord takes nothing from its letter: spc+f spc+s isn't spc+f s"
          (= (string (label-braille "bind spc+f spc+s to:") "⠀⣀") (prompt-text)))
@@ -342,13 +342,13 @@
   (check "an empty answer takes the binding away"
          (and (= "spc+156 now does nothing" (get-in ed [:message :text])) (nil? (e/global-keymap (e/chord "156")))))
   # Locally: in this buffer's mode only.
-  (def code (e/add-buffer (b/new :name "code" :mode :janet :text "(a)\n(b)\n(c)")))
+  (def code (e/add-buffer (buffer/make :name "code" :mode :janet :text "(a)\n(b)\n(c)")))
   (e/redraw)
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
   (check "bind-key-locally binds in the buffer's mode"
          (= "spc+f s now runs end-of-buffer in Janet mode" (get-in ed [:message :text])))
   (send (chord "124") (typed "234"))
-  (check "there the key runs it" (deep= [2 3] (b/point code)))
+  (check "there the key runs it" (deep= [2 3] (buffer/point code)))
   (send (chord "124") (typed "12") ;(type-braille "⠥⠝⠞") (chord "45") (typed "8"))
   (check "the rest of the prefix still works there" (= buf (e/current)))
   (send (chord "124") (typed "234"))
@@ -400,25 +400,25 @@
   (spit file "one\ntwo\nthree\n")
   (e/call-command :open-file file)
   (def buf (e/current))
-  (b/goto buf [1 2])
-  (b/insert-string buf "XX")
+  (buffer/goto buf [1 2])
+  (buffer/insert-string buf "XX")
   (spit file "one\ntwo\nthree\nfour\n")
   (e/start-command (fn [] (e/call-command :revert-buffer)))
   (check "revert-buffer asks before throwing away changes" (ed :waiting))
   (send (typed "13456"))
   (check "then reads the file again, keeping the cursor's place"
          (and (= "one\ntwo\nthree\nfour\n" (text-of)) # The cursor was after XX, past what line 2 now has.
-              (deep= [1 3] (b/point (e/current)))
+              (deep= [1 3] (buffer/point (e/current)))
               (not ((e/current) :modified)) (= 1 (length (filter |(= ($ :file) file) (ed :buffers))))))
   (e/call-command :copy-file-name)
   (check "copy-file-name puts the path in the copy ring"
-         (= (os/realpath file) (n/utf8-encode (first (ed :copy-ring)))))
+         (= (os/realpath file) (native/utf8-encode (first (ed :copy-ring)))))
   # Two files with changes: save-some-buffers asks about each.
-  (b/insert-string (e/current) "A")
+  (buffer/insert-string (e/current) "A")
   (def other (string dir "/other.txt"))
   (spit other "x")
   (e/call-command :open-file other)
-  (b/insert-string (e/current) "B")
+  (buffer/insert-string (e/current) "B")
   (e/start-command (fn [] (e/call-command :save-some-buffers)))
   (send (typed "13456") (typed "1345"))
   (check "save-some-buffers saves those you say y to, and leaves the rest"
@@ -437,16 +437,16 @@
 
 (let [ed (editor-with "a\n\n\n\nb\n\nc" :mode :program)]
   (def buf (e/current))
-  (b/goto buf [2 0])
+  (buffer/goto buf [2 0])
   (e/call-command :delete-blank-lines)
   (check "on a blank line, the blank lines around it go, but one" (= "a\n\nb\n\nc" (text-of)))
-  (b/goto buf [1 0])
+  (buffer/goto buf [1 0])
   (e/call-command :delete-blank-lines)
   (check "one alone goes" (= "a\nb\n\nc" (text-of)))
-  (b/goto buf [1 0])
+  (buffer/goto buf [1 0])
   (e/call-command :delete-blank-lines)
   (check "on a line with text, those after it go" (= "a\nb\nc" (text-of)))
-  (b/goto buf [0 0])
+  (buffer/goto buf [0 0])
   (put ed :message nil)
   (check "with none, it says so"
          (= "no blank lines here" (last (protect (e/call-command :delete-blank-lines)))))
@@ -470,15 +470,15 @@
 # Evaluating Janet: what's printed, errors, and the ways in.
 (let [ed (editor-with "(do (print \"hi\") 42)" :mode :janet)]
   (def buf (e/current))
-  (b/goto buf [0 (b/line-length buf 0)])
+  (buffer/goto buf [0 (buffer/line-length buf 0)])
   (e/call-command :eval-last-form)
   (check "what a form prints is shown before its value" (= "hi => 42" (get-in ed [:message :text])))
   (e/call-command :eval-print-last-form)
   (check "and inserted before it" (string/find "\nhi\n42\n" (text-of)))
-  (b/goto buf [0 0])
-  (b/insert-string buf "(def from-region 7) ")
+  (buffer/goto buf [0 0])
+  (buffer/insert-string buf "(def from-region 7) ")
   (put buf :mark [0 0])
-  (b/goto buf [0 19])
+  (buffer/goto buf [0 19])
   (e/call-command :eval-region)
   (check "eval-region evaluates the region" (= 7 (get-in e/eval-env ['from-region :value])))
   (e/with-editor (editor-with "(def whole-buffer 1)\n(print \"hi\")" :mode :janet)
@@ -496,12 +496,12 @@
   (e/call-command :janet-backtrace)
   (check "and janet-backtrace shows its stack trace" (string/find "boom" (text-of))))
 
-(defn- text-of-buf [buf] (b/text buf))
+(defn- text-of-buf [buf] (buffer/text buf))
 (defn- set-input-text [buf text]
-  (def end [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
-  (b/delete-range buf (buf :input-start) end)
-  (b/goto buf (buf :input-start))
-  (b/insert-string buf text))
+  (def end [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])
+  (buffer/delete-range buf (buf :input-start) end)
+  (buffer/goto buf (buf :input-start))
+  (buffer/insert-string buf text))
 (let [ed (editor-with "")]
   (e/call-command :janet-repl)
   (def buf (e/current))
@@ -519,21 +519,21 @@
   (check "spc+m p brings back the last thing typed" (string/has-suffix? "(error \"bad\")" (text-of)))
   (send (chord "134") (typed "1234") (chord "134") (typed "1345"))
   (check "spc+m n goes forward again" (string/has-suffix? "\n(error \"bad\")" (text-of)))
-  (b/goto buf [0 0])
-  (def [ok _] (protect (b/insert-string buf "z")))
+  (buffer/goto buf [0 0])
+  (def [ok _] (protect (buffer/insert-string buf "z")))
   (check "what's above stays as it was" (string/has-prefix? "(+ 1 2)\n=> 3" (text-of)))
   (def [ok err] (protect (e/call-command :eval-buffer)))
   (check "eval-buffer refuses in the REPL" (and (not ok) (string/find "this is the REPL" err)))
   # From another buffer, into the REPL, keeping what was being typed there.
   (set-input-text buf "(half")
-  (def src (e/add-buffer (b/new :name "code.janet" :text "(def sent 5)\n(print \"sent\")\n(* sent 2)" :mode :janet)))
+  (def src (e/add-buffer (buffer/make :name "code.janet" :text "(def sent 5)\n(print \"sent\")\n(* sent 2)" :mode :janet)))
   (e/call-command :eval-buffer-in-repl)
   (check "eval-buffer-in-repl says the value where you are" (= "sent => 10" (get-in ed [:message :text])))
   (check "and you stay there" (= src (e/current)))
   (check "the REPL notes what came, then what it printed and its value"
          (string/has-suffix? "# code.janet, 3 lines\nsent\n=> 10\n(half" (text-of-buf buf)))
   (put src :mark [2 0])
-  (b/goto src [2 10])
+  (buffer/goto src [2 10])
   (e/call-command :eval-region-in-repl)
   (check "eval-region-in-repl sends the region" (= "10" (get-in ed [:message :text]))))
 

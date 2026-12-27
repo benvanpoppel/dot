@@ -34,7 +34,7 @@
 
 (import spork/path)
 (import ./paths)
-(import ./hooks :as h)
+(import ./hooks)
 
 (def all-settings "Declared settings: name -> {:default :doc :check :safe}." @{})
 
@@ -186,7 +186,7 @@
                       :nullable (truthy? nullable) :check check
                       :group (or group :dot) :safe (truthy? safe)
                       :permanent (truthy? permanent)})
-  (h/run-hooks :setting-declared name)
+  (hooks/run-hooks :setting-declared name)
   # After the hooks, so that this beats a value saved in custom.janet,
   # as set-global in init.janet does for a setting already declared. A
   # value the setting can't take is dropped: declaring must not fail.

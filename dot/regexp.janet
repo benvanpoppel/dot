@@ -27,7 +27,7 @@
 # In a replacement, \0 is the whole match, \1 to \9 the groups, \n and \t
 # as above, and \\ a backslash.
 
-(import ./native :as n)
+(import ./native)
 
 (defn- escaped-char [c]
   (case c (chr "n") 10 (chr "t") 9 (chr "r") 13 c))
@@ -38,20 +38,20 @@
 (defn regexp
   "Compile a pattern (a string): {:re :groups}. An error says what's wrong."
   [pattern]
-  (def re (n/regexp-compile pattern))
-  {:re re :groups (n/regexp-groups re)})
+  (def re (native/regexp-compile pattern))
+  {:re re :groups (native/regexp-groups re)})
 
 (defn literal
   "A plain string as something the functions here can search for."
   [text]
-  {:re (n/regexp-compile text true) :groups 0})
+  {:re (native/regexp-compile text true) :groups 0})
 
 (defn- match-at
   "PCRE2's match from `from` (at it, if anchored), ending by `limit`:
   {:start :end :caps}, caps holding [start end] for each group that took
   part, by number."
   [re cps from limit anchored]
-  (def [ok r] (protect (n/regexp-match (re :re) cps from limit anchored)))
+  (def [ok r] (protect (native/regexp-match (re :re) cps from limit anchored)))
   (unless ok
     (error (if (string/find "backtracking" r)
              "regexp: searching this line takes too long (too much backtracking)"
@@ -86,7 +86,7 @@
   "A replacement for regexp `re`: code points and [group] references.
   \\0 to \\9 are groups, \\n and \\t as usual, \\\\ a backslash."
   [re text]
-  (def cs (n/utf8-decode text))
+  (def cs (native/utf8-decode text))
   (def out @[])
   (var i 0)
   (while (< i (length cs))
@@ -103,7 +103,7 @@
       (array/push out c)))
   out)
 
-(defn literal-template "A replacement that is just this text." [text] (n/utf8-decode text))
+(defn literal-template "A replacement that is just this text." [text] (native/utf8-decode text))
 
 (defn- expand [parts cps m]
   (def out @[])

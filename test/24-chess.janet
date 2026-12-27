@@ -15,7 +15,7 @@
 
 (use ./helpers)
 (import ../dot/commands :as e)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 
 (import-lazy "chess" "c")
 
@@ -128,8 +128,8 @@
 (if (not (zero? (os/execute ["sh" "-c" "command -v stockfish >/dev/null"] :p)))
   (print "skip the game against Stockfish: it isn't installed")
   (let [ed (editor-with "notes")]
-    (s/set-global :chess/think-time 0.1)
-    (s/set-global :chess/colour :white)
+    (settings/set-global :chess/think-time 0.1)
+    (settings/set-global :chess/colour :white)
     (e/call-command :chess/new-game)
     (def game (ed :modal))
     (def g (game :game))

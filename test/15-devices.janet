@@ -15,10 +15,10 @@
 # Tests: WiFi and Bluetooth, against stand-ins for nmcli and
 # bluetoothctl. Nothing here touches this machine's own.
 
-(import ../dot/buffer :as b)
+(import ../dot/buffer)
 (import ../dot/commands :as e)
-(import ../dot/settings :as s)
-(import ../dot/native :as n)
+(import ../dot/settings)
+(import ../dot/native)
 (import ../dot/json)
 (use ./helpers)
 
@@ -32,8 +32,8 @@
 (e/load-module "bluetooth")
 (defn module-of [name] (module/cache (first (filter |(and (string? $) (string/has-suffix? (string "dot/" name ".janet") $))
                                                     (keys module/cache)))))
-(s/set-global :wifi/program (string (os/cwd) "/test/devices/fake_nmcli.py"))
-(s/set-global :bluetooth/program (string (os/cwd) "/test/devices/fake_bluetoothctl.py"))
+(settings/set-global :wifi/program (string (os/cwd) "/test/devices/fake_nmcli.py"))
+(settings/set-global :bluetooth/program (string (os/cwd) "/test/devices/fake_bluetoothctl.py"))
 
 (defn lines [] (string/split "\n" (text-of)))
 (defn until [ok?]
@@ -43,7 +43,7 @@
   (ok?))
 (defn said [text] (until |(= text (get-in (e/editor) [:message :text]))))
 (defn item [prefix]
-  (b/goto (e/current) [(find-index |(string/has-prefix? prefix $) (lines)) 0]) (e/redraw))
+  (buffer/goto (e/current) [(find-index |(string/has-prefix? prefix $) (lines)) 0]) (e/redraw))
 (defn quiet [] (settle) (until |(and (not ((e/current) :joining)) (not ((e/current) :working)))) (settle))
 
 (print "-- wifi")

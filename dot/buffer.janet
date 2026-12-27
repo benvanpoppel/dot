@@ -20,12 +20,12 @@
 # buffer's view (see formats.janet). Positions are [line col], col
 # counted in code points of the canonical text.
 
-(import ./native :as n)
+(import ./native)
 (import spork/path)
 (import ./cells)
 (import ./tables)
-(import ./settings :as s)
-(import ./hooks :as h)
+(import ./settings)
+(import ./hooks)
 
 (def auto-modes
   "Which major mode a file opens in, by its name: glob -> mode.
@@ -62,8 +62,8 @@
   [name]
   (var best nil)
   (eachp [g m] auto-modes
-    (when (and (s/glob-match? g name)
-               (or (nil? best) (> (s/glob-weight g) (s/glob-weight (first best)))))
+    (when (and (settings/glob-match? g name)
+               (or (nil? best) (> (settings/glob-weight g) (settings/glob-weight (first best)))))
       (set best [g m])))
   (when best (last best)))
 
@@ -152,14 +152,14 @@
   (default l (buf :line))
   (if-let [f (get-in buf [:whole :line])] (f buf l) l))
 
-(defn new
+(defn make
   "Make a buffer. :format, if given, sets its source format (:text,
   :braille); :mode is its major mode (see modes.janet), :text if not
   given."
   [&named name format mode text file read-only]
   (default mode :text)
   (default text "")
-  (def lines (map |(n/utf8-decode $) (string/split "\n" text)))
+  (def lines (map |(native/utf8-decode $) (string/split "\n" text)))
   @{:name (or name "untitled")
     :mode mode
     # How it is shown: a view of its source format, or nil for the
@@ -221,10 +221,10 @@
   "The table list a buffer uses for :in, :out or :isearch: its setting,
   else the mode's own (with user rules)."
   [buf dir]
-  (or (s/setting buf ({:in :input-table :out :output-table :isearch :isearch-table} dir))
+  (or (settings/setting buf ({:in :input-table :out :output-table :isearch :isearch-table} dir))
       (tables/table-list (buf :mode) dir)))
 
-(defn source-format "The buffer's source format: :text, :braille..." [buf] (s/setting buf :source-format))
+(defn source-format "The buffer's source format: :text, :braille..." [buf] (settings/setting buf :source-format))
 
 # ------------------------------------------------------------------
 # Positions
@@ -252,13 +252,13 @@
   (put buf :col c)
   (clamp-point buf))
 
-(defn line-string "Line `i` as a string." [buf i] (n/utf8-encode (line-at buf i)))
+(defn line-string "Line `i` as a string." [buf i] (native/utf8-encode (line-at buf i)))
 
 (defn text
   "The buffer as a string (Unicode braille for braille buffers): what
   shows, so only the narrowed part if it is narrowed."
   [buf]
-  (string/join (map n/utf8-encode (buf :lines)) "\n"))
+  (string/join (map native/utf8-encode (buf :lines)) "\n"))
 
 # ------------------------------------------------------------------
 # Narrowing
@@ -296,7 +296,7 @@
   "The whole buffer as a string, whatever it is narrowed to: what saving
   writes."
   [buf]
-  (string/join (map n/utf8-encode (joined-lines buf)) "\n"))
+  (string/join (map native/utf8-encode (joined-lines buf)) "\n"))
 
 (defn offset-of
   "How many characters come before position [l c] (a newline counts
@@ -421,7 +421,7 @@
   [buf [l c]]
   (if-let [f (get-in buf [:whole :goto])] (f buf l c) (goto buf [l c])))
 
-(defn insert-string "Insert the string `s` at the cursor." [buf s] (insert buf (n/utf8-decode s)))
+(defn insert-string "Insert the string `s` at the cursor." [buf s] (insert buf (native/utf8-decode s)))
 
 (defn slice-range
   "Code points between two positions, newlines as 10."
@@ -644,7 +644,7 @@
   [s]
   (var any false)
   (var ok true)
-  (each cp (n/utf8-decode s)
+  (each cp (native/utf8-decode s)
     (cond
       (cells/braille-cp? cp) (set any true)
       (index-of cp [10 13 32 9]) nil
@@ -657,15 +657,15 @@
   (def name (path/basename path))
   (cond
     (braille-text? raw)
-    [:braille (new :name name :mode :braille :file path :text (string/replace-all "\r" "" raw))]
+    [:braille (make :name name :mode :braille :file path :text (string/replace-all "\r" "" raw))]
     (brf-file? path)
     (let [s (string/replace-all "\r" "" raw)
-          lines (map (fn [ln] (n/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
+          lines (map (fn [ln] (native/utf8-encode (map |(cells/cell->cp (cells/brf->cell $)) ln)))
                      (string/split "\n" s))]
-      [:braille (new :name name :mode :braille :file path :text (string/join lines "\n"))])
+      [:braille (make :name name :mode :braille :file path :text (string/join lines "\n"))])
     (let [mode (mode-for-file path raw)
-          mode (if-let [f (h/wiring :mode-wanted)] (f mode) mode)]
-      [:text (new :name name :mode mode :file path :text raw)])))
+          mode (if-let [f (hooks/wiring :mode-wanted)] (f mode) mode)]
+      [:text (make :name name :mode mode :file path :text raw)])))
 
 (defn load-file
   "Read a file into a new buffer. .brf files and files of Unicode
@@ -676,11 +676,11 @@
   [path]
   (def [detected buf] (load-file-contents path))
   (put buf :settings-problems
-       (s/load-file-settings buf path (if (os/stat path) (slurp path) "")))
+       (settings/load-file-settings buf path (if (os/stat path) (slurp path) "")))
   # What the file looks like decides the format, unless its file or
   # folder settings say otherwise.
-  (unless (index-of (s/setting-source buf :source-format) ["file" "folder"])
-    (s/set-local buf :source-format detected))
+  (unless (index-of (settings/setting-source buf :source-format) ["file" "folder"])
+    (settings/set-local buf :source-format detected))
   buf)
 
 (defn save-file

@@ -27,7 +27,7 @@
 # init.janet, so your own code has the last word.
 
 (import spork/path)
-(import ./native :as n)
+(import ./native)
 (import ./tables)
 (import ./commands :prefix "")
 

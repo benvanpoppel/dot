@@ -30,8 +30,8 @@
 # for ordinary code and can be fooled by odd code. A language is a table
 # (see python-lang below); another is a dozen lines.
 
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./shell)
 (import ./commands :prefix "")
@@ -48,7 +48,7 @@
 # ------------------------------------------------------------------
 # Lines
 
-(defn- line-text [buf l] (n/utf8-encode (b/line-at buf l)))
+(defn- line-text [buf l] (native/utf8-encode (buffer/line-at buf l)))
 
 (defn indent-of
   "How far a line of text is indented, in columns: a tab goes to the next
@@ -197,7 +197,7 @@
   (def ind (indent-of (line-text buf l)))
   (var end l)
   (var k (inc l))
-  (def n (b/line-count buf))
+  (def n (buffer/line-count buf))
   (while (< k n)
     (def t (line-text buf k))
     (cond
@@ -217,7 +217,7 @@
   "Every definition in `buf`: [{:line :kind :name :end}], in order."
   [buf]
   (def lang (lang-of buf))
-  (seq [l :range [0 (b/line-count buf)]
+  (seq [l :range [0 (buffer/line-count buf)]
         :let [d (definition lang (line-text buf l))]
         :when d]
     {:line l :kind (in d 0) :name (in d 1) :end (extent lang buf l)}))
@@ -308,12 +308,12 @@
             ok? (fn [k] (def t (line-text buf k))
                   (and (not (quiet? lang t)) (<= (indent-of t) ind) (peg/match yaml-key t)))]
         (if (> dir 0)
-          (find ok? (range (inc l) (b/line-count buf)))
+          (find ok? (range (inc l) (buffer/line-count buf)))
           (find ok? (range (dec l) -1 -1))))
       (let [ds (map |($ :line) (definitions buf))]
         (if (> dir 0) (find |(> $ l) ds) (last (filter |(< $ l) ds))))))
   (unless target (error (if (> dir 0) "no more definitions" "no definition before this")))
-  (b/goto buf [target (indent-of (line-text buf target))]))
+  (buffer/goto buf [target (indent-of (line-text buf target))]))
 
 (defcommand language/next-definition "Move to the next definition (in YAML, the next key at this level or above)." :repeat []
   (move-definition 1))
@@ -330,7 +330,7 @@
   (def k (find |(and (code-line? lang buf $) (< (indent-of (line-text buf $)) ind))
                (range (dec (buf :line)) -1 -1)))
   (unless k (error "this isn't inside anything"))
-  (b/goto buf [k (indent-of (line-text buf k))]))
+  (buffer/goto buf [k (indent-of (line-text buf k))]))
 
 # ------------------------------------------------------------------
 # Indenting
@@ -341,7 +341,7 @@
   [lang buf]
   (var best nil)
   (var prev nil)
-  (for k 0 (min 2000 (b/line-count buf))
+  (for k 0 (min 2000 (buffer/line-count buf))
     (def t (line-text buf k))
     (unless (quiet? lang t)
       (def i (indent-of t))
@@ -367,7 +367,7 @@
 (defcommand language/return "Start a new line, indented as the language has it." []
   (commit-composition)
   (def buf (current))
-  (b/insert buf [10])
+  (buffer/insert buf [10])
   (call-command :indent-line))
 
 # ------------------------------------------------------------------

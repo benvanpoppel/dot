@@ -21,34 +21,34 @@
 # spc+26 to the next and previous heading, backspace back.
 
 (import spork/sh)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./commands :prefix "")
 
-(defn- line-text [buf l] (n/utf8-encode (b/line-at buf l)))
+(defn- line-text [buf l] (native/utf8-encode (buffer/line-at buf l)))
 
 (defn- word-here
   "The name under the cursor: letters, digits and _ . : + -, with a
   (section) after it if there is one."
   [buf]
-  (def cps (b/line-at buf (buf :line)))
-  (def c (min (last (b/point buf)) (length cps)))
+  (def cps (buffer/line-at buf (buf :line)))
+  (def c (min (last (buffer/point buf)) (length cps)))
   (defn name-char? [cp] (or (<= 97 cp 122) (<= 65 cp 90) (<= 48 cp 57) (index-of cp [95 46 58 43 45])))
   (var from c)
   (while (and (> from 0) (name-char? (in cps (dec from)))) (-- from))
   (var to c)
   (while (and (< to (length cps)) (name-char? (in cps to))) (++ to))
-  (string/trim (n/utf8-encode (array/slice cps from to)) ".:-"))
+  (string/trim (native/utf8-encode (array/slice cps from to)) ".:-"))
 
 (defn- move-to-line
   "Go to the next (dir 1) or previous line after this one for which
   (keep? l) is true, or say `none`."
   [buf dir keep? none]
   (var l (+ (buf :line) dir))
-  (while (and (>= l 0) (< l (b/line-count buf)) (not (keep? l))) (+= l dir))
-  (if (and (>= l 0) (< l (b/line-count buf)))
-    (b/goto buf [l 0])
+  (while (and (>= l 0) (< l (buffer/line-count buf)) (not (keep? l))) (+= l dir))
+  (if (and (>= l 0) (< l (buffer/line-count buf)))
+    (buffer/goto buf [l 0])
     (error none)))
 
 (defn- show-page
@@ -57,7 +57,7 @@
   [name mode text fields]
   (def ed (editor))
   (def old (find |(= ($ :name) name) (ed :buffers)))
-  (def buf (b/new :name name :mode mode :read-only true :text text))
+  (def buf (buffer/make :name name :mode mode :read-only true :text text))
   (when old (remove-buffer old))
   (merge-into buf fields)
   (add-buffer buf)
@@ -76,28 +76,28 @@
   "The reference on line `l` under column `c`, else the first on the line."
   [refs-of buf]
   (def rs (refs-of (line-text buf (buf :line))))
-  (def c (last (b/point buf)))
+  (def c (last (buffer/point buf)))
   (or (find (fn [[a z]] (and (<= a c) (< c z))) rs) (first rs)))
 
 (defn- move-ref
   "Go to the next (dir 1) or previous reference."
   [buf refs-of dir]
-  (def [l0 c0] (b/point buf))
+  (def [l0 c0] (buffer/point buf))
   (defn on-line [l] (map first (refs-of (line-text buf l))))
   (def here (if (> dir 0) (find |(> $ c0) (on-line l0)) (last (filter |(< $ c0) (on-line l0)))))
   (if here
-    (b/goto buf [l0 here])
+    (buffer/goto buf [l0 here])
     (do
       (var l (+ l0 dir))
-      (while (and (>= l 0) (< l (b/line-count buf)) (empty? (on-line l))) (+= l dir))
-      (unless (and (>= l 0) (< l (b/line-count buf)))
+      (while (and (>= l 0) (< l (buffer/line-count buf)) (empty? (on-line l))) (+= l dir))
+      (unless (and (>= l 0) (< l (buffer/line-count buf)))
         (error (if (> dir 0) "no more references" "no reference before this")))
-      (b/goto buf [l (if (> dir 0) (first (on-line l)) (last (on-line l)))]))))
+      (buffer/goto buf [l (if (> dir 0) (first (on-line l)) (last (on-line l)))]))))
 
 # Byte columns are what the pegs give; the buffer counts characters. They
 # agree for ASCII, which references are; a line with other characters
 # before a reference is found by line, not column.
-(defn- byte->char [text i] (length (n/utf8-decode (string/slice text 0 (min i (length text))))))
+(defn- byte->char [text i] (length (native/utf8-decode (string/slice text 0 (min i (length text))))))
 
 # ------------------------------------------------------------------
 # Man pages
@@ -374,7 +374,7 @@
   (def old (info-buffer))
   (def history (if old (old :history) @[]))
   (when (and old (not back?))
-    (array/push history [(old :manual) (old :node) (b/point old)]))
+    (array/push history [(old :manual) (old :node) (buffer/point old)]))
   (def [text heads] (tidy-info (node :text)))
   (show-page (string "info " (m :name)) :info text
              {:manual (m :name) :node (node :node) :links node :headings heads :history history})
@@ -473,7 +473,7 @@
   (when (empty? h) (error "nothing before this"))
   (def [m nd pos] (array/pop h))
   (show-node m nd true)
-  (b/goto (current) pos))
+  (buffer/goto (current) pos))
 
 (defcommand info/where "Say which manual and node this is." []
   (def buf (this-info))

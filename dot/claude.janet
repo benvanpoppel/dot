@@ -65,8 +65,8 @@
 
 (import spork/path)
 (import spork/sh)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./json)
 (import ./commands :prefix "")
@@ -234,7 +234,7 @@
 (defn- cells-of
   "Braille code points for print `text`, in the documents' table."
   [buf text]
-  (n/utf8-decode (get (n/louis-translate (document/table-for buf) text) :braille "")))
+  (native/utf8-decode (get (native/louis-translate (document/table-for buf) text) :braille "")))
 
 # ------------------------------------------------------------------
 # Files spoken of
@@ -358,7 +358,7 @@
     {:lines (map |(cells-of buf $) (string/split "\n" text)) :files []}))
 
 (defn- prefixed [buf prefix-setting lines]
-  (def prefix (n/utf8-decode (setting buf prefix-setting)))
+  (def prefix (native/utf8-decode (setting buf prefix-setting)))
   (if (empty? lines)
     @[(array ;prefix)]
     (array/concat @[(array/concat (array ;prefix) (first lines))] (array/slice lines 1))))
@@ -367,7 +367,7 @@
   "What an entry of the conversation shows as: {:lines :files}."
   [buf entry]
   (defn with-prefix [setting-name {:lines lines :files files :sources sources}]
-    (def by (length (n/utf8-decode (setting buf setting-name))))
+    (def by (length (native/utf8-decode (setting buf setting-name))))
     (defn shift [xs] (map |(if (= 0 ($ :row)) (merge $ {:from (+ by ($ :from)) :to (+ by ($ :to))}) $) (or xs [])))
     {:lines (prefixed buf setting-name lines)
      :files (shift files)
@@ -402,7 +402,7 @@
   (array/insert (buf :lines) at ;lines)
   (put buf :input-start [(+ at (length lines)) 0])
   (when (>= (buf :line) at) (put buf :line (+ (buf :line) (length lines))))
-  (b/forget-undo buf)
+  (buffer/forget-undo buf)
   (def start (+ at (if (> at 0) 1 0)))
   (unless (st :starts) (put st :starts @[]))
   (array/push (st :starts) start)
@@ -419,7 +419,7 @@
     (array/push (st :replies) start)
     # Reading begins there, unless you are in the middle of something.
     (when (and (st :follow) (not (typing? buf)) (>= (buf :line) (input-line buf)))
-      (b/goto buf [start 0])))
+      (buffer/goto buf [start 0])))
   start)
 
 (defn- redraw
@@ -459,10 +459,10 @@
   (put st :turn-open (and (st :busy) turn-open))
   (put st :follow follow)
   (def new-at (input-line buf))
-  (array/remove (buf :lines) new-at (- (b/line-count buf) new-at))
+  (array/remove (buf :lines) new-at (- (buffer/line-count buf) new-at))
   (array/concat (buf :lines) typed)
   (def starts (st :starts))
-  (b/goto buf
+  (buffer/goto buf
           (cond
             (>= line at) [(+ new-at (- line at)) col]
             (nil? entry-index) [new-at 0]
@@ -520,7 +520,7 @@
   # No other conversation is open now, so any incognito one left is done
   # with, save one still stopping, which erases its own when it has.
   (each left (pending) (erase-record left))
-  (def buf (b/new :name (if incognito "claude incognito" "claude") :format :braille :mode :claude))
+  (def buf (buffer/make :name (if incognito "claude incognito" "claude") :format :braille :mode :claude))
   (set-major-mode buf :claude)
   (put buf :lines @[@[]])
   (put buf :input-start [0 0])
@@ -938,19 +938,19 @@
   (def st (state buf))
   (when (st :busy) (error "claude is still answering; spc+m s stops it"))
   (def start (buf :input-start))
-  (def end [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
+  (def end [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])
   # What was typed is braille; Claude gets the print it stands for.
   # Print pasted in (shell output, say) goes as it is.
   (def typed (array/slice (buf :lines) (first start)))
   (def text (string/trim
-              (string/join (map |(n/utf8-encode (read-braille buf $)) typed) "\n")))
+              (string/join (map |(native/utf8-encode (read-braille buf $)) typed) "\n")))
   (def attached (get st :attachments @[]))
   (when (and (empty? text) (empty? attached)) (error "type something to send first"))
-  (b/delete-range buf start end)
+  (buffer/delete-range buf start end)
   # The conversation shows what you typed, and a note for each file.
   (show-entry buf {:who :you :text (if (empty? text) "(files attached)" text)})
   (each a attached (show-entry buf {:who :note :text (string "attached: " (short-home (a :path)))}))
-  (b/goto buf (buf :input-start))
+  (buffer/goto buf (buf :input-start))
   (start-turn buf (with-attachments text attached))
   # Kept if Claude couldn't be started, to go with the next try.
   (put st :attachments @[]))
@@ -966,14 +966,14 @@
     (save-given buf (path/basename p))
     (do (visit p)
         (when-let [l (file :goto)]
-          (b/goto (current) [(max 0 (min (dec l) (dec (b/line-count (current))))) 0])))))
+          (buffer/goto (current) [(max 0 (min (dec l) (dec (buffer/line-count (current))))) 0])))))
 
 (defcommand claude/return
   "On a line of the conversation that names a file or folder, open it (or
   save it, if it's one Claude has for you); anywhere else, send what
   you've typed." []
   (def buf (chat-buffer))
-  (def [l col] (b/point buf))
+  (def [l col] (buffer/point buf))
   (def files (if (< l (input-line buf))
                (filter |(= l ($ :row)) (get (state buf) :files []))
                []))
@@ -1056,7 +1056,7 @@
     (show-entry buf entry))
   (put st :turn-open false)
   (put st :entries entries)
-  (b/goto buf (buf :input-start))
+  (buffer/goto buf (buf :input-start))
   (when (> from 0) (redraw-soon buf (fn [])))
   buf)
 
@@ -1115,8 +1115,8 @@
   (when (and (not was) (open-conversation? id))
     (error "that conversation is open; close it first"))
   (put-in buf [:doomed id] (if was nil true))
-  (put-in buf [:lines i] (n/utf8-decode (conversation-line buf id (get (conversations) id {}))))
-  (b/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
+  (put-in buf [:lines i] (native/utf8-decode (conversation-line buf id (get (conversations) id {}))))
+  (buffer/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
 
 (defn- expunge-conversations
   "Delete Dot's copies of the conversations marked for deletion. Claude
@@ -1140,7 +1140,7 @@
   (each id ids (remove-list-item buf (index-of id (buf :items))))
   (if (empty? (buf :items))
     (do (remove-buffer buf) (message "no conversations left"))
-    (b/goto buf [(min (- here before) (dec (length (buf :items)))) 0])))
+    (buffer/goto buf [(min (- here before) (dec (length (buf :items)))) 0])))
 
 (defcommand claude/rename-conversation
   "Name a conversation, for the list of them: this one, or in that list
@@ -1162,7 +1162,7 @@
       (save-index index)))
   (when-let [list (find |(= "conversations" ($ :name)) (ed :buffers))
              i (and id (index-of id (list :items)))]
-    (put-in list [:lines i] (n/utf8-decode (conversation-line list id (get (conversations) id {})))))
+    (put-in list [:lines i] (native/utf8-decode (conversation-line list id (get (conversations) id {})))))
   (message (if name (string "named " name) "named by what you first said")))
 
 (defcommand claude/conversations
@@ -1195,12 +1195,12 @@
 
 (defn- move-reply [dir]
   (def buf (chat-buffer))
-  (def here (b/point buf))
+  (def here (buffer/point buf))
   (def replies (get-in buf [:claude :replies]))
   (if-let [l (if (> dir 0)
                (find |(> $ (buf :line)) replies)
-               (last (filter |(b/pos< [$ 0] here) replies)))]
-    (b/goto buf [l 0])
+               (last (filter |(buffer/pos< [$ 0] here) replies)))]
+    (buffer/goto buf [l 0])
     (error (if (> dir 0) "no more answers" "no answer before this"))))
 
 (defcommand claude/next-reply "Move to the start of Claude's next answer." :repeat [] (move-reply 1))

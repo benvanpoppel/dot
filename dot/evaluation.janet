@@ -16,15 +16,15 @@
 # is init.janet's too: every Dot module's names by module, and
 # completion of names.
 
-(import ./native :as n)
+(import ./native)
 (import spork/path)
 (import spork/sh)
 (import ./paths :prefix "" :export true)
 (import ./cells)
-(import ./buffer :as b)
-(import ./render :as r)
+(import ./buffer)
+(import ./render)
 (import ./tables)
-(import ./formats :as f)
+(import ./formats)
 (import ./editor :prefix "" :export true)
 (import ./modes :prefix "" :export true)
 (import ./editing :prefix "" :export true)
@@ -195,7 +195,7 @@
 (defn- eval-before-cursor []
   (commit-composition)
   (def buf (current))
-  (def text (n/utf8-encode (b/slice-range buf [0 0] (b/point buf))))
+  (def text (native/utf8-encode (buffer/slice-range buf [0 0] (buffer/point buf))))
   (def start (last-form-start text))
   (unless start (error "no complete form before the cursor"))
   (evaluate (string/slice text start) (buf :file)))
@@ -211,7 +211,7 @@
   (def buf (current))
   (and (buf :completion)
        (index-of (ed :last-command) [:complete-symbol :next-completion :previous-completion])
-       (deep= (buf :completion-point) (b/point buf))))
+       (deep= (buf :completion-point) (buffer/point buf))))
 
 (defn- complete-here
   "Complete the Janet name before the cursor: with no `step`, as spc+45
@@ -219,17 +219,17 @@
   [&opt step]
   (commit-composition)
   (def buf (current))
-  (def line (b/line-at buf (buf :line)))
+  (def line (buffer/line-at buf (buf :line)))
   (var start (buf :col))
   (while (and (> start 0) (symbol-char? (in line (dec start)))) (-- start))
-  (def text (n/utf8-encode (array/slice line start (buf :col))))
+  (def text (native/utf8-encode (array/slice line start (buf :col))))
   (unless (completing-here?)
     (put buf :completion (make-completion symbol-completer)))
   (def new (if step (((buf :completion) :step) text step) (((buf :completion) :next) text)))
   (unless new (error "no completions"))
-  (b/delete-range buf [(buf :line) start] (b/point buf))
-  (b/insert-string buf new)
-  (put buf :completion-point (b/point buf)))
+  (buffer/delete-range buf [(buf :line) start] (buffer/point buf))
+  (buffer/insert-string buf new)
+  (put buf :completion-point (buffer/point buf)))
 
 (defcommand complete-symbol
   "Complete the Janet name before the cursor; again to cycle. Straight
@@ -252,11 +252,11 @@
 
 (defcommand next-word "Move to the next word." :repeat []
   (commit-composition)
-  (b/word-forward (current)))
+  (buffer/word-forward (current)))
 
 (defcommand previous-word "Move to the previous word." :repeat []
   (commit-composition)
-  (b/word-backward (current)))
+  (buffer/word-backward (current)))
 
 (defcommand eval-last-form
   "Evaluate the Janet form before the cursor and show the result, after
@@ -268,7 +268,7 @@
   the result." []
   (def r (eval-before-cursor))
   (when (r :error) (report r))
-  (b/insert-string (current) (string "\n" (r :out) (string/format "%q" (r :value)) "\n")))
+  (buffer/insert-string (current) (string "\n" (r :out) (string/format "%q" (r :value)) "\n")))
 
 (defcommand eval-expression
   "Type a Janet form, from any buffer, and see its result." []
@@ -280,8 +280,8 @@
   (commit-composition)
   (def buf (current))
   (unless (buf :mark) (error "no region"))
-  (def [a z] (b/ordered (buf :mark) (b/point buf)))
-  (report (evaluate (n/utf8-encode (b/slice-range buf a z)) (buf :file))))
+  (def [a z] (buffer/ordered (buf :mark) (buffer/point buf)))
+  (report (evaluate (native/utf8-encode (buffer/slice-range buf a z)) (buf :file))))
 
 (defcommand eval-buffer
   "Evaluate the whole buffer as Janet: a module you're changing, say, so
@@ -290,7 +290,7 @@
   (def buf (current))
   (when (= :janet-repl (buf :mode))
     (error "this is the REPL: type a form and press return; eval-buffer-in-repl sends another buffer here"))
-  (def r (evaluate (b/text buf) (when (buf :file) (absolute (buf :file)))))
+  (def r (evaluate (buffer/text buf) (when (buf :file) (absolute (buf :file)))))
   (if (r :error)
     (report r)
     (message (string "evaluated " (buf :name)

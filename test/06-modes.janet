@@ -17,24 +17,24 @@
 (import ../dot/cells)
 (import ../dot/keys)
 (import ../dot/display)
-(import ../dot/buffer :as b)
-(import ../dot/render :as r)
+(import ../dot/buffer)
+(import ../dot/render)
 (import ../dot/commands :as e)
 (import ../dot/tables)
-(import ../dot/formats :as f)
+(import ../dot/formats)
 (import ../dot/customise)
-(import ../dot/janet :as jm)
-(import ../dot/files :as fm)
-(import ../dot/archives :as ar)
-(import ../dot/document :as doc)
-(import ../dot/places :as pl)
-(import ../dot/writing :as w)
+(import ../dot/janet)
+(import ../dot/files)
+(import ../dot/archives)
+(import ../dot/document)
+(import ../dot/places)
+(import ../dot/writing)
 (import ../dot/shell)
 (import ../dot/mail)
 (import ../dot/json)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 (import ../dot/config)
-(import ../dot/native :as n)
+(import ../dot/native)
 (use ./helpers)
 
 (print "-- modes")
@@ -67,7 +67,7 @@
   (check "spc+i gives the mode line, with what the mode adds"
          (string/find "Caesar, fresh" (get-in ed [:message :text])))
   (check "files open in a mode by suffix, the longest suffix first"
-         (and (= :salad (b/mode-for-file "lunch.salad")) (= :caesar (b/mode-for-file "x.caesar.salad"))))
+         (and (= :salad (buffer/mode-for-file "lunch.salad")) (= :caesar (buffer/mode-for-file "x.caesar.salad"))))
   (e/defminor croutons "Crunchy." :title "crunchy" :settings {:status-side :left}
     :info (fn [buf] "3 croutons"))
   (send (chord "1346") ;(type-braille "⠉⠗⠕⠥⠞⠕⠝⠎⠤⠍⠕⠙⠑") (typed "8"))
@@ -81,7 +81,7 @@
   (each m [:salad :caesar] (put e/modes m nil) (put e/mode-keymaps m nil) (put e/mode-settings m nil) (put e/mode-parents m nil))
   (put e/minor-modes :croutons nil)
   (put e/hooks :salad-mode nil) (put e/hooks :caesar-mode nil)
-  (each sfx [".salad" ".caesar.salad"] (put b/auto-modes sfx nil)))
+  (each sfx [".salad" ".caesar.salad"] (put buffer/auto-modes sfx nil)))
 
 (let [log @[] ed (editor-with "")]
   (def path (string (os/getenv "TMPDIR" "/tmp") "/dot-hooks.txt"))
@@ -99,30 +99,30 @@
 (print "-- Janet mode")
 
 
-(let [forms (jm/scan (n/utf8-decode jsrc))]
+(let [forms (janet/scan (native/utf8-decode jsrc))]
   (check "the scanner skips brackets in strings and comments"
          (= 2 (length (filter |(and (= 0 ($ :depth)) ($ :list)) forms)))))
 
 (let [ed (editor-with jsrc :mode :janet)]
   (def buf (e/current))
   (check "Janet buffers use computer braille and keep lines"
-         (and (= "en-us-comp8-ext.utb" (b/table-for buf :out)) (= :lines (r/wrap-mode buf))))
+         (and (= "en-us-comp8-ext.utb" (buffer/table-for buf :out)) (= :lines (render/wrap-mode buf))))
   (send (chord "48"))
-  (check "spc+48 goes to the next definition" (deep= [3 0] (b/point buf)))
+  (check "spc+48 goes to the next definition" (deep= [3 0] (buffer/point buf)))
   (send (chord "4") (chord "4"))
-  (b/goto buf [5 4])
+  (buffer/goto buf [5 4])
   (send (chord "24") (chord "24"))
   (check "spc+i says which definition and how deep"
          (string/find "Janet, in defn render, depth 3" (get-in ed [:message :text])))
   (send (chord "236"))
-  (check "spc+236 goes up to the enclosing form" (deep= [4 7] (b/point buf)))
+  (check "spc+236 goes up to the enclosing form" (deep= [4 7] (buffer/point buf)))
   (send (chord "35"))
-  (check "spc+35 moves past a form" (deep= [5 18] (b/point buf)))
+  (check "spc+35 moves past a form" (deep= [5 18] (buffer/point buf)))
   (send (chord "26"))
-  (check "spc+26 moves back over one" (deep= [4 7] (b/point buf)))
+  (check "spc+26 moves back over one" (deep= [4 7] (buffer/point buf)))
   (send (chord "17") (chord "17"))
-  (check "spc+17 goes back a definition" (deep= [0 0] (b/point buf)))
-  (b/goto buf [6 6])
+  (check "spc+17 goes back a definition" (deep= [0 0] (buffer/point buf)))
+  (buffer/goto buf [6 6])
   (send (chord "125") (typed "124"))
   (send (typed "8"))
   (check "spc+h f starts from the name under the cursor" (string/has-prefix? "+\n" (text-of)))
@@ -173,25 +173,25 @@
   (check "at the end of the line, says so" (= "end of line" (get-in ed [:message :text]))))
 
 # show-unhandled-characters with a liblouis table: Dot does it itself
-(let [r |(with-dyns [:dot/unhandled $] ((n/louis-translate "en-ueb-g2.ctb" "a \U01f389\U01f3fd b \u00a9\ufe0f \U01f1e6\U01f1fa") :braille))]
+(let [r |(with-dyns [:dot/unhandled $] ((native/louis-translate "en-ueb-g2.ctb" "a \U01f389\U01f3fd b \u00a9\ufe0f \U01f1e6\U01f1fa") :braille))]
   (check "liblouis, code: its own escape" (truthy? (string/find "⠄⡳⠭" (r :code))))
   (check "liblouis, mark: one full cell an emoji, with its skin tone or a flag"
          (= "⠁⠀⣿⠀⠰⠃⠀⠘⠉⠀⣿" (r :mark)))
   (check "liblouis, false: left out" (= "⠁⠀⠀⠰⠃⠀⠘⠉⠀" (r false)))
   (check "liblouis, compact: ⢥ and three bytes each"
          (= "⠁⠀⢥⠁⣳⢉⢥⠁⣳⣽⠀⠰⠃⠀⠘⠉⢥⠀⣾⠏⠀⢥⠁⣱⣦⢥⠁⣱⣺" (r :compact)))
-  (def m (with-dyns [:dot/unhandled :mark] (n/louis-translate "en-ueb-g2.ctb" "a \U01f389\U01f3fd b")))
+  (def m (with-dyns [:dot/unhandled :mark] (native/louis-translate "en-ueb-g2.ctb" "a \U01f389\U01f3fd b")))
   (check "liblouis, mark: the position maps follow"
          (and (deep= (m :input-pos) @[0 1 2 4 5 5]) (= 6 (length (m :output-pos))))))
 
 # show-unhandled-characters, for a janet-braille table that knows the modes
 (when (let [[ok r] (protect (with-dyns [:dot/unhandled :mark]
-                               (n/louis-translate "g3m.janet" "\U01f389")))]
+                               (native/louis-translate "g3m.janet" "\U01f389")))]
         (and ok (= "⣿" (r :braille))))
   (let [ed (editor-with "a \U01f389 b")
         buf (e/current)]
     (e/set-global :output-table "g3m.janet")
-    (defn cells-of [] (n/cells->braille ((f/render-text buf "a \U01f389 b") :cells)))
+    (defn cells-of [] (native/cells->braille ((formats/render-text buf "a \U01f389 b") :cells)))
     (e/set-local buf :show-unhandled-characters :mark)
     (check "mark: an emoji is the full cell" (string/find "⠀⣿⠀" (cells-of)))
     (e/set-local buf :show-unhandled-characters false)
@@ -223,10 +223,10 @@
 (print "-- files")
 
 (spit tmp "HELLO ,WORLD\nABC")
-(let [buf (b/load-file tmp)]
-  (check "BRF loads as a braille buffer" (= :braille (b/source-format buf)))
-  (check "BRF text becomes Unicode braille" (= "⠓⠑⠇⠇⠕⠀⠠⠺⠕⠗⠇⠙\n⠁⠃⠉" (b/text buf)))
-  (b/save-file buf)
+(let [buf (buffer/load-file tmp)]
+  (check "BRF loads as a braille buffer" (= :braille (buffer/source-format buf)))
+  (check "BRF text becomes Unicode braille" (= "⠓⠑⠇⠇⠕⠀⠠⠺⠕⠗⠇⠙\n⠁⠃⠉" (buffer/text buf)))
+  (buffer/save-file buf)
   (check "and saves back as BRF" (= "HELLO ,WORLD\nABC" (string (slurp tmp)))))
 (os/rm tmp)
 

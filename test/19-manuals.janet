@@ -13,11 +13,11 @@
 
 # Tests: man pages and info manuals.
 
-(import ../dot/buffer :as b)
+(import ../dot/buffer)
 
-(import ../dot/buffer :as b)
+(import ../dot/buffer)
 (import ../dot/commands :as e)
-(import ../dot/native :as n)
+(import ../dot/native)
 (use ./helpers)
 
 (print "-- manuals")
@@ -45,19 +45,19 @@
 (def man-page (private 'man-page))
 
 (defn here [] ((e/current) :node))
-(defn line [] (n/utf8-encode (b/line-at (e/current) ((e/current) :line))))
+(defn line [] (native/utf8-encode (buffer/line-at (e/current) ((e/current) :line))))
 
 (let [ed (editor-with "")]
   (info-topic "salad")
   (def buf (e/current))
   (check "info shows a manual's first node, in Info mode" (and (= :info (buf :mode)) (= "Top" (here))))
   (check "a filled paragraph is one line"
-         (string/find "mostly raw, and dressed." (b/text buf)))
-  (check "titles' underlines are gone" (not (string/find "*****" (b/text buf))))
+         (string/find "mostly raw, and dressed." (buffer/text buf)))
+  (check "titles' underlines are gone" (not (string/find "*****" (buffer/text buf))))
   (check "spc+i names the manual and node" (string/find "(salad) Top" (do (send (chord "24") (chord "24")) (get-in ed [:message :text]))))
-  (b/goto buf [0 0])
+  (buffer/goto buf [0 0])
   (send (typed "1345"))
-  (check "n goes to the next reference" (string/has-prefix? "*note Tossing::" (string/slice (line) (last (b/point buf)))))
+  (check "n goes to the next reference" (string/has-prefix? "*note Tossing::" (string/slice (line) (last (buffer/point buf)))))
   (send (typed "1345") (typed "1345"))
   (check "menu entries are references" (string/has-prefix? "* Mixing" (line)))
   (send (typed "8"))
@@ -74,7 +74,7 @@
   (check "a topic in the directory finds its node" (= "Tossing" (here)))
   (info-topic "")
   (check "the directory is made from what each manual says of itself"
-         (and (= "dir" ((e/current) :manual)) (string/find "* toss: (salad)Tossing." (b/text (e/current)))))
+         (and (= "dir" ((e/current) :manual)) (string/find "* toss: (salad)Tossing." (buffer/text (e/current)))))
   (check "with headings for its sections" (not (empty? ((e/current) :headings))))
   (check "a manual that isn't there says so"
          (= "no info manual or node for nosuchsalad" (try (info-topic "nosuchsalad") ([err] err)))))
@@ -86,17 +86,17 @@
     (check "man shows a page, one line a paragraph"
            (and (= :man (buf :mode)) (= "man ls" (buf :name))
                 (find |(and (string/has-prefix? "List information about the FILEs" $) (string/find "--sort is specified." $))
-                      (string/split "\n" (b/text buf)))))
-    (check "without man's indent" (string/find "\nNAME\nls - list directory contents\n" (b/text buf)))
-    (b/goto buf [0 0])
+                      (string/split "\n" (buffer/text buf)))))
+    (check "without man's indent" (string/find "\nNAME\nls - list directory contents\n" (buffer/text buf)))
+    (buffer/goto buf [0 0])
     (send (chord "35"))
     (check "spc+35 goes to the next heading" (= "NAME" (line)))
     (send (chord "35"))
     (check "and the next" (= "SYNOPSIS" (line)))
-    (b/goto buf [(dec (b/line-count buf)) 0])
+    (buffer/goto buf [(dec (buffer/line-count buf)) 0])
     (send (typed "1234"))
     (check "p goes back to a reference to another page" (string/find "(1)" (line)))
-    (def target (let [c (last (b/point buf)) t (string/slice (line) c)] (first (peg/match ~(<- (to "(")) t))))
+    (def target (let [c (last (buffer/point buf)) t (string/slice (line) c)] (first (peg/match ~(<- (to "(")) t))))
     (send (typed "8"))
     (check "return shows it" (= (string "man 1 " target) ((e/current) :name)))
     (check "a page that isn't there says so"

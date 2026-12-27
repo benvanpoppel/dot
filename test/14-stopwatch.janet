@@ -13,10 +13,10 @@
 
 # Tests: the stopwatch.
 
-(import ../dot/buffer :as b)
+(import ../dot/buffer)
 (import ../dot/commands :as e)
-(import ../dot/settings :as s)
-(import ../dot/native :as n)
+(import ../dot/settings)
+(import ../dot/native)
 (use ./helpers)
 
 (print "-- stopwatch")
@@ -31,7 +31,7 @@
   (check (string t " seconds to " places " places is " want) (= want (time-text t places))))
 
 (check "it refreshes every second unless told otherwise"
-       (= 1 (s/setting nil :stopwatch/refresh-interval)))
+       (= 1 (settings/setting nil :stopwatch/refresh-interval)))
 
 (let [ed (editor-with "notes")]
   (e/call-command :stopwatch/start)
@@ -47,19 +47,19 @@
   (put-in ed [:modal :start] (- ((ed :modal) :start) 65.4321))
   (e/redraw)
   (check "the display follows the time" (= (label-braille "1:05") (prompt-text)))
-  (s/set-global :stopwatch/refresh-interval 0.1)
+  (settings/set-global :stopwatch/refresh-interval 0.1)
   (send (typed "1"))
   (check "any key stops it, saying the time to three places"
          (and (nil? (ed :modal))
               (string/has-prefix? "stopwatch: 1:05.43" (get-in ed [:message :text]))))
   (check "and puts it in the copy ring"
-         (string/has-prefix? "1:05.43" (n/utf8-encode (first (ed :copy-ring)))))
+         (string/has-prefix? "1:05.43" (native/utf8-encode (first (ed :copy-ring)))))
   (check "the key that stopped it does nothing else" (= "notes" (text-of)))
   (e/call-command :stopwatch/start)
   (send (typed "1"))
   (check "a finer refresh interval shows finer times" (= (label-braille "0:00.0") (prompt-text)))
   (send (chord "123456"))
-  (s/set-global :stopwatch/refresh-interval 1)
+  (settings/set-global :stopwatch/refresh-interval 1)
   (def ring (length (ed :copy-ring)))
   (e/call-command :stopwatch/start)
   (send (chord "123456"))

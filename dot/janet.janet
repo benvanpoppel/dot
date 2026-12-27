@@ -25,8 +25,8 @@
 # deeply nested it is, e.g. "in defn render-buffer, depth 3". spc+h f
 # offers the name under the cursor.
 
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./commands :prefix "")
 
@@ -40,7 +40,7 @@
 # Positions are offsets into that run.
 
 (defn- buffer-run [buf]
-  (string/join (map n/utf8-encode (buf :lines)) "\n"))
+  (string/join (map native/utf8-encode (buf :lines)) "\n"))
 
 (defn- line-starts [buf]
   (def out @[])
@@ -131,7 +131,7 @@
   (def text (buffer-run buf))
   (if (= text (get-in buf [:janet-scan :text]))
     (get-in buf [:janet-scan :forms])
-    (let [forms (scan (n/utf8-decode text))]
+    (let [forms (scan (native/utf8-decode text))]
       (put buf :janet-scan @{:text text :forms forms})
       forms)))
 
@@ -148,7 +148,7 @@
 # ------------------------------------------------------------------
 # Moving
 
-(defn- goto-offset [buf off] (b/goto buf (pos-of buf off)))
+(defn- goto-offset [buf off] (buffer/goto buf (pos-of buf off)))
 
 (defn- form-forward
   "Offset just past the next form at the cursor's level, or nil."
@@ -178,7 +178,7 @@
   ~(defcommand ,name ,docstring :repeat []
      (commit-composition)
      (def buf (current))
-     (if-let [o (,f buf (offset-of buf (b/point buf)))]
+     (if-let [o (,f buf (offset-of buf (buffer/point buf)))]
        (goto-offset buf o)
        (error ,none))))
 
@@ -189,14 +189,14 @@
 (defcommand janet/up-form "Move to the start of the form holding the cursor." :repeat []
   (commit-composition)
   (def buf (current))
-  (if-let [p (enclosing (forms-of buf) (offset-of buf (b/point buf)))]
+  (if-let [p (enclosing (forms-of buf) (offset-of buf (buffer/point buf)))]
     (goto-offset buf (p :start))
     (error "at the top level")))
 
 (defcommand janet/next-definition "Move to the start of the next top-level form." :repeat []
   (commit-composition)
   (def buf (current))
-  (def off (offset-of buf (b/point buf)))
+  (def off (offset-of buf (buffer/point buf)))
   (if-let [f (find |(> ($ :start) off) (top-forms buf))]
     (goto-offset buf (f :start))
     (error "no more top-level forms")))
@@ -205,7 +205,7 @@
   "Move to the start of this top-level form, or the one before." :repeat []
   (commit-composition)
   (def buf (current))
-  (def off (offset-of buf (b/point buf)))
+  (def off (offset-of buf (buffer/point buf)))
   (if-let [f (last (filter |(< ($ :start) off) (top-forms buf)))]
     (goto-offset buf (f :start))
     (error "no top-level forms before this")))
@@ -217,7 +217,7 @@
   # The first two atoms inside a list: (defn render-buffer ...) -> "defn render-buffer".
   (def inner (scan (array/slice cps (inc (f :start)) (max (inc (f :start)) (dec (f :end))))))
   (def atoms (take 2 (filter |(and (= 0 ($ :depth)) (not ($ :list))) inner)))
-  (string/join (map |(n/utf8-encode (array/slice cps (+ (inc (f :start)) ($ :start))
+  (string/join (map |(native/utf8-encode (array/slice cps (+ (inc (f :start)) ($ :start))
                                                  (+ (inc (f :start)) ($ :end))))
                     atoms)
                " "))
@@ -225,9 +225,9 @@
 (defn where
   "Where the cursor is in Janet source, as text for spc+i."
   [buf]
-  (def cps (n/utf8-decode (buffer-run buf)))
+  (def cps (native/utf8-decode (buffer-run buf)))
   (def forms (forms-of buf))
-  (def off (offset-of buf (b/point buf)))
+  (def off (offset-of buf (buffer/point buf)))
   (def top (find |(and (= 0 ($ :depth)) ($ :list) (<= ($ :start) off) (< off ($ :end))) forms))
   (def depth (if-let [p (enclosing forms off)] (inc (p :depth)) 0))
   (if top
@@ -237,7 +237,7 @@
 (defn- symbol-at
   "The Janet name under or just before the cursor, or nil."
   [buf]
-  (def line (b/line-at buf (buf :line)))
+  (def line (buffer/line-at buf (buf :line)))
   # Not a blank, a bracket, a quote, or a prefix (@ ' ~ , ; |): none can
   # be in a name, and text often has a comma after one.
   (def name-char? |(not (or (space? $) (openers $) (closers $) (prefixes $) (= $ 34) (= $ 96))))
@@ -245,7 +245,7 @@
   (var z (buf :col))
   (while (and (> a 0) (name-char? (in line (dec a)))) (-- a))
   (while (and (< z (length line)) (name-char? (in line z))) (++ z))
-  (when (< a z) (n/utf8-encode (array/slice line a z))))
+  (when (< a z) (native/utf8-encode (array/slice line a z))))
 
 (defcommand describe-this-function
   "Show the documentation of the Janet function, variable or special
@@ -289,7 +289,7 @@
   "The column line `l` of Janet source should start in, or nil if it
   starts inside a string."
   [buf l]
-  (def cps (n/utf8-decode (buffer-run buf)))
+  (def cps (native/utf8-decode (buffer-run buf)))
   (def forms (forms-of buf))
   (def off (offset-of buf [l 0]))
   (def col |(last (pos-of buf $)))
@@ -312,7 +312,7 @@
           # Control forms, and forms with nothing after their head on
           # its line: two in from the bracket.
           (and (not (head :list))
-               (indent-2? (n/utf8-encode (array/slice cps (head :start) (head :end)))))
+               (indent-2? (native/utf8-encode (array/slice cps (head :start) (head :end)))))
           (+ 2 (col bracket))
           # Otherwise under the first argument, if it's on the head's line.
           (and second (= (first (pos-of buf (second :start))) (first (pos-of buf bracket))))
@@ -323,7 +323,7 @@
 (defn- comment-line?
   "Whether line `l` ends in a comment."
   [buf l]
-  (def line (b/line-at buf l))
+  (def line (buffer/line-at buf l))
   (def start (offset-of buf [l 0]))
   # A # that no string holds starts one.
   (def strings (filter |(not ($ :list)) (forms-of buf)))
@@ -337,7 +337,7 @@
                (when-let [p (enclosing (forms-of buf) (offset-of buf pos))]
                  # An unclosed form "ends" at the end of the buffer.
                  (def at (dec (p :end)))
-                 (def cps (n/utf8-decode (buffer-run buf)))
+                 (def cps (native/utf8-decode (buffer-run buf)))
                  (when (closers (get cps at)) (pos-of buf at))))
       :expression-end (fn [buf pos]
                         (when-let [o (form-forward buf (offset-of buf pos))] (pos-of buf o)))
@@ -374,23 +374,23 @@
 
 (defn- input-text [buf]
   (def [l c] (buf :input-start))
-  (n/utf8-encode (b/slice-range buf [l c] [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])))
+  (native/utf8-encode (buffer/slice-range buf [l c] [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])))
 
 (defn- set-input
   "Put `text` where you type, in place of what's there."
   [buf text]
-  (def end [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
-  (b/delete-range buf (buf :input-start) end)
-  (b/insert-string buf text))
+  (def end [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])
+  (buffer/delete-range buf (buf :input-start) end)
+  (buffer/insert-string buf text))
 
 (defn- append-lines
   "Add lines of text after what's there, and start the input after them."
   [buf text]
-  (each l (string/split "\n" text) (array/push (buf :lines) (array ;(n/utf8-decode l))))
+  (each l (string/split "\n" text) (array/push (buf :lines) (array ;(native/utf8-decode l))))
   (array/push (buf :lines) @[])
-  (put buf :input-start [(dec (b/line-count buf)) 0])
-  (b/goto buf (buf :input-start))
-  (b/forget-undo buf))
+  (put buf :input-start [(dec (buffer/line-count buf)) 0])
+  (buffer/goto buf (buf :input-start))
+  (buffer/forget-undo buf))
 
 (defn- repl-evaluate
   "Evaluate `text` (from `file`, if given), and put what it printed and
@@ -411,7 +411,7 @@
   []
   (def ed (editor))
   (or (repl-buffer)
-      (let [buf (b/new :name "janet repl")]
+      (let [buf (buffer/make :name "janet repl")]
         (set-major-mode buf :janet-repl)
         (put buf :lines @[@[]])
         (put buf :input-start [0 0])
@@ -432,7 +432,7 @@
   (def line-count (length (string/split "\n" (string/trimr text "\n"))))
   # The empty line where you type gives way to a note of what was sent.
   (array/pop (repl :lines))
-  (array/push (repl :lines) (array ;(n/utf8-decode (string "# " what ", " line-count
+  (array/push (repl :lines) (array ;(native/utf8-decode (string "# " what ", " line-count
                                                            (if (= 1 line-count) " line" " lines")))))
   (def r (repl-evaluate repl text file))
   (set-input repl typed)
@@ -444,8 +444,8 @@
   (commit-composition)
   (def buf (current))
   (unless (buf :mark) (error "no region"))
-  (def [a z] (b/ordered (buf :mark) (b/point buf)))
-  (send-to-repl (n/utf8-encode (b/slice-range buf a z)) (string "region of " (buf :name))
+  (def [a z] (buffer/ordered (buf :mark) (buffer/point buf)))
+  (send-to-repl (native/utf8-encode (buffer/slice-range buf a z)) (string "region of " (buf :name))
                 (when (buf :file) (absolute (buf :file)))))
 
 (defcommand eval-buffer-in-repl
@@ -453,7 +453,7 @@
   its value are kept; its value is said here too." []
   (commit-composition)
   (def buf (current))
-  (send-to-repl (b/text buf) (buf :name) (when (buf :file) (absolute (buf :file)))))
+  (send-to-repl (buffer/text buf) (buf :name) (when (buf :file) (absolute (buf :file)))))
 
 (defcommand janet-repl/return
   "Evaluate what you've typed if it's a whole form, showing what it

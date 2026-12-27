@@ -24,13 +24,13 @@
 #   (defcommand tidy "..." [ed]
 #     (when (y-or-n? ed "remove blank lines?") ...))
 
-(import ./native :as n)
+(import ./native)
 (import ./cells)
 (import ./keys)
 (import ./keyboard)
-(import ./buffer :as b)
-(import ./render :as r)
-(import ./formats :as f)
+(import ./buffer)
+(import ./render)
+(import ./formats)
 (import ./session :prefix "" :export true)
 (import ./prompts :prefix "" :export true)
 
@@ -66,29 +66,29 @@
   (def buf (current))
   (def comp (buf :composition))
   (unless (empty? comp)
-    (def braille (n/cells->braille comp))
-    (def res (n/louis-back-translate (b/table-for buf :in) braille))
+    (def braille (native/cells->braille comp))
+    (def res (native/louis-back-translate (buffer/table-for buf :in) braille))
     (array/clear comp)
-    (b/insert-string buf (res :text))))
+    (buffer/insert-string buf (res :text))))
 
 (defn self-insert "Type the cell `m` into the current buffer, as its view takes input." [m]
   (def buf (current))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   # In a buffer with an input area (a game), typing goes to the end.
   (when-let [s (buf :input-start)]
-    (when (and (empty? (buf :composition)) (b/pos< (b/point buf) s))
-      (b/goto buf [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])))
+    (when (and (empty? (buf :composition)) (buffer/pos< (buffer/point buf) s))
+      (buffer/goto buf [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])))
   # The view decides what typing means (see formats.janet).
-  (case ((f/view-of buf) :input)
+  (case ((formats/view-of buf) :input)
     :compose (if (= m 0)
-               (do (commit-composition) (b/insert-string buf " "))
+               (do (commit-composition) (buffer/insert-string buf " "))
                (array/push (buf :composition) m))
-    :code (b/insert-string buf
+    :code (buffer/insert-string buf
                            (if (= m 0) " "
-                             (get (n/louis-back-translate (setting buf :code-table)
-                                                          (n/utf8-encode [(cells/cell->cp m)]))
+                             (get (native/louis-back-translate (setting buf :code-table)
+                                                          (native/utf8-encode [(cells/cell->cp m)]))
                                   :text)))
-    :cells (b/insert buf [(cells/cell->cp m)])
+    :cells (buffer/insert buf [(cells/cell->cp m)])
     (error (string "this view can't be typed into; spc+b v changes view"))))
 
 # ------------------------------------------------------------------
@@ -103,11 +103,11 @@
     :y-or-n (fn [p] (y-or-n? p))
     :yes-or-no (fn [p] (yes-or-no? p))
     :arg (fn [_] (def ed (editor)) (ed :arg))
-    :point (fn [_] (b/point (current)))
+    :point (fn [_] (buffer/point (current)))
     :region (fn [_]
               (def buf (current))
               (unless (buf :mark) (error "no mark set"))
-              (b/ordered (buf :mark) (b/point buf)))})
+              (buffer/ordered (buf :mark) (buffer/point buf)))})
 
 (defn read-arg "Read one command argument of `kind` with its reader in arg-readers, prompting with `lbl`." [kind lbl]
   (when kind
@@ -222,7 +222,7 @@
   (unless (and typing
                (= (ed :last-command) :self-insert)
                (not= (ev :dots) 0))
-    (b/undo-boundary (current))))
+    (buffer/undo-boundary (current))))
 
 (defn- type-into-braille
   "Type print `text` into a braille buffer, forward-translated with its
@@ -231,15 +231,15 @@
   table writes the whole word. A space, or typing anywhere else, ends
   the word."
   [buf text]
-  (def here (b/point buf))
+  (def here (buffer/point buf))
   (def run (buf :typed-run))
   (def r (if (and run (deep= here (run :end))) run @{:start here :text ""}))
-  (unless (deep= (r :start) here) (b/delete-range buf (r :start) here))
+  (unless (deep= (r :start) here) (buffer/delete-range buf (r :start) here))
   (def t (string (r :text) text))
-  (b/insert buf (n/utf8-decode ((n/louis-translate (b/table-for buf :out) t) :braille)))
+  (buffer/insert buf (native/utf8-decode ((native/louis-translate (buffer/table-for buf :out) t) :braille)))
   (put buf :typed-run
        (unless (index-of text [" " "\t" "\n"])
-         @{:start (r :start) :text t :end (b/point buf)})))
+         @{:start (r :start) :text t :end (buffer/point buf)})))
 
 (defn type-text
   "Type `text` (print, from a computer keyboard in typing mode) into the
@@ -253,20 +253,20 @@
   (def buf (current))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   (when-let [s (buf :input-start)]
-    (when (and (empty? (buf :composition)) (b/pos< (b/point buf) s))
-      (b/goto buf [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])))
+    (when (and (empty? (buf :composition)) (buffer/pos< (buffer/point buf) s))
+      (buffer/goto buf [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])))
   (defn type-in [buf]
-    (case ((f/view-of buf) :input)
-      :compose (do (commit-composition) (b/insert-string buf text))
-      :code (b/insert-string buf text)
+    (case ((formats/view-of buf) :input)
+      :compose (do (commit-composition) (buffer/insert-string buf text))
+      :code (buffer/insert-string buf text)
       :cells (type-into-braille buf text)
       (error (string "this view can't be typed into; spc+b v changes view"))))
   (cond
     # An input area (a conversation, a game): typed print is forward-
     # translated into braille as you go, and read back when it's sent
-    (and (buf :input-start) (= ((f/view-of buf) :input) :cells))
+    (and (buf :input-start) (= ((formats/view-of buf) :input) :cells))
     (type-into-braille buf text)
-    (and (= ((f/view-of buf) :input) :cells) (not (buf :type-print)))
+    (and (= ((formats/view-of buf) :input) :cells) (not (buf :type-print)))
     (start-command
       (fn []
         (if (y-or-n? "type print into this braille buffer, in text mode?")
@@ -289,7 +289,7 @@
     (if-let [m (ed :message)
              step (and (not (ed :prefix))
                        ({:pan-forward 1 :pan-backward -1} (lookup-in global-keymap ev)))
-             n (length (r/text-segments (m :text) ((ed :display) :width) (m :tables)))
+             n (length (render/text-segments (m :text) ((ed :display) :width) (m :tables)))
              seg (+ (get m :segment 0) step)
              _ (< -1 seg n)]
       # The keys that pan (spc+5 and spc+2; the outer thumb keys where
@@ -353,7 +353,7 @@
     :time (fn []
             (def t (os/date nil true))
             (def hhmm (string/format "%02d%02d" (t :hours) (t :minutes)))
-            (seq [d :in (get (n/louis-translate (ed-setting :message-table) hhmm) :dots)] d))})
+            (seq [d :in (get (native/louis-translate (ed-setting :message-table) hhmm) :dots)] d))})
 
 # The status settings offer every field defined.
 (each name [:status-cells :status-fields]
@@ -409,7 +409,7 @@
     (cond
       # An error: every dot, for a moment (error-message).
       flashing (buffer/new-filled width 0xFF)
-      (ed :message) (let [m (ed :message)] (r/render-text (m :text) width (m :tables) (m :segment)))
+      (ed :message) (let [m (ed :message)] (render/render-text (m :text) width (m :tables) (m :segment)))
       (ed :modal) ((get-in ed [:modal :render]) width blink)
       (ed :waiting) ((get-in ed [:waiting :render]) width blink)
       (ed :prefix) (show-text (string ((ed :prefix) :name) " -") width)
@@ -421,11 +421,11 @@
             buf (current)
             # The line's indentation as a number at the left end, then a
             # blank cell (indent-display number).
-            indent (r/indent-number buf (buf :line))
+            indent (render/indent-number buf (buf :line))
             lead (if (and indent (> indent 0))
-                   (array/concat (seq [d :in (get (n/louis-translate (ed-setting :message-table) (string indent)) :dots)] d) @[0])
+                   (array/concat (seq [d :in (get (native/louis-translate (ed-setting :message-table) (string indent)) :dots)] d) @[0])
                    @[])
-            f (r/render-buffer buf (- width sw (length lead)) blink mark-on)
+            f (render/render-buffer buf (- width sw (length lead)) blink mark-on)
             out (buffer/new-filled width 0)]
         (put ed :frame f)
         (put ed :text-offset (+ (if left sw 0) (length lead)))

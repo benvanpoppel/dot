@@ -59,13 +59,13 @@
 
 (import spork/path)
 (import spork/sh)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./json)
 (import ./tables)
 (import ./commands :prefix "")
-(import ./files :as fm)
+(import ./files)
 (import ./places)
 (import ./document)
 
@@ -235,7 +235,7 @@
           (if (has-flag? env "flagged") "! " "")
           (let [who (string/join (map person (or people [])) ", ")] (if (empty? who) "nobody" who))
           ", " (if (empty? (or (env :subject) "")) "no subject" (env :subject))
-          (if t (string ", " (fm/date-text t)) "")
+          (if t (string ", " (files/date-text t)) "")
           (if (env :hasAttachment) ", attachment" "")))
 
 # ------------------------------------------------------------------
@@ -265,12 +265,12 @@
   (def items (array/concat envs (if (data :nextPage) @[{:more true}] @[])))
   (when (empty? items) (array/push items {:empty true}))
   (put buf :items items)
-  (put buf :lines (map |(n/utf8-decode (cond ($ :more) "more"
+  (put buf :lines (map |(native/utf8-decode (cond ($ :more) "more"
                                              ($ :empty) (if (searching? buf) "nothing found" "no messages")
                                              (envelope-line buf $)))
                        items))
   (def keep (or on (get-in buf [:items (buf :line) :id])))
-  (b/goto buf [(or (and on (find-index |(= ($ :id) on) items))
+  (buffer/goto buf [(or (and on (find-index |(= ($ :id) on) items))
                    (min (buf :line) (dec (length items))))
                0])
   buf)
@@ -285,7 +285,7 @@
 
 (defn- show-mailbox [box]
   (def buf (or (list-buffer-of)
-               (let [nb (add-buffer (b/new :name "mail" :read-only true))]
+               (let [nb (add-buffer (buffer/make :name "mail" :read-only true))]
                  (set-major-mode nb :mail)
                  (put nb :activate (fn [item] (call-command :mail/read)))
                  nb)))
@@ -299,7 +299,7 @@
   (put buf :pages 1)
   (put buf :line 0)
   (fill buf)
-  (b/goto buf [0 0])
+  (buffer/goto buf [0 0])
   (show-buffer buf)
   buf)
 
@@ -541,12 +541,12 @@ end
   (people "From" :from)
   (people "To" :to)
   (people "Cc" :cc)
-  (when-let [t (parse-date (h :date))] (array/push lines (string "Date: " (fm/date-text t))))
+  (when-let [t (parse-date (h :date))] (array/push lines (string "Date: " (files/date-text t))))
   (array/push lines (string "Subject: " (or (h :subject) "")))
   (def files (filter |(= ($ :role) "attachment") (get msg :parts [])))
   (unless (empty? files)
     (array/push lines (string "Attachments: "
-                              (string/join (map |(string (or ($ :filename) "unnamed") " (" (fm/size-text (get $ :size 0)) ")") files) ", "))))
+                              (string/join (map |(string (or ($ :filename) "unnamed") " (" (files/size-text (get $ :size 0)) ")") files) ", "))))
   (def body (cond (and (msg :text) (not (empty? (string/trim (msg :text))))) (msg :text)
                   (msg :html) (html->text (msg :html))
                   ""))
@@ -560,14 +560,14 @@ end
   (def old (find |(= ($ :mode) :mail-message) (ed :buffers)))
   (when old (remove-buffer old))
   (def subject (string/trim (or (get-in msg [:headers :subject]) "")))
-  (def buf (b/new :name (string "message: " (if (empty? subject) "(no subject)" subject))
+  (def buf (buffer/make :name (string "message: " (if (empty? subject) "(no subject)" subject))
                   :mode :mail-message :read-only true :text text))
   (add-buffer buf)
   (set-major-mode buf :mail-message)
   (put buf :mail (merge target {:headers (msg :headers) :parts (get msg :parts [])}))
   (set-local buf :places/remember? false)
   # Start on what it says, the headers above.
-  (b/goto buf [(inc (or (find-index empty? (buf :lines)) -1)) 0])
+  (buffer/goto buf [(inc (or (find-index empty? (buf :lines)) -1)) 0])
   # Reading it marks it read.
   (unless (has-flag? (get target :envelope {}) "seen")
     (protect (drain))
@@ -583,7 +583,7 @@ end
     (item :more) (do (put buf :pages (inc (get buf :pages 1)))
                      (def at (buf :line))
                      (fill buf)
-                     (b/goto buf [at 0]))
+                     (buffer/goto buf [at 0]))
     (show-message (current-message))))
 
 (defn- step-message [step]
@@ -593,7 +593,7 @@ end
   (def i (find-index |(= ($ :id) (target :id)) envs))
   (def env (and i (get envs (+ i step))))
   (unless env (error (if (> step 0) "no more messages" "this is the first message")))
-  (b/goto lb [(find-index |(= $ env) (lb :items)) 0])
+  (buffer/goto lb [(find-index |(= $ env) (lb :items)) 0])
   (show-message {:id (env :id) :mailbox (get-in lb [:mailbox :id]) :envelope env}))
 
 (defcommand mail/close
@@ -629,7 +629,7 @@ end
   "Show item `i` of the list again, with its marks."
   [buf i]
   (when-let [env (get-in buf [:items i])]
-    (when (env :id) (put-in buf [:lines i] (n/utf8-decode (envelope-line buf env))))))
+    (when (env :id) (put-in buf [:lines i] (native/utf8-decode (envelope-line buf env))))))
 
 (defn- redraw-marks [buf] (for i 0 (length (buf :items)) (redraw-line buf i)))
 
@@ -706,7 +706,7 @@ end
   # last message there's nowhere to go, which is no matter.
   (unless all-doomed
     (if (= lb (current))
-      (when (< (lb :line) (dec (length (lb :items)))) (b/goto lb [(inc (lb :line)) 0]))
+      (when (< (lb :line) (dec (length (lb :items)))) (buffer/goto lb [(inc (lb :line)) 0]))
       (protect (step-message 1)))))
 
 (defcommand mail/expunge "Move the messages marked for deletion to the trash." []
@@ -771,14 +771,14 @@ end
               (string "Subject: " (or (fields :subject) ""))])
   (when source (array/push head (string "Source: " (source :kind) " " (source :id) " " (source :mailbox))))
   (def body (string/replace-all "\r" "" (or (fields :body) "")))
-  (def buf (b/new :name (string "draft: " (let [s (or (fields :subject) "")] (if (empty? s) "new message" s)))
+  (def buf (buffer/make :name (string "draft: " (let [s (or (fields :subject) "")] (if (empty? s) "new message" s)))
                          :mode :mail-compose :file file
                          :text (string (string/join head "\n") "\n\n" (if (empty? body) "" (string "\n\n" body)))))
   (add-buffer buf)
   (set-major-mode buf :mail-compose)
   (set-local buf :places/remember? false)
   # On the To line if it's empty, else where the words go.
-  (b/goto buf (if (empty? (get fields :to [])) [0 4] [(inc (length head)) 0]))
+  (buffer/goto buf (if (empty? (get fields :to [])) [0 4] [(inc (length head)) 0]))
   buf)
 
 (defcommand mail/compose "Write a new message." []
@@ -825,18 +825,18 @@ end
   (def file (absolute file))
   (unless (= :file (os/stat file :mode)) (error (string "no file " file)))
   # After the last header line.
-  (def end (or (find-index |(empty? $) (buf :lines)) (b/line-count buf)))
-  (def point (b/point buf))
-  (b/goto buf [(max 0 (dec end)) (b/line-length buf (max 0 (dec end)))])
-  (b/insert-string buf (string "\nAttach: " file))
-  (b/goto buf (if (>= (first point) end) [(inc (first point)) (last point)] point))
+  (def end (or (find-index |(empty? $) (buf :lines)) (buffer/line-count buf)))
+  (def point (buffer/point buf))
+  (buffer/goto buf [(max 0 (dec end)) (buffer/line-length buf (max 0 (dec end)))])
+  (buffer/insert-string buf (string "\nAttach: " file))
+  (buffer/goto buf (if (>= (first point) end) [(inc (first point)) (last point)] point))
   (message (string "attached " (path/basename file))))
 
 (defcommand mail/send "Send the message you're writing." []
   (def ed (editor))
   (commit-composition)
   (def buf (current))
-  (def draft (parse-draft (b/text buf)))
+  (def draft (parse-draft (buffer/text buf)))
   (when (and (empty? (draft :to)) (empty? (draft :cc)) (empty? (draft :bcc)))
     (error "nobody to send it to; fill in the To line"))
   (each f (draft :attach)
@@ -1092,8 +1092,8 @@ end
   it's plain which field you're in, while the words below reflow."
   [buf l]
   (var i 0)
-  (while (and (< i l) (not (b/blank-line? buf i))) (++ i))
-  (and (= i l) (< l (b/line-count buf)) (not (b/blank-line? buf l))))
+  (while (and (< i l) (not (buffer/blank-line? buf i))) (++ i))
+  (and (= i l) (< l (buffer/line-count buf)) (not (buffer/blank-line? buf l))))
 
 (each m [:mail-message-mode :mail-compose-mode]
   (add-hook m (fn [buf] (put buf :line-alone? header-line?))))

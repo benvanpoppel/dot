@@ -36,11 +36,11 @@
 
 (import spork/path)
 (import spork/sh)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./commands :prefix "")
-(import ./files :as fm)
+(import ./files)
 
 (defsetting archives/format :zip
   "What z in the file manager packs into: zip, or gz, bz2 or xz (a
@@ -192,7 +192,7 @@
   here, or pack the marked entries (or this one)." []
   (def buf (current))
   (def dir (buf :directory))
-  (def es (fm/targets))
+  (def es (files/targets))
   (def result
     (if (and (= 1 (length es)) (not ((first es) :dir)) (kind-of ((first es) :name)))
       (unpack ((first es) :path) dir)
@@ -204,7 +204,7 @@
         (when (and name (or (empty? name) (string/find "/" name))) (error "a name, without slashes"))
         (pack dir names fmt name))))
   (table/clear (buf :marks))
-  (fm/relist result)
+  (files/relist result)
   (message (string "made " (path/basename result))))
 
 (bind (letter "1356") :archives/compress (mode-keymaps :files))           # z
@@ -235,8 +235,8 @@
   (put a :inside inside)
   (def items (array/concat @[{:name ".." :dir true :up true}] (level (a :names) inside)))
   (put buf :items items)
-  (put buf :lines (map |(n/utf8-decode (string ($ :name) (if ($ :dir) "/" ""))) items))
-  (b/goto buf [(or (and on (find-index |(= ($ :name) on) items)) 0) 0]))
+  (put buf :lines (map |(native/utf8-decode (string ($ :name) (if ($ :dir) "/" ""))) items))
+  (buffer/goto buf [(or (and on (find-index |(= ($ :name) on) items)) 0) 0]))
 
 (defn open
   "Show what's in a tar archive, to look through like a folder."
@@ -247,7 +247,7 @@
   (def from (current))
   (def old (find |(= ($ :name) "archive") (ed :buffers)))
   (when old (remove-buffer old))
-  (def buf (add-buffer (b/new :name "archive" :read-only true)))
+  (def buf (add-buffer (buffer/make :name "archive" :read-only true)))
   (set-major-mode buf :archive)
   (put buf :archive @{:path archive :names names :inside ""})
   (put buf :directory (folder-of archive))
@@ -267,8 +267,8 @@
     (and (e :up) (empty? inside))
     # Out of the archive: back to the folder it's in, on it.
     (do (remove-buffer buf)
-        (def files (fm/open-folder (folder-of (a :path))))
-        (fm/list-folder files (files :directory) (a :path)))
+        (def files (files/open-folder (folder-of (a :path))))
+        (files/list-folder files (files :directory) (a :path)))
     (e :up) (show-level buf (let [d (folder-of inside)] (if (= d ".") "" d)) (path/basename inside))
     (e :dir) (show-level buf (if (empty? inside) (e :name) (string inside "/" (e :name))))
     (do

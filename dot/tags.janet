@@ -39,8 +39,8 @@
 # else the global one. A folder's .dot file can set it too.
 
 (import spork/path)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./commands :prefix "")
 
 (defgroup tags "Tags tables: where things are defined." :parent :dot)
@@ -197,7 +197,7 @@
   (def total (length (buf :lines)))
   (if-let [p (place :pattern)]
     (let [hit? (fn [cps]
-                 (def l (n/utf8-encode cps))
+                 (def l (native/utf8-encode cps))
                  (cond
                    (and (p :anchored) (p :whole)) (= l (p :text))
                    (p :anchored) (string/has-prefix? (p :text) l)
@@ -225,16 +225,16 @@
   # Where you were, for return-from-definition.
   (unless (ed :definition-trail) (put ed :definition-trail @[]))
   (def trail (ed :definition-trail))
-  (array/push trail {:buffer from :file (when-let [f (from :file)] (absolute f)) :point (b/point from)})
+  (array/push trail {:buffer from :file (when-let [f (from :file)] (absolute f)) :point (buffer/point from)})
   (when (> (length trail) trail-limit) (array/remove trail 0))
   (show-buffer buf)
-  (def text (n/utf8-encode (b/line-at buf l)))
+  (def text (native/utf8-encode (buffer/line-at buf l)))
   # On the name itself, if the line has it.
   (def col (if-let [k (string/find (place :name) text)]
-             (length (n/utf8-decode (string/slice text 0 k)))
+             (length (native/utf8-decode (string/slice text 0 k)))
              0))
   # No message: the display shows the jump.
-  (b/goto buf [l col]))
+  (buffer/goto buf [l col]))
 
 (defcommand return-from-definition
   "Go back to where you were before the last goto-definition or
@@ -250,8 +250,8 @@
               (and file (os/stat file)) (buffer-for-file file)
               (error "the buffer you came from is gone")))
   (show-buffer back)
-  (b/goto back [(min (in at 0) (dec (length (back :lines)))) (in at 1)])
-  (b/clamp-point back))
+  (buffer/goto back [(min (in at 0) (dec (length (back :lines)))) (in at 1)])
+  (buffer/clamp-point back))
 
 (defn- place-text [p]
   (string (path/basename (p :file)) " " (or (p :kind) "")
@@ -266,7 +266,7 @@
 
 (defn- lookup
   "The places `name` is defined in `names`: exactly, else after any
-  module prefix (b/goto finds goto), else nil."
+  module prefix (buffer/goto finds goto), else nil."
   [names name]
   (def bare (if (string/has-prefix? ":" name) (string/slice name 1) name))
   (or (names bare)
@@ -290,18 +290,18 @@
 (defn name-at
   "The name under or just before the cursor in `buf`, or nil."
   [buf]
-  (def line (b/line-at buf (buf :line)))
+  (def line (buffer/line-at buf (buf :line)))
   (def ok? (name-char-for buf))
   (var a (buf :col))
   (var z (buf :col))
   (while (and (> a 0) (ok? (in line (dec a)))) (-- a))
   (while (and (< z (length line)) (ok? (in line z))) (++ z))
-  (when (< a z) (n/utf8-encode (array/slice line a z))))
+  (when (< a z) (native/utf8-encode (array/slice line a z))))
 
 (defcommand goto-this-definition
   "Go to where the name at the cursor is defined, as the tags table
-  says. A Janet name with a module prefix, b/goto, finds goto if
-  b/goto itself isn't there, and a keyword, :open-file, finds the
+  says. A Janet name with a module prefix, buffer/goto, finds goto if
+  buffer/goto itself isn't there, and a keyword, :open-file, finds the
   command open-file." []
   (commit-composition)
   (def name (or (name-at (current)) (error "no name at the cursor")))

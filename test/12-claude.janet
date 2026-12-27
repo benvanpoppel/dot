@@ -18,24 +18,24 @@
 (import ../dot/cells)
 (import ../dot/keys)
 (import ../dot/display)
-(import ../dot/buffer :as b)
-(import ../dot/render :as r)
+(import ../dot/buffer)
+(import ../dot/render)
 (import ../dot/commands :as e)
 (import ../dot/tables)
-(import ../dot/formats :as f)
+(import ../dot/formats)
 (import ../dot/customise)
-(import ../dot/janet :as jm)
-(import ../dot/files :as fm)
-(import ../dot/archives :as ar)
-(import ../dot/document :as doc)
-(import ../dot/places :as pl)
-(import ../dot/writing :as w)
+(import ../dot/janet)
+(import ../dot/files)
+(import ../dot/archives)
+(import ../dot/document)
+(import ../dot/places)
+(import ../dot/writing)
 (import ../dot/shell)
 (import ../dot/mail)
 (import ../dot/json)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 (import ../dot/config)
-(import ../dot/native :as n)
+(import ../dot/native)
 (use ./helpers)
 (import ../dot/paths)
 (import ../dot/claude)
@@ -52,7 +52,7 @@
 (os/mkdir work)
 
 (defn logged [] (map |(json/decode $) (filter |(not (empty? $)) (string/split "\n" (string (slurp fake-log))))))
-(defn lines-of [buf] (map |(n/utf8-encode $) (buf :lines)))
+(defn lines-of [buf] (map |(native/utf8-encode $) (buf :lines)))
 (defn say [braille] (send ;(type-braille braille) (typed "8")) (settle))
 (defn until-idle [buf]
   (var t 0)
@@ -60,12 +60,12 @@
   (settle))
 
 (let [ed (editor-with "notes")]
-  (s/set-global :claude/program fake)
-  (s/set-global :claude/folder work)
+  (settings/set-global :claude/program fake)
+  (settings/set-global :claude/folder work)
   (e/call-command :claude/open)
   (def buf (e/current))
   (check "claude/open with nothing kept starts a conversation, in a braille buffer"
-         (and (= :claude (buf :mode)) (= :braille (b/source-format buf))
+         (and (= :claude (buf :mode)) (= :braille (buffer/source-format buf))
               (string/find "a new conversation, working in" (get-in ed [:message :text]))))
   (say "⠓⠑⠇⠇⠕")
   (until-idle buf)
@@ -91,7 +91,7 @@
   (check "spc+i says where it is working and that it waits for you"
          (and (string/find "working in" (e/mode-line buf)) (string/find "waiting for you, 1 answer" (e/mode-line buf))))
   # A second turn carries the conversation on.
-  (s/set-global :claude/allowed-tools "Bash(git *)")
+  (settings/set-global :claude/allowed-tools "Bash(git *)")
   (say "⠁⠛")
   (until-idle buf)
   (def second-call (last (logged)))
@@ -99,7 +99,7 @@
          (and (= "again" (second-call :said))
               (= "sess-1" (get (second-call :args) (inc (index-of "--resume" (second-call :args)))))
               (= "Bash(git *)" (get (second-call :args) (inc (index-of "--allowedTools" (second-call :args)))))))
-  (s/set-global :claude/allowed-tools "")
+  (settings/set-global :claude/allowed-tools "")
   (def second-start (buf :line))
   (send (chord "26"))
   (check "spc+26 goes to the answer before" (< (buf :line) second-start))
@@ -131,10 +131,10 @@
   (check "and it goes only once" (and (empty? (get-in buf [:claude :attachments]))
                                      (not (string/find "attached" (e/mode-line buf)))))
   # Print pasted in among what you type: shown in computer braille, sent as it is.
-  (b/insert-string buf "Error: `filter` at line 10")
+  (buffer/insert-string buf "Error: `filter` at line 10")
   (check "print pasted into the conversation shows in computer braille"
-         (deep= (seq [d :in (get (n/louis-translate "en-us-comp8-ext.utb" "Error:") :dots)] d)
-                (array/slice ((f/render-text buf "Error:") :cells) 0 6)))
+         (deep= (seq [d :in (get (native/louis-translate "en-us-comp8-ext.utb" "Error:") :dots)] d)
+                (array/slice ((formats/render-text buf "Error:") :cells) 0 6)))
   (say "⠀⠇⠕⠕⠅")
   (until-idle buf)
   (check "and goes to Claude as it is, beside what was typed, read as print"
@@ -160,7 +160,7 @@
          (and (nil? (get-in buf [:claude :busy])) (some |(string/find "⠌⠕⠏⠏⠫" $) (lines-of buf))))
   (check "what you were typing is kept" (= "⠍⠕⠗⠑" (last (lines-of buf))))
   # Another table shows the conversation again.
-  (b/goto buf [(get-in buf [:claude :replies 1]) 0])
+  (buffer/goto buf [(get-in buf [:claude :replies 1]) 0])
   (check "answers are contracted" (and (some |(string/find "⠐⠮" $) (lines-of buf))
                                        (not (some |(string/find "⠞⠓⠑⠗⠑" $) (lines-of buf)))))
   (send (chord "12") (typed "2345") (typed "135"))
@@ -232,12 +232,12 @@
   (check "d marks a conversation and moves on, saying nothing"
          (and (string/has-prefix? "- hello, " (line 0)) (= 1 (conv-list :line))
               (nil? (ed :message)) (os/stat kept)))
-  (b/goto conv-list [0 0])
+  (buffer/goto conv-list [0 0])
   (send (typed "145"))
   (check "d again unmarks it and stays"
          (and (string/has-prefix? "hello, " (line 0)) (= 0 (conv-list :line))))
   (send (typed "145"))
-  (b/goto conv-list [0 0])
+  (buffer/goto conv-list [0 0])
   (send (typed "8"))
   (e/show-buffer conv-list)
   (send (typed "1346"))
@@ -259,7 +259,7 @@
   (e/call-command :claude/open)
   (send (chord "134") (typed "1345"))
   (check "spc+m n starts a new conversation" (nil? (get-in (e/current) [:claude :id])))
-  (s/set-global :claude/program "claude-that-isnt-there")
+  (settings/set-global :claude/program "claude-that-isnt-there")
   (send ;(type-braille "⠓⠊") (typed "8"))
   (check "without Claude Code, sending says what's missing"
          (string/find "Claude Code needs installing" (get-in ed [:message :text])))
@@ -268,8 +268,8 @@
 # Claude asks before doing what its mode doesn't allow, and you answer.
 (os/mkdir work)
 (let [ed (editor-with "notes")]
-  (s/set-global :claude/program fake)
-  (s/set-global :claude/folder work)
+  (settings/set-global :claude/program fake)
+  (settings/set-global :claude/folder work)
   (e/call-command :claude/open)
   (when (get-in (e/current) [:claude :id]) (send (chord "134") (typed "1345")))
   (def buf (e/current))
@@ -308,21 +308,21 @@
   (until-idle buf)
   (check "cancelling the question refuses it too"
          (= "deny" (get-in (last (filter |($ :decision) (logged))) [:decision :behavior])))
-  (s/set-global :claude/permission-timeout 0.005)
+  (settings/set-global :claude/permission-timeout 0.005)
   (say "⠁⠎⠅")
   (asked)
   (until-idle buf)
   (check "a question not answered in time is a no, and is taken down"
          (and (= "deny" (get-in (last (filter |($ :decision) (logged))) [:decision :behavior]))
               (nil? (ed :waiting))))
-  (s/set-global :claude/permission-timeout 10)
-  (s/set-global :claude/ask-permission? false)
+  (settings/set-global :claude/permission-timeout 10)
+  (settings/set-global :claude/ask-permission? false)
   (say "⠁⠎⠅")
   (until-idle buf)
   (check "with claude/ask-permission? off, nothing is asked and it isn't allowed"
          (and (nil? (index-of "--permission-prompt-tool" ((last (filter |($ :args) (logged))) :args)))
               (= "not allowed: Bash: rm -r build" (last (notes)))))
-  (s/set-global :claude/ask-permission? true)
+  (settings/set-global :claude/ask-permission? true)
   (sh/rm work))
 
 # A long conversation is shown in the background, with Dot still there.
@@ -330,7 +330,7 @@
 (let [ed (editor-with "notes")
       index (claude/conversations)
       dir (string (paths/dot-home) "/claude/")]
-  (s/set-global :claude/folder work)
+  (settings/set-global :claude/folder work)
   (spit (string dir "long.md")
         (string/join (seq [i :range [0 120]] (string "<!-- " (if (even? i) "you" "claude") " -->\nthe entry " i "\n")) "\n"))
   (spit (string dir "conversations.jdn")
@@ -349,13 +349,13 @@
   (def st (buf :claude))
   (check "a long conversation opens at once, at its end"
          (and (st :redrawing) (= 40 (length (st :starts))) (= 120 (length (st :entries)))))
-  (b/goto buf [(in (st :starts) 39) 0])
+  (buffer/goto buf [(in (st :starts) 39) 0])
   (pump 60 |(nil? (st :redrawing)))
   (check "the rest is filled in" (= 120 (length (st :starts)) (length (st :entries))))
   (check "with the cursor still on the same entry" (= (last (st :starts)) (buf :line)))
   # A change of table, with an entry coming and something typed meanwhile.
   (def before (array/slice (buf :lines)))
-  (b/goto buf [(in (st :starts) 60) 0])
+  (buffer/goto buf [(in (st :starts) 60) 0])
   (e/call-command :claude/set-table "en-ueb-g1.ctb")
   (check "a change of table doesn't hold Dot up" (and (st :redrawing) (deep= before (buf :lines))))
   (ev/sleep 0.05)
@@ -365,7 +365,7 @@
   (check "it changes when all of it is ready" (not (deep= before (array/slice (buf :lines) 0 (length before)))))
   (check "with what came meanwhile, what you typed, and your place"
          (and (= 121 (length (st :starts)) (length (st :entries)))
-              (= "⠁⠃" (n/utf8-encode (last (buf :lines))))
+              (= "⠁⠃" (native/utf8-encode (last (buf :lines))))
               (= (in (st :starts) 60) (buf :line))))
   # Closing it part way stops it.
   (e/call-command :claude/set-table "en-ueb-g2.ctb")
@@ -390,14 +390,14 @@
 (def real-home (os/getenv "HOME"))
 (def files-dir (string (paths/dot-home) "/claude/files"))
 (let [ed (editor-with "notes")]
-  (s/set-global :claude/program fake)
-  (s/set-global :claude/folder work)
+  (settings/set-global :claude/program fake)
+  (settings/set-global :claude/folder work)
   (e/call-command :claude/new)
   (def buf (e/current))
   (def st (buf :claude))
   (os/setenv "HOME" fake-home)
   (defn rows [p] (distinct (map |($ :row) (filter |(string/has-suffix? p ($ :path)) (st :files)))))
-  (defn on [row &opt col] (e/show-buffer buf) (b/goto buf [row (or col 0)]) (e/redraw) (send (typed "8")))
+  (defn on [row &opt col] (e/show-buffer buf) (buffer/goto buf [row (or col 0)]) (e/redraw) (send (typed "8")))
   (say "⠝⠁⠍⠑")
   (until-idle buf)
   (check "Claude is told where to put files for you"
@@ -420,11 +420,11 @@
   (check "a line of a code block that's a path opens too" (= "more\n" (text-of)))
   (e/remove-buffer (e/current))
   (e/show-buffer buf)
-  (b/goto buf [(inc (last (rows "more.txt"))) 0])
+  (buffer/goto buf [(inc (last (rows "more.txt"))) 0])
   (send (typed "8"))
   (check "on any other line return still sends" (= "type something to send first" (get-in ed [:message :text])))
   # A file given, and not saved yet.
-  (b/goto buf (buf :input-start))
+  (buffer/goto buf (buf :input-start))
   (say "⠛⠊⠧⠑")
   (until-idle buf)
   (check "a file given is asked about" (ed :waiting))
@@ -451,7 +451,7 @@
   # Again, with the name taken.
   (e/show-buffer buf)
   (os/rm (string files-dir "/link.txt"))
-  (b/goto buf (buf :input-start))
+  (buffer/goto buf (buf :input-start))
   (say "⠛⠊⠧⠑")
   (until-idle buf)
   (send (typed "13456") (typed "8"))
@@ -460,7 +460,7 @@
               (= 2 (length (os/dir fake-home)))))
   # While you're typing, it isn't asked.
   (os/rm (string files-dir "/link.txt"))
-  (b/goto buf (buf :input-start))
+  (buffer/goto buf (buf :input-start))
   (send ;(type-braille "⠛⠊⠧⠑") (typed "8"))
   (send ;(type-braille "⠽⠑⠎"))
   (until-idle buf)
@@ -486,8 +486,8 @@
   (spit record "{}\n")
   (spit other-record "{}\n"))
 (let [ed (editor-with "notes")]
-  (s/set-global :claude/program fake)
-  (s/set-global :claude/folder work)
+  (settings/set-global :claude/program fake)
+  (settings/set-global :claude/folder work)
   # Earlier tests' sess-1 is forgotten, so that a copy would show.
   (def store (string (paths/dot-home) "/claude/"))
   (when (os/stat (string store "sess-1.md")) (os/rm (string store "sess-1.md")))
@@ -538,23 +538,23 @@
 # Pasting braille into print.
 (let [ed (editor-with "notes")
       code "(set-global :a \"Bash(x *),y\")\n  (+ 1 2)"
-      braille (string/join (map |(get (n/louis-translate "en-us-comp8-ext.utb" $) :braille)
+      braille (string/join (map |(get (native/louis-translate "en-us-comp8-ext.utb" $) :braille)
                                 (string/split "\n" code))
                            "\n")
-      from (e/add-buffer (b/new :name "from" :format :braille :text braille))
-      to (e/add-buffer (b/new :name "to.janet" :mode :janet :text ""))
-      other (e/add-buffer (b/new :name "other" :format :braille :text ""))
-      literal (e/add-buffer (b/new :name "src.janet" :mode :janet :text "\"⠶⠀\""))]
+      from (e/add-buffer (buffer/make :name "from" :format :braille :text braille))
+      to (e/add-buffer (buffer/make :name "to.janet" :mode :janet :text ""))
+      other (e/add-buffer (buffer/make :name "other" :format :braille :text ""))
+      literal (e/add-buffer (buffer/make :name "src.janet" :mode :janet :text "\"⠶⠀\""))]
   (defn copy-all [buf]
     (e/show-buffer buf)
     (put buf :mark [0 0])
-    (b/goto buf [(dec (b/line-count buf)) (b/line-length buf (dec (b/line-count buf)))])
+    (buffer/goto buf [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])
     (e/call-command :copy))
-  (defn text [buf] (string/join (map n/utf8-encode (buf :lines)) "\n"))
+  (defn text [buf] (string/join (map native/utf8-encode (buf :lines)) "\n"))
   (defn paste-into [buf &opt arg]
     (e/show-buffer buf)
     (put buf :lines @[@[]])
-    (b/goto buf [0 0])
+    (buffer/goto buf [0 0])
     (put ed :arg arg)
     (e/call-command :paste)
     (text buf))
@@ -567,15 +567,15 @@
 
 # spc+h 16 in a conversation says what print the cell came from.
 (let [ed (editor-with "notes")]
-  (s/set-global :claude/program fake)
-  (s/set-global :claude/folder work)
+  (settings/set-global :claude/program fake)
+  (settings/set-global :claude/folder work)
   (e/call-command :claude/open)
   (def buf (e/current))
   ((get-in (require "../dot/claude") ['show-entry :value]) buf {:who :claude :text "An arrow → here."})
-  (def arrow (get (n/louis-translate (doc/table-for buf) "→") :braille))
-  (def l (find-index |(string/find arrow (n/utf8-encode $)) (buf :lines)))
-  (def line (n/utf8-encode (in (buf :lines) l)))
-  (b/goto buf [l (length (n/utf8-decode (string/slice line 0 (string/find arrow line))))])
+  (def arrow (get (native/louis-translate (document/table-for buf) "→") :braille))
+  (def l (find-index |(string/find arrow (native/utf8-encode $)) (buf :lines)))
+  (def line (native/utf8-encode (in (buf :lines) l)))
+  (buffer/goto buf [l (length (native/utf8-decode (string/slice line 0 (string/find arrow line))))])
   (e/call-command :describe-char)
   (check "spc+h 16 in a conversation says the print character"
          (string/has-prefix? "rightwards arrow, U+2192" (get-in ed [:message :text])))

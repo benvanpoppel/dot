@@ -48,10 +48,10 @@
 # or a whole paragraph, by the wrap setting - and wraps the cells to the
 # display. Markup formats will supply their own blocks to it.
 
-(import ./native :as n)
+(import ./native)
 (import ./cells)
-(import ./buffer :as b)
-(import ./settings :as s)
+(import ./buffer)
+(import ./settings)
 (import ./tables)
 
 # ------------------------------------------------------------------
@@ -74,7 +74,7 @@
   [tlist text &opt cursor modes]
   (cached [:fwd tlist text cursor modes (dyn :dot/unhandled)]
           (fn []
-            (def r (n/louis-translate tlist text cursor modes))
+            (def r (native/louis-translate tlist text cursor modes))
             {:cells (seq [d :in (r :dots)] d)
              :input-pos (r :input-pos)
              :output-pos (r :output-pos)})))
@@ -85,8 +85,8 @@
   [tlist braille]
   (cached [:back tlist braille]
           (fn []
-            (def r (n/louis-back-translate tlist braille))
-            {:cps (n/utf8-decode (r :text))
+            (def r (native/louis-back-translate tlist braille))
+            {:cps (native/utf8-decode (r :text))
              :input-pos (r :input-pos)
              :output-pos (r :output-pos)})))
 
@@ -98,7 +98,7 @@
   [tlist cp]
   (def k [(tables/state :generation) tlist cp])
   (or (print-cells-cache k)
-      (let [cs (seq [d :in (get (n/louis-translate tlist (n/utf8-encode [cp])) :dots)] d)]
+      (let [cs (seq [d :in (get (native/louis-translate tlist (native/utf8-encode [cp])) :dots)] d)]
         (when (> (length print-cells-cache) 4000) (table/clear print-cells-cache))
         (put print-cells-cache k cs)
         cs)))
@@ -107,13 +107,13 @@
   "Braille shown as it is. Print in it (pasted from a print buffer) is
   shown in computer braille, each character in its own cells."
   [buf text]
-  (def cps (n/utf8-decode text))
+  (def cps (native/utf8-decode text))
   (def cs @[])
   (def ip @[])
   (eachp [i cp] cps
     (if-let [c (cells/cp->cell cp)]
       (do (array/push cs c) (array/push ip i))
-      (each c (if (= cp 32) [0] (print-cells (s/setting buf :code-table) cp))
+      (each c (if (= cp 32) [0] (print-cells (settings/setting buf :code-table) cp))
         (array/push cs c)
         (array/push ip i))))
   {:cells cs :input-pos ip})
@@ -127,7 +127,7 @@
   maps and all."
   [tlist text cursor]
   (def full (translate tlist text))
-  (def cps (n/utf8-decode text))
+  (def cps (native/utf8-decode text))
   (defn space? [i] (index-of (in cps i) [32 9]))
   (var ws (min cursor (length cps)))
   (var we ws)
@@ -141,7 +141,7 @@
     (while (and (< k1 (length ip)) (<= ws (in ip k1) (dec we))) (++ k1)))
   (if (or (= ws we) (nil? k0))
     full
-    (let [word (translate tlist (n/utf8-encode (array/slice cps ws we)) nil [:no-contractions])]
+    (let [word (translate tlist (native/utf8-encode (array/slice cps ws we)) nil [:no-contractions])]
       {:cells (array/concat (array/slice (full :cells) 0 k0) (word :cells)
                             (array/slice (full :cells) k1))
        :input-pos (array/concat (array/slice ip 0 k0) (map |(+ ws $) (word :input-pos))
@@ -165,17 +165,17 @@
    :views
    @{:braille {:doc "contracted or uncontracted braille, by the output table"
                :render (fn [buf text cursor]
-                         (def tl (b/table-for buf :out))
+                         (def tl (buffer/table-for buf :out))
                          (cond
-                           (not (and cursor (= (s/setting buf :route-style) :expand)))
+                           (not (and cursor (= (settings/setting buf :route-style) :expand)))
                            (translate tl text)
                            # janet-braille expands the word uncontracted itself.
-                           (n/janet-table? tl) (translate tl text cursor [:compbrl-at-cursor])
+                           (native/janet-table? tl) (translate tl text cursor [:compbrl-at-cursor])
                            (uncontracted-at tl text cursor)))
                :input :compose
                :search :print}
      :print {:doc "the print text itself, in computer braille"
-             :render (fn [buf text cursor] (translate (s/setting buf :code-table) text))
+             :render (fn [buf text cursor] (translate (settings/setting buf :code-table) text))
              :input :code
              :search :print}}})
 
@@ -191,28 +191,28 @@
                :search :braille}
      :print {:doc "print back-translated from the braille, in computer braille"
              :render (fn [buf text cursor]
-                       (def bt (back-translate (b/table-for buf :in) text))
-                       (def ft (translate (s/setting buf :code-table) (n/utf8-encode (bt :cps))))
+                       (def bt (back-translate (buffer/table-for buf :in) text))
+                       (def ft (translate (settings/setting buf :code-table) (native/utf8-encode (bt :cps))))
                        # Compose the maps: display cell -> print char -> braille cell.
                        {:cells (ft :cells)
                         :input-pos (map |(clamp-index (bt :input-pos) $) (ft :input-pos))})
              :input nil
              :search :print
              :derive (fn [buf i]
-                       (def bt (back-translate (b/table-for buf :in)
-                                               (n/utf8-encode (b/line-at buf i))))
+                       (def bt (back-translate (buffer/table-for buf :in)
+                                               (native/utf8-encode (buffer/line-at buf i))))
                        {:cps (bt :cps) :to-col (bt :input-pos) :from-col (bt :output-pos)})}}})
 
 # ------------------------------------------------------------------
 # Buffers' formats and views
 
 # The source-format setting offers every format defined.
-(put-in s/all-settings [:source-format :choices] (fn [] (sort (keys formats))))
+(put-in settings/all-settings [:source-format :choices] (fn [] (sort (keys formats))))
 
 (defn format-of
   "The format table for a buffer."
   [buf]
-  (def name (s/setting buf :source-format))
+  (def name (settings/setting buf :source-format))
   (or (formats name) (error (string "no source format " name))))
 
 (defn view-name
@@ -230,7 +230,7 @@
 (defn render-text
   "Cells for canonical `text` in the buffer's view: {:cells :input-pos}."
   [buf text &opt cursor]
-  (with-dyns [:dot/unhandled (s/setting buf :show-unhandled-characters)]
+  (with-dyns [:dot/unhandled (settings/setting buf :show-unhandled-characters)]
     ((get (view-of buf) :render) buf text cursor)))
 
 (defn separator "What joins the lines of a paragraph when it is reflowed." [buf] (get (format-of buf) :separator " "))

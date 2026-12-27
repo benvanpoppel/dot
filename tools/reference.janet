@@ -26,7 +26,7 @@
 
 (import ../dot/startup)
 (import ../dot/commands :as e)
-(import ../dot/buffer :as b)
+(import ../dot/buffer)
 (import ../dot/config)
 
 # Apps that load when first used are part of Dot too.
@@ -145,7 +145,7 @@
   (para (prose (m :doc)))
   (def facts @[])
   (when (m :parent) (array/push facts (string "Parent: " (code (m :parent)))))
-  (def globs (sort (seq [[g mode] :pairs b/auto-modes :when (= mode name)] g)))
+  (def globs (sort (seq [[g mode] :pairs buffer/auto-modes :when (= mode name)] g)))
   (unless (empty? globs) (array/push facts (string "Files: " (string/join (map code globs) " "))))
   (when (m :open) (array/push facts "Shows its files its own way"))
   (when (e/mode-autoloads name) (array/push facts (string "Loaded when first used, from " (code (e/mode-autoloads name)))))

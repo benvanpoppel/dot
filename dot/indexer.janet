@@ -23,7 +23,7 @@
 
 (import ./startup)
 (import ./commands :as e)
-(import ./buffer :as b)
+(import ./buffer)
 
 (defn- index [name]
   (def commands-before (table/clone e/commands))
@@ -41,7 +41,7 @@
    :commands (tabseq [[k c] :pairs e/commands :when (own? c (nil? (commands-before k)))]
                k (get c :doc ""))
    :modes (tabseq [[m entry] :pairs e/modes :when (own? entry (nil? (modes-before m)))]
-            m (sort (seq [[glob mode] :pairs b/auto-modes :when (= mode m)] glob)))
+            m (sort (seq [[glob mode] :pairs buffer/auto-modes :when (= mode m)] glob)))
    :applications (tabseq [[i a] :pairs e/applications :when (own? a (>= i menu-before))]
                    (a :name) (a :command))})
 

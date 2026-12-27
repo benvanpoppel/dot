@@ -19,7 +19,7 @@
 # describe-char gives code points alone. Each function takes that
 # folder, nil for the usual places.
 
-(import ./native :as n)
+(import ./native)
 
 (def- folders
   "Where systems put Unicode's lists: Debian's unicode-data, Fedora's
@@ -139,7 +139,7 @@
             (def name (if-let [m (peg/match ~(* (thru (* "E" (some (range "09")) "." (some (range "09")) " ")) (<- (any 1))) note)]
                         (first m) note))
             (when (> (length cps) longest-emoji) (set longest-emoji (length cps)))
-            (def k (n/utf8-encode cps))
+            (def k (native/utf8-encode cps))
             (unless (emoji-names k) (put emoji-names k name))))))
     (put emoji-tables key [emoji-names longest-emoji]))
   (emoji-tables key))
@@ -157,7 +157,7 @@
     (defn longest-at [s]
       (var found nil)
       (loop [e :down-to [(min (length cps) (+ s longest-emoji)) (inc s)] :while (nil? found)]
-        (when-let [name (names (n/utf8-encode (array/slice cps s e)))]
+        (when-let [name (names (native/utf8-encode (array/slice cps s e)))]
           (set found [s e name])))
       found)
     (var s 0)

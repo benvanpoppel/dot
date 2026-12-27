@@ -74,8 +74,8 @@
 
 (import spork/sh)
 (import spork/path)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./json)
 (import ./tables)
@@ -192,14 +192,14 @@
 # Braille
 
 # Unlike buffer/braille-text?, which wants nothing but braille.
-(defn- has-braille? [s] (some cells/braille-cp? (n/utf8-decode s)))
+(defn- has-braille? [s] (some cells/braille-cp? (native/utf8-decode s)))
 
 (defn- louis-in
-  "n/louis-translate, showing characters the table has no braille for
+  "native/louis-translate, showing characters the table has no braille for
   as the document buffer's show-unhandled-characters says."
   [ctx tables text & more]
   (with-dyns [:dot/unhandled (get ctx :unhandled (dyn :dot/unhandled))]
-    (n/louis-translate tables text ;more)))
+    (native/louis-translate tables text ;more)))
 
 (defn braille
   "Braille code points for `text` in a rendering context: translated
@@ -207,8 +207,8 @@
   [ctx text]
   (cond
     (or (nil? text) (empty? text)) @[]
-    (has-braille? text) (n/utf8-decode text)
-    (n/utf8-decode ((louis-in ctx (ctx :table) text) :braille))))
+    (has-braille? text) (native/utf8-decode text)
+    (native/utf8-decode ((louis-in ctx (ctx :table) text) :braille))))
 
 (defn- blanks [k] (array/new-filled k 0x2800))
 
@@ -279,7 +279,7 @@
       "Code" (let [st (style buf :code)]
                (literal (st :before))
                (if-let [tbl (ctx :inline-code-table)]
-                 (array/push out {:cells (n/utf8-decode ((louis-in ctx tbl (in c 1)) :braille)) :link link})
+                 (array/push out {:cells (native/utf8-decode ((louis-in ctx tbl (in c 1)) :braille)) :link link})
                  (text (in c 1) (bor tf (get st :typeform 0))))
                (literal (st :after)))
       "Math" (let [st (style buf :math)]
@@ -335,11 +335,11 @@
         (def starts @[])
         (each r group
           (array/push starts (length forms))
-          (def k (length (n/utf8-decode (r :text))))
+          (def k (length (native/utf8-decode (r :text))))
           (for _ 0 k (array/push forms (r :tf))))
         (def res (louis-in ctx (ctx :table) text nil nil
                                     (when (some |(not= 0 $) forms) forms)))
-        (def out (n/utf8-decode (res :braille)))
+        (def out (native/utf8-decode (res :braille)))
         (def op (res :output-pos))
         (def base (length cells))
         # Where a new word begins with no blank cell before it (braille
@@ -348,7 +348,7 @@
         # :split says what the run of joined words becomes if a display
         # line ends there: its words before and after, translated again
         # as the end and the start of a line (worked out when asked).
-        (def cps (n/utf8-decode text))
+        (def cps (native/utf8-decode text))
         (def ip (res :input-pos))
         (defn split-at [p c]
           (var memo nil)
@@ -366,7 +366,7 @@
                     (while (and (> t from) (<= (in cps (dec t)) 32)) (-- t))
                     (when (> t from)
                       (def fs (array/slice forms from t))
-                      (n/utf8-decode ((louis-in ctx (ctx :table) (n/utf8-encode (array/slice cps from t)) nil nil
+                      (native/utf8-decode ((louis-in ctx (ctx :table) (native/utf8-encode (array/slice cps from t)) nil nil
                                                          (when (some |(not= 0 $) fs) fs))
                                       :braille))))
                   (when (and pa pz (< pa p pz))
@@ -615,7 +615,7 @@
     (def st (style (ctx :buf) :code-block))
     (gap ctx (st :gap))
     (each line (string/split "\n" (in c 1))
-      (def cells (n/utf8-decode ((louis-in ctx (ctx :code-table) line) :braille)))
+      (def cells (native/utf8-decode ((louis-in ctx (ctx :code-table) line) :braille)))
       (emit ctx cells {:kind :code}
             [{:from 0 :to (length cells) :source line :table (ctx :code-table) :unhandled (ctx :unhandled)}]))
     (gap ctx (st :gap))))
@@ -997,8 +997,8 @@
   [sources c]
   (when-let [s (find |(and (<= ($ :from) c) (< c ($ :to))) (or sources []))]
     (def res (with-dyns [:dot/unhandled (get s :unhandled (dyn :dot/unhandled))]
-               (n/louis-translate (s :table) (s :source) nil nil (s :forms))))
-    (def cps (n/utf8-decode (s :source)))
+               (native/louis-translate (s :table) (s :source) nil nil (s :forms))))
+    (def cps (native/utf8-decode (s :source)))
     (when-let [i (get (res :input-pos) (+ (- c (s :from)) (get s :skip 0)))]
       (when (< i (length cps)) [cps i]))))
 
@@ -1094,7 +1094,7 @@
   (var l keep)
   (while (and (> l 0) (nil? (shown-line buf l))) (-- l))
   (def at (or (shown-line buf l) 0))
-  (b/goto buf [at (if (= l keep) (min col (b/line-length buf at)) 0)]))
+  (buffer/goto buf [at (if (= l keep) (min col (buffer/line-length buf at)) 0)]))
 
 (defn- hidden-lines [buf]
   (def shown (buf :document))
@@ -1120,7 +1120,7 @@
   [buf l &opt col]
   (when (nil? (shown-line buf l)) (reveal buf l))
   (def at (or (shown-line buf l) 0))
-  (b/goto buf [at (min (or col 0) (b/line-length buf at))]))
+  (buffer/goto buf [at (min (or col 0) (buffer/line-length buf at))]))
 
 (defn- heading-here
   "The index, in the outline, of the heading the cursor is on or under."
@@ -1186,7 +1186,7 @@
   [name tree &named source table mode]
   (def ed (editor))
   (def path source)
-  (def buf (b/new :name name :format :braille :mode (or mode :document) :read-only true))
+  (def buf (buffer/make :name name :format :braille :mode (or mode :document) :read-only true))
   (set-major-mode buf (or mode :document))
   (when table (set-local buf :document/table table))
   # A book is a big tree; collecting garbage less often while it's
@@ -1284,7 +1284,7 @@
         (def on-show (filter |(shown-line buf (first $)) (headings buf)))
         (if-let [[l _] (if (> dir 0)
                          (find |(> (first $) (first here)) on-show)
-                         (last (filter |(b/pos< [(first $) 0] here) on-show)))]
+                         (last (filter |(buffer/pos< [(first $) 0] here) on-show)))]
           (goto-line buf l)
           (error (if (> dir 0) "no more headings" "no heading before this"))))})
 
@@ -1347,7 +1347,7 @@
           # opens it); otherwise it's only said.
           (buf :follow-link) ((buf :follow-link) buf url)
           (message url)))
-      (b/goto buf [vl c]))))
+      (buffer/goto buf [vl c]))))
 
 (def- kind-names
   {:paragraph "paragraph" :plain "text" :heading "heading" :list-item "list item"

@@ -18,24 +18,24 @@
 (import ../dot/cells)
 (import ../dot/keys)
 (import ../dot/display)
-(import ../dot/buffer :as b)
-(import ../dot/render :as r)
+(import ../dot/buffer)
+(import ../dot/render)
 (import ../dot/commands :as e)
 (import ../dot/tables)
-(import ../dot/formats :as f)
+(import ../dot/formats)
 (import ../dot/customise)
-(import ../dot/janet :as jm)
-(import ../dot/files :as fm)
-(import ../dot/archives :as ar)
-(import ../dot/document :as doc)
-(import ../dot/places :as pl)
-(import ../dot/writing :as w)
+(import ../dot/janet)
+(import ../dot/files)
+(import ../dot/archives)
+(import ../dot/document)
+(import ../dot/places)
+(import ../dot/writing)
 (import ../dot/shell)
 (import ../dot/mail)
 (import ../dot/json)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 (import ../dot/config)
-(import ../dot/native :as n)
+(import ../dot/native)
 (use ./helpers)
 
 (print "-- prompts from code, thumb keys")
@@ -118,14 +118,14 @@
                   (seq [i :range [0 (length names)]] (get e/global-keymap (tuple ;(get-in km [:groups 0 (+ 40 i)])))))))
   (e/bind [:key :thumb-left (d "14")] :end-of-buffer)
   (send {:kind :key :name :thumb-left :space false :dots (d "14")})
-  (check "a thumb key with dots is a key of its own" (deep= [2 3] (b/point (e/current))))
+  (check "a thumb key with dots is a key of its own" (deep= [2 3] (buffer/point (e/current))))
   (put e/global-keymap [:key :thumb-left (d "14")] nil))
 
 (print "-- translation")
 
 (let [ed (editor-with "the knowledge")]
   (send (chord "12") (typed "2345") (typed "12"))
-  (check "spc+b t b makes a braille copy" (and (= :braille (b/source-format (e/current)))
+  (check "spc+b t b makes a braille copy" (and (= :braille (buffer/source-format (e/current)))
                                                (= "⠮⠀⠅" (text-of))))
   (send (chord "12") (typed "2345") (typed "12"))
   (check "and back again" (= "the knowledge" (text-of))))
@@ -217,12 +217,12 @@
   (e/redraw)
   (send (route 7))
   (check "the cell just past the text goes to the end, past a contraction"
-         (= [0 9] (b/point buf)))
-  (b/goto buf [0 0])
+         (= [0 9] (buffer/point buf)))
+  (buffer/goto buf [0 0])
   (e/redraw)
   (send (route 30))
-  (check "and so does one further on" (= [0 9] (b/point buf)))
-  (b/goto buf [0 0])
+  (check "and so does one further on" (= [0 9] (buffer/point buf)))
+  (buffer/goto buf [0 0])
   (e/redraw)
   (send (route 30 true))
   (check "spc+routing sets the mark there" (deep= [0 9] (buf :mark))))
@@ -231,29 +231,29 @@
       buf (e/current)]
   (e/redraw)
   (send (route 20))
-  (check "it goes past a trailing space" (= [0 6] (b/point buf))))
+  (check "it goes past a trailing space" (= [0 6] (buffer/point buf))))
 
 (let [ed (editor-with "one\ntwo")
       buf (e/current)]
   (e/redraw)
   (send (route 30))
-  (check "in a paragraph, to the end of its last line" (= [1 3] (b/point buf))))
+  (check "in a paragraph, to the end of its last line" (= [1 3] (buffer/point buf))))
 
 (let [ed (editor-with "aaaa bbbb cccc" :width 8)
       buf (e/current)]
   (e/redraw)
   (send (route 7))
   (check "on a display line that wraps, to its last cell, staying on it"
-         (= [0 4] (b/point buf))))
+         (= [0 4] (buffer/point buf))))
 
 (let [ed (editor-with "ab")
       buf (e/current)]
-  (b/goto buf [0 2])
+  (buffer/goto buf [0 2])
   (e/redraw)
   (send (typed "14"))
   (send (route 30))
   (check "with input pending, it's committed and the cursor stays after it"
-         (and (= "abcan" (text-of)) (= [0 5] (b/point buf)))))
+         (and (= "abcan" (text-of)) (= [0 5] (buffer/point buf)))))
 
 (print "-- argument specs and nested prompts")
 
@@ -303,10 +303,10 @@
 
 (let [path (string (os/getenv "TMPDIR" "/tmp") "/dot-braille.txt")]
   (spit path "⠓⠑⠇⠇⠕\n⣿⠁")
-  (def buf (b/load-file path))
-  (check "Unicode braille files open as braille buffers" (= :braille (b/source-format buf)))
-  (b/insert-string buf "⠁")
-  (b/save-file buf)
+  (def buf (buffer/load-file path))
+  (check "Unicode braille files open as braille buffers" (= :braille (buffer/source-format buf)))
+  (buffer/insert-string buf "⠁")
+  (buffer/save-file buf)
   (check "and save as Unicode braille" (= "⠁⠓⠑⠇⠇⠕\n⣿⠁" (string (slurp path))))
   (os/rm path))
 
@@ -328,7 +328,7 @@
 
 # A computer keyboard's events, as Linux sends them (struct input_event):
 # a timeval, then type, code and value.
-(import ../dot/keyboard :as kb)
+(import ../dot/keyboard)
 (let [[r w] (os/pipe)
       size (if (index-of (os/arch) [:x64 :aarch64 :riscv64 :ppc64 :sparc]) 24 16)
       event (fn [type code value]
@@ -343,7 +343,7 @@
   (:write w (event 1 33 0))                       # f let go
   (:write w (event 1 33 2))                       # f repeating
   (:close w)
-  (def es (seq [_ :range [0 5] :let [e (kb/read-key r)] :while e] e))
+  (def es (seq [_ :range [0 5] :let [e (keyboard/read-key r)] :while e] e))
   (check "a keyboard's events are read as named keys, presses and releases, sync events skipped"
          (deep= @[[:f true false] [:space true false] [:f false false] [:f true true]]
                 (map |[($ :key) ($ :press) ($ :repeat)] es))))
@@ -355,7 +355,7 @@
       full (buffer/new-filled 40 0xFF)]
   (e/set-global :error-flash 0.1)
   (put buf :input-start [0 6])
-  (b/goto buf [0 6])
+  (buffer/goto buf [0 6])
   (send (typed "7"))
   (check "an error flashes every dot of every cell" (deep= full (last frames)))
   (ev/sleep 0.15)
@@ -462,15 +462,15 @@
   (e/call-command :braille-mode)
   (def buf (e/current))
   (put buf :input-start [0 0])
-  (def tl (b/table-for buf :out))
+  (def tl (buffer/table-for buf :out))
   (send (ch "t") (ch "h") (ch "e"))
   (check "input area: typed print is forward-translated, nothing asked"
-         (and (= ((n/louis-translate tl "the") :braille) (text-of))
+         (and (= ((native/louis-translate tl "the") :braille) (text-of))
               (nil? (ed :waiting)) (= :braille (buf :mode))))
   (send (ch " ") (ch "c") (ch "a") (ch "t"))
   (check "input area: the word typed is translated as a whole, word by word"
-         (= (string ((n/louis-translate tl "the") :braille) ((n/louis-translate tl " ") :braille)
-                    ((n/louis-translate tl "cat") :braille))
+         (= (string ((native/louis-translate tl "the") :braille) ((native/louis-translate tl " ") :braille)
+                    ((native/louis-translate tl "cat") :braille))
             (text-of))))
 
 (let [ed (editor-with "")]
@@ -488,10 +488,10 @@
   (e/set-local buf :wrap :lines)
   (at [0 0])
   (send (key :down) (key :end))
-  (check "keyboard: the arrows and End move" (deep= [1 3] (b/point buf)))
+  (check "keyboard: the arrows and End move" (deep= [1 3] (buffer/point buf)))
   (send (key :home) (key :right) (key :up))
   (check "keyboard: Home, then right, then up (to the line's start, as Dot moves by line)"
-         (deep= [0 0] (b/point buf)))
+         (deep= [0 0] (buffer/point buf)))
   (send (key :end) (key :backspace) (key :enter))
   (check "keyboard: Backspace deletes, Enter starts a new line" (= "on\n\ntwo" (text-of)))
   (def r (run-in-command |(e/call-command :goto-line)))
@@ -500,7 +500,7 @@
 
 # Which console Dot is on, and which is showing: the keyboard is Dot's
 # only while its own console shows
-(let [mine (kb/own-console) now (kb/active-console)]
+(let [mine (keyboard/own-console) now (keyboard/active-console)]
   (check "keyboard: Dot's console is a text console's name, or nil off one"
          (or (nil? mine) (peg/match ~(* "tty" (some (range "09")) -1) mine)))
   (check "keyboard: the console showing is a name, or nil where Linux won't say"

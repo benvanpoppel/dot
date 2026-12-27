@@ -30,8 +30,8 @@
 # line. Changes apply at once to every buffer; saving writes them to
 # custom.janet for future sessions.
 
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./commands :prefix "")
 (import ./config)
 
@@ -55,8 +55,8 @@
 (defn- refresh [buf]
   # A Customise buffer is read-only to typing; its lines are rewritten here.
   (def items (buf :items))
-  (put buf :lines (map |(n/utf8-decode (line-for $)) items))
-  (b/clamp-point buf))
+  (put buf :lines (map |(native/utf8-decode (line-for $)) items))
+  (buffer/clamp-point buf))
 
 (defn- open-group [g &opt line]
   (def ed (editor))
@@ -66,7 +66,7 @@
                         (fn [item] (call-command :customise/activate))))
   (set-major-mode buf :customise)
   (put buf :customise-group g)
-  (b/goto buf [(or line 0) 0])
+  (buffer/goto buf [(or line 0) 0])
   buf)
 
 # ------------------------------------------------------------------
@@ -98,9 +98,9 @@
                            |(keyword (string/trimr (if (string/has-prefix? ":" $) (string/slice $ 1) $))))
     :table (parse-or-nil s (read-field lbl :tables code :initial (or v "")
                                        :completer table-completer :history name)
-                         |(if (n/louis-check-table $) $
+                         |(if (native/louis-check-table $) $
                             (error (string "bad table: "
-                                           (first (string/split "\n" (n/louis-messages)))))))
+                                           (first (string/split "\n" (native/louis-messages)))))))
     # :data and anything else: Janet data, read but never run.
     (parse-or-nil s (read-field lbl :tables code :initial (string/format "%j" v) :history name)
                   |(let [[ok x] (protect (parse $))]

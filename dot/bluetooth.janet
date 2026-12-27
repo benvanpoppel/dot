@@ -27,8 +27,8 @@
 # and nor is Bluetooth turned off while it's connected. Anything else
 # that could be a display is left alone unless you type yes.
 
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./commands :prefix "")
 
 (defgroup bluetooth "Bluetooth." :parent :dot)
@@ -123,9 +123,9 @@
     # A connection of its own, so the display's isn't disturbed.
     (protect
       (do
-        (def h (n/brlapi-open))
-        (defer (n/brlapi-close h)
-          (buffer/push out (or (n/brlapi-device h) "") "\n"))))
+        (def h (native/brlapi-open))
+        (defer (native/brlapi-close h)
+          (buffer/push out (or (native/brlapi-device h) "") "\n"))))
     (each pid (filter scan-number (os/dir "/proc"))
       (def [ok name] (protect (string/trim (slurp (string "/proc/" pid "/comm")))))
       (when (and ok (= name "brltty"))
@@ -324,8 +324,8 @@
   (when (display? dev) (error (string (dev :name) " is the braille display; Dot won't forget it")))
   (def was (get-in buf [:doomed (dev :address)]))
   (put-in buf [:doomed (dev :address)] (if was nil true))
-  (put-in buf [:lines i] (n/utf8-decode (line-for buf dev)))
-  (b/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
+  (put-in buf [:lines i] (native/utf8-decode (line-for buf dev)))
+  (buffer/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
 
 (defn- forget [buf]
   (busy buf)

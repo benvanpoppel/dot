@@ -26,7 +26,7 @@
 # The keyboard is taken for the test alone while it runs, so what you
 # type doesn't reach the console. Needs membership of the input group.
 
-(import ../dot/keyboard :as kb)
+(import ../dot/keyboard)
 
 (def- dots {:f 1 :d 2 :s 3 :j 4 :k 5 :l 6 :a 7 :semicolon 8})
 
@@ -53,19 +53,19 @@
   (if (nil? part)
     (do
       (say "keyboards (run again with part of one's name):")
-      (each k (kb/keyboards) (say (string "  " (k :name) "  " (k :path)))))
-    (let [k (kb/find-keyboard part)]
+      (each k (keyboard/keyboards) (say (string "  " (k :name) "  " (k :path)))))
+    (let [k (keyboard/find-keyboard part)]
       (unless k
         (say (string "no keyboard named like " part "; run with no name to list them"))
         (os/exit 1))
       (say (string "testing " (k :name) "; press chords, Escape twice to quit"))
-      (def s (kb/open (k :path) true))
+      (def s (keyboard/open (k :path) true))
       (def held @{})
       (var most @[])
       (var escapes 0)
-      (defer (kb/release s)
+      (defer (keyboard/release s)
         (while true
-          (def e (kb/read-key s))
+          (def e (keyboard/read-key s))
           (unless e (say "the keyboard has gone") (break))
           (unless (e :repeat)
             (if (e :press)

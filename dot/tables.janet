@@ -29,8 +29,8 @@
 (import spork/path)
 (import spork/sh)
 (import ./paths)
-(import ./native :as n)
-(import ./settings :as s)
+(import ./native)
+(import ./settings)
 
 (def base-tables
   "Each mode's own tables: mode -> {:in :out :isearch}, from defmode's
@@ -60,7 +60,7 @@
   (if (and (index-of dir [:in :out]) (os/stat m))
     m
     # The mode's own, else the nearest ancestor's, else text mode's.
-    (or (some |(get-in base-tables [$ dir]) (s/mode-chain mode))
+    (or (some |(get-in base-tables [$ dir]) (settings/mode-chain mode))
         (get-in base-tables [:text dir]))))
 
 (defn- has-user-rules?
@@ -74,7 +74,7 @@
   written in the table file itself."
   [mode dir]
   (if (and (index-of dir [:in :out]) (has-user-rules? mode dir)
-           (not (n/janet-table? (base mode dir))))
+           (not (native/janet-table? (base mode dir))))
     (string (ensure-file (rule-file mode dir :pending)) ","
             (ensure-file (rule-file mode dir :saved)) ","
             (base mode dir))
@@ -93,15 +93,15 @@
 (defn reload
   "Make liblouis reload every table from file."
   []
-  (n/louis-free)
+  (native/louis-free)
   (put state :generation (inc (state :generation)))
-  (n/louis-messages))
+  (native/louis-messages))
 
 (defn add-rule
   "Add a liblouis rule to a mode's pending rules. Returns [true nil] or
   [false message]; a rejected rule is not kept."
   [mode dir rule]
-  (when (n/janet-table? (base mode dir))
+  (when (native/janet-table? (base mode dir))
     (break [false (string "this mode uses " (base mode dir)
                           "; janet-braille rules go in the table file itself")]))
   (def rule (string/trim rule))
@@ -112,9 +112,9 @@
   (def before (lines-of pending))
   (write-lines pending (array/concat (array/slice before) [rule]))
   (reload)
-  (if (n/louis-check-table (table-list mode dir))
-    (do (n/louis-messages) [true nil])
-    (let [msg (string/trim (n/louis-messages))]
+  (if (native/louis-check-table (table-list mode dir))
+    (do (native/louis-messages) [true nil])
+    (let [msg (string/trim (native/louis-messages))]
       (write-lines pending before)
       (reload)
       [false (if (empty? msg) "rule rejected" (first (string/split "\n" msg)))])))
@@ -154,7 +154,7 @@
   (def out @[])
   (when-let [p (os/getenv "LOUIS_TABLEPATH")]
     (array/concat out (filter |(not (empty? $)) (string/split "," p))))
-  (when-let [t (first (n/louis-list-tables))] (array/push out (paths/folder-of t)))
+  (when-let [t (first (native/louis-list-tables))] (array/push out (paths/folder-of t)))
   (distinct out))
 
 (defn resolve
@@ -193,7 +193,7 @@
   rules. The new table is tables/<mode>-<dir>.ctb and can be forked
   again."
   [mode dir]
-  (when (n/janet-table? (base mode dir))
+  (when (native/janet-table? (base mode dir))
     (error "janet-braille tables are merged by editing the table file"))
   (save-rules mode dir)
   (def rules (saved-rules mode dir))

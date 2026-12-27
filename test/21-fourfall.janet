@@ -13,7 +13,7 @@
 
 (use ./helpers)
 (import ../dot/commands :as e)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 
 (import-lazy "fourfall" "ff")
 
@@ -101,7 +101,7 @@
   (check "and the buffer is untouched" (= "notes" (text-of))))
 
 (let [ed (editor-with "notes")]
-  (s/set-global :fourfall/timed? false)
+  (settings/set-global :fourfall/timed? false)
   (e/call-command :fourfall/play)
   (def g ((ed :modal) :game))
   (send (typed "3") (typed "3") (typed "3"))
@@ -109,6 +109,6 @@
   (check "untimed, dot 4 lands a piece that can go no further"
          (some |(some truthy? $) (g :well)))
   (send (chord "123456"))
-  (s/set-global :fourfall/timed? true))
+  (settings/set-global :fourfall/timed? true))
 
 (finish)

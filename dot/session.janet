@@ -17,11 +17,11 @@
 # prompts.janet; running commands and the event loop in editor.janet,
 # which passes all of this on, so other modules import only that.
 
-(import ./native :as n)
+(import ./native)
 (import ./cells)
-(import ./buffer :as b)
-(import ./render :as r)
-(import ./formats :as f)
+(import ./buffer)
+(import ./render)
+(import ./formats)
 (import ./settings :prefix "" :export true)
 (import ./hooks :prefix "" :export true)
 
@@ -137,8 +137,8 @@
   mode if translate-notes-buffer? is off."
   []
   (if (setting nil :translate-notes-buffer?)
-    (b/new :name "notes")
-    (b/new :name "notes" :format :braille :mode :braille)))
+    (buffer/make :name "notes")
+    (buffer/make :name "notes" :format :braille :mode :braille)))
 
 (defn remove-buffer
   "Close a buffer. If it was showing, show the one before it. A buffer's

@@ -27,7 +27,7 @@
 #   (source ch part make-assembler)  a keyboard as a source of Dot
 #                            events, given to channel ch
 
-(import ./native :as n)
+(import ./native)
 
 # Linux's key codes (linux/input-event-codes.h), by name.
 (def- code-names
@@ -94,10 +94,10 @@
   "The device at `path` as a stream; with `grab`, for Dot alone."
   [path &opt grab]
   (def s (os/open path :r))
-  (when grab (n/evdev-grab s true))
+  (when grab (native/evdev-grab s true))
   s)
 
-(defn release "Give a grabbed device back." [s] (protect (n/evdev-grab s false)))
+(defn release "Give a grabbed device back." [s] (protect (native/evdev-grab s false)))
 
 (defn read-key
   "The next key event from `s`: {:key :press :repeat :code}; nil when the
@@ -173,14 +173,14 @@
       (put told why true)
       (tell why)))
   (defn grab-all [on]
-    (eachp [_ s] open-devs (protect (n/evdev-grab s on))))
+    (eachp [_ s] open-devs (protect (native/evdev-grab s on))))
   (defn handle [k]
     (def name (k :key))
     (when (index-of name [:leftalt :rightalt :leftctrl :rightctrl])
       (put mods name (k :press)))
     (def alt (or (mods :leftalt) (mods :rightalt)))
     (if (and alt (k :press) (console-keys name))
-      (let [[ok why] (protect (n/vt-activate (console-keys name)))]
+      (let [[ok why] (protect (native/vt-activate (console-keys name)))]
         (unless ok (say (string why))))
       (when-let [e (assemble k)] (ev/give ch e))))
   (defn reader [path s]

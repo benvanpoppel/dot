@@ -21,16 +21,16 @@
 # code evaluated from a buffer (spc+2356) or in init.janet has it all in
 # scope under plain names.
 
-(import ./native :as n)
+(import ./native)
 (import spork/path)
 (import spork/sh)
 (import ./paths :prefix "" :export true)
 (import ./cells)
 (import ./keys)
-(import ./buffer :as b)
-(import ./render :as r)
+(import ./buffer)
+(import ./render)
 (import ./tables)
-(import ./formats :as f)
+(import ./formats)
 (import ./editor :prefix "" :export true)
 (import ./modes :prefix "" :export true)
 (import ./editing :prefix "" :export true)
@@ -51,7 +51,7 @@
 (defcommand toggle-wrap
   "Reflow paragraphs to fill the display, or keep every line of text on
   lines of its own (spc+u first: for every buffer)." []
-  (def v (change-setting :wrap (if (= (r/wrap-mode (current)) :reflow) :lines :reflow)))
+  (def v (change-setting :wrap (if (= (render/wrap-mode (current)) :reflow) :lines :reflow)))
   (message (string "wrap " v)))
 
 (defcommand toggle-region-style
@@ -76,8 +76,8 @@
   (def buf (current))
   (when (index-of :braille (mode-chain (buf :mode)))
     (error "braille mode is braille only; text-mode gives this buffer a print view"))
-  (def views (sort (keys ((f/format-of buf) :views))))
-  (def now (f/view-name buf))
+  (def views (sort (keys ((formats/format-of buf) :views))))
+  (def now (formats/view-name buf))
   (def next (in views (% (inc (index-of now views)) (length views))))
   (put buf :view next)
   (message (string next " view")))
@@ -87,29 +87,29 @@
   buffer, using this buffer's tables." []
   (commit-composition)
   (def buf (current))
-  (if (not (f/braille-canonical? buf))
-    (let [tl (b/table-for buf :out)
-          lines (map |(get (n/louis-translate tl (n/utf8-encode $)) :braille) (buf :lines))]
-      (add-buffer (b/new :name (string (buf :name) " braille") :format :braille :mode :braille
+  (if (not (formats/braille-canonical? buf))
+    (let [tl (buffer/table-for buf :out)
+          lines (map |(get (native/louis-translate tl (native/utf8-encode $)) :braille) (buf :lines))]
+      (add-buffer (buffer/make :name (string (buf :name) " braille") :format :braille :mode :braille
                                 :text (string/join lines "\n"))))
     (let [tl (tables/table-list :text :in)
-          lines (map |(get (n/louis-back-translate tl (n/utf8-encode $)) :text) (buf :lines))]
-      (add-buffer (b/new :name (string (buf :name) " print")
+          lines (map |(get (native/louis-back-translate tl (native/utf8-encode $)) :text) (buf :lines))]
+      (add-buffer (buffer/make :name (string (buf :name) " print")
                                 :text (string/join lines "\n"))))))
 
 (defn- read-table [lbl]
   (def name (expand-home (string/trim (read-field lbl :tables (ed-setting :code-table)
                                                   :completer table-completer :history :table))))
   (when (empty? name) (break nil))
-  (unless (n/louis-check-table name)
-    (error (string "bad table: " (first (string/split "\n" (n/louis-messages))))))
+  (unless (native/louis-check-table name)
+    (error (string "bad table: " (first (string/split "\n" (native/louis-messages))))))
   name)
 
 (defmacro- deftable-setter [name dir lbl]
   ~(defcommand ,name ,(string "Set this buffer's " lbl " table (spc+u first: every buffer's); empty for the mode's own.")
      [(table-name :table ,lbl)]
      (change-setting ,({:in :input-table :out :output-table :isearch :isearch-table} dir) table-name)
-     (message (string ,lbl " table " (b/table-for (current) ,dir)))))
+     (message (string ,lbl " table " (buffer/table-for (current) ,dir)))))
 
 (deftable-setter set-input-table :in "input")
 (deftable-setter set-output-table :out "output")
@@ -128,8 +128,8 @@
   [(output :y-or-n "output table? (n for input)") (rule :code "rule")]
   (def buf (current))
   (def dir (if output :out :in))
-  (when (n/janet-table? (b/table-for buf dir))
-    (error (string "this buffer uses " (b/table-for buf dir)
+  (when (native/janet-table? (buffer/table-for buf dir))
+    (error (string "this buffer uses " (buffer/table-for buf dir)
                    "; janet-braille rules go in the table file itself")))
   (def [ok msg] (tables/add-rule (buf :mode) dir rule))
   (if ok
@@ -160,11 +160,11 @@
   take effect without restarting Dot." []
   (tables/reload)
   (def buf (current))
-  (def bad (find |(not (n/louis-check-table $))
-                 (distinct (filter truthy? (map |(b/table-for buf $) [:out :in])))))
+  (def bad (find |(not (native/louis-check-table $))
+                 (distinct (filter truthy? (map |(buffer/table-for buf $) [:out :in])))))
   (if bad
     (error (string "bad table " bad ": "
-                   (first (string/split "\n" (string/trim (n/louis-messages))))))
+                   (first (string/split "\n" (string/trim (native/louis-messages))))))
     (message "tables reloaded")))
 
 # ------------------------------------------------------------------
@@ -189,7 +189,7 @@
   (each buf bufs
     (when (y-or-n? (string "save " (buf :name) "?"))
       (run-hooks :before-save buf)
-      (b/save-file buf)
+      (buffer/save-file buf)
       (run-hooks :after-save buf)
       (++ saved)))
   (message (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
@@ -202,7 +202,7 @@
   (each buf (unsaved)
     (when (y-or-n? (string "save " (buf :name) "?"))
       (run-hooks :before-save buf)
-      (b/save-file buf)
+      (buffer/save-file buf)
       (run-hooks :after-save buf)))
   (def left (unsaved))
   (when (or (empty? left)
@@ -456,7 +456,7 @@
   (if (= (keys/keyboard-mode) :typing)
     (do (keys/set-keyboard-mode :perkins) (message "Perkins"))
     (let [buf (current)]
-      (if (and (= ((f/view-of buf) :input) :cells) (not (buf :type-print)) (not (buf :input-start)))
+      (if (and (= ((formats/view-of buf) :input) :cells) (not (buf :type-print)) (not (buf :input-start)))
         (if (y-or-n? "type print into this braille buffer, in text mode?")
           (do (call-command :text-mode)
               (put buf :type-print true)
@@ -483,7 +483,7 @@
   copy)." []
   (commit-composition)
   (def buf (current))
-  (def was-braille (f/braille-canonical? buf))
+  (def was-braille (formats/braille-canonical? buf))
   (set-major-mode buf :text)
   (cond
     (not was-braille) (message "text mode")
@@ -525,7 +525,7 @@
   every character shows exactly. The parent of the modes for particular
   languages."
   :parent :text :title "Program"
-  :info (fn [buf] (string "indent " (length (take-while |(= $ 32) (b/line-at buf (buf :line))))))
+  :info (fn [buf] (string "indent " (length (take-while |(= $ 32) (buffer/line-at buf (buf :line))))))
   # Files where every line and character matters: build files, scripts,
   # source in languages with no mode of their own, configuration, data.
   # (A file starting #! is a script whatever it's called; see
@@ -568,11 +568,11 @@
       (fn [dir]
         (commit-composition)
         (def buf (current))
-        (def here (b/point buf))
+        (def here (buffer/point buf))
         (if-let [l (if (> dir 0)
                      (find |(> $ (buf :line)) (md-headings buf))
-                     (last (filter |(b/pos< [$ 0] here) (md-headings buf))))]
-          (b/goto buf [l 0])
+                     (last (filter |(buffer/pos< [$ 0] here) (md-headings buf))))]
+          (buffer/goto buf [l 0])
           (error (if (> dir 0) "no more headings" "no heading before this"))))})
 
 (defmode markdown

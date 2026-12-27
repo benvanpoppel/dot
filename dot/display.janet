@@ -21,7 +21,7 @@
 #   (:close d)
 #   :blink            false if the cursor should not blink (e.g. terminal)
 
-(import ./native :as n)
+(import ./native)
 (import ./keys)
 (import ./cells)
 
@@ -59,12 +59,12 @@
   (var said nil)
   (var key-source nil)
   (defn connect []
-    (set h (n/brlapi-open host auth))
-    (set info (n/brlapi-info h))
+    (set h (native/brlapi-open host auth))
+    (set info (native/brlapi-info h))
     # Which display is this, and what are its keys? Asked afresh at
     # every connection, so another display can take this one's place.
     (def [keymap how] (if raw
-                        (keys/keymap-for (info :driver) (info :model) (n/brlapi-driver-keys h))
+                        (keys/keymap-for (info :driver) (info :model) (native/brlapi-driver-keys h))
                         [nil :commands]))
     (set use-raw (not (nil? keymap)))
     (def id (string (info :driver) "/" (info :model)))
@@ -80,10 +80,10 @@
       (when (and keymap (not (get keymap :braille true)))
         (eprintf "dot: %s reports no braille keyboard" id)))
     (set key-source how)
-    (n/brlapi-enter-tty h tty use-raw)
+    (native/brlapi-enter-tty h tty use-raw)
     (set assemble (when use-raw (keys/chord-assembler keymap))))
   (defn drop-connection []
-    (when h (protect (n/brlapi-close h)))
+    (when h (protect (native/brlapi-close h)))
     (set h nil))
   (connect)
   # Why the display was lost, said once per reason, so a Dot that has
@@ -100,9 +100,9 @@
       :write (fn [self dots]
                # A failed write just drops the connection; :read reconnects.
                (when h
-                 (timing (string "write " (n/cells->braille (buffer/slice dots)))))
+                 (timing (string "write " (native/cells->braille (buffer/slice dots)))))
                (when h
-                 (def [ok why] (protect (n/brlapi-write-dots h dots)))
+                 (def [ok why] (protect (native/brlapi-write-dots h dots)))
                  (unless ok
                    (tell "can't write to the display" why)
                    (drop-connection))))
@@ -122,7 +122,7 @@
                           (set ev {:kind :reconnected}))
                       (do (drop-connection)
                           (tell "can't reach the display" why))))
-                  (let [[ok k] (protect (n/brlapi-read-key h 0))]
+                  (let [[ok k] (protect (native/brlapi-read-key h 0))]
                     (cond
                       (not ok) (do (tell "display connection lost" k)
                                    (drop-connection))
@@ -134,7 +134,7 @@
               ev)
       :close (fn [self]
                (when h
-                 (protect (n/brlapi-leave-tty h))
+                 (protect (native/brlapi-leave-tty h))
                  (drop-connection)))})
   (put self :width (info :width))
   (put self :keys key-source)
@@ -160,7 +160,7 @@
       (= tok "") nil
       (= tok "_") (array/push out {:kind :dots :dots 0})
       (string/has-prefix? "t:" tok)
-      (each d (get (n/louis-translate "en-us-comp8-ext.utb" (string/slice tok 2)) :dots)
+      (each d (get (native/louis-translate "en-us-comp8-ext.utb" (string/slice tok 2)) :dots)
         (array/push out {:kind :dots :dots d}))
       (string/has-prefix? "k:" tok)
       (array/push out {:kind :key :name (keyword (string/slice tok 2)) :space false :dots 0})
@@ -172,7 +172,7 @@
       (array/push out {:kind :dots :dots (cells/dots (string/slice tok 1))})
       (string/has-prefix? "c" tok)
       (array/push out {:kind :chord :dots (cells/dots (string/slice tok 1))})
-      (each cp (n/utf8-decode tok)
+      (each cp (native/utf8-decode tok)
         (when (cells/braille-cp? cp)
           (array/push out {:kind :dots :dots (cells/cp->cell cp)})))))
   out)
@@ -186,7 +186,7 @@
   @{:width width
     :blink false
     :write (fn [self dots]
-             (def s (n/cells->braille dots))
+             (def s (native/cells->braille dots))
              (unless (= s last)
                (set last s)
                # Always to this process's stdout, even when called from a

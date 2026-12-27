@@ -15,10 +15,10 @@
 
 (use ./helpers)
 (import spork/sh)
-(import ../dot/buffer :as b)
+(import ../dot/buffer)
 (import ../dot/commands :as e)
-(import ../dot/settings :as s)
-(import ../dot/native :as n)
+(import ../dot/settings)
+(import ../dot/native)
 
 (e/load-module "gutenberg")
 (def gm (module/cache (first (filter |(and (string? $) (string/has-suffix? "dot/gutenberg.janet" $)) (keys module/cache)))))
@@ -40,8 +40,8 @@
 (sh/exec "gzip" (string top "/cache/epub/feeds/pg_catalog.csv"))
 (spit (string top "/cache/epub/7/pg7-images.epub") "PK the book")
 (spit (string top "/cache/epub/9/pg9-images-3.epub") "<html>try later</html>")
-(s/set-global :gutenberg/mirror (string "file://" top "/"))
-(s/set-global :gutenberg/folder (string top "/books"))
+(settings/set-global :gutenberg/mirror (string "file://" top "/"))
+(settings/set-global :gutenberg/folder (string top "/books"))
 
 (defn until [ok?]
   (var t 0)
@@ -54,7 +54,7 @@
   (def ed (e/editor))
   (put ed :message nil)
   (e/start-command (fn [] (e/call-command :gutenberg/find)))
-  (send (typed key) ;(type-braille (get (n/louis-translate "en-ueb-g1.ctb" words) :braille)) (typed "8")))
+  (send (typed key) ;(type-braille (get (native/louis-translate "en-ueb-g1.ctb" words) :braille)) (typed "8")))
 
 (print "-- gutenberg")
 (check "folding takes off capitals and accents" (= "bronte aether" (gutenberg/fold "Brontë Æther")))
@@ -93,7 +93,7 @@
          (deep= @[`Jane Eyre: An "Autobiography", by Brontë, Charlotte; Someone, A.`] (lines)))
   (find-by "1" "jeeves")
   (check "an author isn't a title" (= "nothing at Gutenberg by that author" (msg)))
-  (s/set-global :gutenberg/languages "")
+  (settings/set-global :gutenberg/languages "")
   (find-by "2345" "jeeves")
   (check "no languages set means all" (= 3 (length (lines))))
   (put ed :message nil)

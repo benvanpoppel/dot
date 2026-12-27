@@ -15,15 +15,15 @@
 # Lists, buffers and files: completers, list buffers, opening and saving files,
 # running programs, the application menu.
 
-(import ./native :as n)
+(import ./native)
 (import spork/path)
 (import spork/sh)
 (import ./paths :prefix "" :export true)
 (import ./cells)
-(import ./buffer :as b)
-(import ./render :as r)
+(import ./buffer)
+(import ./render)
 (import ./tables)
-(import ./formats :as f)
+(import ./formats)
 (import ./editor :prefix "" :export true)
 (import ./modes :prefix "" :export true)
 (import ./editing :prefix "" :export true)
@@ -73,7 +73,7 @@
     (file-completer text)
     (let [base |(path/basename $)
           user (try (filter |(string/has-suffix? ".ctb" $) (os/dir (tables/folder))) ([_] @[]))]
-      (array/concat (map base (n/louis-list-tables))
+      (array/concat (map base (native/louis-list-tables))
                     (map |(string (tables/folder) "/" $) user)))))
 
 # ------------------------------------------------------------------
@@ -95,7 +95,7 @@
   (def ed (editor))
   (def old (find |(= ($ :name) name) (ed :buffers)))
   (when old (remove-buffer old))
-  (def buf (b/new :name name :mode :list :read-only true
+  (def buf (buffer/make :name name :mode :list :read-only true
                   :text (if braille "" (string/join (map line-of items) "\n"))))
   (when braille
     (set-local buf :source-format :braille)
@@ -110,7 +110,7 @@
                (def i (buf :line))
                (when (< i (length (buf :items))) (f (in (buf :items) i) i)))))))
   (add-buffer buf)
-  (when at (b/goto buf [(max 0 (min at (dec (b/line-count buf)))) 0]))
+  (when at (buffer/goto buf [(max 0 (min at (dec (buffer/line-count buf)))) 0]))
   buf)
 
 (defn remove-list-item
@@ -120,7 +120,7 @@
   (array/remove (buf :items) index)
   (array/remove (buf :lines) index)
   (when (empty? (buf :lines)) (array/push (buf :lines) @[]))
-  (b/goto buf [(max 0 (min index (dec (length (buf :items))))) 0]))
+  (buffer/goto buf [(max 0 (min index (dec (length (buf :items))))) 0]))
 
 (defcommand activate-item "Act on the list item under the cursor." []
   (def ed (editor))
@@ -141,7 +141,7 @@
   (def ed (editor))
   (def old (find |(= ($ :name) name) (ed :buffers)))
   (when old (remove-buffer old))
-  (add-buffer (b/new :name name :mode (or mode :text) :read-only true :text text)))
+  (add-buffer (buffer/make :name name :mode (or mode :text) :read-only true :text text)))
 
 # ------------------------------------------------------------------
 # Buffers and files
@@ -174,7 +174,7 @@
 
 (defcommand create-buffer "Make a new empty buffer." [(name :string "name")]
   (def name (string/trim name))
-  (add-buffer (b/new :name (if (empty? name) "untitled" name))))
+  (add-buffer (buffer/make :name (if (empty? name) "untitled" name))))
 
 (defcommand kill-buffer "Close this buffer." []
   (def buf (current))
@@ -249,7 +249,7 @@
   "Show a file as text in a new buffer, reporting any folder or file
   settings that were ignored."
   [path]
-  (def buf (add-buffer (b/load-file path)))
+  (def buf (add-buffer (buffer/load-file path)))
   (run-mode-hooks buf)
   (run-hooks :after-visit buf)
   (def problems (get buf :settings-problems []))
@@ -350,9 +350,9 @@
   (def line (buf :line))
   (def here (when-let [it (get (buf :items) line)] (key-of it)))
   (put buf :items (array ;items))
-  (put buf :lines (if (empty? items) @[@[]] (map |(array ;(n/utf8-decode (line-of $))) items)))
+  (put buf :lines (if (empty? items) @[@[]] (map |(array ;(native/utf8-decode (line-of $))) items)))
   (def at (or (find-index |(= here (key-of $)) items) (min line (max 0 (dec (length items))))))
-  (b/goto buf [at 0]))
+  (buffer/goto buf [at 0]))
 
 (defn stop-program
   "Stop a process and everything it started: a shell command is often
@@ -411,7 +411,7 @@
   "How a file called `name` is shown, if not as text: the :open of the
   mode auto-modes gives it (loading the mode's module if need be)."
   [name]
-  (when-let [mode (b/auto-mode name)]
+  (when-let [mode (buffer/auto-mode name)]
     (ensure-mode mode)
     (get-in modes [mode :open])))
 
@@ -480,14 +480,14 @@
   run of characters around it that aren't blanks, quotes or brackets,
   less any punctuation ending it."
   [buf]
-  (def line (b/line-at buf (buf :line)))
+  (def line (buffer/line-at buf (buf :line)))
   (def stops (string/bytes " \t\"'`()[]{}<>,;"))
   (def ok? |(not (index-of $ stops)))
   (var a (min (buf :col) (length line)))
   (var z a)
   (while (and (> a 0) (ok? (in line (dec a)))) (-- a))
   (while (and (< z (length line)) (ok? (in line z))) (++ z))
-  (def text (string/trimr (n/utf8-encode (array/slice line a z)) ".:!?"))
+  (def text (string/trimr (native/utf8-encode (array/slice line a z)) ".:!?"))
   (unless (empty? text) text))
 
 (defn place-named
@@ -524,8 +524,8 @@
     (visit file)
     (let [there (buffer-for-file file)]
       (when line
-        (def l (min line (dec (b/line-count there))))
-        (b/goto there [l (min (or col 0) (b/line-length there l))])))))
+        (def l (min line (dec (buffer/line-count there))))
+        (buffer/goto there [l (min (or col 0) (buffer/line-length there l))])))))
 
 (defcommand revert-buffer
   "Read this buffer's file again, as it is now, after asking if you've
@@ -543,11 +543,11 @@
       (when (and (buf :modified)
                  (not (y-or-n? (string "throw away your changes to " (buf :name) "?"))))
         (cancelled))
-      (def at (b/point buf))
+      (def at (buffer/point buf))
       (remove-buffer buf)
       (visit path)
       (def new (current))
-      (b/goto new at)
+      (buffer/goto new at)
       (message (string "read " (new :name) " again")))))
 
 (defcommand copy-file-name
@@ -557,7 +557,7 @@
   (def p (or (when-let [f (or (buf :file) (get-in buf [:document :source]))] (absolute f))
              (buf :directory)
              (error "this buffer has no file")))
-  (ring-push (n/utf8-decode p))
+  (ring-push (native/utf8-decode p))
   (message (string "copied " (short-home p))))
 
 (defcommand rename-buffer "Give this buffer another name. Its file keeps its own." []
@@ -572,17 +572,17 @@
 
 (defcommand insert-file "Insert a file's contents at the cursor." [(path :file "insert file")]
   (unless (os/stat path) (error (string "no file " path)))
-  (def other (b/load-file path))
+  (def other (buffer/load-file path))
   (def buf (current))
-  (def text (b/text other))
-  (if (= (b/source-format other) (b/source-format buf))
-    (b/insert-string buf text)
+  (def text (buffer/text other))
+  (if (= (buffer/source-format other) (buffer/source-format buf))
+    (buffer/insert-string buf text)
     (error "can't mix braille and print files yet; translate first")))
 
 (defcommand save-as "Save the buffer to a new file." [(path :file "save as")]
   (def buf (current))
   (run-hooks :before-save buf)
-  (def p (b/save-file buf path))
+  (def p (buffer/save-file buf path))
   (message (string "saved " p))
   (run-hooks :after-save buf))
 
@@ -591,7 +591,7 @@
   (def buf (current))
   (if (buf :file)
     (do (run-hooks :before-save buf)
-        (def p (b/save-file buf))
+        (def p (buffer/save-file buf))
         (message (string "saved " p))
         (run-hooks :after-save buf))
     (call-command :save-as)))
@@ -612,7 +612,7 @@
   (commit-composition)
   (if-let [buf (find |(= ($ :name) "janet") (ed :buffers))]
     (show-buffer buf)
-    (let [buf (add-buffer (b/new :name "janet"))]
+    (let [buf (add-buffer (buffer/make :name "janet"))]
       (set-major-mode buf :janet))))
 
 # ------------------------------------------------------------------

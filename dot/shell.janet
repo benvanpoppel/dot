@@ -35,8 +35,8 @@
 # the commands still running.
 
 (import spork/sh)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./commands :prefix "")
 
@@ -104,7 +104,7 @@
   [name]
   (def ed (editor))
   (or (find |(= ($ :name) name) (ed :buffers))
-      (let [buf (b/new :name name :mode :shell-output :read-only true)]
+      (let [buf (buffer/make :name name :mode :shell-output :read-only true)]
         (array/push (ed :buffers) buf)
         (array/push (note-viewed) buf)
         buf)))
@@ -130,16 +130,16 @@
   (def {:out out :status status} (run-and-wait command (folder-for buf)))
   (def text (string/trimr out))
   (cond
-    insert (do (b/insert-string buf text)
+    insert (do (buffer/insert-string buf text)
                (message (status-text command status)))
     (empty? text) (message (status-text command status))
     (and (not (string/find "\n" text)) (<= (length text) 200))
     (message (if (= status 0) text (string text "; exit code " status))
              (ed-setting :code-table))
     (let [o (output-buffer output-buffer-name)]
-      (put o :lines (map n/utf8-decode (string/split "\n" text)))
+      (put o :lines (map native/utf8-decode (string/split "\n" text)))
       (put o :directory (folder-for buf))
-      (b/goto o [0 0])
+      (buffer/goto o [0 0])
       (show-buffer o)
       (unless (= status 0) (message (status-text command status))))))
 
@@ -150,13 +150,13 @@
   "Add text to the end of an output buffer. The last line may be part
   of a line, to be carried on by what comes next."
   [buf text]
-  (def at-end (= (buf :line) (dec (b/line-count buf))))
+  (def at-end (= (buf :line) (dec (buffer/line-count buf))))
   (def parts (string/split "\n" text))
   (def lines (buf :lines))
-  (array/concat (last lines) (n/utf8-decode (first parts)))
-  (each p (slice parts 1) (array/push lines (n/utf8-decode p)))
+  (array/concat (last lines) (native/utf8-decode (first parts)))
+  (each p (slice parts 1) (array/push lines (native/utf8-decode p)))
   # Reading the end, you keep up with it.
-  (when at-end (b/goto buf [(dec (b/line-count buf)) 0])))
+  (when at-end (buffer/goto buf [(dec (buffer/line-count buf)) 0])))
 
 (defn start-async
   "Run a shell command in the background, its output going to *Async

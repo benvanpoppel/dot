@@ -18,25 +18,25 @@
 (import ../dot/cells)
 (import ../dot/keys)
 (import ../dot/display)
-(import ../dot/buffer :as b)
-(import ../dot/render :as r)
+(import ../dot/buffer)
+(import ../dot/render)
 (import ../dot/commands :as e)
 (import ../dot/tables)
-(import ../dot/formats :as f)
+(import ../dot/formats)
 (import ../dot/customise)
-(import ../dot/janet :as jm)
+(import ../dot/janet)
 (import ../dot/languages)
-(import ../dot/files :as fm)
-(import ../dot/archives :as ar)
-(import ../dot/document :as doc)
-(import ../dot/places :as pl)
-(import ../dot/writing :as w)
+(import ../dot/files)
+(import ../dot/archives)
+(import ../dot/document)
+(import ../dot/places)
+(import ../dot/writing)
 (import ../dot/shell)
 (import ../dot/mail)
 (import ../dot/json)
-(import ../dot/settings :as s)
+(import ../dot/settings)
 (import ../dot/config)
-(import ../dot/native :as n)
+(import ../dot/native)
 (use ./helpers)
 
 (print "-- the file manager")
@@ -55,7 +55,7 @@
   (def ed (editor-with ""))
   (put (e/current) :directory dir)
   (send (chord "124") (typed "134") (typed "124"))
-  (def today (string ", " (fm/date-text (os/time))))
+  (def today (string ", " (files/date-text (os/time))))
   (check "spc+f m f lists the folder, folders first, hidden files hidden"
          (= (string "../\nsub/, 0 entries\na.txt, 10 bytes" today "\nb.txt, 3 bytes" today)
             (text-of)))
@@ -66,12 +66,12 @@
          (and (= "files: dot-fm" ((e/current) :name))
               (= "here/" (first (string/split "," (line-at-cursor))))))
   # Back where it was, for what follows.
-  (fm/list-folder (e/current) dir)
+  (files/list-folder (e/current) dir)
   (check "spc+i says where and how much"
          (string/find (string dir ", 1 folder, 2 files, sorted by name")
                       (e/mode-line (e/current))))
-  (check "dates are short" (and (= "1 jan 2020" (fm/date-text (os/mktime {:year 2020 :month 0 :month-day 0 :hours 12})))
-                                (string/has-prefix? "today " (fm/date-text (os/time)))))
+  (check "dates are short" (and (= "1 jan 2020" (files/date-text (os/mktime {:year 2020 :month 0 :month-day 0 :hours 12})))
+                                (string/has-prefix? "today " (files/date-text (os/time)))))
   # h shows hidden files; s sorts by size; again for date; once more for name.
   (send (typed "125"))
   (check "h shows hidden files" (string/find ".hidden" (text-of)))
@@ -99,7 +99,7 @@
         ;(type-braille "⠉⠨⠞⠭⠞") (typed "8"))
   (check "r renames" (and (os/stat (string dir "/c.txt")) (not (os/stat (string dir "/b.txt")))))
   (check "and the cursor stays on it"
-         (string/has-prefix? "c.txt" (n/utf8-encode (b/line-at (e/current) ((e/current) :line)))))
+         (string/has-prefix? "c.txt" (native/utf8-encode (buffer/line-at (e/current) ((e/current) :line)))))
   # m moves marked entries: a.txt and c.txt into sub.
   (send (chord "123") (chord "4") (chord "4") (typed "1346") (typed "1346"))
   (send (typed "134") ;(type-braille "⠎⠥⠃") (typed "8"))
@@ -109,13 +109,13 @@
   (check "and unmarks them" (= "../\nsub/, 3 entries" (text-of)))
   # n makes a folder.
   (send (typed "1345") ;(type-braille "⠝⠑⠺") (typed "8"))
-  (check "n makes a folder" (fm/dir? (string dir "/new")))
+  (check "n makes a folder" (files/dir? (string dir "/new")))
   # return goes in; return on ../ comes back to the folder you left.
   (send (chord "123") (chord "4") (chord "4") (typed "8"))
   (check "return enters a folder" (string/has-prefix? "../\na.txt" (text-of)))
   (send (chord "123") (typed "8"))
   (check "../ goes up, back onto the folder you left"
-         (string/has-prefix? "sub/" (n/utf8-encode (b/line-at (e/current) ((e/current) :line)))))
+         (string/has-prefix? "sub/" (native/utf8-encode (buffer/line-at (e/current) ((e/current) :line)))))
   (send (typed "8") (chord "4") (typed "8"))
   (check "return opens a file" (= "hello file" (text-of)))
   (check "in the mode its name chooses" (= :text ((e/current) :mode)))
@@ -128,18 +128,18 @@
   (send (typed "13456"))
   (check "d moves to the trash"
          (and (not (os/stat (string dir "/sub/a.txt")))
-              (= 1 (length (fm/trash-index)))
-              (= "hello file" (string (slurp (string (fm/trash-dir) "/" (first (keys (fm/trash-index)))))))))
+              (= 1 (length (files/trash-index)))
+              (= "hello file" (string (slurp (string (files/trash-dir) "/" (first (keys (files/trash-index)))))))))
   (e/start-command |(e/call-command :files/restore-from-trash))
   (check "restore-from-trash lists it" (string/has-prefix? "a.txt, from " (text-of)))
   (send (typed "8"))
   (check "return puts it back" (and (= "hello file" (string (slurp (string dir "/sub/a.txt"))))
-                                    (empty? (fm/trash-index))))
-  (fm/trash (string dir "/sub/c.txt"))
+                                    (empty? (files/trash-index))))
+  (files/trash (string dir "/sub/c.txt"))
   (e/start-command |(e/call-command :files/empty-trash))
   (send ;(type-braille "⠽⠑⠎") (typed "8"))
   (check "empty-trash deletes for good"
-         (and (empty? (fm/trash-index)) (deep= @["index.jdn"] (os/dir (fm/trash-dir)))))
+         (and (empty? (files/trash-index)) (deep= @["index.jdn"] (os/dir (files/trash-dir)))))
   (os/setenv "DOT_HOME" test-home)
   (sh/rm root))
 
@@ -152,13 +152,13 @@
   (spit (string root "/here/folder/inner/a.txt") "a")
   (os/symlink (string root "/kept") (string root "/here/link"))
   (os/setenv "DOT_HOME" home)
-  (fm/trash (string root "/here/link"))
+  (files/trash (string root "/here/link"))
   (def ed (editor-with ""))
   (e/start-command |(e/call-command :files/empty-trash))
   (send ;(type-braille "⠽⠑⠎") (typed "8"))
   (check "deleting a link to a folder leaves the folder alone"
-         (and (empty? (fm/trash-index)) (= "keep me" (string (slurp (string root "/kept/precious.txt"))))))
-  (fm/move-path (string root "/here/folder") (string root "/here/moved"))
+         (and (empty? (files/trash-index)) (= "keep me" (string (slurp (string root "/kept/precious.txt"))))))
+  (files/move-path (string root "/here/folder") (string root "/here/moved"))
   (check "a folder moves with everything in it"
          (and (= "a" (string (slurp (string root "/here/moved/inner/a.txt")))) (not (os/stat (string root "/here/folder")))))
   (check "paths: folder, extension, stem, absolute"
@@ -181,11 +181,11 @@
   (spit (string dir "/notes/deep/d.md") "# Deep\n")
   (check "names say what's packed"
          (deep= @[:tar :tar :tar :zip :single :single nil nil]
-                (map ar/kind-of ["x.tar" "x.tar.gz" "X.TGZ" "x.zip" "x.txt.gz" "x.xz" "x.txt" ".gz"])))
+                (map archives/kind-of ["x.tar" "x.tar.gz" "X.TGZ" "x.zip" "x.txt.gz" "x.xz" "x.txt" ".gz"])))
   (def ed (editor-with ""))
-  (def files (fm/open-folder dir))
+  (def files (files/open-folder dir))
   (defn names [] (map |($ :name) (filter |(not ($ :up)) (files :items))))
-  (defn on [name] (b/goto files [(find-index |(= ($ :name) name) (files :items)) 0]) (e/redraw))
+  (defn on [name] (buffer/goto files [(find-index |(= ($ :name) name) (files :items)) 0]) (e/redraw))
   # z packs one file as a zip, and unpacks it again.
   (on "a.txt")
   (send (typed "1356"))
@@ -203,7 +203,7 @@
   (on "notes")
   (send (typed "1356"))
   (os/rename (string dir "/notes") (string dir "/notes-was"))
-  (fm/relist)
+  (files/relist)
   (on "notes.zip")
   (send (typed "1356"))
   (check "a folder packs and unpacks whole" (= "# Deep\n" (string (slurp (string dir "/notes/deep/d.md")))))
@@ -220,19 +220,19 @@
          (and (= "beta\n" (string (slurp (string dir "/both/b.txt")))) (= "both" (get-in files [:items (files :line) :name]))))
   # Other formats.
   (each [fmt one many] [[:gz "b.txt.gz" "notes.tar.gz"] [:bz2 "b.txt.bz2" "notes.tar.bz2"] [:xz "b.txt.xz" "notes.tar.xz"]]
-    (s/set-global :archives/format fmt)
+    (settings/set-global :archives/format fmt)
     (on "b.txt") (send (typed "1356"))
     (on "notes") (send (typed "1356"))
     (check (string fmt ": a file becomes " one ", a folder " many) (and (index-of one (names)) (index-of many (names))))
     (os/rm (string dir "/b.txt"))
     (sh/rm (string dir "/notes"))
-    (fm/relist)
+    (files/relist)
     (on one) (send (typed "1356"))
     (on many) (send (typed "1356"))
     (check (string fmt ": and both come back")
            (and (= "beta\n" (string (slurp (string dir "/b.txt"))))
                 (= "a note\n" (string (slurp (string dir "/notes/n.txt")))))))
-  (s/set-global :archives/format :zip)
+  (settings/set-global :archives/format :zip)
   # Looking inside a tar archive.
   (on "notes.tar.gz")
   (send (typed "8"))
@@ -256,7 +256,7 @@
   # An archive that would write outside is refused.
   (spit (string root "/outside.txt") "x")
   (os/execute ["tar" "-cf" (string dir "/evil.tar") "-C" dir "-P" "../outside.txt"] :p)
-  (fm/relist)
+  (files/relist)
   (on "evil.tar") (send (typed "1356"))
   (check "an archive that would write outside the folder is refused"
          (string/has-prefix? "not unpacking: ../outside.txt" (get-in ed [:message :text])))
@@ -268,26 +268,26 @@
   (sh/rm root)
   (os/mkdir root)
   (os/mkdir (string root "/src"))
-  (check "by extension" (= :janet (b/mode-for-file "x/y.janet")))
-  (check "unknown names are text" (= :text (b/mode-for-file "notes")))
+  (check "by extension" (= :janet (buffer/mode-for-file "x/y.janet")))
+  (check "unknown names are text" (= :text (buffer/mode-for-file "notes")))
   (check "build files, source and configuration keep their lines"
          (deep= @[:program :program :program :c :program :program :program :markdown :text]
-                (map b/mode-for-file ["/x/Makefile" "makefile" "rules.mk" "a.c" "conf.toml" "data.csv" "Makefile.in"
+                (map buffer/mode-for-file ["/x/Makefile" "makefile" "rules.mk" "a.c" "conf.toml" "data.csv" "Makefile.in"
                                       "notes.md" "Makefiles and me.txt"])))
-  (check "a script with no mode of its own is a program" (= :program (b/mode-for-file "run" "#!/usr/bin/perl\nprint 1")))
-  (check "a shell script opens in Shell mode by its #! line" (= :sh (b/mode-for-file "run" "#!/bin/sh\necho hi")))
-  (check "by #! line" (= :janet (b/mode-for-file "tool" "#!/usr/bin/env janet\n(print 1)")))
-  (check "#! with a path" (= :janet (b/mode-for-file "tool" "#!/usr/local/bin/janet -s\n")))
-  (check "#! beats the name" (= :janet (b/mode-for-file "tool.txt" "#!/usr/bin/env janet\n")))
-  (check "globs" (and (s/glob-match? "README*" "README.md") (s/glob-match? "*.txt" "a.txt")
-                      (not (s/glob-match? "*.txt" "a.txt.bak")) (s/glob-match? "Makefile" "Makefile")))
-  (check "a whole name outweighs a pattern" (> (s/glob-weight "Makefile") (s/glob-weight "*.txt")))
-  (put b/auto-modes "notes-*" :list)
-  (check "user patterns" (= :list (b/mode-for-file "/a/notes-2026")))
-  (put b/auto-modes "notes-*" nil)
-  (array/push b/content-modes [(fn [text] (string/has-prefix? "LIST:" text)) :list])
-  (check "content can decide" (= :list (b/mode-for-file "x" "LIST:\na")))
-  (array/pop b/content-modes)
+  (check "a script with no mode of its own is a program" (= :program (buffer/mode-for-file "run" "#!/usr/bin/perl\nprint 1")))
+  (check "a shell script opens in Shell mode by its #! line" (= :sh (buffer/mode-for-file "run" "#!/bin/sh\necho hi")))
+  (check "by #! line" (= :janet (buffer/mode-for-file "tool" "#!/usr/bin/env janet\n(print 1)")))
+  (check "#! with a path" (= :janet (buffer/mode-for-file "tool" "#!/usr/local/bin/janet -s\n")))
+  (check "#! beats the name" (= :janet (buffer/mode-for-file "tool.txt" "#!/usr/bin/env janet\n")))
+  (check "globs" (and (settings/glob-match? "README*" "README.md") (settings/glob-match? "*.txt" "a.txt")
+                      (not (settings/glob-match? "*.txt" "a.txt.bak")) (settings/glob-match? "Makefile" "Makefile")))
+  (check "a whole name outweighs a pattern" (> (settings/glob-weight "Makefile") (settings/glob-weight "*.txt")))
+  (put buffer/auto-modes "notes-*" :list)
+  (check "user patterns" (= :list (buffer/mode-for-file "/a/notes-2026")))
+  (put buffer/auto-modes "notes-*" nil)
+  (array/push buffer/content-modes [(fn [text] (string/has-prefix? "LIST:" text)) :list])
+  (check "content can decide" (= :list (buffer/mode-for-file "x" "LIST:\na")))
+  (array/pop buffer/content-modes)
   # Folder settings map names to modes; the file's own setting wins.
   (spit (string root "/.dot") "{:file-modes {\"*.log\" :list \"*.txt\" :program}}")
   (spit (string root "/src/run.log") "a\nb")
@@ -304,9 +304,9 @@
 
 (let [ed (editor-with "beta\nalpha beta\ngamma")]
   (send (chord "456") (chord "1235") ;(type-braille "⠃⠑"))
-  (check "spc+r searches backward" (deep= [1 6] (b/point (e/current))))
+  (check "spc+r searches backward" (deep= [1 6] (buffer/point (e/current))))
   (send (chord "1235"))
-  (check "R chord again finds the previous match" (deep= [0 0] (b/point (e/current))))
+  (check "R chord again finds the previous match" (deep= [0 0] (buffer/point (e/current))))
   (send (typed "8")))
 
 (let [ed (editor-with "x")]
@@ -364,10 +364,10 @@
 # Closing or leaving a buffer says where you are now.
 (let [ed (editor-with "one")
       first-name ((e/current) :name)]
-  (e/add-buffer (b/new :name "two" :text "two"))
+  (e/add-buffer (buffer/make :name "two" :text "two"))
   (e/call-command :kill-buffer)
   (check "closing a buffer names the one you're in now" (= first-name (get-in ed [:message :text])))
-  (e/add-buffer (b/new :name "three" :text "three"))
+  (e/add-buffer (buffer/make :name "three" :text "three"))
   (e/call-command :bury-buffer)
   (check "and so does leaving one" (= first-name (get-in ed [:message :text]))))
 

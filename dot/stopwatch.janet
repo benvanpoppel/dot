@@ -21,7 +21,7 @@
 # thousandth of a second, is said as a message and put in the copy
 # ring, so spc+p pastes it.
 
-(import ./native :as n)
+(import ./native)
 (import ./commands :prefix "")
 
 (defgroup stopwatch "The stopwatch." :parent :dot)
@@ -87,7 +87,7 @@
            (let [t (elapsed)
                  text (time-text t 3)]
              (put ed :modal nil)
-             (ring-push (n/utf8-decode text))
+             (ring-push (native/utf8-decode text))
              (message (string "stopwatch: " text ", copied")))
            (cancel? ev)
            (do (put ed :modal nil) (message "stopwatch cancelled"))

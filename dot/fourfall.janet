@@ -36,7 +36,7 @@
 # stays where it lands when it can step no further.
 
 (import ./commands :prefix "")
-(import ./native :as n)
+(import ./native)
 (import ./paths)
 
 (defgroup fourfall "Fourfall, falling blocks on one line of braille." :parent :dot)
@@ -254,7 +254,7 @@
   [g width hide-piece table]
   (def out (buffer/new-filled width 0))
   (def parts @[(well-cells g hide-piece) @"\0" (piece-cells (g :next)) @"\0"
-               (get (n/louis-translate table (string (g :cleared))) :dots)])
+               (get (native/louis-translate table (string (g :cleared))) :dots)])
   (var k 0)
   (each part parts
     (each c part (when (< k width) (put out k c) (++ k))))

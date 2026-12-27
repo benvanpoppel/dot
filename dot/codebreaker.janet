@@ -48,7 +48,7 @@
 # Escape and the left and right arrows work too.
 
 (import ./commands :prefix "")
-(import ./native :as n)
+(import ./native)
 (import ./paths)
 
 (defgroup codebreaker "Codebreaker, guessing a code of letters." :parent :dot)
@@ -235,7 +235,7 @@
                  (if (and blink (= i (g :at))) dots-7-8 0))]
            [:slot i])))
   (add [0])
-  (add (get (n/louis-translate table (string (- (g :limit) (length (g :guesses))))) :dots))
+  (add (get (native/louis-translate table (string (- (g :limit) (length (g :guesses))))) :dots))
   (def olds (g :guesses))
   (var shown 0)
   (loop [j :down-to [(- (length olds) 1 (g :scroll)) 0]

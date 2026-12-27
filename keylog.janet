@@ -22,15 +22,15 @@
 # since the log began), its group and number and the name Dot gives it,
 # and, when all keys are up, the Dot event the chord makes.
 
-(import ./dot/native :as n)
+(import ./dot/native)
 (import ./dot/keys)
-(import ./dot/render :as r)
+(import ./dot/render)
 
-(def h (n/brlapi-open (os/getenv "BRLAPI_HOST")))
-(def info (n/brlapi-info h))
+(def h (native/brlapi-open (os/getenv "BRLAPI_HOST")))
+(def info (native/brlapi-info h))
 (printf "driver %s, model %s, %d cells" (info :driver) (info :model) (info :width))
 (printf "Dot's key table for it would be \"%s/%s\" or \"%s\"" (info :driver) (info :model) (info :driver))
-(def named (n/brlapi-driver-keys h))
+(def named (native/brlapi-driver-keys h))
 (def [keymap how] (keys/keymap-for (info :driver) (info :model) named))
 (print (case how
          :names "keys named by BRLTTY; Dot has no table of its own for this display"
@@ -41,12 +41,12 @@
   (each [g num name] (sort-by |[(first $) (get $ 1)] named)
     (printf "  group %d number %d: %s" g num name)))
 (unless keymap (os/exit 1))
-(n/brlapi-enter-tty h nil true)
-(n/brlapi-write-dots h (r/render-text "dot key log" (info :width)))
+(native/brlapi-enter-tty h nil true)
+(native/brlapi-write-dots h (render/render-text "dot key log" (info :width)))
 (def assemble (keys/chord-assembler keymap))
 (def start (os/clock :monotonic))
 (forever
-  (if-let [k (n/brlapi-read-key h 100)]
+  (if-let [k (native/brlapi-read-key h 100)]
     (do
       (def g (k :group))
       (def num (k :number))

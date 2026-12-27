@@ -658,7 +658,7 @@ Keys: alt+j alt+d, alt+j d, spc+j d.
 
 ## `goto-this-definition`
 
-Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, b/goto, finds goto if b/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
+Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, buffer/goto, finds goto if buffer/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
 
 Keys: alt+j D, spc+j 14578.
 
@@ -3160,6 +3160,12 @@ Function: `(buffer/load-file path)`.
 
 Read a file into a new buffer. .brf files and files of Unicode braille become braille buffers in braille mode; .janet files open in Janet mode; anything else is print text. Folder and file settings are read too; any problems with them are in the buffer's :settings-problems.
 
+#### `buffer/make`
+
+Function: `(buffer/make &named name format mode text file read-only)`.
+
+Make a buffer. :format, if given, sets its source format (:text, :braille); :mode is its major mode (see modes.janet), :text if not given.
+
 #### `buffer/mode-for-file`
 
 Function: `(buffer/mode-for-file path &opt text)`.
@@ -3177,12 +3183,6 @@ Show only the text between positions `a` and `b`; narrowed already, narrow furth
 Function: `(buffer/narrowed? buf)`.
 
 Whether the buffer shows only part of itself (narrow).
-
-#### `buffer/new`
-
-Function: `(buffer/new &named name format mode text file read-only)`.
-
-Make a buffer. :format, if given, sets its source format (:text, :braille); :mode is its major mode (see modes.janet), :text if not given.
 
 #### `buffer/offset-of`
 

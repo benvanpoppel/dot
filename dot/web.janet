@@ -35,11 +35,11 @@
 # Chromium keeps its cookies and logins in ~/.dot.d/web/profile.
 
 (import spork/path)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./json)
 (import ./cells)
-(import ./document :as doc)
+(import ./document)
 (import ./commands :prefix "")
 
 (defgroup web "The web." :parent :dot)
@@ -341,7 +341,7 @@
     :meta (if (empty? title) @{} @{:title {:t "MetaInlines" :c (words title)}})})
 
 # Where the main content starts: nothing to show, a line to remember.
-(doc/define-renderer "WebMain" (fn [ctx c] (put (ctx :buf) :main-line (length (ctx :lines)))))
+(document/define-renderer "WebMain" (fn [ctx c] (put (ctx :buf) :main-line (length (ctx :lines)))))
 
 # ------------------------------------------------------------------
 # Pages
@@ -658,12 +658,12 @@
   [buf f]
   (unless (f buf)
     (when (get-in buf [:document :loading])
-      (def was (b/point buf))
+      (def was (buffer/point buf))
       (def old (buf :on-progress))
       (put buf :on-progress
            (fn [buf]
              (when old (old buf))
-             (when (or (not (deep= was (b/point buf))) (f buf)
+             (when (or (not (deep= was (buffer/point buf))) (f buf)
                        (not (get-in buf [:document :loading])))
                (put buf :on-progress old)))))))
 
@@ -701,8 +701,8 @@
   (def shown (= old (current)))
   (def was (current))
   (def tree (page :tree))
-  (def title (doc/plain-text (get-in tree [:meta :title :c] [])))
-  (def buf (doc/view-tree (string "web: " (if (empty? title) (page :url) title)) tree
+  (def title (document/plain-text (get-in tree [:meta :title :c] [])))
+  (def buf (document/view-tree (string "web: " (if (empty? title) (page :url) title)) tree
                           :mode :web :table (page :table)))
   (put buf :page page)
   (put buf :follow-link (fn [buf link] (open-link buf link)))
@@ -866,7 +866,7 @@
 (defn- edit-in-buffer
   "A field of several lines, in a buffer of its own."
   [page control what]
-  (def buf (b/new :name (string "field: " (control :name)) :mode :web-field
+  (def buf (buffer/make :name (string "field: " (control :name)) :mode :web-field
                   :text (string/replace-all "\r" "" (get what :value ""))))
   (set-major-mode buf :web-field)
   (put buf :field {:page page :node (control :node) :what what})
@@ -981,7 +981,7 @@
 (defn open
   "Open `text` (an address, or words to search for) in a new page."
   [text]
-  (def holder (b/new :name "web" :mode :web :read-only true))
+  (def holder (buffer/make :name "web" :mode :web :read-only true))
   (put holder :page @{:back @[]})
   (add-buffer holder)
   (load-page holder (address text))
@@ -1014,8 +1014,8 @@
   (def at (here buf))
   (def cs (control-spans buf))
   (def s (if (> dir 0)
-           (find |(b/pos< at [($ :line) ($ :from)]) cs)
-           (last (filter |(b/pos< [($ :line) ($ :from)] at) cs))))
+           (find |(buffer/pos< at [($ :line) ($ :from)]) cs)
+           (last (filter |(buffer/pos< [($ :line) ($ :from)] at) cs))))
   (unless s (error (if (> dir 0) "no more fields or buttons" "no field or button before this")))
   (go buf (s :line) (s :from)))
 
@@ -1057,7 +1057,7 @@
   (def page (field :page))
   (def web (or (page-buffer page) (error "that page is closed")))
   # Asked first, while what's typed is still here to keep.
-  (def text (b/text buf))
+  (def text (buffer/text buf))
   (in-background page
     (fn [] (node-object page (field :node)))
     (fn [_]
@@ -1271,13 +1271,13 @@
   "Put the downloads as they are now in list buffer `buf`, the cursor
   kept on the same download and in the same place on its line."
   [buf]
-  (def [l c] (b/point buf))
+  (def [l c] (buffer/point buf))
   (def here (get (buf :items) l))
   (def items (array/slice downloads))
   (put buf :items items)
-  (put buf :lines (if (empty? items) @[@[]] (map |(array ;(n/utf8-decode (download-line $))) items)))
+  (put buf :lines (if (empty? items) @[@[]] (map |(array ;(native/utf8-decode (download-line $))) items)))
   (def at (or (index-of here items) (min l (max 0 (dec (length items))))))
-  (b/goto buf [at (min c (length (in (buf :lines) at)))]))
+  (buffer/goto buf [at (min c (length (in (buf :lines) at)))]))
 
 (defcommand web/downloads
   "List the downloads under way: each file, how much of it has come and

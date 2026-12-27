@@ -27,12 +27,12 @@
 # Everything is kept in ~/.dot.d/places.jdn, as data.
 
 (import spork/path)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./cells)
 (import ./tables)
 (import ./commands :prefix "")
-(import ./files :as fm)
+(import ./files)
 
 (defgroup known "Remembering where you were." :parent :dot)
 
@@ -102,9 +102,9 @@
 # A buffer may be showing only some of its lines (a document with
 # sections folded). Places are kept in terms of all of them.
 
-(def- all-lines b/whole-lines)
-(defn- line-here [buf] (b/whole-line buf))
-(def- goto-place b/goto-whole)
+(def- all-lines buffer/whole-lines)
+(defn- line-here [buf] (buffer/whole-line buf))
+(def- goto-place buffer/goto-whole)
 
 (defn- resolve
   "Where a remembered [line col] is now. If the buffer has a different
@@ -146,19 +146,19 @@
         # settle once it all has - unless you've moved in the meantime.
         (do
           (put buf :place-pending true)
-          (var mine (b/point buf))
+          (var mine (buffer/point buf))
           (put buf :on-progress
                (fn [buf]
                  (def done (not (get-in buf [:document :loading])))
-                 (if (deep= mine (b/point buf))
+                 (if (deep= mine (buffer/point buf))
                    (when (or done (there?))
                      (go)
-                     (set mine (b/point buf)))
+                     (set mine (buffer/point buf)))
                    (put buf :place-pending nil))
                  (when done
                    (put buf :place-pending nil)
                    (put buf :on-progress nil))))
-          (when (there?) (go) (set mine (b/point buf))))
+          (when (there?) (go) (set mine (buffer/point buf))))
         (go)))))
 
 (add-hook :after-visit go-back)
@@ -175,11 +175,11 @@
   (defn excerpt [it]
     (def l (max 0 (min (dec (length lines)) (it :line))))
     [l (array/slice (in lines l) 0 (min 80 (length (in lines l))))])
-  (if (= :braille (b/source-format buf))
+  (if (= :braille (buffer/source-format buf))
     (list-buffer name items (fn [_] "") activate :keys keys
                  :braille (fn [it] (last (excerpt it))))
     (list-buffer name items
-                 (fn [it] (let [[l cells] (excerpt it)] (string "line " (inc l) ": " (n/utf8-encode cells))))
+                 (fn [it] (let [[l cells] (excerpt it)] (string "line " (inc l) ": " (native/utf8-encode cells))))
                  activate :keys keys)))
 
 (defcommand places/add-bookmark "Bookmark this place in the file." []
@@ -238,7 +238,7 @@
                          (if (> total 1)
                            (string ", " (math/round (* 100 (/ (place :line) (max 1 (dec total))))) " percent")
                            "")
-                         ", " (fm/date-text (get place :time 0))))
+                         ", " (files/date-text (get place :time 0))))
                (fn [p]
                  (def ed (editor))
                  # The buffer, if it's open; else open it.

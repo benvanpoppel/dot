@@ -57,9 +57,9 @@
 (import spork/sh)
 (import ./paths)
 (import ./tables)
-(import ./buffer :as b)
+(import ./buffer)
 (import ./editor :prefix "")
-(import ./formats :as f)
+(import ./formats)
 
 # ------------------------------------------------------------------
 # Major modes
@@ -132,13 +132,13 @@
 # its own. Yours see everything init.janet sees, and can import Dot's
 # modules and each other by name:
 #
-#   (import dot/buffer :as b)        the buffer module Dot itself uses
-#   (import intfiction :as fic)      ~/.dot.d/autoload/intfiction.janet
+#   (import dot/buffer)        the buffer module Dot itself uses
+#   (import intfiction)      ~/.dot.d/autoload/intfiction.janet
 
 (def auto-modes
   "Which major mode a file opens in, by its name: glob -> mode. See
   auto-modes in buffer.janet; this is the same table."
-  b/auto-modes)
+  buffer/auto-modes)
 
 (def autoloads "Modules that load when first used: name -> true once loaded." @{})
 (def mode-autoloads "Modes whose module loads when first used: mode -> module." @{})
@@ -226,7 +226,7 @@
   (eachp [m globs] (or modes {})
     (unless (all-modes m)
       (put mode-autoloads m name)
-      (each g globs (put b/auto-modes g m))))
+      (each g globs (put buffer/auto-modes g m))))
   (eachp [title c] (or applications {})
     (when-let [f (wiring :add-application)] (f title c)))
   name)
@@ -409,9 +409,9 @@
     (each e (or entries [])
       (when-let [i (find-index |(= (first $) e) all-settings)] (array/remove all-settings i))
       (array/push all-settings [e name])))
-  (each g (or files []) (put b/auto-modes g name))
-  (register b/interpreter-modes interpreters)
-  (register b/content-modes content)
+  (each g (or files []) (put buffer/auto-modes g name))
+  (register buffer/interpreter-modes interpreters)
+  (register buffer/content-modes content)
   (define-command (keyword name "-mode")
     @{:doc (string "Switch this buffer to " (mode-title name) " mode: " docstring)
       :repeat false :args [] :arg-names []
@@ -484,7 +484,7 @@
     (filter truthy?
             [(buf :name)
              # Counted among all its lines, whatever is folded away.
-             (string "line " (inc (b/whole-line buf)) " of " (length (b/whole-lines buf)))
+             (string "line " (inc (buffer/whole-line buf)) " of " (length (buffer/whole-lines buf)))
              (string "column " (inc (buf :col)))
              (when (buf :modified) "modified")
              (when (buf :read-only) "read-only")
@@ -493,7 +493,7 @@
              (string/join (array/concat @[(mode-title (buf :mode))]
                                         (map |(get-in minor-modes [$ :title] (string $)) (buf :minor-modes)))
                           " ")
-             (when (not= (f/view-name buf) ((f/format-of buf) :default-view))
-               (string (f/view-name buf) " view"))
+             (when (not= (formats/view-name buf) ((formats/format-of buf) :default-view))
+               (string (formats/view-name buf) " view"))
              ;(mode-info buf)])
     ", "))

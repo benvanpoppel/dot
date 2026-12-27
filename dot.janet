@@ -23,7 +23,7 @@
 (import spork/netrepl)
 (import ./dot/startup)
 (import ./dot/display)
-(import ./dot/buffer :as b)
+(import ./dot/buffer)
 (import ./dot/commands :as e)
 (import ./dot/config)
 

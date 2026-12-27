@@ -14,17 +14,17 @@
 
 # Tests: regexps, searching by them, and replacing.
 
-(import ../dot/buffer :as b)
+(import ../dot/buffer)
 (import ../dot/commands :as e)
-(import ../dot/native :as n)
-(import ../dot/regexp :as rx)
+(import ../dot/native)
+(import ../dot/regexp)
 (use ./helpers)
 
 (print "-- regexps")
 
 (defn m [pattern text &opt from]
-  (when-let [r (rx/find-match (rx/regexp pattern) (n/utf8-decode text) from)]
-    (n/utf8-encode (array/slice (n/utf8-decode text) (r :start) (r :end)))))
+  (when-let [r (regexp/find-match (regexp/regexp pattern) (native/utf8-decode text) from)]
+    (native/utf8-encode (array/slice (native/utf8-decode text) (r :start) (r :end)))))
 
 (each [pattern text want]
       [["abc" "xxabcxx" "abc"]
@@ -71,11 +71,11 @@
 (each [bad why] [["(a" "unclosed group"] ["a)" "unopened group"] ["[a" "unclosed set"]
                  ["*a" "nothing to repeat"] [`a\` "trailing backslash"] [`\1` "no such group"]
                  ["[z-a]" "backwards range"] ["a{3,1}" "backwards repeat"]]
-  (check (string "a bad regexp is an error: " why) (not (first (protect (rx/regexp bad))))))
+  (check (string "a bad regexp is an error: " why) (not (first (protect (regexp/regexp bad))))))
 
 (check "a pattern that would hang is stopped"
-       (let [[ok err] (protect (rx/find-match (rx/regexp "(a+)+$")
-                                              (n/utf8-decode (string (string/repeat "a" 40) "b"))))]
+       (let [[ok err] (protect (regexp/find-match (regexp/regexp "(a+)+$")
+                                              (native/utf8-decode (string (string/repeat "a" 40) "b"))))]
          (and (not ok) (string/find "too long" err))))
 
 (check "a long run doesn't overflow the stack"
@@ -86,30 +86,30 @@
 (let [ed (editor-with "one two\nthree two\nfour")
       buf (e/current)]
   (e/call-command :re-search-forward "t[wh]")
-  (check "re-search-forward goes to the start of the match" (= [0 4] (b/point buf)))
+  (check "re-search-forward goes to the start of the match" (= [0 4] (buffer/point buf)))
   (check "and leaves the mark where it began" (deep= [0 0] (buf :mark)))
   (e/call-command :re-search-forward "")
-  (check "nothing typed searches again, past this match" (= [1 0] (b/point buf)))
+  (check "nothing typed searches again, past this match" (= [1 0] (buffer/point buf)))
   (check "the mark stays where the run began" (deep= [0 0] (buf :mark)))
   (e/call-command :re-search-forward "")
-  (check "and on" (= [1 6] (b/point buf)))
+  (check "and on" (= [1 6] (buffer/point buf)))
   (e/call-command :re-search-forward "")
-  (check "with none left it stays" (and (= [1 6] (b/point buf))
+  (check "with none left it stays" (and (= [1 6] (buffer/point buf))
                                         (string/find "not found" (get-in ed [:message :text]))))
   (e/call-command :re-search-backward "t[wh]")
-  (check "re-search-backward finds the one before" (= [1 0] (b/point buf)))
+  (check "re-search-backward finds the one before" (= [1 0] (buffer/point buf)))
   (e/call-command :re-search-backward "")
-  (check "across lines" (= [0 4] (b/point buf)))
+  (check "across lines" (= [0 4] (buffer/point buf)))
   (e/call-command :re-search-backward "")
-  (check "and stops at the first" (= [0 4] (b/point buf)))
+  (check "and stops at the first" (= [0 4] (buffer/point buf)))
   # From the keys: the name, the pattern in computer braille, return.
-  (b/goto buf [0 0])
+  (buffer/goto buf [0 0])
   (send (chord "1346") ;(comp "re-search-forward") (typed "8") ;(comp "f.u") (typed "8"))
-  (check "it runs by name, the regexp typed in computer braille" (= [2 0] (b/point buf))))
+  (check "it runs by name, the regexp typed in computer braille" (= [2 0] (buffer/point buf))))
 
 (let [ed (editor-with "⠁⠃" :kind :braille)
       buf (e/current)]
-  (when (= :braille (b/source-format buf))
+  (when (= :braille (buffer/source-format buf))
     (check "a braille view says regexps search print"
            (not (first (protect (e/call-command :re-search-forward "a")))))))
 
@@ -117,11 +117,11 @@
 
 (let [ed (editor-with "the cat sat\ncat cat\nno")
       buf (e/current)]
-  (b/goto buf [1 2])
+  (buffer/goto buf [1 2])
   (e/call-command :replace-string "cat" "dog")
   (check "replace-string replaces every one" (= "the dog sat\ndog dog\nno" (text-of)))
   (check "says how many" (= "3 replacements" (get-in ed [:message :text])))
-  (check "the cursor stays" (= [1 2] (b/point buf)))
+  (check "the cursor stays" (= [1 2] (buffer/point buf)))
   (e/call-command :undo)
   (check "one undo puts them all back" (= "the cat sat\ncat cat\nno" (text-of)))
   (e/call-command :replace-string "zebra" "x")
@@ -166,7 +166,7 @@
 (let [ed (editor-with "cat cat\ncat cat\ncat cat")
       buf (e/current)]
   (put buf :mark [0 4])
-  (b/goto buf [2 3])
+  (buffer/goto buf [2 3])
   (put ed :arg 4)
   (e/call-command :replace-string "cat" "dog")
   (check "spc+u first replaces in the region"
@@ -174,10 +174,10 @@
 
 (let [ed (editor-with "one\ntwo\nthree")
       buf (e/current)]
-  (b/goto buf [2 1])
+  (buffer/goto buf [2 1])
   (e/call-command :replace-regexp "o" `\n`)
   (check "a replacement can split lines" (= "\nne\ntw\n\nthree" (text-of)))
-  (check "the cursor stays on its text" (= "three" (b/line-string buf (buf :line)))))
+  (check "the cursor stays on its text" (= "three" (buffer/line-string buf (buf :line)))))
 
 (let [ed (editor-with "read only")
       buf (e/current)]
@@ -187,19 +187,19 @@
 
 (let [ed (editor-with "cat")
       buf (e/current)]
-  (put buf :lines @[(n/utf8-decode "cat") (n/utf8-decode "cat")])
+  (put buf :lines @[(native/utf8-decode "cat") (native/utf8-decode "cat")])
   (put buf :input-start [1 0])
   (e/call-command :replace-string "cat" "dog")
   (check "with an input area, only what's being typed changes" (= "cat\ndog" (text-of))))
 
 (let [ed (editor-with "x")
-      buf (e/add-buffer (b/new :name "b" :format :braille :text "⠁⠃⠁"))]
+      buf (e/add-buffer (buffer/make :name "b" :format :braille :text "⠁⠃⠁"))]
   (e/call-command :replace-string "⠁" "⠉")
-  (check "replace-string works on braille" (= "⠉⠃⠉" (b/text buf)))
+  (check "replace-string works on braille" (= "⠉⠃⠉" (buffer/text buf)))
   (check "replace-regexp says it can't"
          (not (first (protect (e/call-command :replace-regexp "a" "b")))))
   (send (chord "1346") ;(comp "replace-string") (typed "8")
         ;(type-braille "⠃") (typed "8") ;(type-braille "⠙") (typed "8"))
-  (check "in a braille buffer a string is typed as its cells" (= "⠉⠙⠉" (b/text buf))))
+  (check "in a braille buffer a string is typed as its cells" (= "⠉⠙⠉" (buffer/text buf))))
 
 (finish)

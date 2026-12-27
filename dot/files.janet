@@ -32,8 +32,8 @@
 
 (import spork/sh)
 (import spork/path)
-(import ./native :as n)
-(import ./buffer :as b)
+(import ./native)
+(import ./buffer)
 (import ./tables)
 (import ./cells)
 (import ./commands :prefix "")
@@ -180,10 +180,10 @@
                                          (= dir (os/getenv "HOME")) "~"
                                          (path/basename dir))))
   (put buf :items es)
-  (put buf :lines (map |(n/utf8-decode (line-of buf $)) es))
+  (put buf :lines (map |(native/utf8-decode (line-of buf $)) es))
   (put buf :modified false)
   (def i (or (and on (find-index |(= ($ :path) on) es)) line 0))
-  (b/goto buf [(max 0 (min i (dec (length es)))) 0]))
+  (buffer/goto buf [(max 0 (min i (dec (length es)))) 0]))
 
 (defn relist "List the folder again, keeping the cursor on entry `on` if given." [&opt on]
   (def buf (current))
@@ -213,7 +213,7 @@
   (def dir (absolute dir))
   (unless (dir? dir) (error (string dir " isn't a folder")))
   (def old (find |(= ($ :mode) :files) (ed :buffers)))
-  (def buf (or old (add-buffer (b/new :name "files" :read-only true))))
+  (def buf (or old (add-buffer (buffer/make :name "files" :read-only true))))
   (show-buffer buf)
   (unless (= (buf :mode) :files)
     (set-major-mode buf :files)
@@ -252,7 +252,7 @@
     (def marks ((current) :marks))
     (put marks (e :path) (if (marks (e :path)) nil true))
     (relist)
-    (b/line-forward (current))))
+    (buffer/line-forward (current))))
 
 (defcommand files/unmark-all "Unmark every entry." []
   (table/clear ((current) :marks))

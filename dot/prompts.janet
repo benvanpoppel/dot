@@ -18,11 +18,11 @@
 # command's fiber until the reader answers, so commands can ask
 # questions in the middle of their work.
 
-(import ./native :as n)
+(import ./native)
 (import ./cells)
-(import ./buffer :as b)
-(import ./render :as r)
-(import ./formats :as f)
+(import ./buffer)
+(import ./render)
+(import ./formats)
 (import ./session :prefix "" :export true)
 
 # ------------------------------------------------------------------
@@ -83,7 +83,7 @@
   "A print string as a display line, in the table for messages: for
   what a command shows while it waits for a key."
   [text width &opt segment]
-  (r/render-text text width (ed-setting :message-table) segment))
+  (render/render-text text width (ed-setting :message-table) segment))
 
 (defn cancelled
   "Abandon the current command quietly."
@@ -97,7 +97,7 @@
   (if (or (string/has-suffix? ":" l) (string/has-suffix? "?" l)) l (string l ":")))
 
 (defn- input-cells [lbl cells tables]
-  (def head (n/louis-translate tables (prompt-label lbl)))
+  (def head (native/louis-translate tables (prompt-label lbl)))
   (array/concat (seq [d :in (head :dots)] d) @[0] cells))
 
 (defn- show-input
@@ -180,10 +180,10 @@
   ((wiring :run-key) ev))
 
 (defn- text->cells [tables text]
-  (seq [d :in (get (n/louis-translate tables text) :dots)] d))
+  (seq [d :in (get (native/louis-translate tables text) :dots)] d))
 
 (defn- cells->text [tables cells]
-  (get (n/louis-back-translate tables (n/cells->braille cells)) :text))
+  (get (native/louis-back-translate tables (native/cells->braille cells)) :text))
 
 (defn read-cells
   "Read cells typed after a print label until return. Dot 7 deletes,
@@ -313,7 +313,7 @@
   [lbl items start on-pick &opt ticks on-key]
   (var i start)
   (var done false)
-  (def letter-of |(get (n/utf8-decode (string/ascii-lower ((in items $) :text))) 0))
+  (def letter-of |(get (native/utf8-decode (string/ascii-lower ((in items $) :text))) 0))
   (while (not done)
     (def ev (read-key (fn [width blink]
                            (show-text (if (< i 0) lbl ((in items i) :text)) width))))
@@ -331,9 +331,9 @@
       on-key (when (on-key ev) (set done true))
       # A letter goes to the next line starting with it.
       (and (= (ev :kind) :dots) (not= m 0))
-      (let [c (get (n/utf8-decode (string/ascii-lower
-                                    (get (n/louis-back-translate (ed-setting :prompt-table)
-                                                                 (n/utf8-encode [(cells/cell->cp m)]))
+      (let [c (get (native/utf8-decode (string/ascii-lower
+                                    (get (native/louis-back-translate (ed-setting :prompt-table)
+                                                                 (native/utf8-encode [(cells/cell->cp m)]))
                                          :text "")))
                    0)
             n (length items)]
@@ -395,7 +395,7 @@
   (while (nil? answer)
     (def ev (read-key (fn [width blink]
                            (def tables (ed-setting :message-table))
-                           (set segments (length (r/text-segments text width tables)))
+                           (set segments (length (render/text-segments text width tables)))
                            (set segment (min segment (dec segments)))
                            (show-text text width segment))))
     (def m (ev :dots))
@@ -426,8 +426,8 @@
   (def ed (editor))
   (or (when-let [a (ed :arg)] (put ed :arg nil) a)
       (let [cells (read-cells lbl)
-            braille (n/cells->braille cells)
-            try-table |(scan-number (string/trim (get (n/louis-back-translate $ braille) :text)))]
+            braille (native/cells->braille cells)
+            try-table |(scan-number (string/trim (get (native/louis-back-translate $ braille) :text)))]
         (or (try-table (ed-setting :prompt-table))
             (try-table (ed-setting :code-table))
             (error "not a number")))))

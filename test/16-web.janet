@@ -15,12 +15,12 @@
 # (sudo apt install chromium-headless-shell) they're skipped.
 
 (import spork/sh)
-(import ../dot/native :as n)
+(import ../dot/native)
 (use ./helpers)
-(import ../dot/buffer :as b)
+(import ../dot/buffer)
 (import ../dot/commands :as e)
-(import ../dot/settings :as s)
-(import ../dot/document :as doc)
+(import ../dot/settings)
+(import ../dot/document)
 
 (e/load-module "web")
 (def web-module (module/cache (first (filter |(and (string? $) (string/has-suffix? "dot/web.janet" $)) (keys module/cache)))))
@@ -38,8 +38,8 @@
   (e/redraw)
   (ok?))
 
-(if (not (e/find-program (s/setting nil :web/program)))
-  (print "skipped: no " (s/setting nil :web/program) " (sudo apt install chromium-headless-shell)")
+(if (not (e/find-program (settings/setting nil :web/program)))
+  (print "skipped: no " (settings/setting nil :web/program) " (sudo apt install chromium-headless-shell)")
   (do
     (def ed (editor-with ""))
     (web/open (string pages "/sample.html"))
@@ -68,7 +68,7 @@
     (def sample-page (e/current))
     (check "reading starts at the main content"
            (= "Lettuce" (get-in sample-page [:document :meta (sample-page :line) :title])))
-    (b/goto sample-page [0 0])
+    (buffer/goto sample-page [0 0])
     (send (typed "134"))
     (check "m goes to the main content"
            (= "Lettuce" (get-in sample-page [:document :meta (sample-page :line) :title])))
@@ -90,7 +90,7 @@
            (= :save-as (get (get-in e/mode-keymaps [:web (e/chord "124")]) (e/letter "1"))))
     # d downloads what the link at the cursor leads to.
     (def second-link (find |(= "the second page" (get-in $ [:link :text])) (get-in sample-page [:document :spans])))
-    (b/goto sample-page [(second-link :line) (inc (second-link :from))])
+    (buffer/goto sample-page [(second-link :line) (inc (second-link :from))])
     (send (typed "145"))
     (check "d asks where to download the link at the cursor to" (ed :waiting))
     (send (typed "8"))
@@ -98,7 +98,7 @@
     (check "and downloads it, under its own name" (until |(os/stat got)))
     (check "as it is" (= (string (slurp (string (os/cwd) "/test/web/second.html"))) (string (slurp got))))
     (check "saying so" (until |(string/has-prefix? "downloaded" (get-in ed [:message :text] ""))))
-    (b/goto sample-page [0 0])
+    (buffer/goto sample-page [0 0])
     (put ed :message nil)
     (send (typed "145"))
     (check "d away from a link says there's none" (= "no link here" (get-in ed [:message :text])))
@@ -118,7 +118,7 @@
         (put spans at (merge second-link {:link {:url "http://127.0.0.1:8766/served%20file.txt" :text "served"}}))
         (def page-url (get-in sample-page [:page :url]))
         (put (sample-page :page) :url "http://127.0.0.1:8766/")
-        (b/goto sample-page [(second-link :line) (inc (second-link :from))])
+        (buffer/goto sample-page [(second-link :line) (inc (second-link :from))])
         (send (typed "145"))
         (send (typed "8"))
         (def fetched (string src-dir "/served file.txt"))
@@ -144,12 +144,12 @@
     (def dl (e/current))
     (check "spc+m d lists the downloads: name, how much of how much, the percentage"
            (and (= "downloads" (dl :name))
-                (= "big.iso, 1.5 MB of 6.0 MB, 25%" (n/utf8-encode (in (dl :lines) 0)))))
-    (b/goto dl [0 12])
+                (= "big.iso, 1.5 MB of 6.0 MB, 25%" (native/utf8-encode (in (dl :lines) 0)))))
+    (buffer/goto dl [0 12])
     (spit part (string/repeat "x" 3145728))
     (check "the list keeps up as they come"
-           (until |(= "big.iso, 3.0 MB of 6.0 MB, 50%" (n/utf8-encode (in (dl :lines) 0)))))
-    (check "keeping your place on the line" (deep= [0 12] (b/point dl)))
+           (until |(= "big.iso, 3.0 MB of 6.0 MB, 50%" (native/utf8-encode (in (dl :lines) 0)))))
+    (check "keeping your place on the line" (deep= [0 12] (buffer/point dl)))
     (array/remove downloads (index-of d downloads))
     (check "and says when they've all finished" (until |(= "all downloads finished" (get-in ed [:message :text] ""))))
     (e/remove-buffer dl)
@@ -176,7 +176,7 @@
       (def [url _] (find (fn [[u c]] (string/has-prefix? t (c :text)))
                          (pairs (get-in (page) [:page :tree :controls]))))
       (def s (find |(= url (get-in $ [:link :url])) (get-in (page) [:document :spans])))
-      (b/goto (page) [(s :line) (s :from)]))
+      (buffer/goto (page) [(s :line) (s :from)]))
     (defn until-asked [] (until |(ed :waiting)))
     (defn use-on [t] (goto-control t) (e/redraw) (send (typed "8")))
     (check "fields and buttons say what they are and hold"
@@ -184,7 +184,7 @@
                      "button: Add" "field: Locked: fixed" "section: More, closed" "link: Script link"]))
     (check "a label isn't said twice"
            (= 1 (length (string/find-all "Colour" (string/format "%q" (get-in (page) [:page :tree :blocks]))))))
-    (b/goto (page) [0 0])
+    (buffer/goto (page) [0 0])
     (send (typed "1345"))
     (check "n goes to the first field" (deep= "field: Name: Ben" (get-in (page) [:page :tree :controls
             (get-in (find |(and (= ($ :line) ((page) :line)) (= ($ :from) ((page) :col)))
@@ -221,8 +221,8 @@
     (use-on "field: Notes")
     (check "a field of several lines opens in a buffer"
            (until |(and (= :web-field ((page) :mode)) (= "one\ntwo" (text-of)))))
-    (b/goto (page) [1 3])
-    (b/insert-string (page) " more")
+    (buffer/goto (page) [1 3])
+    (buffer/insert-string (page) " more")
     (e/call-command :web/put-field)
     (check "and goes back in the page" (until |(and ((page) :page) (has "field: Notes: one two more"))))
     (use-on "date: When")
@@ -252,7 +252,7 @@
     # Searching: an address the words go on, or Brave's service with a key.
     (def search-address (get-in W ['search-address :value]))
     (check "a search goes to the setting's address, its words made safe"
-           (= (string (s/setting nil :web/search) "C%23+%26+salad") (search-address " C# & salad ")))
+           (= (string (settings/setting nil :web/search) "C%23+%26+salad") (search-address " C# & salad ")))
     (if (not (and (e/find-program "python3") (e/find-program "curl")))
       (print "(no python3 or curl here: Brave's search not tested)")
       (do
@@ -262,8 +262,8 @@
         (def key-file ((get-in W ['key-file :value])))
         (defn says [t]
           (def text (map (fn [block] (case (block :t)
-                                       "Header" (doc/plain-text (get-in block [:c 2]))
-                                       "Para" (doc/plain-text (block :c))
+                                       "Header" (document/plain-text (get-in block [:c 2]))
+                                       "Para" (document/plain-text (block :c))
                                        ""))
                          (get-in (page) [:page :tree :blocks] [])))
           (string/find t (string/join text "\n")))
