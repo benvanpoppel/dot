@@ -116,7 +116,7 @@
 (defn- curl
   "Fetch `url` to a file. Nothing of yours goes with it."
   [url file secs]
-  (def prog (or (program/find "curl") (error "can't find curl, to fetch books with; sudo apt install curl")))
+  (def prog (or (program/which "curl") (error "can't find curl, to fetch books with; sudo apt install curl")))
   (def r (program/result [prog "--silent" "--show-error" "--fail" "--location" "--proto" "=https,file"
                           "--proto-redir" "=https" "--max-time" (string secs) "--output" file "--" url]))
   (= 0 (r :status)))

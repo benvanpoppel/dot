@@ -72,7 +72,7 @@
   (settings/set-global :status-cells (if on (settings/current :status-fields) []))
   (message (if on "status cells on" "status cells off")))
 
-(defcommand view/toggle
+(defcommand view/switch
   "Show this buffer the other way: its braille, or its print in computer
   braille. Print derived from braille can be read and searched but not
   typed into." []
@@ -174,7 +174,7 @@
 # ------------------------------------------------------------------
 # Control
 
-(defcommand command/cancel
+(defcommand command/back-out
   "Back out one level: pending input, then the mark." []
   (def buf (buffer/current))
   (cond
@@ -198,7 +198,7 @@
       (++ saved)))
   (message (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
 
-(defcommand editor/quit
+(defcommand editor/exit
   "Leave Dot. For each file with unsaved changes, y saves it and n
   leaves it; if any are still unsaved, asks yes or no before leaving." []
   (def ed (editor))
@@ -214,7 +214,7 @@
                                    "; really quit?")))
     (put ed :quit true)))
 
-(defcommand editor/quit-silently "Leave Dot at once, saving nothing and asking nothing." []
+(defcommand editor/exit-silently "Leave Dot at once, saving nothing and asking nothing." []
   (def ed (editor))
   (put ed :quit true))
 
@@ -269,13 +269,13 @@
       (key/chord "234") :search/incremental                   # s
       (key/chord "1235") :search/incremental-backward          # r
       # Control
-      (key/chord "123456") :command/cancel
+      (key/chord "123456") :command/back-out
       (key/chord "1346") :command/execute          # x
       (key/chord "136") :command/universal-argument        # u
       (key/chord "12345")                          # q
       (keymap/prefix "quit"
-        "12345" :editor/quit               #   q
-        "1234578" :editor/quit-silently)
+        "12345" :editor/exit               #   q
+        "1234578" :editor/exit-silently)
       (key/chord "2356") :eval/last-form
       (key/chord "23568") :eval/print-last-form
       (key/chord "24")                             # i
@@ -292,8 +292,8 @@
       (key/chord "134578") :region/narrow
       (key/chord "245678") :region/widen
       (key/chord "2345") :help/time                # t
-      (key/chord "23") :buffer/previous
-      (key/chord "56") :buffer/next
+      (key/chord "23") :buffer/backward
+      (key/chord "56") :buffer/forward
       (key/chord "25") :view/toggle-route-style
       # spc+m is kept for each mode's own commands (modes/prefix-key).
       (key/chord "13478") :apps/menu
@@ -302,7 +302,7 @@
       (keymap/prefix "braille"
         "1235" :view/toggle-route-style             #   r
         "134" :view/toggle-region-style             #   m (mark)
-        "1236" :view/toggle                    #   v
+        "1236" :view/switch                    #   v
         "2456" :view/toggle-wrap                    #   w
         "234" :view/toggle-status-cells             #   s
         "2345" (keymap/prefix "translation"    #   t
@@ -389,7 +389,7 @@
       [:key :page-down] :view/pan-forward
       [:key :backspace] :editing/backspace
       [:key :enter] :editing/newline
-      [:key :escape] :command/cancel
+      [:key :escape] :command/back-out
       [:key :delete] :editing/delete
       # F3 with a letter is a mode's own command (defmode's :mode-keys);
       # F4 with one is left for you.

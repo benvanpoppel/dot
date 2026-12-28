@@ -202,8 +202,8 @@
   (check "with nothing to offer it says so" (= "no completions" (editor/message-text)))
   (send (typed "7") (chord "123456"))
   (check "a prompt's label ends in a colon, a question in its question mark"
-         (and (= "file:" (prompts/label "file")) (= "save to:" (prompts/label "save to: "))
-              (= "send it?" (prompts/label "send it?"))))
+         (and (= "file:" (prompts/label-text "file")) (= "save to:" (prompts/label-text "save to: "))
+              (= "send it?" (prompts/label-text "send it?"))))
   (send (chord "245") (typed "123"))
   (check "so a prompt reads as one" (string/has-prefix? "⠇⠔⠑⠒" (prompt-text)))
   (send (chord "123456")))

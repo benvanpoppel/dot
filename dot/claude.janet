@@ -853,7 +853,7 @@
   "Send `text` to Claude and follow what it does."
   [buf text]
   (def st (state buf))
-  (def prog (or (program/find (settings/setting buf :claude/program))
+  (def prog (or (program/which (settings/setting buf :claude/program))
                 (error (string "can't find " (settings/setting buf :claude/program)
                                "; Claude Code needs installing (see Claude in the manual)"))))
   (def allowed (string/trim (settings/setting buf :claude/allowed-tools)))

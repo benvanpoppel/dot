@@ -288,7 +288,7 @@
   (def [a z] (buffer/ordered (buf :mark) (buffer/point buf)))
   (eval/report (eval/evaluate (native/utf8-encode (buffer/slice-range buf a z)) (buf :file))))
 
-(defcommand eval/buffer
+(defcommand eval/this-buffer
   "Evaluate the whole buffer as Janet: a module you're changing, say, so
   that what it defines takes effect now." []
   (editor/commit-composition)

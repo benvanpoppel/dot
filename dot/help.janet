@@ -40,7 +40,7 @@
     (function? v) "function"
     (string v)))
 
-(defn- all-bindings
+(defn- every-binding
   "Pairs of [key-names binding] for a keymap and its prototypes."
   [km &opt prefix]
   (def out @[])
@@ -54,9 +54,9 @@
                   (and prefix (indexed? k) (= :alt (first k)) (= 2 (length k))
                        (= v (get t [:char (string (in k 1))]))))
         (put seen k true)
-        (def kname (string (if prefix (string prefix " ") "") (key/describe k)))
+        (def kname (string (if prefix (string prefix " ") "") (key/to-text k)))
         (array/push out [kname v])
-        (when (table? v) (array/concat out (all-bindings v kname)))))
+        (when (table? v) (array/concat out (every-binding v kname)))))
     (set t (table/getproto t)))
   (sort-by first out))
 
@@ -65,8 +65,8 @@
   [command]
   (def buf (buffer/current))
   (def pairs (array/concat
-               (mapcat |(all-bindings (get keymap/minor-modes $ @{})) (buf :minor-modes))
-               (all-bindings (keymap/major buf))))
+               (mapcat |(every-binding (get keymap/minor-modes $ @{})) (buf :minor-modes))
+               (every-binding (keymap/major buf))))
   (def names (distinct (map first (filter |(= (last $) command) pairs))))
   # The braille keyboard's keys first, then a computer keyboard's
   (def modified? |(peg/match ~(+ "alt+" "ctrl+" "meta+" "shift+") $))
@@ -82,13 +82,13 @@
   command whose name after its prefix is `name`, or every command whose
   name after its prefix starts with it."
   [name]
-  (def all (map string (keys command/all)))
+  (def all (map string (keys command/defined)))
   (defn after-slash [c] (if-let [i (string/find "/" c)] (string/slice c (inc i)) c))
   (def by-start (sort (filter |(string/has-prefix? name $) all)))
   (cond
-    (get command/all (keyword name)) @[(keyword name)]
+    (get command/defined (keyword name)) @[(keyword name)]
     (get command/renamed (keyword name)) @[(command/name (keyword name))]
-    (get command/all (keyword name "/open")) @[(keyword name "/open")]
+    (get command/defined (keyword name "/open")) @[(keyword name "/open")]
     # Typing the part after the prefix finds a command too: save is
     # buffer/save, cursor/next-word cursor/next-word.
     (not (empty? by-start)) (map keyword by-start)
@@ -132,9 +132,9 @@
 (defn- describe-binding [v]
   (cond
     (keyword? v)
-    (let [names (get-in command/all [v :arg-names] [])]
+    (let [names (get-in command/defined [v :arg-names] [])]
       (string v (if (empty? names) "" (string " (" (string/join names ", ") ")"))
-              ": " (get-in command/all [v :doc] "")))
+              ": " (get-in command/defined [v :doc] "")))
     (binding-name v)))
 
 # Help text stays up in a buffer of its own, in help mode: q (typed, or
@@ -229,7 +229,7 @@
     (when-let [key (key/of-event ev)]
       (def v (keymap/lookup (or km top) ev))
       (array/push ks key)
-      (array/push names (key/describe key))
+      (array/push names (key/to-text key))
       (if (table? v) (set km v) (set done true))))
   [ks (string/join names " ")])
 
@@ -244,7 +244,7 @@
     (set m (if (table? own)
              own
              (let [inherited (get m k)
-                   fresh @{:name (if (table? inherited) (inherited :name) (key/describe k))}]
+                   fresh @{:name (if (table? inherited) (inherited :name) (key/to-text k))}]
                (when (table? inherited) (table/setproto fresh inherited))
                (put m k fresh)
                fresh))))
@@ -338,8 +338,8 @@
   [(word :string "apropos")]
   (def word (string/ascii-lower (string/trim word)))
   (def names (sort (filter (fn [k] (or (string/find word (string k))
-                                       (string/find word (string/ascii-lower (get-in command/all [k :doc] "")))))
-                           (keys command/all))))
+                                       (string/find word (string/ascii-lower (get-in command/defined [k :doc] "")))))
+                           (keys command/defined))))
   (when (empty? names) (error (string "nothing about " word)))
   (list/open "apropos" names describe-binding run-binding))
 
@@ -353,8 +353,8 @@
 (defcommand keymap/list-local "List the keys that work in this buffer." []
   (def buf (buffer/current))
   (def pairs (array/concat
-               (mapcat |(all-bindings (get keymap/minor-modes $ @{})) (buf :minor-modes))
-               (all-bindings (keymap/major buf))))
+               (mapcat |(every-binding (get keymap/minor-modes $ @{})) (buf :minor-modes))
+               (every-binding (keymap/major buf))))
   (list/open "keys" pairs
                (fn [[k v]] (string k " " (binding-name v)))
                (fn [[k v]] (unless (table? v) (run-binding v)))))
@@ -364,7 +364,7 @@
   after any prefix runs this." []
   (def ed (editor))
   (def {:keymap km :names names} (or (ed :help-prefix) (error "press a prefix, then spc+h")))
-  (def pairs (all-bindings km (string/join names " ")))
+  (def pairs (every-binding km (string/join names " ")))
   (when (empty? pairs) (error (string (string/join names " ") " has no keys yet")))
   (list/open "keys" pairs
                (fn [[k v]] (string k " " (binding-name v)))
@@ -376,7 +376,7 @@
   (buffer/show-text "help"
     (string/join
       (array/concat
-        @[(string (modes/title (buf :mode)) " mode: " (get-in modes/all [(buf :mode) :doc] ""))]
+        @[(string (modes/title (buf :mode)) " mode: " (get-in modes/defined [(buf :mode) :doc] ""))]
         (if (> (length chain) 1)
           @[(string "inherits from: " (string/join (map modes/title (slice chain 1)) ", "))] @[])
         (map |(string (get-in modes/minor [$ :title] (string $)) ": " (get-in modes/minor [$ :doc] ""))
@@ -387,7 +387,7 @@
           (string "search table: " (buffer/table-for buf :isearch))]
         # The keys this mode itself adds, not those it inherits.
         (let [km (keymap/modes (buf :mode))
-              own (seq [[k v] :pairs (or km @{}) :unless (= k :name)] [(key/describe k) v])]
+              own (seq [[k v] :pairs (or km @{}) :unless (= k :name)] [(key/to-text k) v])]
           (if (empty? own) @[]
             (array/concat @["keys this mode adds:"]
                           (map (fn [[k v]] (string k " " (binding-name v))) (sort-by first own)))))

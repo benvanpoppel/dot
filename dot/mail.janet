@@ -138,7 +138,7 @@
 
 (defn- program [which]
   (def name (settings/setting nil which))
-  (or (program/find name)
+  (or (program/which name)
       (error (string "can't find " name "; see Mail in the manual (help/manual)"))))
 
 (defn- run

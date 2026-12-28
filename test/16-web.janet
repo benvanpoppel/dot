@@ -38,7 +38,7 @@
   (editor/redraw)
   (ok?))
 
-(if (not (program/find (settings/setting nil :web/program)))
+(if (not (program/which (settings/setting nil :web/program)))
   (print "skipped: no " (settings/setting nil :web/program) " (sudo apt install chromium-headless-shell)")
   (do
     (def ed (editor-with ""))
@@ -103,7 +103,7 @@
     (send (typed "145"))
     (check "d away from a link says there's none" (= "no link here" (editor/message-text)))
     # Over the web, with curl.
-    (if (not (program/find "python3"))
+    (if (not (program/which "python3"))
       (print "(no python3 here: downloading over the web not tested)")
       (do
         (def serve-dir (string src-dir "-served"))
@@ -253,7 +253,7 @@
     (def search-address (get-in W ['search-address :value]))
     (check "a search goes to the setting's address, its words made safe"
            (= (string (settings/setting nil :web/search) "C%23+%26+salad") (search-address " C# & salad ")))
-    (if (not (and (program/find "python3") (program/find "curl")))
+    (if (not (and (program/which "python3") (program/which "curl")))
       (print "(no python3 or curl here: Brave's search not tested)")
       (do
         (def server (os/spawn ["python3" "test/web/brave-server.py"] :p))

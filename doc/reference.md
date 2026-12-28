@@ -102,7 +102,7 @@ List buffers; return shows one.
 
 Keys: alt+f alt+m alt+b, alt+f alt+m b, alt+f m alt+b, alt+f m b, spc+f m b.
 
-## `buffer/next`
+## `buffer/forward`
 
 Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
 
@@ -124,7 +124,7 @@ Open the file named at the cursor, its path from this buffer's folder if it does
 
 Keys: alt+f O, spc+f 13578.
 
-## `buffer/previous`
+## `buffer/backward`
 
 Show the buffer you were looking at before this one; again goes further back.
 
@@ -278,7 +278,7 @@ Keys: f3+s, spc+m s in Claude mode.
 
 Play codebreaker: guess a code of letters, a to f unless you change it. Type a guess and press dot 8; each is marked with how close it came. Dot 7 takes a letter out, routing keys move the cursor or copy an earlier guess, spc+123456 stops.
 
-## `command/cancel`
+## `command/back-out`
 
 Back out one level: pending input, then the mark.
 
@@ -642,13 +642,13 @@ Keys: alt+z, spc+z.
 
 A number given first with spc+u repeats it.
 
-## `editor/quit`
+## `editor/exit`
 
 Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
 
 Keys: alt+q alt+q, alt+q q, spc+q q.
 
-## `editor/quit-silently`
+## `editor/exit-silently`
 
 Leave Dot at once, saving nothing and asking nothing.
 
@@ -658,7 +658,7 @@ Keys: alt+q Q, spc+q 1234578.
 
 Show where the last Janet error came from: its stack trace.
 
-## `eval/buffer`
+## `eval/this-buffer`
 
 Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
 
@@ -1618,7 +1618,7 @@ Keys: left-bumper-down, left-scroll-down, page-down, pan-right, right-bumper-dow
 
 A number given first with spc+u repeats it.
 
-## `view/toggle`
+## `view/switch`
 
 Show this buffer the other way: its braille, or its print in computer braille. Print derived from braille can be read and searched but not typed into.
 
@@ -2697,7 +2697,7 @@ Parent: `text`. Loaded when first used, from `manuals`. Settings: `:wrap :lines`
 
 Keys:
 
-- 7: `buffer/previous`
+- 7: `buffer/backward`
 - 8: `man/follow`
 - n: `man/next-reference`
 - p: `man/previous-reference`
@@ -3742,21 +3742,21 @@ Function: `(buffer/save-some)`.
 
 Save the files with unsaved changes: each, y saves it and n leaves it.
 
-#### `command/cancel`
+#### `command/back-out`
 
-Function: `(command/cancel)`.
+Function: `(command/back-out)`.
 
 Back out one level: pending input, then the mark.
 
-#### `editor/quit`
+#### `editor/exit`
 
-Function: `(editor/quit)`.
+Function: `(editor/exit)`.
 
 Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
 
-#### `editor/quit-silently`
+#### `editor/exit-silently`
 
-Function: `(editor/quit-silently)`.
+Function: `(editor/exit-silently)`.
 
 Leave Dot at once, saving nothing and asking nothing.
 
@@ -3832,9 +3832,9 @@ Function: `(translation/translate-buffer)`.
 
 Make a braille copy of a print buffer, or a print copy of a braille buffer, using this buffer's tables.
 
-#### `view/toggle`
+#### `view/switch`
 
-Function: `(view/toggle)`.
+Function: `(view/switch)`.
 
 Show this buffer the other way: its braille, or its print in computer braille. Print derived from braille can be read and searched but not typed into.
 
@@ -4624,9 +4624,9 @@ Function: `(editor/type-text text)`.
 
 Type `text` (print, from a computer keyboard in typing mode) into the current buffer. Into a braille buffer only if you say so: asked, yes puts it in text mode (an empty one becomes print; one holding braille takes what you type forward-translated, word by word); no puts the keyboard in Perkins mode, to type braille. In an input area (a conversation, a game) it's forward-translated without asking, word by word, and read back like any braille when it's sent.
 
-#### `key/describe`
+#### `key/to-text`
 
-Function: `(key/describe key)`.
+Function: `(key/to-text key)`.
 
 Readable name for a key: \[:chord 13] -> "spc+k".
 
@@ -4656,9 +4656,9 @@ Function: `(cursor/previous-word)`.
 
 Move to the previous word.
 
-#### `eval/buffer`
+#### `eval/this-buffer`
 
-Function: `(eval/buffer)`.
+Function: `(eval/this-buffer)`.
 
 Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
 
@@ -5974,7 +5974,7 @@ Macro: `(defmode name docstring & opts)`.
 
 (defmode name "doc" :parent :text :files \[...] :title ".." :bindings {...} :settings {...} :info f)
 
-#### `modes/all`
+#### `modes/defined`
 
 Table or value.
 
@@ -6282,17 +6282,17 @@ Table or value.
 
 What keys do in a menu: key -> :next, :previous, :accept, :finish (accept, or in a menu of ticks, done) or :cancel. Keys bound to moving by line or panning step through a menu too, whatever they are on this display.
 
-#### `keymap/prompt`
+#### `keymap/at-prompt`
 
 Table or value.
 
-What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (keymap/completion), pan, or run their usual command. (keymap/bind (key/chord "13") :cancel keymap/prompt) changes one.
+What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (keymap/completion), pan, or run their usual command. (keymap/bind (key/chord "13") :cancel keymap/at-prompt) changes one.
 
 #### `prompts/cancel?`
 
 Function: `(prompts/cancel? ev)`.
 
-Whether `ev` is the key that cancels, as keymap/prompt has it.
+Whether `ev` is the key that cancels, as keymap/at-prompt has it.
 
 #### `prompts/choose`
 
@@ -6318,9 +6318,9 @@ Function: `(prompts/completions completer text)`.
 
 Sorted candidates from `completer` that extend `text`.
 
-#### `prompts/label`
+#### `prompts/label-text`
 
-Function: `(prompts/label lbl)`.
+Function: `(prompts/label-text lbl)`.
 
 A prompt's label as shown: ending in a colon, unless it's a question.
 
@@ -6564,7 +6564,7 @@ Function: `(called-as-command?)`.
 
 Whether the command whose body this is was run as a command, from a key, by name or with call-command, rather than called from Janet.
 
-#### `command/all`
+#### `command/defined`
 
 Table or value.
 
@@ -6672,9 +6672,9 @@ Function: `(editor/tip text)`.
 
 Offer `text` as a tip, said as a message, if show-tips? is on; else say nothing. For help you didn't ask for: what's said in answer to you goes through message.
 
-#### `editor/use`
+#### `editor/set-in-force`
 
-Function: `(editor/use ed)`.
+Function: `(editor/set-in-force ed)`.
 
 Make `ed` the editor in force. Code seldom needs this: editor/new does it, and with-editor does it for a while.
 
@@ -7238,7 +7238,7 @@ Does cp only change the character before it, or have nothing of its own to show:
 
 ## `dot/visiting.janet`
 
-#### `apps/all`
+#### `apps/registered`
 
 Variable.
 
@@ -7316,9 +7316,9 @@ Function: `(buffer/manager)`.
 
 List buffers; return shows one.
 
-#### `buffer/next`
+#### `buffer/forward`
 
-Function: `(buffer/next)`.
+Function: `(buffer/forward)`.
 
 Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
 
@@ -7334,9 +7334,9 @@ Function: `(buffer/open-file-at-cursor)`.
 
 Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
 
-#### `buffer/previous`
+#### `buffer/backward`
 
-Function: `(buffer/previous)`.
+Function: `(buffer/backward)`.
 
 Show the buffer you were looking at before this one; again goes further back.
 
@@ -7496,9 +7496,9 @@ Function: `(paths/typed text)`.
 
 The path meant by what was typed after a folder already there: a second start (// or /~/) begins again from the root or the home folder, so the folder needn't be deleted first.
 
-#### `program/find`
+#### `program/which`
 
-Function: `(program/find name)`.
+Function: `(program/which name)`.
 
 Where program `name` is: a path as given, else Dot's build/bin, ~/.dot.d/bin, then each folder on PATH. Nil if nowhere.
 

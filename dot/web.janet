@@ -87,7 +87,7 @@
   "Chromium, running, with the protocol on its standard input and
   output. It wants it on file descriptors 3 and 4; the shell joins them."
   []
-  (def prog (or (program/find (settings/setting nil :web/program))
+  (def prog (or (program/which (settings/setting nil :web/program))
                 (error (string "can't find " (settings/setting nil :web/program)
                                "; sudo apt install chromium-headless-shell"))))
   (os/mkdir (string (paths/dot-home) "/web"))
@@ -583,7 +583,7 @@
   (def [at text] (or (peg/match ~(* ,brave-scheme (number :d+) ":" (<- (any 1))) url) (error "that isn't a search")))
   (def text (percent-decode text))
   (def key (or (brave-key) (error "no Brave search key; web/search-key puts one in")))
-  (def prog (or (program/find "curl") (error "can't find curl, to search with; sudo apt install curl")))
+  (def prog (or (program/which "curl") (error "can't find curl, to search with; sudo apt install curl")))
   (def query (string "?q=" (percent-encode text) "&count=20&offset=" at "&text_decorations=false"
                      "&country=" (percent-encode (settings/setting nil :web/search-country))))
   # Given on its standard input, where others can't see the key.
@@ -1245,7 +1245,7 @@
       (protect
         (if (string/has-prefix? "file://" url)
           (spit part (slurp (percent-decode (string/slice url 7))))
-          (let [prog (or (program/find "curl") (error "can't find curl, to download with; sudo apt install curl"))
+          (let [prog (or (program/which "curl") (error "can't find curl, to download with; sudo apt install curl"))
                 cookie (cookie-header page url)
                 # Given on its standard input, where others can't see it.
                 config (string "url = " (config-quote url) "\n"

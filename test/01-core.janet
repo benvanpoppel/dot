@@ -343,7 +343,7 @@
 
 (let [ed (editor-with "(defcommand hello \"Say hi.\" [] (message \"hi\"))" :mode :janet)]
   (send (chord "456") (chord "2356"))
-  (check "a command defined from a Janet buffer exists" (not (nil? (command/all :hello))))
+  (check "a command defined from a Janet buffer exists" (not (nil? (command/defined :hello))))
   (send (chord "1346") ;(type-braille "⠓⠑⠇⠇⠕") (typed "8"))
   (check "and runs by name" (= "hi" (editor/message-text))))
 

@@ -543,10 +543,10 @@ through the matches.
 What keys do at a prompt and in a menu is in keymaps too, so they can
 be changed and so they follow your display:
 
-- `keymap/prompt` maps keys to `:cancel` (spc+123456), `:delete` (dot 7),
+- `keymap/at-prompt` maps keys to `:cancel` (spc+123456), `:delete` (dot 7),
   `:accept` (dot 8), `:complete` (spc+45), `:previous-history` and
   `:next-history` (spc+1, spc+4).
-  `(keymap/bind (key/chord "13") :cancel keymap/prompt)` adds a key.
+  `(keymap/bind (key/chord "13") :cancel keymap/at-prompt)` adds a key.
 - `keymap/menu` maps keys to `:next`, `:previous`, `:accept`, `:finish`
   and `:cancel`. Whatever keys move by line or pan on your display step
   through a menu as well, with no table needed.
@@ -1789,7 +1789,7 @@ Anywhere, by name with spc+x:
 | --- | --- |
 | `eval/expression` | Type a Janet form and see its result |
 | `eval/region` | Evaluate the forms in the region |
-| `eval/buffer` | Evaluate the whole buffer: a module you're changing, so what it defines takes effect now |
+| `eval/this-buffer` | Evaluate the whole buffer: a module you're changing, so what it defines takes effect now |
 | `eval/backtrace` | Show where the last error came from, its stack trace |
 | `janet/repl-eval-region` / `janet/repl-eval-buffer` | Evaluate the region, or this buffer, in the Janet REPL (below), where what it printed and its value are kept; the value is said where you are too |
 
@@ -1848,7 +1848,7 @@ trying Janet a form at a time. Type a form at the end and press return:
 if it's whole, it's evaluated, and what it printed and its value
 (`=> 3`) follow it; if not, return starts a new line of it. What's above
 can be read and copied, but not changed. spc+m p and spc+m n bring back
-what you typed before. `eval/buffer` refuses here, as the REPL's buffer is a
+what you typed before. `eval/this-buffer` refuses here, as the REPL's buffer is a
 record of what was said, not a program. It runs in the same environment as init.janet,
 with every Dot module's names, so it can look at and change Dot as it
 runs. The `janet` buffer (`janet`, by name) is for writing Janet to

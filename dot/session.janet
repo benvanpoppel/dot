@@ -42,18 +42,18 @@
 (defn editor? "Whether `x` is an editor." [x]
   (and (table? x) (= (table/getproto x) editor-proto)))
 
-(var- in-force nil)
+(var- the-editor nil)
 
 (defn editor "The editor in force." []
-  (or in-force (error "no editor in force")))
+  (or the-editor (error "no editor in force")))
 
-(defn editor/use
+(defn editor/set-in-force
   "Make `ed` the editor in force. Code seldom needs this: editor/new
   does it, and with-editor does it for a while."
   [ed]
-  (set in-force ed))
+  (set the-editor ed))
 
-(defn editor/in-force "The editor in force, or nil if there's none." [] in-force)
+(defn editor/in-force "The editor in force, or nil if there's none." [] the-editor)
 
 (defmacro with-editor
   "Run `body` with `ed` as the editor in force, then put back the one
@@ -65,8 +65,8 @@
   # The functions are embedded as values, so the macro works from any
   # module or evaluated buffer.
   ~(let [,old (,editor/in-force)]
-     (,editor/use ,ed)
-     (defer (,editor/use ,old) ,;body)))
+     (,editor/set-in-force ,ed)
+     (defer (,editor/set-in-force ,old) ,;body)))
 
 # ------------------------------------------------------------------
 # State
@@ -91,7 +91,7 @@
                             :frame nil
                             :ticks 0}
                           editor-proto))
-  (editor/use ed)
+  (editor/set-in-force ed)
   ed)
 
 (defn buffer/current "The buffer that is showing." [] ((editor) :buffer))
@@ -210,7 +210,7 @@
 # ------------------------------------------------------------------
 # Commands
 
-(def command/all "Command name -> {:doc :fn :repeat}" @{})
+(def command/defined "Command name -> {:doc :fn :repeat}" @{})
 
 (defn- squash-spaces
   "Collapse runs of spaces and newlines (as in wrapped docstrings)."
@@ -221,7 +221,7 @@
   "Add or replace a command. It notes the file defining it, so that
   loading one module that loads another can tell their commands apart."
   [name entry]
-  (put command/all name (if-let [f (dyn :current-file)] (merge entry {:file f}) entry)))
+  (put command/defined name (if-let [f (dyn :current-file)] (merge entry {:file f}) entry)))
 
 (def command/renamed
   "Commands' old names: old name -> name. The old names still work
@@ -232,6 +232,13 @@
    :mail/next :mail/next-message :mail/previous :mail/previous-message
    :tags/return :tags/go-back :intfiction/return :intfiction/enter
    :gutenberg/find :gutenberg/find-books :nethack/map :nethack/show-map
+   :buffer/next :buffer/forward
+   :buffer/previous :buffer/backward
+   :command/cancel :command/back-out
+   :editor/quit :editor/exit
+   :editor/quit-silently :editor/exit-silently
+   :eval/buffer :eval/this-buffer
+   :view/toggle :view/switch
    # Before commands had prefixes.
    :activate-item :list/activate :add-translation-rule :translation/add-rule
    :application-menu :apps/menu :apropos :help/apropos
@@ -241,7 +248,7 @@
    :bind-key-globally :keymap/bind-globally
    :bind-key-locally :keymap/bind-locally :buffer-info :buffer/info
    :buffer-manager :buffer/manager :build-tags-file :tags/build-file
-   :bury-buffer :buffer/bury :cancel :command/cancel :cd :buffer/cd
+   :bury-buffer :buffer/bury :cancel :command/back-out :cd :buffer/cd
    :change-setting :settings/change :chord-7 :editing/chord-7
    :chord-8 :editing/chord-8 :complete-symbol :eval/complete-symbol
    :copy :editing/copy :copy-file-name :buffer/copy-file-name
@@ -259,7 +266,7 @@
    :discard-translation-rules :translation/discard-rules
    :dot-licence :help/licence :dot-manual :help/manual
    :dot-reference :help/reference :end-of-buffer :cursor/end-of-buffer
-   :end-of-line :cursor/end-of-line :eval-buffer :eval/buffer
+   :end-of-line :cursor/end-of-line :eval-buffer :eval/this-buffer
    :eval-buffer-in-repl :janet/repl-eval-buffer
    :eval-expression :eval/expression :eval-last-form :eval/last-form
    :eval-print-last-form :eval/print-last-form :eval-region :eval/region
@@ -284,21 +291,21 @@
    :merge-translation-rules :translation/merge-rules
    :move-past-close-and-reindent :editing/move-past-close-and-reindent
    :narrow-to-region :region/narrow :newline :editing/newline
-   :next-buffer :buffer/next :next-character :cursor/next-character
+   :next-buffer :buffer/forward :next-character :cursor/next-character
    :next-completion :eval/next-completion
    :next-heading :cursor/next-heading :next-line :cursor/next-line
    :next-paragraph :cursor/next-paragraph :next-word :cursor/next-word
    :open-file :buffer/open-file :open-this-file :buffer/open-file-at-cursor
    :pan-backward :view/pan-backward :pan-forward :view/pan-forward
    :paste :editing/paste :paste-newer :editing/paste-newer
-   :paste-older :editing/paste-older :previous-buffer :buffer/previous
+   :paste-older :editing/paste-older :previous-buffer :buffer/backward
    :previous-character :cursor/previous-character
    :previous-completion :eval/previous-completion
    :previous-heading :cursor/previous-heading
    :previous-line :cursor/previous-line
    :previous-paragraph :cursor/previous-paragraph
    :previous-word :cursor/previous-word :pwd :buffer/pwd
-   :query-then-quit :editor/quit
+   :query-then-quit :editor/exit
    :re-search-backward :search/regexp-backward
    :re-search-forward :search/regexp-forward :redo :editing/redo
    :reload-file-settings :settings/reload-file-settings
@@ -317,11 +324,11 @@
    :set-mark-at-route :region/set-mark-at-route
    :set-message-table :translation/set-message-table
    :set-output-table :translation/set-output-table :show-time :help/time
-   :silently-quit :editor/quit-silently :switch-to-buffer :buffer/switch
+   :silently-quit :editor/exit-silently :switch-to-buffer :buffer/switch
    :toggle-keyboard-mode :keyboard/toggle-mode
    :toggle-region-style :view/toggle-region-style
    :toggle-route-style :view/toggle-route-style
-   :toggle-status-cells :view/toggle-status-cells :toggle-view :view/toggle
+   :toggle-status-cells :view/toggle-status-cells :toggle-view :view/switch
    :toggle-wrap :view/toggle-wrap
    :translate-buffer :translation/translate-buffer :undo :editing/undo
    :universal-argument :command/universal-argument
@@ -338,15 +345,15 @@
   that loads when first used. Nil if there's no such command."
   [name]
   (def name (command/name name))
-  (var c (get command/all name))
+  (var c (get command/defined name))
   # Not known, but named for a lazy module: loading it may define it.
   (when (nil? c)
     (when-let [f (hooks/wiring :module-for) module (f (string name))]
       ((hooks/wiring :load-module) module)
-      (set c (get command/all name))))
+      (set c (get command/defined name))))
   (if-let [module (and c (c :autoload))]
     (do ((hooks/wiring :load-module) module)
-        (def now (get command/all name))
+        (def now (get command/defined name))
         (when (get now :autoload)
           (error (string module " didn't define the command " name)))
         now)

@@ -356,7 +356,7 @@
 (spit (config/init-file) "(settings/set-global :status-side :left)\n(error \"oops\")")
 (let [problems (config/start)]
   (check "custom.janet applies first" (= :lines (settings/setting nil :wrap)))
-  (check "apps load and can join the menu" (find |(= ($ :name) "salad") apps/all))
+  (check "apps load and can join the menu" (find |(= ($ :name) "salad") apps/registered))
   (check "init.janet runs, with the last word" (= :left (settings/setting nil :status-side)))
   (check "problems are reported, not fatal" (find |(string/find "oops" $) problems))
   # A setting nothing has declared may belong to an app not loaded yet.
@@ -417,18 +417,18 @@
   (spit (string dir "/broth.janet") "(error \"burnt\")\n")
   (def problems (modules/index))
   (check "a lazy module's commands are known without loading it"
-         (and (= "soup" (get-in command/all [:soup/make :autoload]))
-              (= "Make soup." (get-in command/all [:soup/make :doc]))
-              (nil? (modes/all :soup)) (nil? (settings/all-settings :soup/salt))
-              (find |(= ($ :name) "soup") apps/all)))
+         (and (= "soup" (get-in command/defined [:soup/make :autoload]))
+              (= "Make soup." (get-in command/defined [:soup/make :doc]))
+              (nil? (modes/defined :soup)) (nil? (settings/all-settings :soup/salt))
+              (find |(= ($ :name) "soup") apps/registered)))
   (check "its file patterns are in auto-modes" (= :soup (buffer/mode-for-file "/x/pea.soup")))
   (check "what was found is kept" (string/find ":soup/make" (slurp (string custom-home "/cache/lazy.jdn"))))
   (check "a module that can't be read is a problem, not a crash"
          (find |(and (string/find "broth couldn't be read" $) (string/find "burnt" $)) problems))
   (call-command :soup/make 2)
   (check "running a command loads the module and runs the real one, with its arguments"
-         (and (= "soup 2" (editor/message-text)) (modes/all :soup) (settings/all-settings :soup/salt)
-              (nil? (get-in command/all [:soup/make :autoload]))))
+         (and (= "soup 2" (editor/message-text)) (modes/defined :soup) (settings/all-settings :soup/salt)
+              (nil? (get-in command/defined [:soup/make :autoload]))))
   (check "the module loads once" (true? (modules/autoloads "soup")))
   (check "a command in a module that couldn't be read still tries it"
          (string/find "couldn't load broth" (string (try (call-command :broth/boil) ([err] err)))))
@@ -436,7 +436,7 @@
   (defn unload-soup []
     (put modules/autoloads "soup" false)
     (put module/cache (string dir "/soup.janet") nil)
-    (each m [:soup :stew] (put modes/all m nil)))
+    (each m [:soup :stew] (put modes/defined m nil)))
   (unload-soup)
   (spit (string custom-home "/pea.soup") "peas\n")
   (buffer/visit (string custom-home "/pea.soup"))
@@ -450,12 +450,12 @@
   (check "a changed module is read again" (empty? (modules/index)))
   (call-command :broth/boil)
   (check "and its commands run" (= "boiling" (editor/message-text)))
-  (each c [:soup/make :soup/stir :broth/boil :soup-mode :stew-mode] (put command/all c nil))
-  (each m [:soup :stew] (put modes/all m nil) (put keymap/modes m nil) (put modes/autoloads m nil))
+  (each c [:soup/make :soup/stir :broth/boil :soup-mode :stew-mode] (put command/defined c nil))
+  (each m [:soup :stew] (put modes/defined m nil) (put keymap/modes m nil) (put modes/autoloads m nil))
   (each g [".soup" ".stew"] (put buffer/auto-modes g nil))
   (each a ["soup" "broth"] (put modules/autoloads a nil))
   (put settings/all-settings :soup/salt nil)
-  (array/remove apps/all (find-index |(= ($ :name) "soup") apps/all))
+  (array/remove apps/registered (find-index |(= ($ :name) "soup") apps/registered))
   (sh/rm dir)
   (sh/rm (string custom-home "/cache"))
   (each f ["pea.soup" "beef.stew"] (when (os/stat (string custom-home "/" f)) (os/rm (string custom-home "/" f)))))
@@ -479,8 +479,8 @@
   (def problems (modules/index))
   (check "a module that imports another is read without trouble" (empty? problems))
   (check "and the other's commands, modes and menu entries stay the other's"
-         (and (= "pot" (get-in command/all [:pot/fill :autoload]))
-              (= "kettle" (get-in command/all [:kettle/boil :autoload]))
+         (and (= "pot" (get-in command/defined [:pot/fill :autoload]))
+              (= "kettle" (get-in command/defined [:kettle/boil :autoload]))
               (= "pot" (modes/autoloads :pot))))
   (call-command :kettle/boil)
   (check "running its command loads both, the one importing the other by name"
@@ -494,12 +494,12 @@
          (and (nil? (get eval/env 'secret)) (nil? (get eval/env 'boil))))
   (check "its public ones are there for evaluated code, by module"
          (and (get eval/env 'pot/boil) (get eval/env 'kettle/whistle)))
-  (each c [:pot/fill :kettle/boil :pot-mode] (put command/all c nil))
-  (put modes/all :pot nil) (put keymap/modes :pot nil) (put modes/autoloads :pot nil)
+  (each c [:pot/fill :kettle/boil :pot-mode] (put command/defined c nil))
+  (put modes/defined :pot nil) (put keymap/modes :pot nil) (put modes/autoloads :pot nil)
   (put buffer/auto-modes ".pot" nil)
   (each a ["pot" "kettle"] (put modules/autoloads a nil) (put module/cache (string dir "/" a ".janet") nil))
   (each s ['pot/boil 'pot/same-buffer 'kettle/whistle] (put eval/env s nil))
-  (when-let [i (find-index |(= ($ :name) "pot") apps/all)] (array/remove apps/all i))
+  (when-let [i (find-index |(= ($ :name) "pot") apps/registered)] (array/remove apps/registered i))
   (sh/rm dir)
   (sh/rm (string custom-home "/cache")))
 
@@ -507,12 +507,12 @@
 (let [script (string "(import ./dot/startup) (import ./dot/commands :prefix \"\")"
                      "(assert (deep= @[\"backgammon\" \"bluetooth\" \"chess\" \"claude\" \"codebreaker\" \"fourfall\" \"gutenberg\" \"mail\" \"manuals\" \"stopwatch\" \"tags\" \"web\" \"wifi\"] (map |($ :name) (modules/lazy))))"
                      "(assert (empty? (modules/index)))"
-                     "(assert (nil? (modes/all :claude))) (assert (nil? (modes/all :mail)))"
-                     "(assert (get-in command/all [:claude/open :autoload]))"
-                     "(assert (find |(= ($ :name) \"mail\") apps/all))"
+                     "(assert (nil? (modes/defined :claude))) (assert (nil? (modes/defined :mail)))"
+                     "(assert (get-in command/defined [:claude/open :autoload]))"
+                     "(assert (find |(= ($ :name) \"mail\") apps/registered))"
                      "(command/entry :claude/open) (modes/ensure :mail-compose)"
-                     "(assert (modes/all :claude)) (assert (modes/all :mail))"
-                     "(assert (nil? (get-in command/all [:mail/open :autoload])))"
+                     "(assert (modes/defined :claude)) (assert (modes/defined :mail))"
+                     "(assert (nil? (get-in command/defined [:mail/open :autoload])))"
                      "(assert (deep= @[\"backgammon\" \"bluetooth\" \"chess\" \"codebreaker\" \"fourfall\" \"gutenberg\" \"manuals\" \"stopwatch\" \"tags\" \"web\" \"wifi\"] (map |($ :name) (modules/lazy))))"
                      "(print \"lazy ok\")")
       out (sh/exec-slurp "janet" "-e" script)]
@@ -521,8 +521,8 @@
 (os/setenv "DOT_HOME" test-home)
 (table/clear settings/global)
 (table/clear config/customised)
-(put apps/all (find-index |(= ($ :name) "salad") apps/all) nil)
-(array/remove apps/all (dec (length apps/all)))
+(put apps/registered (find-index |(= ($ :name) "salad") apps/registered) nil)
+(array/remove apps/registered (dec (length apps/registered)))
 (clean-custom)
 
 # translate-notes-buffer?: the notes buffer is print, or braille only.

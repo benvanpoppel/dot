@@ -337,7 +337,7 @@
   (check "an unknown command is refused" (and (= "no command zzz" (editor/message-text))
                                              (= :cursor/end-of-buffer (keymap/global (key/chord "156")))))
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "123456"))
-  (check "spc+123456 cancels" (and (nil? (editor/waiting)) (= :command/cancel (keymap/global (key/chord "123456")))))
+  (check "spc+123456 cancels" (and (nil? (editor/waiting)) (= :command/back-out (keymap/global (key/chord "123456")))))
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156") (typed "8"))
   (check "an empty answer takes the binding away"
          (and (= "spc+156 now does nothing" (editor/message-text)) (nil? (keymap/global (key/chord "156")))))
@@ -483,8 +483,8 @@
   (check "eval/region evaluates the region" (= 7 (get-in eval/env ['from-region :value])))
   (with-editor (editor-with "(def whole-buffer 1)\n(print \"hi\")" :mode :janet)
     (def ed2 (editor))
-    (call-command :eval/buffer)
-    (check "eval/buffer evaluates the whole buffer"
+    (call-command :eval/this-buffer)
+    (check "eval/this-buffer evaluates the whole buffer"
            (and (= 1 (get-in eval/env ['whole-buffer :value]))
                 (string/find "it printed hi" (get-in ed2 [:message :text])))))
   (command/start (fn [] (call-command :eval/expression)))
@@ -522,8 +522,8 @@
   (buffer/goto buf [0 0])
   (def [ok _] (protect (buffer/insert-string buf "z")))
   (check "what's above stays as it was" (string/has-prefix? "(+ 1 2)\n=> 3" (text-of)))
-  (def [ok err] (protect (call-command :eval/buffer)))
-  (check "eval/buffer refuses in the REPL" (and (not ok) (string/find "this is the REPL" err)))
+  (def [ok err] (protect (call-command :eval/this-buffer)))
+  (check "eval/this-buffer refuses in the REPL" (and (not ok) (string/find "this is the REPL" err)))
   # From another buffer, into the REPL, keeping what was being typed there.
   (set-input-text buf "(half")
   (def src (buffer/add (buffer/make :name "code.janet" :text "(def sent 5)\n(print \"sent\")\n(* sent 2)" :mode :janet)))

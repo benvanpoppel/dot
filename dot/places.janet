@@ -245,7 +245,7 @@
                    (find |(= (key-for $) p) (editor/buffers))
                    (buffer/show (find |(= (key-for $) p) (editor/buffers)))
                    # A document opens in the viewer again.
-                   (string/has-prefix? "view:" p) (do (modes/ensure :document) ((get-in modes/all [:document :open]) (key-path p)))
+                   (string/has-prefix? "view:" p) (do (modes/ensure :document) ((get-in modes/defined [:document :open]) (key-path p)))
                    (buffer/visit p)))))
 
 (apps/register "recent files" :places/recent-files)

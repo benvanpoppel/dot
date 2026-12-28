@@ -198,7 +198,7 @@
              (key/chord "8") :man/follow
              (key/letter "1345") :man/next-reference         # n
              (key/letter "1234") :man/previous-reference     # p
-             (key/letter "7") :buffer/previous               # backspace
+             (key/letter "7") :buffer/backward               # backspace
              (key/chord "35") :cursor/next-heading
              (key/chord "26") :cursor/previous-heading})
 

@@ -26,9 +26,9 @@
 (import ./buffer)
 
 (defn- index [name]
-  (def commands-before (table/clone command/all))
-  (def modes-before (table/clone modes/all))
-  (def menu-before (length apps/all))
+  (def commands-before (table/clone command/defined))
+  (def modes-before (table/clone modes/defined))
+  (def menu-before (length apps/registered))
   (modules/load name)
   # What this module's own file defined is its: a module may load another
   # (Inform loads interactive fiction), and may itself have been loaded
@@ -38,11 +38,11 @@
       (= name (string/slice (last (string/split "/" f)) 0 -7))
       new))
   {:name name
-   :commands (tabseq [[k c] :pairs command/all :when (own? c (nil? (commands-before k)))]
+   :commands (tabseq [[k c] :pairs command/defined :when (own? c (nil? (commands-before k)))]
                k (get c :doc ""))
-   :modes (tabseq [[m entry] :pairs modes/all :when (own? entry (nil? (modes-before m)))]
+   :modes (tabseq [[m entry] :pairs modes/defined :when (own? entry (nil? (modes-before m)))]
             m (sort (seq [[glob mode] :pairs buffer/auto-modes :when (= mode m)] glob)))
-   :applications (tabseq [[i a] :pairs apps/all :when (own? a (>= i menu-before))]
+   :applications (tabseq [[i a] :pairs apps/registered :when (own? a (>= i menu-before))]
                    (a :name) (a :command))})
 
 (defn main [_ & names]

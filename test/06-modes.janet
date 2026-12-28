@@ -78,7 +78,7 @@
   (send (chord "125") (typed "134"))
   (check "spc+h m describes the mode and its parents" (and (string/find "Caesar mode: Caesar salad notes." (text-of))
                                                           (string/find "inherits from: Salad, Text" (text-of))))
-  (each m [:salad :caesar] (put modes/all m nil) (put keymap/modes m nil) (put settings/mode-settings m nil) (put settings/mode-parents m nil))
+  (each m [:salad :caesar] (put modes/defined m nil) (put keymap/modes m nil) (put settings/mode-settings m nil) (put settings/mode-parents m nil))
   (put modes/minor :croutons nil)
   (put hooks/hooks :salad-mode nil) (put hooks/hooks :caesar-mode nil)
   (each sfx [".salad" ".caesar.salad"] (put buffer/auto-modes sfx nil)))
@@ -259,7 +259,7 @@
          (and (= "keys" ((buffer/current) :name))
               (string/find "spc+m b cursor/next-character" (text-of))
               (string/find "spc+m s cursor/end-of-buffer" (text-of))))
-  (each m [:soup :broth] (put modes/all m nil) (put keymap/modes m nil) (put command/all (keyword m "-mode") nil)))
+  (each m [:soup :broth] (put modes/defined m nil) (put keymap/modes m nil) (put command/defined (keyword m "-mode") nil)))
 
 # F3 with a letter is what's after spc+m, each a binding of its own.
 (let [ed (editor-with "notes")

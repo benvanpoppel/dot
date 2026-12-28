@@ -188,7 +188,7 @@
 (defn- have-python-module? [name]
   (= 0 (os/execute ["python3" "-c" (string "import " name)] :p {:err (sh/devnull) :out (sh/devnull)})))
 
-(if (not (and (program/find "himalaya") (program/find "neverest") (program/find "pymap")
+(if (not (and (program/which "himalaya") (program/which "neverest") (program/which "pymap")
               (have-python-module? "aiosmtpd")))
   (print "skipped: needs himalaya and neverest (make mail), and pymap and aiosmtpd from pip, for a test mail server")
   (let [home (string (os/getenv "TMPDIR" "/tmp") "/dot-mail-test")
@@ -226,7 +226,7 @@
                     "pimdir.root = \"" home "/store\"\npimdir.account = \"test\"\n"
                     "mailbox.alias.trash = \"test/imap/Trash\"\nmailbox.alias.sent = \"test/imap/Sent\"\n"))
       (settings/set-global :mail/attachments-folder saved)
-      (sh/exec-slurp (program/find "neverest") "-c" (string home "/mail/neverest.toml") "init")
+      (sh/exec-slurp (program/which "neverest") "-c" (string home "/mail/neverest.toml") "init")
       (def ed (editor-with ""))
       (check "the account is the first in himalaya.toml" (= "test" (mail/account)))
       (call-command :mail/sync)

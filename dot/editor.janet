@@ -148,7 +148,7 @@
    "12345" "q" "1235" "r" "234" "s" "2345" "t" "136" "u" "1236" "v" "2456" "w"
    "1346" "x" "13456" "y" "1356" "z" "12346" "and" "2346" "the"})
 
-(defn key/describe
+(defn key/to-text
   "Readable name for a key: [:chord 13] -> \"spc+k\"."
   [key]
   (def [kind v m] [(first key) (get key 1) (get key 2)])
@@ -198,13 +198,13 @@
   (def v (keymap/lookup km ev))
   (if (and (nil? v) (deep= (key/of-event ev) key/prefix-help))
     (let [so-far (array/slice names)] (fn [] (prefix-help km so-far)))
-    (do (when-let [k (key/of-event ev)] (array/push names (key/describe k)))
+    (do (when-let [k (key/of-event ev)] (array/push names (key/to-text k)))
         v)))
 
 (put hooks/wiring :run-key
   (fn [ev]
     (def names @[])
-    (when-let [k (key/of-event ev)] (array/push names (key/describe k)))
+    (when-let [k (key/of-event ev)] (array/push names (key/to-text k)))
     (var v (keymap/binding ev))
     (while (table? v)
       (def km v)
@@ -315,7 +315,7 @@
                 names (if prefix (array/slice (get ed :prefix-keys @[])) @[])
                 binding (if prefix
                           (prefix-step prefix ev names)
-                          (do (when key (array/push names (key/describe key)))
+                          (do (when key (array/push names (key/to-text key)))
                               (keymap/binding ev)))
                 buf (buffer/current)]
             (put ed :prefix nil)

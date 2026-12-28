@@ -588,7 +588,7 @@
   board." []
   (def file (or (paths/doc-file "backgammon.md") (error "the rules of backgammon aren't here")))
   (modes/ensure :document)
-  ((get-in modes/all [:document :open]) file))
+  ((get-in modes/defined [:document :open]) file))
 
 (defcommand new-game
   "Start a new game of backgammon, leaving any game stopped." []

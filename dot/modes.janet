@@ -64,7 +64,7 @@
 # ------------------------------------------------------------------
 # Major modes
 
-(def modes/all "Major modes: name -> description table." @{})
+(def modes/defined "Major modes: name -> description table." @{})
 
 # What a mode knows about its text's structure, for commands that
 # indent, match brackets and move by heading. Each entry is optional; a
@@ -98,7 +98,7 @@
   @{})
 (def modes/minor "Minor modes: name -> description table." @{})
 
-(defn modes/title "A major mode's name as spc+i says it." [m] (get-in modes/all [m :title] (string m)))
+(defn modes/title "A major mode's name as spc+i says it." [m] (get-in modes/defined [m :title] (string m)))
 
 (defn- capitalise [s] (string (string/ascii-upper (string/slice s 0 1)) (string/slice s 1)))
 
@@ -221,10 +221,10 @@
   [name &named commands modes applications]
   (unless (modules/autoloads name) (put modules/autoloads name false))
   (eachp [c docstring] (or commands {})
-    (unless (and (get command/all c) (not (get-in command/all [c :autoload])))
+    (unless (and (get command/defined c) (not (get-in command/defined [c :autoload])))
       (command/define c @{:doc docstring :repeat false :args [] :arg-names [] :autoload name})))
   (eachp [m globs] (or modes {})
-    (unless (modes/all m)
+    (unless (modes/defined m)
       (put modes/autoloads m name)
       (each g globs (put buffer/auto-modes g m))))
   (eachp [title c] (or applications {})
@@ -349,9 +349,9 @@
 (defn modes/ensure
   "Load the module that defines major mode `name`, if it isn't loaded."
   [name]
-  (when-let [module (and (nil? (modes/all name)) (modes/autoloads name))]
+  (when-let [module (and (nil? (modes/defined name)) (modes/autoloads name))]
     (modules/load module)
-    (unless (modes/all name) (error (string module " didn't define the mode " name))))
+    (unless (modes/defined name) (error (string module " didn't define the mode " name))))
   name)
 
 # A file about to open as text in a mode: load the mode. A mode that
@@ -359,14 +359,14 @@
 (put hooks/wiring :mode-wanted
      (fn [mode]
        (def mode (try (modes/ensure mode) ([err] (eprint err) :text)))
-       (if (and (modes/all mode) (not (get-in modes/all [mode :open]))) mode :text)))
+       (if (and (modes/defined mode) (not (get-in modes/defined [mode :open]))) mode :text)))
 
 (defn modes/set-major
   "Put `buf` in major mode `name`: clear its own settings (all but
   permanent ones) and minor modes, then run the mode hooks."
   [buf name]
   (modes/ensure name)
-  (unless (modes/all name) (error (string "no major mode " name)))
+  (unless (modes/defined name) (error (string "no major mode " name)))
   (settings/kill-all-locals buf)
   (array/clear (buf :minor-modes))
   (put buf :mode name)
@@ -377,7 +377,7 @@
 (defn modes/define
   "Define a major mode; see the top of modes.janet."
   [name docstring &named parent files interpreters content title bindings settings info open tables syntax mode-keys]
-  (put modes/all name @{:doc docstring :parent parent :files (or files [])
+  (put modes/defined name @{:doc docstring :parent parent :files (or files [])
                     :title (or title (capitalise (string name))) :info info :open open
                     :file (dyn :current-file)})
   (put settings/mode-parents name parent)
@@ -470,7 +470,7 @@
   "What the buffer's modes say about where you are: the major mode's
   :info (or its nearest ancestor's), then each minor mode's."
   [buf]
-  (def major (some |(get-in modes/all [$ :info]) (settings/mode-chain (buf :mode))))
+  (def major (some |(get-in modes/defined [$ :info]) (settings/mode-chain (buf :mode))))
   (filter |(and $ (not (empty? $)))
           (array/concat
             @[(when major (major buf))]

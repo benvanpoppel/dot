@@ -41,7 +41,7 @@
 (defn- nmcli
   "What nmcli prints; an error, in its words, if it fails."
   [args &opt input]
-  (def prog (or (program/find (settings/setting nil :wifi/program))
+  (def prog (or (program/which (settings/setting nil :wifi/program))
                 (error "can't find nmcli; WiFi needs NetworkManager")))
   (def r (program/result [prog ;args] input))
   (unless (= 0 (r :status))

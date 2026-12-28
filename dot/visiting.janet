@@ -35,7 +35,7 @@
 (defn command/completer
   "Completer: every command's name, and each name after its prefix."
   [_]
-  (def names (map string (keys command/all)))
+  (def names (map string (keys command/defined)))
   (distinct [;names ;(keep |(when-let [i (string/find "/" $)] (string/slice $ (inc i))) names)]))
 
 (defn buffer/completer
@@ -171,14 +171,14 @@
 # them. Going back sends this buffer to the back of the queue, so
 # pressing again goes further back; going forward brings the one at the
 # back to the front, undoing it.
-(defcommand buffer/previous
+(defcommand buffer/backward
   "Show the buffer you were looking at before this one; again goes
   further back." :repeat []
   (editor/commit-composition)
   (unless (buffer/bury (buffer/current)) (error "no other buffer"))
   (message ((buffer/current) :name)))
 
-(defcommand buffer/next
+(defcommand buffer/forward
   "Show the buffer at the back of the queue: the one spc+23 last left,
   or the one not looked at for longest." :repeat []
   (editor/commit-composition)
@@ -249,7 +249,7 @@
   (unless (= :directory (os/stat dir :mode)) (error (string "no folder " (paths/short-home dir))))
   (def dir (os/realpath dir))
   (if (= :files (buf :mode))
-    ((get-in modes/all [:files :open]) dir)
+    ((get-in modes/defined [:files :open]) dir)
     (do (put buf :directory dir)
         (message (paths/short-home dir)))))
 
@@ -409,7 +409,7 @@
   (let [here (os/realpath (dyn :current-file))]
     (paths/folder-of (paths/folder-of here))))
 
-(defn program/find
+(defn program/which
   "Where program `name` is: a path as given, else Dot's build/bin,
   ~/.dot.d/bin, then each folder on PATH. Nil if nowhere."
   [name]
@@ -426,7 +426,7 @@
   [name]
   (when-let [mode (buffer/auto-mode name)]
     (modes/ensure mode)
-    (get-in modes/all [mode :open])))
+    (get-in modes/defined [mode :open])))
 
 (defn buffer/visit
   "Show a file: as text in a new buffer, or the way its mode's :open
@@ -435,8 +435,8 @@
   (def name (path/basename path))
   (cond
     # A folder opens in the file manager.
-    (and (= :directory (os/stat path :mode)) (get-in modes/all [:files :open]))
-    ((get-in modes/all [:files :open]) path)
+    (and (= :directory (os/stat path :mode)) (get-in modes/defined [:files :open]))
+    ((get-in modes/defined [:files :open]) path)
     (if-let [open (opener-for name)]
       (open path)
       (buffer/visit-text path))))
@@ -452,7 +452,7 @@
   (def file (paths/doc-file name))
   (unless file (error missing))
   (modes/ensure :document)
-  ((get-in modes/all [:document :open]) file)
+  ((get-in modes/defined [:document :open]) file)
   (message "c folds it to sections, return opens one, o lists every heading"))
 
 (defcommand help/manual
@@ -627,23 +627,23 @@
 # ------------------------------------------------------------------
 # Applications
 
-(def apps/all
+(def apps/registered
   "Registered applications for the menu (spc+13478): {:name :doc :command}."
   @[])
 
 (defn apps/register
   "Add an application to the menu, run by command `command`."
   [name command &opt docstring]
-  (def old (find-index |(= ($ :name) name) apps/all))
+  (def old (find-index |(= ($ :name) name) apps/registered))
   (def entry {:name name :command command :file (dyn :current-file)
-              :doc (or docstring (get-in command/all [command :doc]) "")})
-  (if old (put apps/all old entry) (array/push apps/all entry)))
+              :doc (or docstring (get-in command/defined [command :doc]) "")})
+  (if old (put apps/registered old entry) (array/push apps/registered entry)))
 
 (put hooks/wiring :add-application (fn [title command] (apps/register title command)))
 
 (defcommand apps/menu "Choose an application to run." []
   (editor/commit-composition)
-  (list/open "applications" apps/all
+  (list/open "applications" apps/registered
             |($ :name)
             (fn [app]
               (buffer/remove (buffer/current))

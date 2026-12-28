@@ -36,11 +36,11 @@
   [render]
   (yield {:render render}))
 
-(def keymap/prompt
+(def keymap/at-prompt
   "What keys do at a prompt: key -> :cancel, :delete, :accept,
   :complete, :previous-history or :next-history. Other keys type, step
   through completions (keymap/completion), pan, or run their usual
-  command. (keymap/bind (key/chord \"13\") :cancel keymap/prompt) changes one."
+  command. (keymap/bind (key/chord \"13\") :cancel keymap/at-prompt) changes one."
   @{[:chord (cells/dots "123456")] :cancel          # spc+123456
     [:dots (cells/dots "7")] :delete
     [:chord (cells/dots "7")] :delete
@@ -75,9 +75,9 @@
 (defn- keymap-action [km ev] (when (key/of-event ev) (get km (key/of-event ev))))
 
 (defn prompts/cancel?
-  "Whether `ev` is the key that cancels, as keymap/prompt has it."
+  "Whether `ev` is the key that cancels, as keymap/at-prompt has it."
   [ev]
-  (= :cancel (keymap-action keymap/prompt ev)))
+  (= :cancel (keymap-action keymap/at-prompt ev)))
 
 (defn prompts/show-text
   "A print string as a display line, in the table for messages: for
@@ -90,14 +90,14 @@
   []
   (error :cancelled))
 
-(defn prompts/label
+(defn prompts/label-text
   "A prompt's label as shown: ending in a colon, unless it's a question."
   [lbl]
   (def l (string/trim lbl))
   (if (or (string/has-suffix? ":" l) (string/has-suffix? "?" l)) l (string l ":")))
 
 (defn- input-cells [lbl cells tables]
-  (def head (native/louis-translate tables (prompts/label lbl)))
+  (def head (native/louis-translate tables (prompts/label-text lbl)))
   (array/concat (seq [d :in (head :dots)] d) @[0] cells))
 
 (defn- show-input
@@ -217,7 +217,7 @@
   (while (not done)
     (def ev (prompts/read-key (fn [width blink] (show-input lbl cells width blink label-tables back))))
     (def m (ev :dots))
-    (def action (keymap-action keymap/prompt ev))
+    (def action (keymap-action keymap/at-prompt ev))
     # The keys that pan (spc+2 and spc+5, unless they've been bound to
     # something else, and any others bound to panning) pan a prompt or
     # a completion longer than the display. Anything else shows its end.

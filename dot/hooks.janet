@@ -74,3 +74,21 @@
   :module-loaded (fn [name])    commands, for modes: a module loaded
   :add-application (fn [title command])  commands, for modes"
   @{})
+
+(defmacro later
+  "Not for apps. Names from module `mod`, one above this module that it
+  can't import (it imports this one, perhaps through others), written
+  here as they are used: (later prompts prompts/y-or-n? message) gives
+  this module prompts/y-or-n? and message, each looked up in the prompts
+  module when it is called. Functions only: a macro, or a table to
+  change, has to come from a module below."
+  [mod & names]
+  (def path (first (module/find (string "./" mod))))
+  (unless path (error (string "no module " mod)))
+  ~(upscope
+     ,;(seq [n :in names]
+         (def key (symbol (last (string/split "/" n))))
+         ~(defn- ,n [& args]
+            (def f (get-in module/cache [,path ',key :value]))
+            (unless f (error ,(string mod " hasn't loaded, for " n)))
+            (f ;args)))))

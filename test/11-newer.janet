@@ -225,10 +225,10 @@
 
 # Prompt and menu keys are keymaps; labels use the message table.
 (let [ed (editor-with "abc")]
-  (keymap/bind (key/chord "13") :cancel keymap/prompt)
+  (keymap/bind (key/chord "13") :cancel keymap/at-prompt)
   (send (chord "1346") ;(type-braille "⠎⠁⠧") (chord "13"))
   (check "a key bound to cancel in prompt-keymap cancels a prompt" (nil? (editor/waiting)))
-  (put keymap/prompt (key/chord "13") nil)
+  (put keymap/at-prompt (key/chord "13") nil)
   (send (chord "1346") ;(type-braille "⠎⠁⠧") (chord "13"))
   (check "and without the binding it doesn't" (truthy? (editor/waiting)))
   (send (chord "123456"))

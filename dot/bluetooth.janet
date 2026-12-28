@@ -45,7 +45,7 @@
 # bluetoothctl
 
 (defn- program []
-  (or (program/find (settings/setting nil :bluetooth/program))
+  (or (program/which (settings/setting nil :bluetooth/program))
       (error "can't find bluetoothctl; Bluetooth needs BlueZ")))
 
 (defn- bounded
@@ -356,7 +356,7 @@
   (attempt buf (if on "turning Bluetooth off" "turning Bluetooth on") (if on "Bluetooth off" "Bluetooth on")
            (fn []
              (unless on
-               (when-let [rf (program/find "rfkill")] (program/result [rf "unblock" "bluetooth"])))
+               (when-let [rf (program/which "rfkill")] (program/result [rf "unblock" "bluetooth"])))
              (ctl "power" (if on "off" "on")))))
 
 (defcommand devices
