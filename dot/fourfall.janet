@@ -289,7 +289,7 @@
                              why (g :cleared) (g :level) (g :score)
                              (if best ", your best" ""))))
 
-(defcommand fourfall/play
+(defcommand play
   "Play fourfall: pieces come in from the right and slide to the floor
   at the left of the line. Dots 1 and 3 move a piece up and down, dots 2
   and 5 turn it, dot 4 steps it towards the floor and space drops it.

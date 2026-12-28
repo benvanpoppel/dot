@@ -196,30 +196,30 @@
   # Naming one.
   (send (chord "134") (typed "1235") ;(type-braille "⠙⠕⠞") (typed "8"))
   (check "spc+m r names this conversation"
-         (and (= "dot" (get-in (claude/conversations) ["sess-1" :name]))
+         (and (= "dot" (get-in (claude/conversation-index) ["sess-1" :name]))
               (= "named dot" (editor/message-text))))
   (call-command :claude/conversations)
   (check "and the list shows the name" (string/has-prefix? "dot, " (text-of)))
   (send (typed "1235") (typed "8"))
   (check "r in the list names one; empty goes back to what you first said"
-         (and (nil? (get-in (claude/conversations) ["sess-1" :name]))
+         (and (nil? (get-in (claude/conversation-index) ["sess-1" :name]))
               (string/has-prefix? "hello, " (text-of))))
   (send (typed "1235") ;(type-braille "⠙⠕⠞") (typed "8"))
   (send (typed "8"))
   (say "⠁⠛⠁⠔")
   (until-idle (buffer/current))
   (check "a name is kept when the conversation is kept again"
-         (= "dot" (get-in (claude/conversations) ["sess-1" :name])))
+         (= "dot" (get-in (claude/conversation-index) ["sess-1" :name])))
   (call-command :claude/rename-conversation "")
   # Deleting one from the list.
   (call-command :claude/conversations)
   (send (typed "145"))
   (check "d won't delete a conversation that's open"
          (and (string/find "close it first" (editor/message-text))
-              (get (claude/conversations) "sess-1")))
+              (get (claude/conversation-index) "sess-1")))
   (buffer/remove (find |($ :claude) (editor/buffers)))
   (def index-path (string (paths/dot-home) "/claude/conversations.jdn"))
-  (spit index-path (string/format "%j" (put (claude/conversations) "sess-0"
+  (spit index-path (string/format "%j" (put (claude/conversation-index) "sess-0"
                                              {:title "older" :folder work :time 1})))
   (call-command :claude/conversations)
   (def kept (string (paths/dot-home) "/claude/sess-1.md"))
@@ -243,18 +243,18 @@
   (send (typed "1346"))
   (check "x won't delete one opened since it was marked"
          (and (string/find "close it first" (editor/message-text)) (os/stat kept)
-              (= 2 (length (claude/conversations)))))
+              (= 2 (length (claude/conversation-index)))))
   (buffer/remove (find |($ :claude) (editor/buffers)))
   (buffer/show conv-list)
   (put ed :message nil)
   (send (typed "1346"))
   (check "x deletes what's marked, and only that, saying nothing"
-         (and (nil? (os/stat kept)) (deep= @["sess-0"] (keys (claude/conversations)))
+         (and (nil? (os/stat kept)) (deep= @["sess-0"] (keys (claude/conversation-index)))
               (string/has-prefix? "older, " (text-of)) (= 0 (conv-list :line))
               (nil? (ed :message))))
   (send (typed "145") (typed "1346"))
   (check "deleting the last closes the list"
-         (and (empty? (claude/conversations)) (not= conv-list (buffer/current))
+         (and (empty? (claude/conversation-index)) (not= conv-list (buffer/current))
               (= "no conversations left" (editor/message-text))))
   (call-command :claude/open)
   (send (chord "134") (typed "1345"))
@@ -328,13 +328,13 @@
 # A long conversation is shown in the background, with Dot still there.
 (os/mkdir work)
 (let [ed (editor-with "notes")
-      index (claude/conversations)
+      index (claude/conversation-index)
       dir (string (paths/dot-home) "/claude/")]
   (settings/set-global :claude/folder work)
   (spit (string dir "long.md")
         (string/join (seq [i :range [0 120]] (string "<!-- " (if (even? i) "you" "claude") " -->\nthe entry " i "\n")) "\n"))
   (spit (string dir "conversations.jdn")
-        (string/format "%j" (put (claude/conversations) "long" {:title "long" :folder work :time (+ 1000 (os/time))})))
+        (string/format "%j" (put (claude/conversation-index) "long" {:title "long" :folder work :time (+ 1000 (os/time))})))
   (each b (filter |($ :claude) (editor/buffers)) (buffer/remove b))
   # With an event loop, as in use: what's posted arrives here.
   (def ch (ev/chan 1000))
@@ -374,7 +374,7 @@
   (check "closing it part way does no harm" (not (index-of buf (editor/buffers))))
   (check "and leaves no files behind" (empty? (filter |(string/has-prefix? "showing" $) (os/dir dir))))
   (os/rm (string dir "long.md"))
-  (def index (claude/conversations))
+  (def index (claude/conversation-index))
   (put index "long" nil)
   (spit (string dir "conversations.jdn") (string/format "%j" index))
   (sh/rm work))
@@ -491,10 +491,10 @@
   # Earlier tests' sess-1 is forgotten, so that a copy would show.
   (def store (string (paths/dot-home) "/claude/"))
   (when (os/stat (string store "sess-1.md")) (os/rm (string store "sess-1.md")))
-  (def index (claude/conversations))
+  (def index (claude/conversation-index))
   (put index "sess-1" nil)
   (spit (string store "conversations.jdn") (string/format "%j" index))
-  (def kept (length (claude/conversations)))
+  (def kept (length (claude/conversation-index)))
   (make-records)
   (call-command :claude/incognito)
   (def buf (buffer/current))
@@ -509,7 +509,7 @@
          (and (string/find "incognito" (get args (inc (index-of "--append-system-prompt" args))))
               (= false ((json/decode (get args (inc (index-of "--settings" args)))) :autoMemoryEnabled))))
   (check "Dot keeps no copy of it"
-         (and (= kept (length (claude/conversations)))
+         (and (= kept (length (claude/conversation-index)))
               (nil? (os/stat (string (paths/dot-home) "/claude/sess-1.md")))))
   (check "only its id is noted, to erase it" (deep= @["sess-1"] (parse (slurp pending-file))))
   (buffer/remove buf)

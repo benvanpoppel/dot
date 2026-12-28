@@ -224,9 +224,16 @@
   (put command/all name (if-let [f (dyn :current-file)] (merge entry {:file f}) entry)))
 
 (def command/renamed
-  "Commands' old names, before they had prefixes: old name -> name. The
-  old names still work wherever a command is named."
-  {:activate-item :list/activate :add-translation-rule :translation/add-rule
+  "Commands' old names: old name -> name. The old names still work
+  wherever a command is named."
+  {# Short names that would hide Janet's own functions in their modules.
+   :claude/return :claude/enter :claude/resume :claude/resume-conversation
+   :customise/describe :customise/describe-setting :janet/repl :janet/show-repl
+   :mail/next :mail/next-message :mail/previous :mail/previous-message
+   :tags/return :tags/go-back :intfiction/return :intfiction/enter
+   :gutenberg/find :gutenberg/find-books :nethack/map :nethack/show-map
+   # Before commands had prefixes.
+   :activate-item :list/activate :add-translation-rule :translation/add-rule
    :application-menu :apps/menu :apropos :help/apropos
    :backspace :editing/backspace :backward-form :janet/backward-form
    :beginning-of-buffer :cursor/beginning-of-buffer
@@ -268,7 +275,7 @@
    :insert-parentheses :editing/insert-parentheses
    :isearch :search/incremental :janet :help/janet
    :janet-backtrace :eval/backtrace :janet-reference :help/janet-reference
-   :janet-repl :janet/repl :jump-to-line :cursor/to-line
+   :janet-repl :janet/show-repl :jump-to-line :cursor/to-line
    :jump-to-mark :cursor/to-mark :jump-to-position :cursor/to-position
    :kill-buffer :buffer/kill :kill-local-setting :settings/unset-local
    :list-local-key-bindings :keymap/list-local
@@ -297,7 +304,7 @@
    :reload-file-settings :settings/reload-file-settings
    :reload-tables :translation/reload-tables :rename-buffer :buffer/rename
    :replace-regexp :search/replace-regexp :replace-string :search/replace
-   :return-from-definition :tags/return
+   :return-from-definition :tags/go-back
    :reverse-isearch :search/incremental-backward
    :revert-buffer :buffer/revert :route-cursor :cursor/to-route
    :save :buffer/save :save-as :buffer/save-as
@@ -370,11 +377,29 @@
   []
   (truthy? (dyn :dot/as-command)))
 
+(defn command/prefix-here
+  "The prefix defcommand gives a command named here without one: the
+  dynamic binding :dot/command-prefix if it's set (false for none), else
+  the name of the file being loaded, the name other modules import it
+  under. init.janet and evaluated code get none."
+  []
+  (def p (dyn :dot/command-prefix :file))
+  (if (= p :file)
+    (when-let [f (dyn :current-file)]
+      (def base (last (string/split "/" f)))
+      (if (string/has-suffix? ".janet" base) (string/slice base 0 -7) base))
+    p))
+
 (defmacro defcommand
   "Define a command, and a function of the same name:
 
     (defcommand name \"doc\" [] body...)
     (defcommand name \"doc\" [(line :number \"line\") (path :file \"file\")] body...)
+
+  In a module's own file, the command's name is the module's name, a
+  slash and `name`: in mail.janet, (defcommand expunge ...) defines
+  the command mail/expunge and the function expunge, which other modules
+  call as mail/expunge. A name with a slash in it is taken as it is.
 
   Arguments are (name kind prompt). Run from a key, by name or with
   call-command, each argument not given is read with its kind's reader
@@ -397,7 +422,8 @@
   (def fn-params (if (< first-opt (length params))
                    [;(slice names 0 first-opt) '&opt ;(slice names first-opt)]
                    names))
-  (def kw (keyword name))
+  (def prefix (unless (string/find "/" name) (command/prefix-here)))
+  (def kw (keyword (if prefix (string prefix "/" name) name)))
   # The functions are embedded as values, so the macro works from any
   # module or evaluated buffer.
   ~(upscope

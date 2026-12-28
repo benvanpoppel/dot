@@ -222,14 +222,14 @@
   buf)
 
 
-(defcommand files/open "List the files in the current buffer's folder." []
+(defcommand open "List the files in the current buffer's folder." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (open-folder (or (buf :directory)
                    (when-let [f (buf :file)] (paths/folder-of (paths/absolute f)))
                    (os/cwd))))
 
-(defcommand files/visit "Open the file, or go into the folder, under the cursor." []
+(defcommand visit "Open the file, or go into the folder, under the cursor." []
   (def e (entry-here))
   (cond
     (nil? e) nil
@@ -237,7 +237,7 @@
                (list-folder buf (e :path) (when (e :up) from)))
     (buffer/visit (e :path))))
 
-(defcommand files/up "Go up to the parent folder, the cursor on the one you were in." []
+(defcommand up "Go up to the parent folder, the cursor on the one you were in." []
   (def buf (buffer/current))
   (def from (buf :directory))
   (def parent (paths/folder-of from))
@@ -245,7 +245,7 @@
     (error "this is the top folder")
     (list-folder buf parent from)))
 
-(defcommand files/mark "Mark or unmark the entry under the cursor, and move on." []
+(defcommand mark "Mark or unmark the entry under the cursor, and move on." []
   (def e (entry-here))
   (when (and e (not (e :up)))
     (def marks ((buffer/current) :marks))
@@ -253,7 +253,7 @@
     (relist)
     (buffer/line-forward (buffer/current))))
 
-(defcommand files/unmark-all "Unmark every entry." []
+(defcommand unmark-all "Unmark every entry." []
   (table/clear ((buffer/current) :marks))
   (relist))
 
@@ -281,13 +281,13 @@
   (relist)
   (message (string (if (= f sh/copy) "copied " "moved ") (what es))))
 
-(defcommand files/copy "Copy the marked entries, or this one, to a folder or a new name." []
+(defcommand copy "Copy the marked entries, or this one, to a folder or a new name." []
   (carry "copy" sh/copy))
 
-(defcommand files/move "Move the marked entries, or this one, to a folder or a new name." []
+(defcommand move "Move the marked entries, or this one, to a folder or a new name." []
   (carry "move" move-path))
 
-(defcommand files/rename "Rename the entry under the cursor." []
+(defcommand rename "Rename the entry under the cursor." []
   (def e (entry-here))
   (when (or (nil? e) (e :up)) (error "nothing to rename"))
   (def name (string/trim (prompts/read-field "rename to:" :tables (settings/current :code-table)
@@ -298,7 +298,7 @@
   (move-path (e :path) to)
   (relist to))
 
-(defcommand files/delete "Move the marked entries, or this one, to the trash." []
+(defcommand delete "Move the marked entries, or this one, to the trash." []
   (def es (targets))
   (unless (prompts/y-or-n? (string "move " (what es) " to the trash?")) (command/abandon))
   (each e es (trash (e :path)))
@@ -306,14 +306,14 @@
   (relist)
   (message (string "trashed " (what es) "; restore-from-trash puts it back")))
 
-(defcommand files/new-folder "Make a new folder here." []
+(defcommand new-folder "Make a new folder here." []
   (def name (string/trim (prompts/read-field "new folder:" :tables (settings/current :code-table))))
   (when (or (empty? name) (string/find "/" name)) (error "a name, without slashes"))
   (def path (path/join ((buffer/current) :directory) name))
   (os/mkdir path)
   (relist path))
 
-(defcommand files/set-sort "Sort by name, size or date, in turn." []
+(defcommand set-sort "Sort by name, size or date, in turn." []
   (def buf (buffer/current))
   (def order [:name :size :date])
   (def next (in order (% (inc (or (index-of (settings/setting buf :files/sort) order) 0)) 3)))
@@ -321,16 +321,16 @@
   (relist (get (entry-here) :path))
   (message (string "sorted by " next)))
 
-(defcommand files/toggle-hidden "Show or hide hidden files." []
+(defcommand toggle-hidden "Show or hide hidden files." []
   (def buf (buffer/current))
   (settings/set-local buf :files/hidden? (not (settings/setting buf :files/hidden?)))
   (relist (get (entry-here) :path))
   (message (if (settings/setting buf :files/hidden?) "hidden files shown" "hidden files hidden")))
 
-(defcommand files/refresh "List the folder again." []
+(defcommand refresh "List the folder again." []
   (relist (get (entry-here) :path)))
 
-(defcommand files/restore-from-trash "List the trash; return puts an entry back where it was." []
+(defcommand restore-from-trash "List the trash; return puts an entry back where it was." []
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
   (def names (sort-by |(- (get-in idx [$ :time] 0)) (keys idx)))
@@ -342,7 +342,7 @@
               (unless (empty? (trash-index)) (call-command :files/restore-from-trash))
               (message (string "restored " path)))))
 
-(defcommand files/empty-trash "Delete everything in the trash, for good." []
+(defcommand empty-trash "Delete everything in the trash, for good." []
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
   (when (prompts/yes-or-no? (string "delete " (length idx) " entries in the trash for good?"))

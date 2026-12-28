@@ -177,7 +177,10 @@
      (fn [path args]
        (put module/loading path true)
        (defer (put module/loading path nil)
-         (dofile path :env (make-env (or (hooks/wiring :app-env) (curenv)))))))
+         # Its commands take its name as their prefix, as in Dot's own.
+         (def env (make-env (or (hooks/wiring :app-env) (curenv))))
+         (put env :dot/command-prefix :file)
+         (dofile path :env env))))
 
 (unless (find |(= (first $) find-own) module/paths)
   (array/insert module/paths 0 [find-own :source] [find-app :dot-app]))

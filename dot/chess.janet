@@ -330,13 +330,13 @@
 # A game is the positions from the start, the moves made (each with its
 # notation), and which side you are.
 
-(defn new-game [colour]
+(defn make-game [colour]
   @{:positions @[(start-position)] :moves @[] :you colour :from nil :typed @""
     :over nil :view 0 :last nil})
 
 (defn position [g] (last (g :positions)))
 
-(defn play
+(defn play-move
   "Make move `m` in game `g`."
   [g m]
   (def pos (position g))
@@ -544,12 +544,12 @@
 (defn replay
   "A game of `colour` with the moves `ucis` made, or nil if one isn't legal."
   [colour ucis]
-  (def g (new-game colour))
+  (def g (make-game colour))
   (label done
     (each u ucis
       (def m (find |(= u (uci-of $)) (legal-moves (position g))))
       (unless m (return done nil))
-      (play g m))
+      (play-move g m))
     g))
 
 (defn- saved-game []
@@ -621,14 +621,14 @@
       (cond
         (nil? m) (say (string "the engine gave " best ", which isn't a move here"))
         hinting (say (string "hint: " (san pos m)))
-        (do (play g m)
+        (do (play-move g m)
             (def text (string "engine " ((last (g :moves)) :san)))
             (put g :last text)
             (if-let [over (finish-if-over)]
               (say (string text "; " over))
               (say text)))))
     (defn you-move [m]
-      (play g m)
+      (play-move g m)
       (put g :typed @"")
       (if-let [over (finish-if-over)]
         (say over)
@@ -697,7 +697,7 @@
                      (your-turn?) (routed s)
                      (g :thinking) (say "the engine is thinking")))
              cmd (command cmd)
-             (g :over) (when (enter?) (stop-engine g) (put ed :modal nil) (start (new-game (choose-colour))))
+             (g :over) (when (enter?) (stop-engine g) (put ed :modal nil) (start (make-game (choose-colour))))
              (delete?) (when (> (length (g :typed)) 0) (buffer/popn (g :typed) 1))
              (enter?) (cond (empty? (g :typed)) nil
                             (your-turn?) (try-typed)
@@ -721,22 +721,22 @@
       (empty? (g :moves)) (say (if (= (g :you) :w) "you are white; your move" "you are black"))
       (say (string "carrying on; " (moves-text g))))))
 
-(defcommand chess/play
+(defcommand play
   "Play chess against an engine, the board along the line a few ranks at
   a time. Routing keys pick up a piece and put it down, or type a move
   and press dot 8. spc+p the pieces, spc+m the moves, spc+h a hint,
   spc+t take back; spc+123456 stops, and this carries on a game
   stopped." []
   (editor/commit-composition)
-  (start (or (saved-game) (new-game (choose-colour)))))
+  (start (or (saved-game) (make-game (choose-colour)))))
 
-(defcommand chess/new-game
+(defcommand new-game
   "Start a new game of chess, leaving any game stopped." []
   (editor/commit-composition)
   (forget-game)
-  (start (new-game (choose-colour))))
+  (start (make-game (choose-colour))))
 
-(defcommand chess/save-pgn
+(defcommand save-pgn
   "Save the game going on, or the one stopped, as a PGN file in the
   chess folder in Dot's home." []
   (def g (if-let [m (editor/modal)] (get m :game) (saved-game)))

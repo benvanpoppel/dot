@@ -204,6 +204,12 @@ List your conversations with Claude, newest first; return opens one, r names one
 
 Keys: f3+c, spc+m c in Claude mode.
 
+## `claude/enter`
+
+On a line of the conversation that names a file or folder, open it (or save it, if it's one Claude has for you); anywhere else, send what you've typed.
+
+Keys: 8, spc+8 in Claude mode.
+
 ## `claude/incognito`
 
 Start an incognito conversation with Claude, working where claude/new would: Dot keeps no copy of it, and Claude Code's own record of it is erased when you close it, start another, or quit. Claude is told not to remember anything from it.
@@ -244,17 +250,11 @@ Keys: f3+r, spc+m r in Claude mode.
 
 Asks for: name (string).
 
-## `claude/resume`
+## `claude/resume-conversation`
 
 Carry on a Claude Code conversation by its id: one begun outside Dot, or brought from the cloud with claude --teleport. What was said before isn't shown, but Claude has it.
 
 Asks for: id (code).
-
-## `claude/return`
-
-On a line of the conversation that names a file or folder, open it (or save it, if it's one Claude has for you); anywhere else, send what you've typed.
-
-Keys: 8, spc+8 in Claude mode.
 
 ## `claude/send`
 
@@ -432,7 +432,7 @@ Switch this buffer to Customise mode: Customise: groups and settings, one a line
 
 Open the group, or change the setting, on this line of Customise.
 
-## `customise/describe`
+## `customise/describe-setting`
 
 Describe the setting on this line of Customise.
 
@@ -788,7 +788,7 @@ Open the file, or go into the folder, under the cursor.
 
 Play fourfall: pieces come in from the right and slide to the floor at the left of the line. Dots 1 and 3 move a piece up and down, dots 2 and 5 turn it, dot 4 steps it towards the floor and space drops it. Dot 8 pauses, spc+123456 stops.
 
-## `gutenberg/find`
+## `gutenberg/find-books`
 
 Find books at Project Gutenberg, by author (a) or title (t); return in the list saves one.
 
@@ -1032,10 +1032,6 @@ Keys: spc+17 in Janet mode.
 
 A number given first with spc+u repeats it.
 
-## `janet/repl`
-
-Show the Janet REPL, starting it if need be.
-
 ## `janet/repl-eval-buffer`
 
 Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
@@ -1043,6 +1039,10 @@ Evaluate this buffer's Janet in the REPL, where what it printed and its value ar
 ## `janet/repl-eval-region`
 
 Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+
+## `janet/show-repl`
+
+Show the Janet REPL, starting it if need be.
 
 ## `janet/up-form`
 
@@ -1186,7 +1186,7 @@ Move messages to another mailbox: the marked ones, the region's, or this one.
 
 Keys: m in Mail mode; m in Message mode.
 
-## `mail/next`
+## `mail/next-message`
 
 Read the next message in the list.
 
@@ -1198,7 +1198,7 @@ Read and write mail.
 
 Keys: alt+f alt+m alt+m, alt+f alt+m m, alt+f m alt+m, alt+f m m, spc+f m m.
 
-## `mail/previous`
+## `mail/previous-message`
 
 Read the previous message in the list.
 
@@ -1500,6 +1500,12 @@ Make a tags table, a file named tags, of the definitions in a file or folder. Fo
 
 Asks for: p (file).
 
+## `tags/go-back`
+
+Go back to where you were before the last tags/goto-definition or tags/goto-this-definition; again, to where you were before that.
+
+Keys: spc+j 7.
+
 ## `tags/goto-definition`
 
 Ask for a name, completing from the tags table, and go to where it is defined. If it's defined in several places, a menu asks which.
@@ -1511,12 +1517,6 @@ Keys: alt+j alt+d, alt+j d, spc+j d.
 Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, buffer/goto, finds goto if buffer/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
 
 Keys: alt+j D, spc+j 14578.
-
-## `tags/return`
-
-Go back to where you were before the last tags/goto-definition or tags/goto-this-definition; again, to where you were before that.
-
-Keys: spc+j 7.
 
 ## `tags/set-global-table`
 
@@ -2474,7 +2474,7 @@ Parent: `text`. Loaded when first used, from `claude`. Settings: `:wrap :lines`.
 
 Keys:
 
-- 8: `claude/return`
+- 8: `claude/enter`
 - f3+a: `claude/attach`
 - f3+c: `claude/conversations`
 - f3+i: `claude/incognito`
@@ -2483,7 +2483,7 @@ Keys:
 - f3+s: `claude/stop`
 - spc+26: `claude/previous-reply`
 - spc+35: `claude/next-reply`
-- spc+8: `claude/return`
+- spc+8: `claude/enter`
 - spc+b t o: `claude/set-table`
 - spc+m a: `claude/attach`
 - spc+m c: `claude/conversations`
@@ -2501,7 +2501,7 @@ Parent: `list`.
 Keys:
 
 - spc+123456: `customise/up`
-- spc+i: `customise/describe`
+- spc+i: `customise/describe-setting`
 
 ### `document`
 
@@ -2678,8 +2678,8 @@ Keys:
 - d: `mail/delete`
 - f: `mail/forward`
 - m: `mail/move`
-- n: `mail/next`
-- p: `mail/previous`
+- n: `mail/next-message`
+- p: `mail/previous-message`
 - q: `mail/close`
 - r: `mail/reply`
 - s: `mail/sync`
@@ -2854,18 +2854,6 @@ Function: `(archives/compress)`.
 
 Compress or decompress: unpack the packed file under the cursor here, or pack the marked entries (or this one).
 
-#### `archives/open`
-
-Function: `(archives/open)`.
-
-Go into the folder, or open the file, under the cursor.
-
-#### `archives/unpack`
-
-Function: `(archives/unpack)`.
-
-Unpack the whole archive into the folder it's in.
-
 #### `archives/kind-of`
 
 Function: `(archives/kind-of name)`.
@@ -2878,6 +2866,12 @@ Function: `(archives/members archive)`.
 
 The names of everything in a tar or zip archive, as the archive has them.
 
+#### `archives/open`
+
+Function: `(archives/open)`.
+
+Go into the folder, or open the file, under the cursor.
+
 #### `archives/pack`
 
 Function: `(archives/pack dir names fmt &opt out-name)`.
@@ -2889,6 +2883,12 @@ Pack `names` (files and folders in folder `dir`) in `fmt` (:zip, :gz, :bz2 or :x
 Function: `(archives/show archive)`.
 
 Show what's in a tar archive, to look through like a folder.
+
+#### `archives/unpack`
+
+Function: `(archives/unpack)`.
+
+Unpack the whole archive into the folder it's in.
 
 #### `archives/unpack-into`
 
@@ -2909,24 +2909,6 @@ Every way to play `dice` from `pos`, one for each position it can lead to: {:pos
 Function: `(backgammon/apply-step pos from die)`.
 
 A checker moved from `from` by `die`: {:pos the new position :to where it went, 0 for off :hit whether it hit}.
-
-#### `backgammon/new-game`
-
-Function: `(backgammon/new-game)`.
-
-Start a new game of backgammon, leaving any game stopped.
-
-#### `backgammon/play`
-
-Function: `(backgammon/play)`.
-
-Play backgammon against Dot, the board along the line, your home at the left. Routing keys pick up a checker and put it down, dot 7 takes a move back, dot 8 ends your turn; p the pips, r Dot's last move, h a hint. spc+123456 stops; this carries on a game stopped.
-
-#### `backgammon/rules`
-
-Function: `(backgammon/rules)`.
-
-Read how backgammon is played, explained from scratch on Dot's board.
 
 #### `backgammon/best-play`
 
@@ -2976,6 +2958,12 @@ Function: `(backgammon/line g width blink)`.
 
 The game as a display line `width` cells wide, and what each cell's routing key does: \[:point p], p 0 for your off cell and 25 the bar, or nil. Panned by :pan cells where the line doesn't fit.
 
+#### `backgammon/make-game`
+
+Function: `(backgammon/make-game &opt seed)`.
+
+A game, with `seed` for the dice. :opening is who starts, :you or :dot, with :opening-dice, the dice they start with.
+
 #### `backgammon/mirror`
 
 Function: `(backgammon/mirror pos)`.
@@ -2988,11 +2976,11 @@ Function: `(backgammon/move g from to)`.
 
 Move your checker from `from` to `to` (0 for off), with one die or more. Whether it could go.
 
-#### `new-game`
+#### `backgammon/new-game`
 
-Function: `(new-game &opt seed)`. Not reachable from `init.janet`.
+Function: `(backgammon/new-game)`.
 
-A game, with `seed` for the dice. :opening is who starts, :you or :dot, with :opening-dice, the dice they start with.
+Start a new game of backgammon, leaving any game stopped.
 
 #### `backgammon/pips`
 
@@ -3000,11 +2988,23 @@ Function: `(backgammon/pips pos)`.
 
 How far each side has to go: \[the side to move, the other].
 
+#### `backgammon/play`
+
+Function: `(backgammon/play)`.
+
+Play backgammon against Dot, the board along the line, your home at the left. Routing keys pick up a checker and put it down, dot 7 takes a move back, dot 8 ends your turn; p the pips, r Dot's last move, h a hint. spc+123456 stops; this carries on a game stopped.
+
 #### `backgammon/point-dots`
 
 Function: `(backgammon/point-dots v)`.
 
 A point's cell: yours down the left from the top, Dot's down the right, a fifth and more spilling into the other column.
+
+#### `backgammon/rules`
+
+Function: `(backgammon/rules)`.
+
+Read how backgammon is played, explained from scratch on Dot's board.
 
 #### `backgammon/start-turn`
 
@@ -3032,12 +3032,6 @@ Undo your last move this turn. Whether there was one.
 
 ## `dot/bluetooth.janet`
 
-#### `bluetooth/devices`
-
-Function: `(bluetooth/devices)`. Not reachable from `init.janet`.
-
-List Bluetooth devices. Return connects one, pairing first if it's new, or disconnects one connected (a \* marks it); d marks a paired one to be forgotten and x forgets those marked; g looks for devices; o turns Bluetooth off or on. Your braille display is never disconnected.
-
 #### `bluetooth/brltty-says`
 
 Variable.
@@ -3047,6 +3041,12 @@ What BRLTTY says it's using now, what it was started with and its configuration,
 #### `bluetooth/devices`
 
 Function: `(bluetooth/devices)`.
+
+List Bluetooth devices. Return connects one, pairing first if it's new, or disconnects one connected (a \* marks it); d marks a paired one to be forgotten and x forgets those marked; g looks for devices; o turns Bluetooth off or on. Your braille display is never disconnected.
+
+#### `bluetooth/known-devices`
+
+Function: `(bluetooth/known-devices)`.
 
 The devices BlueZ knows of, connected ones first, then paired ones: \[{:address :name :paired :connected :icon :battery}]. Those that don't say a name are left out unless they're paired.
 
@@ -3454,24 +3454,6 @@ Function: `(chess/cell-char d)`.
 
 The character a typed cell stands for in a move: a letter, a digit (dot 2 for 1 up to dots 2 3 6 for 8), - or =; nil for any other.
 
-#### `chess/new-game`
-
-Function: `(chess/new-game)`.
-
-Start a new game of chess, leaving any game stopped.
-
-#### `chess/play`
-
-Function: `(chess/play)`. Not reachable from `init.janet`.
-
-Play chess against an engine, the board along the line a few ranks at a time. Routing keys pick up a piece and put it down, or type a move and press dot 8. spc+p the pieces, spc+m the moves, spc+h a hint, spc+t take back; spc+123456 stops, and this carries on a game stopped.
-
-#### `chess/save-pgn`
-
-Function: `(chess/save-pgn)`.
-
-Save the game going on, or the one stopped, as a PGN file in the chess folder in Dot's home.
-
 #### `chess/engine-think`
 
 Function: `(chess/engine-think g seconds)`.
@@ -3502,6 +3484,12 @@ Function: `(chess/make-move pos m)`.
 
 The position after move `m`.
 
+#### `chess/new-game`
+
+Function: `(chess/new-game)`.
+
+Start a new game of chess, leaving any game stopped.
+
 #### `chess/outcome`
 
 Function: `(chess/outcome g)`.
@@ -3528,7 +3516,13 @@ Each side's pieces, king first: K g1, Q d1, R a1 h1 and so on.
 
 #### `chess/play`
 
-Function: `(chess/play g m)`.
+Function: `(chess/play)`.
+
+Play chess against an engine, the board along the line a few ranks at a time. Routing keys pick up a piece and put it down, or type a move and press dot 8. spc+p the pieces, spc+m the moves, spc+h a hint, spc+t take back; spc+123456 stops, and this carries on a game stopped.
+
+#### `chess/play-move`
+
+Function: `(chess/play-move g m)`.
 
 Make move `m` in game `g`.
 
@@ -3550,6 +3544,12 @@ Function: `(chess/san pos m)`.
 
 Move `m` in algebraic notation: Nf3, exd5, O-O, e8=Q, with + or \#.
 
+#### `chess/save-pgn`
+
+Function: `(chess/save-pgn)`.
+
+Save the game going on, or the one stopped, as a PGN file in the chess folder in Dot's home.
+
 #### `chess/start-engine`
 
 Function: `(chess/start-engine g on-best)`.
@@ -3570,11 +3570,23 @@ Function: `(claude/attach file)`.
 
 Attach a text file to what you send next: it goes to Claude whole, after your words. Attaching the same file again replaces it.
 
+#### `claude/conversation-index`
+
+Function: `(claude/conversation-index)`.
+
+The conversations Dot knows of: id -> {:title :folder :time}.
+
 #### `claude/conversations`
 
-Function: `(claude/conversations)`. Not reachable from `init.janet`.
+Function: `(claude/conversations)`.
 
 List your conversations with Claude, newest first; return opens one, r names one, d marks one for deletion (a - at the start of its line shows it), x deletes those marked.
+
+#### `claude/enter`
+
+Function: `(claude/enter)`.
+
+On a line of the conversation that names a file or folder, open it (or save it, if it's one Claude has for you); anywhere else, send what you've typed.
 
 #### `claude/incognito`
 
@@ -3612,17 +3624,11 @@ Function: `(claude/rename-conversation name)`.
 
 Name a conversation, for the list of them: this one, or in that list the one under the cursor. An empty name goes back to what you first said.
 
-#### `claude/resume`
+#### `claude/resume-conversation`
 
-Function: `(claude/resume id)`.
+Function: `(claude/resume-conversation id)`.
 
 Carry on a Claude Code conversation by its id: one begun outside Dot, or brought from the cloud with claude --teleport. What was said before isn't shown, but Claude has it.
-
-#### `claude/return`
-
-Function: `(claude/return)`.
-
-On a line of the conversation that names a file or folder, open it (or save it, if it's one Claude has for you); anywhere else, send what you've typed.
 
 #### `claude/send`
 
@@ -3642,12 +3648,6 @@ Function: `(claude/stop)`.
 
 Stop Claude answering.
 
-#### `claude/conversations`
-
-Function: `(claude/conversations)`.
-
-The conversations Dot knows of: id -> {:title :folder :time}.
-
 ## `dot/codebreaker.janet`
 
 #### `codebreaker/clue-cells`
@@ -3655,12 +3655,6 @@ The conversations Dot knows of: id -> {:title :folder :time}.
 Function: `(codebreaker/clue-cells pegs place elsewhere)`.
 
 The counts clue: a cell for each four letters of the code, the ones in place down the right-hand columns, those elsewhere down the left.
-
-#### `codebreaker/play`
-
-Function: `(codebreaker/play)`.
-
-Play codebreaker: guess a code of letters, a to f unless you change it. Type a guess and press dot 8; each is marked with how close it came. Dot 7 takes a letter out, routing keys move the cursor or copy an earlier guess, spc+123456 stops.
 
 #### `codebreaker/copy-guess`
 
@@ -3715,6 +3709,12 @@ A game of a code `pegs` long from `letters` letters, `guesses` to break it, lett
 Function: `(codebreaker/pan g dir)`.
 
 Show earlier guesses (`dir` 1) or later ones (-1), a displayful at a time. Whether there were any.
+
+#### `codebreaker/play`
+
+Function: `(codebreaker/play)`.
+
+Play codebreaker: guess a code of letters, a to f unless you change it. Type a guess and press dot 8; each is marked with how close it came. Dot 7 takes a letter out, routing keys move the cursor or copy an earlier guess, spc+123456 stops.
 
 #### `codebreaker/put-letter`
 
@@ -3944,9 +3944,9 @@ Function: `(customise/activate)`.
 
 Open the group, or change the setting, on this line of Customise.
 
-#### `customise/describe`
+#### `customise/describe-setting`
 
-Function: `(customise/describe)`.
+Function: `(customise/describe-setting)`.
 
 Describe the setting on this line of Customise.
 
@@ -4014,6 +4014,12 @@ Function: `(document/define-style element fields)`.
 
 Change fields of an element's style: (define-style :quote {:indent 4}).
 
+#### `document/emit`
+
+Function: `(document/emit ctx cells meta &opt spans)`.
+
+Add a line: braille code points, with what the line is ({:kind ...}) and the links and notes in it.
+
 #### `document/fold-all`
 
 Function: `(document/fold-all)`.
@@ -4026,54 +4032,6 @@ Function: `(document/fold-section)`.
 
 Fold or unfold the section the cursor is in: folded, then its sub-headings only, then all of it.
 
-#### `document/links`
-
-Function: `(document/links)`.
-
-List the document's links; return goes to one.
-
-#### `document/outline`
-
-Function: `(document/outline)`.
-
-List the document's headings; return goes to one.
-
-#### `document/redisplay`
-
-Function: `(document/redisplay)`.
-
-Show this document again from its file, as the settings are now: after changing how elements look, or if the file has changed.
-
-#### `document/route`
-
-Function: `(document/route)`.
-
-On a link, say where it goes (or go there, inside the document); on a note's number, read the note; elsewhere, move the cursor.
-
-#### `document/set-table`
-
-Function: `(document/set-table table-name)`.
-
-Show this document with another translation table (spc+u first: use it for every document from now on); empty for the usual one.
-
-#### `document/up-heading`
-
-Function: `(document/up-heading)`.
-
-Move to the heading this section is under.
-
-#### `document/view`
-
-Function: `(document/view path &opt table)`.
-
-Show the document in file `path` (Word, EPUB, HTML, Markdown...) as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
-
-#### `document/emit`
-
-Function: `(document/emit ctx cells meta &opt spans)`.
-
-Add a line: braille code points, with what the line is ({:kind ...}) and the links and notes in it.
-
 #### `document/gap`
 
 Function: `(document/gap ctx k)`.
@@ -4085,6 +4043,18 @@ Ask for at least `k` blank lines before the next line.
 Function: `(document/inline-cells ctx inlines)`.
 
 Braille for pandoc inlines: {:cells code-points :spans \[{:from :to :link or :note}]}.
+
+#### `document/links`
+
+Function: `(document/links)`.
+
+List the document's links; return goes to one.
+
+#### `document/outline`
+
+Function: `(document/outline)`.
+
+List the document's headings; return goes to one.
 
 #### `document/plain-text`
 
@@ -4103,6 +4073,12 @@ The print buffer line `l`'s cell `c` was translated from, as source-at gives it.
 Function: `(document/read buf path)`.
 
 The tree of a document: pandoc's, or for a PDF (which pandoc can't read) what read-pdf makes of it.
+
+#### `document/redisplay`
+
+Function: `(document/redisplay)`.
+
+Show this document again from its file, as the settings are now: after changing how elements look, or if the file has changed.
 
 #### `document/render`
 
@@ -4127,6 +4103,18 @@ How each pandoc block is shown: its type -> (fn \[ctx content]).
 Function: `(document/reveal buf l)`.
 
 Bring document line `l` into view, with the headings it is under.
+
+#### `document/route`
+
+Function: `(document/route)`.
+
+On a link, say where it goes (or go there, inside the document); on a note's number, read the note; elsewhere, move the cursor.
+
+#### `document/set-table`
+
+Function: `(document/set-table table-name)`.
+
+Show this document with another translation table (spc+u first: use it for every document from now on); empty for the usual one.
 
 #### `document/source-at`
 
@@ -4163,6 +4151,18 @@ The table a document buffer is translated with: its document/table setting, else
 Function: `(document/text-tree text)`.
 
 A document tree for plain text with no markup, such as pdftotext gives: lines up to a blank line (or a new page) are a paragraph, and a word hyphenated across lines is joined.
+
+#### `document/up-heading`
+
+Function: `(document/up-heading)`.
+
+Move to the heading this section is under.
+
+#### `document/view`
+
+Function: `(document/view path &opt table)`.
+
+Show the document in file `path` (Word, EPUB, HTML, Markdown...) as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
 
 #### `document/view-tree`
 
@@ -4766,29 +4766,17 @@ Bring every public name of a Dot module in without its prefix, for init.janet: a
 
 ## `dot/files.janet`
 
-#### `files/date-text`
-
-Function: `(files/date-text t)`.
-
-When, as briefly as is clear: today 14:02, yesterday 09:15, 3 nov, 3 nov 2025.
-
-#### `files/dir?`
-
-Function: `(files/dir? p)`.
-
-Whether path `p` is a folder.
-
-#### `files/entry-here`
-
-Function: `(files/entry-here)`.
-
-The entry on the cursor's line in the file manager.
-
 #### `files/copy`
 
 Function: `(files/copy)`.
 
 Copy the marked entries, or this one, to a folder or a new name.
+
+#### `files/date-text`
+
+Function: `(files/date-text t)`.
+
+When, as briefly as is clear: today 14:02, yesterday 09:15, 3 nov, 3 nov 2025.
 
 #### `files/delete`
 
@@ -4796,11 +4784,29 @@ Function: `(files/delete)`.
 
 Move the marked entries, or this one, to the trash.
 
+#### `files/dir?`
+
+Function: `(files/dir? p)`.
+
+Whether path `p` is a folder.
+
 #### `files/empty-trash`
 
 Function: `(files/empty-trash)`.
 
 Delete everything in the trash, for good.
+
+#### `files/entry-here`
+
+Function: `(files/entry-here)`.
+
+The entry on the cursor's line in the file manager.
+
+#### `files/list-folder`
+
+Function: `(files/list-folder buf dir &opt on line)`.
+
+Show folder `dir` in `buf`, with the cursor on `on` (a path) if it's there, else on line `line`.
 
 #### `files/mark`
 
@@ -4814,6 +4820,12 @@ Function: `(files/move)`.
 
 Move the marked entries, or this one, to a folder or a new name.
 
+#### `files/move-path`
+
+Function: `(files/move-path from to)`.
+
+Move a file or folder, copying across filesystems if need be.
+
 #### `files/new-folder`
 
 Function: `(files/new-folder)`.
@@ -4826,11 +4838,23 @@ Function: `(files/open)`.
 
 List the files in the current buffer's folder.
 
+#### `files/open-folder`
+
+Function: `(files/open-folder dir)`.
+
+Show the file manager on folder `dir`.
+
 #### `files/refresh`
 
 Function: `(files/refresh)`.
 
 List the folder again.
+
+#### `files/relist`
+
+Function: `(files/relist &opt on)`.
+
+List the folder again, keeping the cursor on entry `on` if given.
 
 #### `files/rename`
 
@@ -4850,54 +4874,6 @@ Function: `(files/set-sort)`.
 
 Sort by name, size or date, in turn.
 
-#### `files/toggle-hidden`
-
-Function: `(files/toggle-hidden)`.
-
-Show or hide hidden files.
-
-#### `files/unmark-all`
-
-Function: `(files/unmark-all)`.
-
-Unmark every entry.
-
-#### `files/up`
-
-Function: `(files/up)`.
-
-Go up to the parent folder, the cursor on the one you were in.
-
-#### `files/visit`
-
-Function: `(files/visit)`.
-
-Open the file, or go into the folder, under the cursor.
-
-#### `files/list-folder`
-
-Function: `(files/list-folder buf dir &opt on line)`.
-
-Show folder `dir` in `buf`, with the cursor on `on` (a path) if it's there, else on line `line`.
-
-#### `files/move-path`
-
-Function: `(files/move-path from to)`.
-
-Move a file or folder, copying across filesystems if need be.
-
-#### `files/open-folder`
-
-Function: `(files/open-folder dir)`.
-
-Show the file manager on folder `dir`.
-
-#### `files/relist`
-
-Function: `(files/relist &opt on)`.
-
-List the folder again, keeping the cursor on entry `on` if given.
-
 #### `files/size-text`
 
 Function: `(files/size-text n)`.
@@ -4909,6 +4885,12 @@ A size in bytes, said briefly: 300 bytes, 3 k, 2 m.
 Function: `(files/targets)`.
 
 The marked entries, or the one under the cursor.
+
+#### `files/toggle-hidden`
+
+Function: `(files/toggle-hidden)`.
+
+Show or hide hidden files.
 
 #### `files/trash`
 
@@ -4928,11 +4910,29 @@ Function: `(files/trash-index)`.
 
 What's in the trash: name in the trash -> {:path where it was :time}.
 
+#### `files/unmark-all`
+
+Function: `(files/unmark-all)`.
+
+Unmark every entry.
+
 #### `files/untrash`
 
 Function: `(files/untrash name)`.
 
 Put something from the trash back where it was.
+
+#### `files/up`
+
+Function: `(files/up)`.
+
+Go up to the parent folder, the cursor on the one you were in.
+
+#### `files/visit`
+
+Function: `(files/visit)`.
+
+Open the file, or go into the folder, under the cursor.
 
 #### `files/what`
 
@@ -5022,12 +5022,6 @@ Function: `(fourfall/fall g rows-a-level)`.
 
 One step towards the floor, or land if it can go no further.
 
-#### `fourfall/play`
-
-Function: `(fourfall/play)`.
-
-Play fourfall: pieces come in from the right and slide to the floor at the left of the line. Dots 1 and 3 move a piece up and down, dots 2 and 5 turn it, dot 4 steps it towards the floor and space drops it. Dot 8 pauses, spc+123456 stops.
-
 #### `fourfall/interval`
 
 Function: `(fourfall/interval speed level)`.
@@ -5063,6 +5057,12 @@ A kind of piece as it comes in, in two cells.
 Table or value.
 
 The seven pieces, each its squares and the size of its box.
+
+#### `fourfall/play`
+
+Function: `(fourfall/play)`.
+
+Play fourfall: pieces come in from the right and slide to the floor at the left of the line. Dots 1 and 3 move a piece up and down, dots 2 and 5 turn it, dot 4 steps it towards the floor and space drops it. Dot 8 pauses, spc+123456 stops.
 
 #### `fourfall/try-move`
 
@@ -5114,17 +5114,17 @@ Function: `(gutenberg/file-name title)`.
 
 A name for a book's file: its title, without what a name can't have, cut at a word if it's very long.
 
+#### `gutenberg/find-books`
+
+Function: `(gutenberg/find-books)`.
+
+Find books at Project Gutenberg, by author (a) or title (t); return in the list saves one.
+
 #### `gutenberg/fold`
 
 Function: `(gutenberg/fold text)`.
 
 Text without capitals or accents, for comparing.
-
-#### `gutenberg/find`
-
-Function: `(gutenberg/find)`.
-
-Find books at Project Gutenberg, by author (a) or title (t); return in the list saves one.
 
 #### `gutenberg/refresh`
 
@@ -5348,6 +5348,24 @@ Not for apps. Dot's lower modules reach its higher ones through this table, whic
 
 ## `dot/janet.janet`
 
+#### `janet/backward-form`
+
+Function: `(janet/backward-form)`.
+
+Move back to the start of the form before the cursor.
+
+#### `janet/describe-this-function`
+
+Function: `(janet/describe-this-function)`.
+
+Show the documentation of the Janet function, variable or special form named at the cursor, in any buffer, without asking. On a keyword that names a command (:open-file), that command's.
+
+#### `janet/forward-form`
+
+Function: `(janet/forward-form)`.
+
+Move past the next form.
+
 #### `janet/indent-for`
 
 Function: `(janet/indent-for buf l)`.
@@ -5372,24 +5390,6 @@ Function: `(janet-repl/return)`.
 
 Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
 
-#### `janet/backward-form`
-
-Function: `(janet/backward-form)`.
-
-Move back to the start of the form before the cursor.
-
-#### `janet/describe-this-function`
-
-Function: `(janet/describe-this-function)`.
-
-Show the documentation of the Janet function, variable or special form named at the cursor, in any buffer, without asking. On a keyword that names a command (:open-file), that command's.
-
-#### `janet/forward-form`
-
-Function: `(janet/forward-form)`.
-
-Move past the next form.
-
 #### `janet/next-definition`
 
 Function: `(janet/next-definition)`.
@@ -5401,12 +5401,6 @@ Move to the start of the next top-level form.
 Function: `(janet/previous-definition)`.
 
 Move to the start of this top-level form, or the one before.
-
-#### `janet/repl`
-
-Function: `(janet/repl)`.
-
-Show the Janet REPL, starting it if need be.
 
 #### `janet/repl-eval-buffer`
 
@@ -5420,17 +5414,23 @@ Function: `(janet/repl-eval-region)`.
 
 Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
 
-#### `janet/up-form`
-
-Function: `(janet/up-form)`.
-
-Move to the start of the form holding the cursor.
-
 #### `janet/scan`
 
 Function: `(janet/scan cps)`.
 
 The forms in a run of code points: an array of {:start :end :depth :list bool}, in order of their starts. :depth is how many lists hold the form; :end is just past it.
+
+#### `janet/show-repl`
+
+Function: `(janet/show-repl)`.
+
+Show the Janet REPL, starting it if need be.
+
+#### `janet/up-form`
+
+Function: `(janet/up-form)`.
+
+Move to the start of the form holding the cursor.
 
 #### `janet/where`
 
@@ -5664,12 +5664,6 @@ Function: `(mail/account)`.
 
 The account Dot uses: the mail-account setting, else the first \[accounts.NAME] in himalaya.toml.
 
-#### `mail/header-line?`
-
-Function: `(mail/header-line? buf l)`.
-
-Whether line `l` of a message is one of its headers: a line before the first blank one. Headers each keep a line of their own, so that it's plain which field you're in, while the words below reflow.
-
 #### `mail/attach`
 
 Function: `(mail/attach file)`.
@@ -5706,9 +5700,21 @@ Function: `(mail/forward)`.
 
 Forward this message.
 
+#### `mail/header-line?`
+
+Function: `(mail/header-line? buf l)`.
+
+Whether line `l` of a message is one of its headers: a line before the first blank one. Headers each keep a line of their own, so that it's plain which field you're in, while the words below reflow.
+
+#### `mail/mailbox-list`
+
+Function: `(mail/mailbox-list)`.
+
+The account's mailboxes: \[{:id :name :role}].
+
 #### `mail/mailboxes`
 
-Function: `(mail/mailboxes)`. Not reachable from `init.janet`.
+Function: `(mail/mailboxes)`.
 
 Show another mailbox.
 
@@ -5718,15 +5724,21 @@ Function: `(mail/mark-all)`.
 
 Mark every message shown, the whole list or what a search found.
 
+#### `mail/message-text`
+
+Function: `(mail/message-text msg)`.
+
+A message (as Himalaya gives it) as text to read: its headers, a blank line, its words.
+
 #### `mail/move`
 
 Function: `(mail/move)`.
 
 Move messages to another mailbox: the marked ones, the region's, or this one.
 
-#### `mail/next`
+#### `mail/next-message`
 
-Function: `(mail/next)`.
+Function: `(mail/next-message)`.
 
 Read the next message in the list.
 
@@ -5736,9 +5748,27 @@ Function: `(mail/open)`.
 
 Read and write mail.
 
-#### `mail/previous`
+#### `mail/parse-date`
 
-Function: `(mail/previous)`.
+Function: `(mail/parse-date text)`.
+
+The time of an ISO date such as 2026-11-11T21:30:00Z or 2026-11-12T08:30:00+11:00, or nil.
+
+#### `mail/parse-draft`
+
+Function: `(mail/parse-draft text)`.
+
+A draft's text as {:to :cc :bcc :subject :attach :source :body}: header lines up to the first blank line, then the body.
+
+#### `mail/parse-size`
+
+Function: `(mail/parse-size text)`.
+
+Bytes in `text`: a number with k, m or g after it (1k = 1024 bytes), or nil.
+
+#### `mail/previous-message`
+
+Function: `(mail/previous-message)`.
 
 Read the previous message in the list.
 
@@ -5778,17 +5808,41 @@ Function: `(mail/search)`.
 
 Find messages in this mailbox: it asks what to search by (from, to, cc, bcc, subject, body, all text, before, after, date, minimum size, maximum size, size; spc+45 completes) until the answer is empty, and for each what to look for. The messages found meet them all.
 
+#### `mail/search-criteria`
+
+Table or value.
+
+What a search can ask about: \[name kind field]. Text goes to Himalaya's query; :all looks in the subject, the body and every address; dates are a day (2026-12-10, 10/12/2026); sizes, which Dot checks itself, take k, m or g (1k is 1024 bytes).
+
 #### `mail/send`
 
 Function: `(mail/send)`.
 
 Send the message you're writing.
 
+#### `mail/start-sync`
+
+Variable.
+
+(sync) starts a sync with the server in the background.
+
+#### `mail/status`
+
+Table or value.
+
+Where mail stands: :last-sync (a time), :waiting (messages queued to send or changes to pass on), :syncing, :last-error.
+
 #### `mail/sync`
 
 Function: `(mail/sync)`.
 
 Sync mail with the server now.
+
+#### `mail/sync-summary`
+
+Function: `(mail/sync-summary report-line)`.
+
+What a sync's last line of output says, in words.
 
 #### `mail/toggle-flag`
 
@@ -5813,60 +5867,6 @@ Mark messages unread, or read: the marked ones, the region's, or this one.
 Function: `(mail/unmark-all)`.
 
 Unmark every message.
-
-#### `mail/mailboxes`
-
-Function: `(mail/mailboxes)`.
-
-The account's mailboxes: \[{:id :name :role}].
-
-#### `mail/message-text`
-
-Function: `(mail/message-text msg)`.
-
-A message (as Himalaya gives it) as text to read: its headers, a blank line, its words.
-
-#### `mail/parse-date`
-
-Function: `(mail/parse-date text)`.
-
-The time of an ISO date such as 2026-11-11T21:30:00Z or 2026-11-12T08:30:00+11:00, or nil.
-
-#### `mail/parse-draft`
-
-Function: `(mail/parse-draft text)`.
-
-A draft's text as {:to :cc :bcc :subject :attach :source :body}: header lines up to the first blank line, then the body.
-
-#### `mail/parse-size`
-
-Function: `(mail/parse-size text)`.
-
-Bytes in `text`: a number with k, m or g after it (1k = 1024 bytes), or nil.
-
-#### `mail/search-criteria`
-
-Table or value.
-
-What a search can ask about: \[name kind field]. Text goes to Himalaya's query; :all looks in the subject, the body and every address; dates are a day (2026-12-10, 10/12/2026); sizes, which Dot checks itself, take k, m or g (1k is 1024 bytes).
-
-#### `mail/status`
-
-Table or value.
-
-Where mail stands: :last-sync (a time), :waiting (messages queued to send or changes to pass on), :syncing, :last-error.
-
-#### `sync`
-
-Variable. Not reachable from `init.janet`.
-
-(sync) starts a sync with the server in the background.
-
-#### `mail/sync-summary`
-
-Function: `(mail/sync-summary report-line)`.
-
-What a sync's last line of output says, in words.
 
 ## `dot/manuals.janet`
 
@@ -6226,6 +6226,18 @@ A path without its file name's extension: /a/notes for /a/notes.txt.
 
 ## `dot/places.janet`
 
+#### `places/add-bookmark`
+
+Function: `(places/add-bookmark)`.
+
+Bookmark this place in the file.
+
+#### `places/bookmarks`
+
+Function: `(places/bookmarks)`.
+
+List this file's bookmarks; return goes to one, d removes it.
+
 #### `places/file`
 
 Function: `(places/file)`.
@@ -6243,18 +6255,6 @@ What a buffer's place is filed under: the path of its file, or of the document i
 Function: `(places/known)`.
 
 Every remembered place: path -> @{:line :col :total :time :bookmarks}.
-
-#### `places/add-bookmark`
-
-Function: `(places/add-bookmark)`.
-
-Bookmark this place in the file.
-
-#### `places/bookmarks`
-
-Function: `(places/bookmarks)`.
-
-List this file's bookmarks; return goes to one, d removes it.
 
 #### `places/recent-files`
 
@@ -6594,11 +6594,17 @@ Function: `(command/name name)`.
 
 The name command `name` goes by now: itself, unless it's an old name.
 
+#### `command/prefix-here`
+
+Function: `(command/prefix-here)`.
+
+The prefix defcommand gives a command named here without one: the dynamic binding :dot/command-prefix if it's set (false for none), else the name of the file being loaded, the name other modules import it under. init.janet and evaluated code get none.
+
 #### `command/renamed`
 
 Table or value.
 
-Commands' old names, before they had prefixes: old name -> name. The old names still work wherever a command is named.
+Commands' old names: old name -> name. The old names still work wherever a command is named.
 
 #### `command/run-body`
 
@@ -6610,7 +6616,7 @@ Not for apps: run a command's body, `f`, with called-as-command? true if call-co
 
 Macro: `(defcommand name docstring & more)`.
 
-Define a command, and a function of the same name: (defcommand name "doc" \[] body...) (defcommand name "doc" \[(line :number "line") (path :file "file")] body...) Arguments are (name kind prompt). Run from a key, by name or with call-command, each argument not given is read with its kind's reader in command/arg-readers (prompting where needed). Called as a function, it takes them in order like any other. A plain symbol is an argument that is nil unless given; those at the end may be left out. Put :repeat before the argument list to have a numeric argument run the command that many times. (called-as-command?) tells the body which way it was run. The body finds the editor, if it needs it, with (editor).
+Define a command, and a function of the same name: (defcommand name "doc" \[] body...) (defcommand name "doc" \[(line :number "line") (path :file "file")] body...) In a module's own file, the command's name is the module's name, a slash and `name`: in mail.janet, (defcommand expunge ...) defines the command mail/expunge and the function expunge, which other modules call as mail/expunge. A name with a slash in it is taken as it is. Arguments are (name kind prompt). Run from a key, by name or with call-command, each argument not given is read with its kind's reader in command/arg-readers (prompting where needed). Called as a function, it takes them in order like any other. A plain symbol is an argument that is nil unless given; those at the end may be left out. Put :repeat before the argument list to have a numeric argument run the command that many times. (called-as-command?) tells the body which way it was run. The body finds the editor, if it needs it, with (editor).
 
 #### `editor`
 
@@ -6964,6 +6970,18 @@ A setting value as Customise shows it: on, off, none, plain words.
 
 ## `dot/shell.janet`
 
+#### `shell/async-command`
+
+Function: `(shell/async-command)`.
+
+Run a shell command in the background. Its output goes to \*Async Shell Output\*; a message says when it's done.
+
+#### `shell/command`
+
+Function: `(shell/command)`.
+
+Run a shell command and wait for it. Its output is shown: one line as a message, more in \*Shell Output\*. With a numeric argument, the output is inserted at the cursor.
+
 #### `shell/console`
 
 Table or value.
@@ -6981,24 +6999,6 @@ The number of the console showing, or nil where there are none.
 Function.
 
 The folder a buffer's shell commands run in.
-
-#### `shell/run-and-wait`
-
-Function: `(shell/run-and-wait command dir)`.
-
-Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+123456 stops it (an error, as cancelling is).
-
-#### `shell/async-command`
-
-Function: `(shell/async-command)`.
-
-Run a shell command in the background. Its output goes to \*Async Shell Output\*; a message says when it's done.
-
-#### `shell/command`
-
-Function: `(shell/command)`.
-
-Run a shell command and wait for it. Its output is shown: one line as a message, more in \*Shell Output\*. With a numeric argument, the output is inserted at the cursor.
 
 #### `shell/goto-console`
 
@@ -7018,23 +7018,29 @@ Function: `(shell/previous-console)`.
 
 Show the previous Linux console.
 
+#### `shell/run-and-wait`
+
+Function: `(shell/run-and-wait command dir)`.
+
+Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+123456 stops it (an error, as cancelling is).
+
 #### `shell/show-async-output`
 
 Function: `(shell/show-async-output)`.
 
 Show \*Async Shell Output\*, if there is one.
 
-#### `shell/stop`
-
-Function: `(shell/stop)`.
-
-Stop the background commands still running.
-
 #### `shell/start-async`
 
 Function: `(shell/start-async command dir)`.
 
 Run a shell command in the background, its output going to \*Async Shell Output\*. Returns the process.
+
+#### `shell/stop`
+
+Function: `(shell/stop)`.
+
+Stop the background commands still running.
 
 #### `shell/switch-console`
 
@@ -7144,29 +7150,23 @@ The table list for a mode and direction (:in :out :isearch). A janet-braille tab
 
 ## `dot/tags.janet`
 
+#### `tags/build-file`
+
+Function: `(tags/build-file p)`.
+
+Make a tags table, a file named tags, of the definitions in a file or folder. For a folder it asks whether to take in the folders inside; the table goes in that folder and covers just what was read. For a file, only that file's definitions are replaced: in the table in use if the file is in its folder or one inside it, else in a table in the file's own folder. It becomes the global table if there isn't one yet.
+
 #### `tags/ctags-lines`
 
 Function: `(tags/ctags-lines prog base names deep)`.
 
 The tags lines ctags writes for `names` (files, relative to `base`), or with `deep` for everything under `base` but hidden folders and build. Kinds by name (function, macro ...), each line's number too.
 
-#### `tags/name-at`
+#### `tags/go-back`
 
-Function: `(tags/name-at buf)`.
+Function: `(tags/go-back)`.
 
-The name under or just before the cursor in `buf`, or nil.
-
-#### `tags/read-tags`
-
-Function: `(tags/read-tags file)`.
-
-Tags file `file` as a table: name -> array of places.
-
-#### `tags/build-file`
-
-Function: `(tags/build-file p)`.
-
-Make a tags table, a file named tags, of the definitions in a file or folder. For a folder it asks whether to take in the folders inside; the table goes in that folder and covers just what was read. For a file, only that file's definitions are replaced: in the table in use if the file is in its folder or one inside it, else in a table in the file's own folder. It becomes the global table if there isn't one yet.
+Go back to where you were before the last tags/goto-definition or tags/goto-this-definition; again, to where you were before that.
 
 #### `tags/goto-definition`
 
@@ -7180,11 +7180,17 @@ Function: `(tags/goto-this-definition)`.
 
 Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, buffer/goto, finds goto if buffer/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
 
-#### `tags/return`
+#### `tags/name-at`
 
-Function: `(tags/return)`.
+Function: `(tags/name-at buf)`.
 
-Go back to where you were before the last tags/goto-definition or tags/goto-this-definition; again, to where you were before that.
+The name under or just before the cursor in `buf`, or nil.
+
+#### `tags/read-tags`
+
+Function: `(tags/read-tags file)`.
+
+Tags file `file` as a table: name -> array of places.
 
 #### `tags/set-global-table`
 
@@ -7546,24 +7552,6 @@ liblouis table names, your merged tables, or paths.
 
 ## `dot/web.janet`
 
-#### `web/ax->document`
-
-Function: `(web/ax->document nodes)`.
-
-A document, as pandoc's JSON has it, from Chromium's accessibility tree (its nodes, a list). With it: :controls, the page's controls by the address they have in the document, and :live, what its alerts and status lines say.
-
-#### `web/call`
-
-Function: `(web/call method params &opt session secret)`.
-
-Send Chromium a command and wait for its answer (in a fiber of its own: it waits). With `secret`, what's sent isn't logged.
-
-#### `open`
-
-Function: `(open text)`. Not reachable from `init.janet`.
-
-Open `text` (an address, or words to search for) in a new page.
-
 #### `web/activate`
 
 Function: `(web/activate)`.
@@ -7576,11 +7564,23 @@ Function: `(web/address)`.
 
 Say this page's address.
 
+#### `web/ax->document`
+
+Function: `(web/ax->document nodes)`.
+
+A document, as pandoc's JSON has it, from Chromium's accessibility tree (its nodes, a list). With it: :controls, the page's controls by the address they have in the document, and :live, what its alerts and status lines say.
+
 #### `web/back`
 
 Function: `(web/back)`.
 
 Back to the page before this one.
+
+#### `web/call`
+
+Function: `(web/call method params &opt session secret)`.
+
+Send Chromium a command and wait for its answer (in a fiber of its own: it waits). With `secret`, what's sent isn't logged.
 
 #### `web/controls`
 
@@ -7617,6 +7617,12 @@ Move to the page's next field or button.
 Function: `(web/open text)`.
 
 Open a web address, or search for words.
+
+#### `web/open-page`
+
+Function: `(web/open-page text)`.
+
+Open `text` (an address, or words to search for) in a new page.
 
 #### `web/previous-control`
 
@@ -7664,7 +7670,13 @@ Press Enter in the field at the cursor, which sends most forms.
 
 #### `wifi/networks`
 
-Function: `(wifi/networks fresh)`.
+Function: `(wifi/networks)`.
+
+List WiFi networks. Return joins one, or leaves the one joined (a \* marks it); d marks a saved one to be forgotten and x forgets those marked; g looks again; h joins one that hides its name; o turns WiFi off or on.
+
+#### `wifi/networks-in-range`
+
+Function: `(wifi/networks-in-range fresh)`.
 
 The networks in range, the joined one first, then by strength, then those saved but not in range: \[{:ssid :signal :security :joined :uuid}]. With `fresh`, NetworkManager looks again first.
 
@@ -7674,19 +7686,31 @@ Function: `(wifi/split-fields line)`.
 
 The fields of a line of nmcli's terse output: colons between, and a backslash before a colon or backslash within one.
 
-#### `wifi/networks`
-
-Function: `(wifi/networks)`. Not reachable from `init.janet`.
-
-List WiFi networks. Return joins one, or leaves the one joined (a \* marks it); d marks a saved one to be forgotten and x forgets those marked; g looks again; h joins one that hides its name; o turns WiFi off or on.
-
 ## `dot/writing.janet`
+
+#### `writing/check-spelling`
+
+Function: `(writing/check-spelling)`.
+
+Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know you are shown it where it stands, with the suggestions on the lines after: return on one replaces the word. From any line, s skips it, the full cell skips it everywhere, a adds it to your dictionary and n asks for a correction.
 
 #### `writing/count-text`
 
 Function: `(writing/count-text cps)`.
 
 Words, characters and lines in code points: {:words :characters :lines}. A word is a run of anything but spaces (blank cells, in braille).
+
+#### `writing/count-words`
+
+Function: `(writing/count-words)`.
+
+Count the words, characters and lines in the region, or in the whole buffer if there is no mark.
+
+#### `writing/export`
+
+Function: `(writing/export)`.
+
+Export this buffer to another format: the name you give decides which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...).
 
 #### `writing/export-to`
 
@@ -7706,6 +7730,12 @@ Function: `(writing/misspellings sp line)`.
 
 The words in `line` the checker doesn't know, in order: \[{:word :suggestions}].
 
+#### `writing/search-files`
+
+Function: `(writing/search-files text)`.
+
+Find text in the files of this buffer's folder and the folders inside it; return on a line opens the file there.
+
 #### `writing/search-folder`
 
 Function: `(writing/search-folder dir text &opt limit)`.
@@ -7723,30 +7753,6 @@ Start the spelling checker for a buffer's settings. Returns a table to pass to m
 Function: `(writing/stop-speller sp)`.
 
 Stop a spelling program started by start-speller.
-
-#### `writing/check-spelling`
-
-Function: `(writing/check-spelling)`.
-
-Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know you are shown it where it stands, with the suggestions on the lines after: return on one replaces the word. From any line, s skips it, the full cell skips it everywhere, a adds it to your dictionary and n asks for a correction.
-
-#### `writing/count-words`
-
-Function: `(writing/count-words)`.
-
-Count the words, characters and lines in the region, or in the whole buffer if there is no mark.
-
-#### `writing/export`
-
-Function: `(writing/export)`.
-
-Export this buffer to another format: the name you give decides which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...).
-
-#### `writing/search-files`
-
-Function: `(writing/search-files text)`.
-
-Find text in the files of this buffer's folder and the folders inside it; return on a line opens the file there.
 
 ## `native/dotnative.c`
 
@@ -7880,6 +7886,7 @@ Names code can reach that have no description in the source yet.
 - `chess/kind-of (dot/chess.janet)`
 - `chess/king-square (dot/chess.janet)`
 - `chess/legal-moves (dot/chess.janet)`
+- `chess/make-game (dot/chess.janet)`
 - `chess/moves-text (dot/chess.janet)`
 - `chess/position (dot/chess.janet)`
 - `chess/rank-of (dot/chess.janet)`
@@ -7900,4 +7907,3 @@ Names code can reach that have no description in the source yet.
 - `languages/rust-lang (dot/languages.janet)`
 - `languages/sh-lang (dot/languages.janet)`
 - `languages/yaml-lang (dot/languages.janet)`
-- `new-game (dot/chess.janet)`

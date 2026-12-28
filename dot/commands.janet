@@ -38,6 +38,10 @@
 (import ./visiting :prefix "" :export true)
 (import ./help :prefix "" :export true)
 
+# The editor's own commands are named in full here: text-mode and
+# braille-mode keep the bare names their mode hooks use.
+(setdyn :dot/command-prefix false)
+
 # ------------------------------------------------------------------
 # Braille and translation
 
@@ -333,7 +337,7 @@
         "134" :cursor/to-mark                    #   m
         "145" :tags/goto-definition                 #   d: asks for a name
         "14578" :tags/goto-this-definition          #   ⣙: the name at the cursor
-        "7" :tags/return)           #   backspace: back again
+        "7" :tags/go-back)          #   backspace: back again
       (key/chord "125")                            # h
       (keymap/prefix "help"
         "1" :help/apropos                           #   a

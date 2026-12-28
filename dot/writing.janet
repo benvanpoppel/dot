@@ -49,7 +49,7 @@
       (do (++ chars) (unless in-word (++ words) (set in-word true)))))
   {:words words :characters chars :lines lines})
 
-(defcommand writing/count-words
+(defcommand count-words
   "Count the words, characters and lines in the region, or in the whole
   buffer if there is no mark." []
   (editor/commit-composition)
@@ -154,7 +154,7 @@
   [text at]
   (length (native/utf8-decode (string/slice text 0 at))))
 
-(defcommand writing/check-spelling
+(defcommand check-spelling
   "Check spelling from the cursor to the end of the buffer. At each
   word the checker doesn't know you are shown it where it stands, with
   the suggestions on the lines after: return on one replaces the word.
@@ -256,7 +256,7 @@
   (walk dir 0)
   out)
 
-(defcommand writing/search-files
+(defcommand search-files
   "Find text in the files of this buffer's folder and the folders
   inside it; return on a line opens the file there."
   [(text :string "find in files")]
@@ -331,7 +331,7 @@
         (program/run [pandoc "-f" "json" "-s" "-o" path tmp] "to export"))))
   path)
 
-(defcommand writing/export
+(defcommand export
   "Export this buffer to another format: the name you give decides
   which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...)." []
   (editor/commit-composition)

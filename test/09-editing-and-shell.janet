@@ -503,7 +503,7 @@
   (buffer/goto buf (buf :input-start))
   (buffer/insert-string buf text))
 (let [ed (editor-with "")]
-  (call-command :janet/repl)
+  (call-command :janet/show-repl)
   (def buf (buffer/current))
   (defn type-in [text] (send ;(comp text) (typed "8")))
   (type-in "(+ 1 2)")

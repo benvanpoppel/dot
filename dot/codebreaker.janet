@@ -290,7 +290,7 @@
 
 (defn- key-is [ev name] (and (= (ev :kind) :key) (= (ev :name) name)))
 
-(defcommand codebreaker/play
+(defcommand play
   "Play codebreaker: guess a code of letters, a to f unless you change
   it. Type a guess and press dot 8; each is marked with how close it
   came. Dot 7 takes a letter out, routing keys move the cursor or copy

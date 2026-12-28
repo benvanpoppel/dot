@@ -29,7 +29,7 @@ written to make it so. Put a module in `~/.dot.d/autoload/`, say
 `soup.janet`, and that is all:
 
 ```janet
-(defcommand soup/make "Make soup." [] (message "soup"))
+(defcommand make "Make soup." [] (message "soup"))
 (defmode soup "Soup notes." :parent :text :files [".soup" "Soupfile"])
 (apps/register "soup" :soup/make)
 ```
@@ -57,7 +57,19 @@ Each module in `~/.dot.d/autoload` is a Janet module of its own. It
 sees what `init.janet` sees, so `defcommand` and the rest are there
 bare, but what it defines stays its own: its private names are
 private, and its public ones reach Janet buffers as `soup/make` once
-it has loaded. A module can import Dot's modules, and other modules in
+it has loaded.
+
+A command defined in a module takes the module's name as its prefix,
+so the module's own file needn't keep saying it: in `soup.janet`,
+`(defcommand make ...)` defines the command soup/make, bound and run
+by that name, and the function `make`, which the module calls as
+`make` and other modules as `soup/make`. Dot's own modules are the
+same: `mail.janet` defines `expunge`, the command mail/expunge. A name
+written with a slash is taken as it is. Commands defined in
+`init.janet`, in `apps/` or evaluated in a Janet buffer have no
+module, so they keep the name given (`my/hello` below).
+
+A module can import Dot's modules, and other modules in
 `~/.dot.d/autoload`, by name:
 
 ```janet
@@ -138,7 +150,8 @@ aren't there until they have; `(eval/use-module "mail")` loads the module
 there and then. `help/reference` lists every name.
 
 An app is a Janet file that adds commands and settings and, if it
-likes, a place on the menu:
+likes, a place on the menu. One in `apps/` runs where `init.janet`
+does, not as a module, so its names are written in full:
 
 ```janet
 (defsetting salad/preference :crisp "How you like your salad."
@@ -201,7 +214,8 @@ argument not given (with completion where it applies):
 `(called-as-command?)` is true in the body of a command run as a
 command, and false when it was called from Janet, as from another
 command. A command's name has a prefix like any function's
-(`buffer/save`, `cursor/next-word`); spc+x also finds it by the part
+(`buffer/save`, `cursor/next-word`; in a module's own file, the
+module's name, put on for you); spc+x also finds it by the part
 after the slash, and commands' names from before they had prefixes
 (`save`, `next-word`) still work wherever a command is named.
 

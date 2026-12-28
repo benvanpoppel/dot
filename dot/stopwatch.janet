@@ -54,7 +54,7 @@
 
 (defn- now [] (os/clock :monotonic))
 
-(defcommand stopwatch/start
+(defcommand start
   "Get the stopwatch ready: any key starts it (spc+123456 instead cancels),
   and any key then stops it, saying the time to a thousandth of a
   second and putting it in the copy ring." []

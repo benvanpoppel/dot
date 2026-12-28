@@ -15,62 +15,62 @@
 (import ../dot/commands :prefix "")
 (import ../dot/settings)
 
-(import-lazy "fourfall" "ff")
+(import-lazy "fourfall" "fourfall")
 
 (print "-- fourfall")
 
 (defn sorted [squares] (sort (map |(string/format "%j" $) squares)))
 (defn same? [a b] (deep= (sorted a) (sorted b)))
 
-(each [kind {:size size :squares sq}] (pairs ff/pieces)
+(each [kind {:size size :squares sq}] (pairs fourfall/pieces)
   (check (string kind " turned four times is itself")
-         (same? sq (reduce (fn [s _] (ff/turn s size 1)) sq (range 4))))
+         (same? sq (reduce (fn [s _] (fourfall/turn s size 1)) sq (range 4))))
   (check (string kind " turned one way then the other is itself")
-         (same? sq (ff/turn (ff/turn sq size 1) size -1))))
+         (same? sq (fourfall/turn (fourfall/turn sq size 1) size -1))))
 
 (defn game-with [kind &opt rows]
-  (def g (ff/new-game (or rows 20) 1))
-  (def {:size size :squares squares} (ff/pieces kind))
+  (def g (fourfall/new-game (or rows 20) 1))
+  (def {:size size :squares squares} (fourfall/pieces kind))
   (put g :piece @{:kind kind :size size :squares squares :x (div (- 4 size) 2) :y 5})
   g)
 
-(let [g (ff/new-game 20 1)]
+(let [g (fourfall/new-game 20 1)]
   (check "a new game has a piece coming in at the far end"
          (and (g :piece) (= 19 ((g :piece) :y)) (not (g :over)))))
 
-(let [g (ff/new-game 60 1)
+(let [g (fourfall/new-game 60 1)
       seen @{}]
-  (repeat 7 (put seen ((g :piece) :kind) true) (ff/drop-down g 10))
+  (repeat 7 (put seen ((g :piece) :kind) true) (fourfall/drop-down g 10))
   (check "the first seven pieces are the seven kinds" (= 7 (length seen))))
 
 (let [g (game-with :i)]
-  (ff/try-turn g 1)
-  (ff/drop-down g 10)
+  (fourfall/try-turn g 1)
+  (fourfall/drop-down g 10)
   (check "an I turned across the well fills a row, which goes"
          (and (= 1 (g :cleared)) (= 100 (g :score))
               (all |(not (some truthy? $)) (g :well)))))
 
 (let [g (game-with :o)]
-  (ff/drop-down g 10)
+  (fourfall/drop-down g 10)
   (check "an O lands on the floor, two rows of the middle two"
          (and (deep= @[false true true false] (get-in g [:well 0]))
               (deep= @[false true true false] (get-in g [:well 1]))
               (= 0 (g :cleared))))
   (check "and shows in the first cell as dots 2 3 5 6"
-         (= 0x36 (in (ff/well-cells g true) 0))))
+         (= 0x36 (in (fourfall/well-cells g true) 0))))
 
 (let [g (game-with :o)]
   (check "a piece can't go out of the well"
-         (and (ff/try-move g -1 0) (not (ff/try-move g -1 0))
-              (ff/try-move g 1 0) (ff/try-move g 1 0) (not (ff/try-move g 1 0)))))
+         (and (fourfall/try-move g -1 0) (not (fourfall/try-move g -1 0))
+              (fourfall/try-move g 1 0) (fourfall/try-move g 1 0) (not (fourfall/try-move g 1 0)))))
 
 (let [g (game-with :o 8)]
-  (repeat 4 (put g :piece (merge ((game-with :o 8) :piece) {:y 7})) (ff/drop-down g 10))
+  (repeat 4 (put g :piece (merge ((game-with :o 8) :piece) {:y 7})) (fourfall/drop-down g 10))
   (check "pieces that land above the well end the game" (g :over)))
 
 (check "it gets quicker by a tenth a level, no quicker than a tenth of a second"
-       (and (= 1.5 (ff/interval 1.5 1)) (< 1.349 (ff/interval 1.5 2) 1.351)
-            (= 0.1 (ff/interval 1.5 100))))
+       (and (= 1.5 (fourfall/interval 1.5 1)) (< 1.349 (fourfall/interval 1.5 2) 1.351)
+            (= 0.1 (fourfall/interval 1.5 100))))
 
 (let [ed (editor-with "notes")]
   (call-command :fourfall/play)

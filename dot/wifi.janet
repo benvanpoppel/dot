@@ -80,7 +80,7 @@
       (unless (empty? ssid) (put out ssid uuid))))
   out)
 
-(defn networks
+(defn networks-in-range
   "The networks in range, the joined one first, then by strength, then
   those saved but not in range: [{:ssid :signal :security :joined :uuid}].
   With `fresh`, NetworkManager looks again first."
@@ -136,7 +136,7 @@
   [buf fresh &opt said]
   (in-background
     # Asked too often, NetworkManager won't look again; what it has will do.
-    (fn [] (def [ok res] (protect (networks fresh))) (if ok res (networks false)))
+    (fn [] (def [ok res] (protect (networks-in-range fresh))) (if ok res (networks-in-range false)))
     (fn [nets]
       (when (open? buf) (show buf nets))
       (when said (message said)))))
@@ -263,13 +263,13 @@
         (refresh buf (not on) (if on "WiFi off" "WiFi on"))
         (error-message (string res))))))
 
-(defcommand wifi/networks
+(defcommand networks
   "List WiFi networks. Return joins one, or leaves the one joined (a *
   marks it); d marks a saved one to be forgotten and x forgets those
   marked; g looks again; h joins one that hides its name; o turns WiFi
   off or on." []
   (editor/commit-composition)
-  (def nets (networks false))
+  (def nets (networks-in-range false))
   (def buf
     (list/open "wifi" nets |(line-for nil $)
                  (fn [net] (join (buffer/current) net))

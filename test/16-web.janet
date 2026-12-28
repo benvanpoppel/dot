@@ -24,7 +24,7 @@
 
 (modules/load "web")
 (def web-module (module/cache (first (filter |(and (string? $) (string/has-suffix? "dot/web.janet" $)) (keys module/cache)))))
-(defn web/open [& args] ((get-in web-module ['open :value]) ;args))
+(defn web/open-page [& args] ((get-in web-module ['open-page :value]) ;args))
 
 (print "-- web")
 
@@ -42,7 +42,7 @@
   (print "skipped: no " (settings/setting nil :web/program) " (sudo apt install chromium-headless-shell)")
   (do
     (def ed (editor-with ""))
-    (web/open (string pages "/sample.html"))
+    (web/open-page (string pages "/sample.html"))
     (check "a page opens as a web buffer named for its title"
            (until |(= "web: Sample page" ((buffer/current) :name))))
     (def buf (buffer/current))
@@ -133,7 +133,7 @@
     (send (chord "134") (typed "145"))
     (check "spc+m d with nothing downloading says so" (= "no downloads" (editor/message-text)))
     (def W (require "../dot/web"))
-    (def downloads (get-in W ['downloads :value]))
+    (def downloads (get-in W ['under-way :value]))
     (def part (string src-dir "/big.iso.part"))
     (def hdrs (string part ".headers"))
     (spit part (string/repeat "x" 1572864))
@@ -167,7 +167,7 @@
 
     # Forms.
     (buffer/remove (buffer/current))
-    (web/open (string pages "/form.html"))
+    (web/open-page (string pages "/form.html"))
     (until |(= "web: Form" ((buffer/current) :name)))
     (defn page [] (buffer/current))
     (defn texts [] (map |($ :text) (values (get-in (page) [:page :tree :controls]))))
@@ -274,7 +274,7 @@
         (put-key "good-key")
         (check "web/search-key keeps the key" (until |(and (os/stat key-file) (= "good-key\n" (string (slurp key-file))))))
         (check "where only you can read it" (= "rw-------" (os/stat key-file :permissions)))
-        (web/open "C# & salad")
+        (web/open-page "C# & salad")
         (check "with a key, words are searched for with Brave"
                (until |(= "web: Search: C# & salad" ((page) :name))))
         (def links (filter |($ :link) (get-in (page) [:document :spans])))

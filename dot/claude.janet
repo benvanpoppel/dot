@@ -136,7 +136,7 @@
 (defn- index-file [] (string (store-dir) "/conversations.jdn"))
 (defn- transcript-file [id] (string (store-dir) "/" id ".md"))
 
-(defn conversations
+(defn conversation-index
   "The conversations Dot knows of: id -> {:title :folder :time}."
   []
   (def [ok v] (protect (parse (slurp (index-file)))))
@@ -153,7 +153,7 @@
     (sh/create-dirs (store-dir))
     (spit (transcript-file id)
           (string/join (map |(string (markers ($ :who)) "\n" ($ :text) "\n") (st :entries)) "\n"))
-    (def index (conversations))
+    (def index (conversation-index))
     (put index id {:title (get (find |(= ($ :who) :you) (st :entries)) :text "")
                    :name (or (get-in index [id :name]) (st :name))
                    :folder (st :folder) :time (os/time)})
@@ -932,7 +932,7 @@
                   (map |(string "Attached file: " ($ :path) "\n\n" (fenced ($ :text))) attached))
     "\n\n"))
 
-(defcommand claude/send "Send Claude what you've typed, with any files attached." []
+(defcommand send "Send Claude what you've typed, with any files attached." []
   (def buf (chat-buffer))
   (def st (state buf))
   (when (st :busy) (error "claude is still answering; spc+m s stops it"))
@@ -967,7 +967,7 @@
         (when-let [l (file :goto)]
           (buffer/goto (buffer/current) [(max 0 (min (dec l) (dec (buffer/line-count (buffer/current))))) 0])))))
 
-(defcommand claude/return
+(defcommand enter
   "On a line of the conversation that names a file or folder, open it (or
   save it, if it's one Claude has for you); anywhere else, send what
   you've typed." []
@@ -986,7 +986,7 @@
                 (let [p (prompts/choose "open" (map |{:text (paths/short-home $) :value $} paths))]
                   (find |(= p ($ :path)) files)))))
 
-(defcommand claude/attach
+(defcommand attach
   "Attach a text file to what you send next: it goes to Claude whole,
   after your words. Attaching the same file again replaces it."
   [(file :file "attach")]
@@ -1007,14 +1007,14 @@
                    (length attached) (if (= 1 (length attached)) " file goes" " files go")
                    " with what you send next")))
 
-(defcommand claude/stop "Stop Claude answering." []
+(defcommand stop "Stop Claude answering." []
   (def buf (chat-buffer))
   (def st (state buf))
   (unless (st :busy) (error "claude isn't answering"))
   (put st :stopped true)
   (program/stop (st :busy)))
 
-(defcommand claude/set-table
+(defcommand set-table
   "Show this conversation with another translation table (spc+u first:
   use it for every document and conversation from now on); empty for
   the usual one: your output table, else text mode's own."
@@ -1059,7 +1059,7 @@
   (when (> from 0) (redraw-soon buf (fn [])))
   buf)
 
-(defcommand claude/new
+(defcommand new
   "Start a new conversation with Claude, working in this buffer's folder
   (or the claude/folder setting's)." []
   (editor/commit-composition)
@@ -1067,7 +1067,7 @@
   (new-buffer folder)
   (message (string "a new conversation, working in " (paths/short-home folder))))
 
-(defcommand claude/incognito
+(defcommand incognito
   "Start an incognito conversation with Claude, working where claude/new
   would: Dot keeps no copy of it, and Claude Code's own record of it is
   erased when you close it, start another, or quit. Claude is told not
@@ -1077,13 +1077,13 @@
   (new-buffer folder nil true)
   (message (string "incognito, working in " (paths/short-home folder))))
 
-(defcommand claude/open
+(defcommand open
   "Talk with Claude: the conversation that is open, else the last one
   you had, else a new one." []
   (editor/commit-composition)
   (if-let [buf (find |($ :claude) (editor/buffers))]
     (buffer/show buf)
-    (let [index (conversations)
+    (let [index (conversation-index)
           latest (first (sort-by |(- (get-in index [$ :time] 0)) (keys index)))]
       (if latest
         (do (open-conversation latest (get-in index [latest :folder] (start-folder)))
@@ -1112,7 +1112,7 @@
   (when (and (not was) (open-conversation? id))
     (error "that conversation is open; close it first"))
   (put-in buf [:doomed id] (if was nil true))
-  (put-in buf [:lines i] (native/utf8-decode (conversation-line buf id (get (conversations) id {}))))
+  (put-in buf [:lines i] (native/utf8-decode (conversation-line buf id (get (conversation-index) id {}))))
   (buffer/goto buf [(if was i (min (inc i) (dec (length (buf :items))))) 0]))
 
 (defn- expunge-conversations
@@ -1124,7 +1124,7 @@
   # One may have been opened since it was marked.
   (when (some |(open-conversation? $) ids)
     (error "a conversation marked for deletion is open; close it first"))
-  (def index (conversations))
+  (def index (conversation-index))
   (each id ids
     (def file (transcript-file id))
     (when (os/stat file) (os/rm file))
@@ -1139,7 +1139,7 @@
     (do (buffer/remove buf) (message "no conversations left"))
     (buffer/goto buf [(min (- here before) (dec (length (buf :items)))) 0])))
 
-(defcommand claude/rename-conversation
+(defcommand rename-conversation
   "Name a conversation, for the list of them: this one, or in that list
   the one under the cursor. An empty name goes back to what you first
   said." [(name :string "name")]
@@ -1152,21 +1152,21 @@
   (when st (put st :name name))
   # One not yet begun gets its name when it is first kept.
   (when id
-    (def index (conversations))
+    (def index (conversation-index))
     (when (index id)
       (put index id (put (merge (index id)) :name name))
       (save-index index)))
   (when-let [list (find |(= "conversations" ($ :name)) (editor/buffers))
              i (and id (index-of id (list :items)))]
-    (put-in list [:lines i] (native/utf8-decode (conversation-line list id (get (conversations) id {})))))
+    (put-in list [:lines i] (native/utf8-decode (conversation-line list id (get (conversation-index) id {})))))
   (message (if name (string "named " name) "named by what you first said")))
 
-(defcommand claude/conversations
+(defcommand conversations
   "List your conversations with Claude, newest first; return opens one,
   r names one, d marks one for deletion (a - at the start of its line
   shows it), x deletes those marked." []
   (editor/commit-composition)
-  (def index (conversations))
+  (def index (conversation-index))
   (def ids (sort-by |(- (get-in index [$ :time] 0)) (keys index)))
   (when (empty? ids) (error "no conversations yet"))
   (list/open "conversations" ids
@@ -1176,7 +1176,7 @@
                    (key/letter "145") (fn [id i] (doom-conversation (buffer/current) id i))      # d
                    (key/letter "1346") (fn [id i] (expunge-conversations (buffer/current)))}))   # x
 
-(defcommand claude/resume
+(defcommand resume-conversation
   "Carry on a Claude Code conversation by its id: one begun outside Dot,
   or brought from the cloud with claude --teleport. What was said before
   isn't shown, but Claude has it."
@@ -1199,8 +1199,8 @@
     (buffer/goto buf [l 0])
     (error (if (> dir 0) "no more answers" "no answer before this"))))
 
-(defcommand claude/next-reply "Move to the start of Claude's next answer." :repeat [] (move-reply 1))
-(defcommand claude/previous-reply "Move to the start of this answer, or the one before." :repeat [] (move-reply -1))
+(defcommand next-reply "Move to the start of Claude's next answer." :repeat [] (move-reply 1))
+(defcommand previous-reply "Move to the start of this answer, or the one before." :repeat [] (move-reply -1))
 
 (defn- where [buf]
   (when-let [st (state buf)]
@@ -1215,8 +1215,8 @@
   :parent :text :title "Claude"
   :info where
   :settings {:wrap :lines}
-  :bindings {[:dots (cells/dots "8")] :claude/return
-             (key/chord "8") :claude/return
+  :bindings {[:dots (cells/dots "8")] :claude/enter
+             (key/chord "8") :claude/enter
              (key/chord "26") :claude/previous-reply
              (key/chord "35") :claude/next-reply}
   :mode-keys {"1" :claude/attach                 # a

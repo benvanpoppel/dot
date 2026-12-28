@@ -97,7 +97,7 @@
               (when-let [m (peg/match '(* (thru "(") (<- (some (range "09")))) l)] (first m)))
    :icon (string/trim (or (field info "Icon") ""))})
 
-(defn devices
+(defn known-devices
   "The devices BlueZ knows of, connected ones first, then paired ones:
   [{:address :name :paired :connected :icon :battery}]. Those that don't
   say a name are left out unless they're paired."
@@ -275,7 +275,7 @@
     (editor/post (fn [] (if ok (done res) (error-message (string res)))))))
 
 (defn- refresh [buf &opt said]
-  (in-background devices
+  (in-background known-devices
     (fn [devs]
       (when (index-of buf (editor/buffers)) (list/set-items buf devs |(line-for buf $) |($ :address)))
       (when said (message said)))))
@@ -347,7 +347,7 @@
   (def on (powered?))
   (when on
     # As things are now, not when the list was made.
-    (def joined (filter |($ :connected) (devices)))
+    (def joined (filter |($ :connected) (known-devices)))
     (when-let [dev (find display? joined)]
       (error (string (dev :name) " is the braille display; Dot won't turn Bluetooth off")))
     (if-let [dev (find |(not (harmless? $)) joined)]
@@ -359,13 +359,13 @@
                (when-let [rf (program/find "rfkill")] (program/result [rf "unblock" "bluetooth"])))
              (ctl "power" (if on "off" "on")))))
 
-(defcommand bluetooth/devices
+(defcommand devices
   "List Bluetooth devices. Return connects one, pairing first if it's
   new, or disconnects one connected (a * marks it); d marks a paired one
   to be forgotten and x forgets those marked; g looks for devices; o
   turns Bluetooth off or on. Your braille display is never disconnected." []
   (editor/commit-composition)
-  (def devs (devices))
+  (def devs (known-devices))
   (def buf
     (list/open "bluetooth" devs |(line-for nil $)
                  (fn [dev] (use-device (buffer/current) dev))

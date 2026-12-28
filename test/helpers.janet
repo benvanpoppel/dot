@@ -49,7 +49,7 @@
 (put-in settings/all-settings [:error-flash :default] 0)
 
 (defn import-lazy
-  "Load Dot's module `name`, one that loads when first used, and keymap/bind
+  "Load Dot's module `name`, one that loads when first used, and bind
   what it makes public in the file calling this as `prefix`/name:
   (import-lazy \"chess\" \"chess\") makes chess/san. The module is the
   one Dot loads, not a second copy."

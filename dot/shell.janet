@@ -112,7 +112,7 @@
   (def short (if (> (length command) 40) (string (string/slice command 0 40) "...") command))
   (if (= status 0) (string "done: " short) (string short " failed, exit code " status)))
 
-(defcommand shell/command
+(defcommand command
   "Run a shell command and wait for it. Its output is shown: one line
   as a message, more in *Shell Output*. With a numeric argument, the
   output is inserted at the cursor." []
@@ -183,7 +183,7 @@
                (when (empty? (out :running)) (put out :stopping nil)))))
   proc)
 
-(defcommand shell/async-command
+(defcommand async-command
   "Run a shell command in the background. Its output goes to *Async
   Shell Output*; a message says when it's done." []
   (editor/commit-composition)
@@ -193,7 +193,7 @@
   (start-async command (folder-for (buffer/current)))
   (message (string "started " command)))
 
-(defcommand shell/show-async-output "Show *Async Shell Output*, if there is one." []
+(defcommand show-async-output "Show *Async Shell Output*, if there is one." []
   (editor/commit-composition)
   (def out (find |(= ($ :name) async-buffer-name) (editor/buffers)))
   (unless out (error "no background commands have run"))
@@ -201,7 +201,7 @@
   (message (let [k (length (get out :running []))]
              (if (= k 0) "nothing running" (string k " running")))))
 
-(defcommand shell/stop "Stop the background commands still running." []
+(defcommand stop "Stop the background commands still running." []
   (def out (find |(= ($ :name) async-buffer-name) (editor/buffers)))
   (def running (if out (get out :running []) []))
   (when (empty? running) (error "nothing is running"))
@@ -247,10 +247,10 @@
   (when (< to 1) (error "this is the first console"))
   (switch-console to))
 
-(defcommand shell/next-console "Show the next Linux console." [] (step-console 1))
-(defcommand shell/previous-console "Show the previous Linux console." [] (step-console -1))
+(defcommand next-console "Show the next Linux console." [] (step-console 1))
+(defcommand previous-console "Show the previous Linux console." [] (step-console -1))
 
-(defcommand shell/goto-console "Show a Linux console by number." [(k :number "console")]
+(defcommand goto-console "Show a Linux console by number." [(k :number "console")]
   (editor/commit-composition)
   (switch-console k))
 

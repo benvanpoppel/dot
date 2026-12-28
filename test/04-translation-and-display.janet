@@ -262,13 +262,13 @@
   (check "call-command passes arguments without prompting"
          (and (= 2 ((buffer/current) :line)) (nil? (editor/waiting))))
   (put command/arg-readers :colour (fn [p] (prompts/read-string p nil (fn [_] ["red" "green"]))))
-  (defcommand pick "Pick a colour." [(c :colour "colour")] (message c))
+  (defcommand test/pick "Pick a colour." [(c :colour "colour")] (message c))
   (send (chord "1346") ;(type-braille "⠏⠊⠉⠅") (typed "8")
         (typed "1245") (chord "45") (typed "8"))
   (check "new argument kinds can be added" (= "green" (editor/message-text)))
   (send (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
   (check "help shows argument names, in the help buffer, staying up"
-         (and (string/has-prefix? "pick (c): Pick" (text-of)) (= :help ((buffer/current) :mode))))
+         (and (string/has-prefix? "test/pick (c): Pick" (text-of)) (= :help ((buffer/current) :mode))))
   (send (typed "12345"))
   (check "q in help closes it" (nil? (find |(= ($ :name) "help") (editor/buffers))))
   (send (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))

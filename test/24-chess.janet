@@ -17,7 +17,7 @@
 (import ../dot/commands :prefix "")
 (import ../dot/settings)
 
-(import-lazy "chess" "c")
+(import-lazy "chess" "chess")
 
 (print "-- chess")
 
@@ -30,11 +30,11 @@
    ["an endgame with en passant checks" "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1" [14 191 2812]]
    ["promotions and checks" "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1" [6 264]]
    ["promoting by capture" "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8" [44 1486]]]
-  (def p (c/from-fen fen))
+  (def p (chess/from-fen fen))
   (check (string "move counts: " name)
-         (deep= (array ;want) (map |(c/perft p $) (range 1 (inc (length want)))))))
+         (deep= (array ;want) (map |(chess/perft p $) (range 1 (inc (length want)))))))
 
-(defn sans [fen] (sorted (map |(c/san (c/from-fen fen) $) (c/legal-moves (c/from-fen fen)))))
+(defn sans [fen] (sorted (map |(chess/san (chess/from-fen fen) $) (chess/legal-moves (chess/from-fen fen)))))
 (defn has-san? [fen s] (index-of s (sans fen)))
 
 (check "notation: pawn moves and knight moves"
@@ -57,73 +57,73 @@
 (check "notation: en passant"
        (has-san? "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1" "exd6"))
 
-(let [p (c/start-position)]
-  (defn one [text] (let [f (c/find-moves p text)] (when (= 1 (length f)) (c/uci-of (in f 0)))))
+(let [p (chess/start-position)]
+  (defn one [text] (let [f (chess/find-moves p text)] (when (= 1 (length f)) (chess/uci-of (in f 0)))))
   (check "typed moves: e4, nf3, from and to squares, and ranks as letters"
          (and (= "e2e4" (one "e4")) (= "g1f3" (one "nf3")) (= "g1f3" (one "Nf3"))
               (= "e2e4" (one "e2e4")) (= "e2e4" (one "ed")) (= "g1f3" (one "nfc"))))
-  (check "a typed move that isn't one" (empty? (c/find-moves p "e5"))))
+  (check "a typed move that isn't one" (empty? (chess/find-moves p "e5"))))
 
-(let [p (c/from-fen "4k3/8/8/8/8/8/1p6/2B1K3 b - - 0 1")]
+(let [p (chess/from-fen "4k3/8/8/8/8/8/1p6/2B1K3 b - - 0 1")]
   (check "b-pawn takes c1 or a bishop move: lower case can't tell, and both are found"
-         (>= (length (c/find-moves p "bxc1q")) 1))
+         (>= (length (chess/find-moves p "bxc1q")) 1))
   (check "a promotion typed without its piece is to a queen"
-         (= "b2b1q" (c/uci-of (in (c/find-moves p "b1") 0)))))
+         (= "b2b1q" (chess/uci-of (in (chess/find-moves p "b1") 0)))))
 
 (check "typed cells: letters, lower digits for ranks"
-       (and (= "e" (c/cell-char 0x11)) (= "4" (c/cell-char 0x32)) (= "1" (c/cell-char 0x02))
-            (= "x" (c/cell-char 0x2D)) (= "o" (c/cell-char 0x15)) (= "-" (c/cell-char 0x24))))
+       (and (= "e" (chess/cell-char 0x11)) (= "4" (chess/cell-char 0x32)) (= "1" (chess/cell-char 0x02))
+            (= "x" (chess/cell-char 0x2D)) (= "o" (chess/cell-char 0x15)) (= "-" (chess/cell-char 0x24))))
 
 (defn game-of [colour & sans]
-  (def g (c/new-game colour))
-  (each s sans (c/play g (in (c/find-moves (c/position g) s) 0)))
+  (def g (chess/make-game colour))
+  (each s sans (chess/play-move g (in (chess/find-moves (chess/position g) s) 0)))
   g)
 
 (check "fool's mate is checkmate, and black wins"
-       (deep= [:b "checkmate"] (c/outcome (game-of :w "f3" "e5" "g4" "qh4"))))
+       (deep= [:b "checkmate"] (chess/outcome (game-of :w "f3" "e5" "g4" "qh4"))))
 (check "stalemate is a draw"
-       (let [g (c/new-game :w)]
-         (put g :positions @[(c/from-fen "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")])
-         (deep= [nil "stalemate"] (c/outcome g))))
+       (let [g (chess/make-game :w)]
+         (put g :positions @[(chess/from-fen "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")])
+         (deep= [nil "stalemate"] (chess/outcome g))))
 (check "kings alone are a draw"
-       (let [g (c/new-game :w)]
-         (put g :positions @[(c/from-fen "7k/8/6K1/8/8/8/8/8 b - - 0 1")])
-         (= nil (first (c/outcome g)))))
+       (let [g (chess/make-game :w)]
+         (put g :positions @[(chess/from-fen "7k/8/6K1/8/8/8/8/8 b - - 0 1")])
+         (= nil (first (chess/outcome g)))))
 (check "three times the same position is a draw"
        (= "the same position three times"
-          (last (c/outcome (game-of :w "nf3" "nf6" "ng1" "ng8" "nf3" "nf6" "ng1" "ng8")))))
+          (last (chess/outcome (game-of :w "nf3" "nf6" "ng1" "ng8" "nf3" "nf6" "ng1" "ng8")))))
 
 (let [g (game-of :w "e4" "e5" "nf3")]
-  (check "the moves so far" (= "1. e4 e5 2. Nf3" (c/moves-text g)))
+  (check "the moves so far" (= "1. e4 e5 2. Nf3" (chess/moves-text g)))
   (check "take back, on the engine's turn, takes back your move"
-         (and (c/take-back g) (= 2 (length (g :moves)))))
+         (and (chess/take-back g) (= 2 (length (g :moves)))))
   (check "and on yours, your move and the engine's"
-         (and (c/take-back g) (= 0 (length (g :moves)))))
-  (check "and not past the start" (not (c/take-back g))))
+         (and (chess/take-back g) (= 0 (length (g :moves)))))
+  (check "and not past the start" (not (chess/take-back g))))
 
 (let [g (game-of :w)]
-  (def [cells routes] (c/line g 40 true false))
+  (def [cells routes] (chess/line g 40 true false))
   (check "the line: rank 8, a lower digit, then the engine's pieces with dot 8"
          (and (= 0x26 (in cells 0)) (= (bor 0x17 0x80) (in cells 1)) (= (bor 0x05 0x80) (in cells 5))
               (= 56 (in routes 1))))
   (check "four ranks fit on 40 cells, rank 5 last" (= 0x22 (in cells 27)))
   (put g :view 1)
-  (def [cells routes] (c/line g 40 true false))
+  (def [cells routes] (chess/line g 40 true false))
   (check "panned, ranks 4 to 1, your pieces with dot 7"
          (and (= 0x32 (in cells 0)) (= 0x02 (in cells 27)) (= (bor 0x05 0x40) (in cells 32))
               (= 4 (in routes 32)))))
 
 (let [g (game-of :b)]
-  (def [cells routes] (c/line g 40 true false))
+  (def [cells routes] (chess/line g 40 true false))
   (check "playing black, rank 1 comes first, from h to a"
          (and (= 0x02 (in cells 0)) (= 7 (in routes 1)) (= (bor 0x17 0x80) (in cells 1)))))
 
 (check "the pieces in words"
        (string/has-prefix? "you: K e1, Q d1, R a1 h1, B c1 f1, N b1 g1, P a2"
-                           (c/pieces-text (game-of :w))))
+                           (chess/pieces-text (game-of :w))))
 
-(check "a game replayed from its moves" (deep= @"" ((c/replay :w ["e2e4" "e7e5"]) :typed)))
-(check "a move that isn't legal stops the replay" (nil? (c/replay :w ["e2e5"])))
+(check "a game replayed from its moves" (deep= @"" ((chess/replay :w ["e2e4" "e7e5"]) :typed)))
+(check "a move that isn't legal stops the replay" (nil? (chess/replay :w ["e2e5"])))
 
 (if (not (zero? (os/execute ["sh" "-c" "command -v stockfish >/dev/null"] :p)))
   (print "skip the game against Stockfish: it isn't installed")

@@ -187,7 +187,7 @@
                  "to make tar archives"))
   out)
 
-(defcommand archives/compress
+(defcommand compress
   "Compress or decompress: unpack the packed file under the cursor
   here, or pack the marked entries (or this one)." []
   (def buf (buffer/current))
@@ -256,7 +256,7 @@
   (show-level buf "")
   buf)
 
-(defcommand archives/open "Go into the folder, or open the file, under the cursor." []
+(defcommand open "Go into the folder, or open the file, under the cursor." []
   (def buf (buffer/current))
   (def a (buf :archive))
   (def e (get-in buf [:items (buf :line)]))
@@ -287,7 +287,7 @@
           (put opened :file nil)
           (put opened :read-only true))))))
 
-(defcommand archives/unpack "Unpack the whole archive into the folder it's in." []
+(defcommand unpack "Unpack the whole archive into the folder it's in." []
   (def a ((buffer/current) :archive))
   (def result (unpack-into (a :path) (paths/folder-of (a :path))))
   (message (string "made " (path/basename result))))

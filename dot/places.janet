@@ -182,7 +182,7 @@
                  (fn [it] (let [[l cells] (excerpt it)] (string "line " (inc l) ": " (native/utf8-encode cells))))
                  activate :keys keys)))
 
-(defcommand places/add-bookmark "Bookmark this place in the file." []
+(defcommand add-bookmark "Bookmark this place in the file." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (def key (key-for buf))
@@ -197,7 +197,7 @@
         (save-places)
         (message (string "bookmark " (length marks) " added")))))
 
-(defcommand places/bookmarks "List this file's bookmarks; return goes to one, d removes it." []
+(defcommand bookmarks "List this file's bookmarks; return goes to one, d removes it." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (def key (key-for buf))
@@ -222,7 +222,7 @@
 # ------------------------------------------------------------------
 # Recent files
 
-(defcommand places/recent-files
+(defcommand recent-files
   "List the files you've had open lately, newest first, with how far
   through each you were; return opens one where you left it." []
   (editor/commit-composition)

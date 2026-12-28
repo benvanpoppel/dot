@@ -470,7 +470,20 @@
   (check "and runs it" (= (command/entry :save) (command/entry :buffer/save)))
   (check "spc+x finds a command by the part after its prefix"
          (deep= @[:cursor/to-line] (command/complete "to-line")))
-  (check "or by its old name" (deep= @[:buffer/save] (command/complete "save"))))
+  (check "or by its old name" (deep= @[:buffer/save] (command/complete "save")))
+  # In a module's own file, the module's name is put on for you.
+  (def soup (with-dyns [:current-file "/tmp/autoload/soup.janet" :dot/command-prefix :file]
+              (eval '(do (defcommand make "Make soup." [] :soup) make))))
+  (check "a command defined in a module takes the module's name as its prefix"
+         (and (command/entry :soup/make) (nil? (command/entry :make))))
+  (check "its function has the name it was given"
+         (and (function? soup) (= :soup (soup)) (= :soup (call-command :soup/make))))
+  (with-dyns [:current-file "/tmp/autoload/soup.janet" :dot/command-prefix :file]
+    (eval '(defcommand other/stir "Stir." [] :stirred)))
+  (check "a name with a slash is taken as it is" (= :stirred (call-command :other/stir)))
+  (eval/evaluate "(defcommand typed-here \"Typed here.\" [] :typed)" "/tmp/notes.janet")
+  (check "evaluated code keeps the name given, wherever its file is"
+         (= :typed (call-command :typed-here))))
 
 (check "with none in force, asking for it is an error"
        (with-editor nil (not (first (protect (editor))))))

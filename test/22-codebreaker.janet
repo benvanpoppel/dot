@@ -15,64 +15,64 @@
 (import ../dot/commands :prefix "")
 (import ../dot/settings)
 
-(import-lazy "codebreaker" "cb")
+(import-lazy "codebreaker" "codebreaker")
 
 (print "-- codebreaker")
 
 (check "a guess scores its letters in place and those elsewhere"
-       (and (deep= [4 0] (cb/score [0 1 2 3] [0 1 2 3]))
-            (deep= [0 4] (cb/score [0 1 2 3] [3 2 1 0]))
-            (deep= [1 1] (cb/score [0 0 1 1] [0 2 2 0]))
-            (deep= [0 0] (cb/score [0 0 0 0] [1 1 1 1]))
-            (deep= [1 0] (cb/score [0 1 1 1] [0 0 0 0]))))
+       (and (deep= [4 0] (codebreaker/score [0 1 2 3] [0 1 2 3]))
+            (deep= [0 4] (codebreaker/score [0 1 2 3] [3 2 1 0]))
+            (deep= [1 1] (codebreaker/score [0 0 1 1] [0 2 2 0]))
+            (deep= [0 0] (codebreaker/score [0 0 0 0] [1 1 1 1]))
+            (deep= [1 0] (codebreaker/score [0 1 1 1] [0 0 0 0]))))
 
 (check "places marks a repeated letter elsewhere only as often as the code has it"
-       (and (deep= @[:place nil nil nil] (cb/marks [0 1 1 1] [0 0 0 0]))
-            (deep= @[nil :place :place nil] (cb/marks [1 0 2 3] [0 0 2 4]))
-            (deep= @[:elsewhere :elsewhere nil nil] (cb/marks [1 0 2 3] [0 1 1 5]))))
+       (and (deep= @[:place nil nil nil] (codebreaker/marks [0 1 1 1] [0 0 0 0]))
+            (deep= @[nil :place :place nil] (codebreaker/marks [1 0 2 3] [0 0 2 4]))
+            (deep= @[:elsewhere :elsewhere nil nil] (codebreaker/marks [1 0 2 3] [0 1 1 5]))))
 
 (check "a code without repeats has no letter twice"
-       (all (fn [seed] (= 4 (length (distinct ((cb/new-game 4 6 10 false seed) :code)))))
+       (all (fn [seed] (= 4 (length (distinct ((codebreaker/new-game 4 6 10 false seed) :code)))))
             (range 20)))
 
 (check "the counts clue: places down the right, elsewhere down the left"
-       (and (deep= @"\x08" (cb/clue-cells 4 1 0))
-            (deep= @"\x01" (cb/clue-cells 4 0 1))
-            (deep= @"\x1B" (cb/clue-cells 4 2 2))     # dots 4 5, 1 2: 0x18 + 0x03
-            (deep= @"\xB8\x08" (cb/clue-cells 6 5 0))))
+       (and (deep= @"\x08" (codebreaker/clue-cells 4 1 0))
+            (deep= @"\x01" (codebreaker/clue-cells 4 0 1))
+            (deep= @"\x1B" (codebreaker/clue-cells 4 2 2))     # dots 4 5, 1 2: 0x18 + 0x03
+            (deep= @"\xB8\x08" (codebreaker/clue-cells 6 5 0))))
 
 (defn game-with [code]
-  (def g (cb/new-game (length code) 6 10 true 1))
+  (def g (codebreaker/new-game (length code) 6 10 true 1))
   (put g :code (array ;code))
   g)
 
 (let [g (game-with [0 1 2 3])]
-  (cb/put-letter g 0)
-  (cb/put-letter g 1)
-  (check "a guess isn't made until it's whole" (nil? (cb/guess g)))
-  (cb/delete-letter g)
+  (codebreaker/put-letter g 0)
+  (codebreaker/put-letter g 1)
+  (check "a guess isn't made until it's whole" (nil? (codebreaker/guess g)))
+  (codebreaker/delete-letter g)
   (check "dot 7 takes out the letter before the cursor"
          (and (= 1 (g :at)) (deep= @[0 nil nil nil] (g :entry))))
-  (each c [5 5 5] (cb/put-letter g c))
+  (each c [5 5 5] (codebreaker/put-letter g c))
   (check "the cursor stays on the last letter" (= 3 (g :at)))
-  (cb/delete-letter g)
+  (codebreaker/delete-letter g)
   (check "and dot 7 there takes that one out" (deep= @[0 5 5 nil] (g :entry)))
-  (cb/put-letter g 4)
-  (check "a whole guess is made" (= :more (cb/guess g)))
+  (codebreaker/put-letter g 4)
+  (check "a whole guess is made" (= :more (codebreaker/guess g)))
   (check "and kept with its clue"
          (deep= {:letters @[0 5 5 4] :place 1 :elsewhere 0} (in (g :guesses) 0)))
-  (cb/copy-guess g 0)
-  (cb/move-cursor g 1)
-  (cb/put-letter g 1)
+  (codebreaker/copy-guess g 0)
+  (codebreaker/move-cursor g 1)
+  (codebreaker/put-letter g 1)
   (check "an earlier guess can be copied and changed" (deep= @[0 1 5 4] (g :entry))))
 
 (let [g (game-with [0 1 2 3])]
-  (each c [0 1 2 3] (cb/put-letter g c))
-  (check "the right guess wins" (and (= :won (cb/guess g)) (= :won (g :over)))))
+  (each c [0 1 2 3] (codebreaker/put-letter g c))
+  (check "the right guess wins" (and (= :won (codebreaker/guess g)) (= :won (g :over)))))
 
-(let [g (cb/new-game 4 6 2 true 1)]
+(let [g (codebreaker/new-game 4 6 2 true 1)]
   (put g :code @[0 1 2 3])
-  (repeat 2 (each c [5 5 5 5] (cb/put-letter g c)) (cb/guess g))
+  (repeat 2 (each c [5 5 5 5] (codebreaker/put-letter g c)) (codebreaker/guess g))
   (check "running out of guesses loses" (= :lost (g :over))))
 
 (let [ed (editor-with "notes")]

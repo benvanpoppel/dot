@@ -59,7 +59,7 @@
   (send (chord "245") (chord "125"))
   (check "spc+h after a prefix lists the keys under it"
          (and (= "keys" ((buffer/current) :name))
-              (= "spc+j 14578 tags/goto-this-definition\nspc+j 7 tags/return\nspc+j a places/add-bookmark\nspc+j b places/bookmarks\nspc+j d tags/goto-definition\nspc+j l cursor/to-line\nspc+j m cursor/to-mark\nspc+j p cursor/to-position"
+              (= "spc+j 14578 tags/goto-this-definition\nspc+j 7 tags/go-back\nspc+j a places/add-bookmark\nspc+j b places/bookmarks\nspc+j d tags/goto-definition\nspc+j l cursor/to-line\nspc+j m cursor/to-mark\nspc+j p cursor/to-position"
                  (text-of))))
   (send (typed "12345") (chord "124") (typed "134") (chord "125"))
   (check "after several prefixes, those under the last"

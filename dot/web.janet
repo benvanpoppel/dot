@@ -363,7 +363,7 @@
 
 (defn- key-file [] (string (paths/dot-home) "/web/brave-key"))
 
-(defn- search-key
+(defn- brave-key
   "Your key for Brave's search service, or nil."
   []
   (def [ok text] (protect (slurp (key-file))))
@@ -376,11 +376,11 @@
   "The address that searches for `text`."
   [text]
   (def words (percent-encode (string/trim text)))
-  (if (search-key)
+  (if (brave-key)
     (string brave-scheme "0:" words)
     (string (settings/setting nil :web/search) (string/replace-all "%20" "+" words))))
 
-(defn- address
+(defn- typed-address
   "What you typed as an address: as it is with a scheme, https:// put
   in front of what looks like a site, and anything else searched for."
   [text]
@@ -582,7 +582,7 @@
   [url wait]
   (def [at text] (or (peg/match ~(* ,brave-scheme (number :d+) ":" (<- (any 1))) url) (error "that isn't a search")))
   (def text (percent-decode text))
-  (def key (or (search-key) (error "no Brave search key; web/search-key puts one in")))
+  (def key (or (brave-key) (error "no Brave search key; web/search-key puts one in")))
   (def prog (or (program/find "curl") (error "can't find curl, to search with; sudo apt install curl")))
   (def query (string "?q=" (percent-encode text) "&count=20&offset=" at "&text_decorations=false"
                      "&country=" (percent-encode (settings/setting nil :web/search-country))))
@@ -977,13 +977,13 @@
       (do (array/push (page :back) (page :url))
           (load-page buf link)))))
 
-(defn open
+(defn open-page
   "Open `text` (an address, or words to search for) in a new page."
   [text]
   (def holder (buffer/make :name "web" :mode :web :read-only true))
   (put holder :page @{:back @[]})
   (buffer/add holder)
-  (load-page holder (address text))
+  (load-page holder (typed-address text))
   holder)
 
 (defn- web-buffer []
@@ -996,7 +996,7 @@
     (def [l c] (here buf))
     (span-at buf l c)))
 
-(defcommand web/activate
+(defcommand activate
   "Follow the link, or use the field or button, at the cursor; elsewhere,
   fold or unfold the section." []
   (def buf (web-buffer))
@@ -1018,14 +1018,14 @@
   (unless s (error (if (> dir 0) "no more fields or buttons" "no field or button before this")))
   (go buf (s :line) (s :from)))
 
-(defcommand web/next-control "Move to the page's next field or button." :repeat [] (move-control 1))
-(defcommand web/previous-control "Move to the field or button before this." :repeat [] (move-control -1))
+(defcommand next-control "Move to the page's next field or button." :repeat [] (move-control 1))
+(defcommand previous-control "Move to the field or button before this." :repeat [] (move-control -1))
 
-(defcommand web/main "Move to the page's main content." []
+(defcommand main "Move to the page's main content." []
   (def buf (web-buffer))
   (go buf (or (main-line buf) (error "this page doesn't say where its main content is")) 0))
 
-(defcommand web/controls "List the page's fields and buttons; return goes to one." []
+(defcommand controls "List the page's fields and buttons; return goes to one." []
   (def buf (web-buffer))
   (def page (buf :page))
   (def cs (control-spans buf))
@@ -1039,7 +1039,7 @@
                  (buffer/show buf)
                  (if now (go buf (now :line) (now :from)) (error "that's gone from the page")))))
 
-(defcommand web/submit "Press Enter in the field at the cursor, which sends most forms." []
+(defcommand submit "Press Enter in the field at the cursor, which sends most forms." []
   (def buf (web-buffer))
   (def page (buf :page))
   (def s (link-here buf))
@@ -1049,7 +1049,7 @@
                  (on-node page (control :node) "function() { this.focus(); }")
                  (tolerant |(key-press page "Enter" 13 "\r")))))
 
-(defcommand web/put-field "Put this in the page's field, and go back to the page." []
+(defcommand put-field "Put this in the page's field, and go back to the page." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (def field (or (buf :field) (error "this isn't a page's field")))
@@ -1068,17 +1068,17 @@
   :parent :text :title "Web field"
   :mode-keys {"234" :web/put-field})       # s
 
-(defcommand web/open "Open a web address, or search for words." [(text :string "address or search")]
+(defcommand open "Open a web address, or search for words." [(text :string "address or search")]
   (if (and (= :web ((buffer/current) :mode)) ((buffer/current) :page))
     (let [buf (buffer/current)]
       (when-let [url (get-in buf [:page :url])] (array/push (get-in buf [:page :back]) url))
-      (load-page buf (address text)))
-    (open text)))
+      (load-page buf (typed-address text)))
+    (open-page text)))
 
-(defcommand web/search "Search the web." [(text :string "search")]
-  (open (search-address text)))
+(defcommand search "Search the web." [(text :string "search")]
+  (open-page (search-address text)))
 
-(defcommand web/search-key
+(defcommand search-key
   "Put in your key for Brave's search service, so that searches go
   there; with nothing put in, forget it. It's kept in
   ~/.dot.d/web/brave-key, which only you can read." []
@@ -1098,17 +1098,17 @@
       (:close f)
       (message "searches go to Brave now"))))
 
-(defcommand web/back "Back to the page before this one." []
+(defcommand back "Back to the page before this one." []
   (def buf (web-buffer))
   (def back (get-in buf [:page :back]))
   (when (empty? back) (error "no page before this one"))
   (load-page buf (array/pop back)))
 
-(defcommand web/reload "Fetch this page again." []
+(defcommand reload "Fetch this page again." []
   (def buf (web-buffer))
   (load-page buf (get-in buf [:page :url])))
 
-(defcommand web/address "Say this page's address." []
+(defcommand address "Say this page's address." []
   (message (get-in (web-buffer) [:page :url] "")))
 
 (defn- source-name
@@ -1126,7 +1126,7 @@
   (def clean (if (empty? clean) "page" clean))
   (if (or (string/has-suffix? ".html" clean) (string/has-suffix? ".htm" clean)) clean (string clean ".html")))
 
-(defcommand web/save-source
+(defcommand save-source
   "Save the page's source, its HTML as it stands now (with what its
   scripts have added), to a file. spc+f s saves what you read, the
   braille." []
@@ -1174,7 +1174,7 @@
     (string/join (map |(string ($ :name) "=" ($ :value)) cs) "; ")))
 
 # Downloads under way, for spc+m d: @{:name :to :part :headers :total}.
-(def- downloads @[])
+(def- under-way @[])
 
 (defn- amount
   "A number of bytes, briefly: 300 bytes, 12.5 KB, 3.4 MB, 1.2 GB."
@@ -1208,7 +1208,7 @@
             (string (amount got) " of " (amount total) ", " (math/floor (* 100 (/ got total))) "%")
             (string (amount got) " so far"))))
 
-(defcommand web/download
+(defcommand download
   "Download what the link at the cursor leads to, to a file: you're asked
   where, the name it has offered. It comes in the background, with any
   cookies the page has for it (as if you'd followed it signed in)." []
@@ -1238,7 +1238,7 @@
   (def local (string/has-prefix? "file://" url))
   (def d @{:name name :to to :part part :headers (unless local headers)
            :total (when local (os/stat (percent-decode (string/slice url 7)) :size))})
-  (array/push downloads d)
+  (array/push under-way d)
   (message (string "downloading " name))
   (ev/spawn
     (def [ok err]
@@ -1261,7 +1261,7 @@
         (os/rename part to)))
     (unless ok (protect (os/rm part)))
     (protect (os/rm headers))
-    (when-let [i (index-of d downloads)] (array/remove downloads i))
+    (when-let [i (index-of d under-way)] (array/remove under-way i))
     (editor/post (fn [] (if ok
                         (message (string "downloaded " (paths/short-home to)))
                         (error-message (string name ": " err)))))))
@@ -1272,20 +1272,20 @@
   [buf]
   (def [l c] (buffer/point buf))
   (def here (get (buf :items) l))
-  (def items (array/slice downloads))
+  (def items (array/slice under-way))
   (put buf :items items)
   (put buf :lines (if (empty? items) @[@[]] (map |(array ;(native/utf8-decode (download-line $))) items)))
   (def at (or (index-of here items) (min l (max 0 (dec (length items))))))
   (buffer/goto buf [at (min c (length (in (buf :lines) at)))]))
 
-(defcommand web/downloads
+(defcommand downloads
   "List the downloads under way: each file, how much of it has come and
   of how much, and the percentage, kept up to date as you read. Return
   says where one is going." []
   (def ed (editor))
   (editor/commit-composition)
-  (when (empty? downloads) (error "no downloads"))
-  (def buf (list/open "downloads" downloads download-line
+  (when (empty? under-way) (error "no downloads"))
+  (def buf (list/open "downloads" under-way download-line
                         (fn [d] (message (paths/short-home (d :to))))))
   # Once a second, while the list is open.
   (ev/spawn

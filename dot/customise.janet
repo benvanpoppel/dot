@@ -105,7 +105,7 @@
                   |(let [[ok x] (protect (parse $))]
                      (if ok x (error (string "can't read " $)))))))
 
-(defcommand customise/activate "Open the group, or change the setting, on this line of Customise." []
+(defcommand activate "Open the group, or change the setting, on this line of Customise." []
   (def buf (buffer/current))
   (def item (get-in buf [:items (buf :line)]))
   (when item
@@ -116,7 +116,7 @@
                  (config/customise-setting name (settings/check-value name (new-value name)))))
     (when (= buf (buffer/current)) (refresh buf))))
 
-(defcommand customise/up "Go up a group in Customise; from the top, leave it." []
+(defcommand up "Go up a group in Customise; from the top, leave it." []
   (def buf (buffer/current))
   (def g (buf :customise-group))
   (def parent (get-in settings/groups [g :parent]))
@@ -128,16 +128,16 @@
         (config/save-custom))
       (buffer/remove buf))))
 
-(defcommand customise/describe "Describe the setting on this line of Customise." []
+(defcommand describe-setting "Describe the setting on this line of Customise." []
   (def item (get-in (buffer/current) [:items ((buffer/current) :line)]))
   (if (= :setting (get item :kind))
     (call-command :help/describe-setting (item :name))
     (message (if item (get-in settings/groups [(item :name) :doc] "") ""))))
 
-(defcommand customise/save "Save Customise's changes for future sessions." []
+(defcommand save "Save Customise's changes for future sessions." []
   (message (string "saved in " (config/save-custom))))
 
-(defcommand customise/open "Browse and change Dot's settings." []
+(defcommand open "Browse and change Dot's settings." []
   (editor/commit-composition)
   # Every app's settings, whether or not it has been used yet.
   (each problem (modules/load-all) (message problem))
@@ -150,6 +150,6 @@
 (defmode customise "Customise: groups and settings, one a line; return opens or changes one."
   :parent :list :title "Customise"
   :bindings {(key/chord "123456") :customise/up        # spc+123456
-             (key/chord "24") :customise/describe})    # spc+i
+             (key/chord "24") :customise/describe-setting})    # spc+i
 
 (apps/register "customise" :customise/open)

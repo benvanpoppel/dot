@@ -1074,7 +1074,7 @@ asks for the code that page shows. After that, Dot can run it.
 ## Carrying on a conversation from elsewhere
 
 A conversation begun outside Dot can be carried on by its id with
-`claude/resume`: one from Claude Code in a terminal, or a cloud session
+`claude/resume-conversation`: one from Claude Code in a terminal, or a cloud session
 brought to this machine with `claude --teleport <session-id>`, run in a
 checkout of the same repository. What was said before isn't shown in
 Dot, but Claude has it. A teleported session is a copy: what you do
@@ -1265,7 +1265,7 @@ as it may with those from other sites.
 Project Gutenberg's books, found by author or title and saved as epubs
 to read in Dot. It needs curl and gzip.
 
-Choose gutenberg on the spc+13478 menu, or run `gutenberg/find`. Press a
+Choose gutenberg on the spc+13478 menu, or run `gutenberg/find-books`. Press a
 for author or t for title, then type some words of it: every one must be
 there, in any order, capitals and accents aside. `wodehouse p` or `jeeves`
 will do.
@@ -1812,7 +1812,7 @@ the file manager. The rest are by name, with spc+x:
 | `tags/goto-this-definition` | Go to where the name at the cursor is defined |
 | `tags/set-local-table` | Choose the table this buffer uses: a tags file, or a folder with one |
 | `tags/set-global-table` | Choose the table every other buffer uses |
-| `tags/return` | Go back to where you were before the last jump to a definition; again, to before the one before |
+| `tags/go-back` | Go back to where you were before the last jump to a definition; again, to before the one before |
 
 `tags/build-file` has Universal Ctags make the table
 (`sudo apt install universal-ctags`; the `ctags-program` setting names
@@ -1843,7 +1843,7 @@ on `:open-file` it goes to `buffer/open-file`.
 
 ## The Janet REPL
 
-`janet repl` on the spc+13478 menu (or `janet/repl`) is a buffer for
+`janet repl` on the spc+13478 menu (or `janet/show-repl`) is a buffer for
 trying Janet a form at a time. Type a form at the end and press return:
 if it's whole, it's evaluated, and what it printed and its value
 (`=> 3`) follow it; if not, return starts a new line of it. What's above

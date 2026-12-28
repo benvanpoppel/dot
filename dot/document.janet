@@ -1128,7 +1128,7 @@
   (def here (cursor-line buf))
   (last (filter |(<= ((in outline $) :line) here) (range (length outline)))))
 
-(defcommand document/fold-section
+(defcommand fold-section
   "Fold or unfold the section the cursor is in: folded, then its
   sub-headings only, then all of it." []
   (def buf (doc-buffer))
@@ -1151,7 +1151,7 @@
   (refresh-view buf (h :line))
   (message said))
 
-(defcommand document/fold-all
+(defcommand fold-all
   "Fold the whole document: top headings only, then every heading, then
   everything." []
   (def buf (doc-buffer))
@@ -1256,7 +1256,7 @@
   (hooks/run-hooks :after-visit buf)
   buf)
 
-(defcommand document/view
+(defcommand view
   "Show the document in file `path` (Word, EPUB, HTML, Markdown...) as
   braille, in a new read-only buffer. A long document appears at once
   and fills in behind you. `table`, if given, is the table for this
@@ -1284,7 +1284,7 @@
           (goto-line buf l)
           (error (if (> dir 0) "no more headings" "no heading before this"))))})
 
-(defcommand document/up-heading "Move to the heading this section is under." :repeat []
+(defcommand up-heading "Move to the heading this section is under." :repeat []
   (def buf (doc-buffer))
   (def outline (outline-of buf))
   (def i (or (heading-here buf outline) (error "no heading above here")))
@@ -1294,7 +1294,7 @@
         (h :parent) (goto-line buf ((in outline (h :parent)) :line))
         (error "this is a top heading")))
 
-(defcommand document/outline "List the document's headings; return goes to one." []
+(defcommand outline "List the document's headings; return goes to one." []
   (def buf (doc-buffer))
   (def hs (headings buf))
   (when (empty? hs) (error "no headings"))
@@ -1313,7 +1313,7 @@
                # Start on the heading you were under.
                :at (when at (index-of at hs))))
 
-(defcommand document/links "List the document's links; return goes to one." []
+(defcommand links "List the document's links; return goes to one." []
   (def buf (doc-buffer))
   (def links (filter |($ :link) (get-in buf [:document :spans])))
   (when (empty? links) (error "no links"))
@@ -1323,7 +1323,7 @@
                  (buffer/show buf)
                  (goto-line buf (s :line) (s :from)))))
 
-(defcommand document/route
+(defcommand route
   "On a link, say where it goes (or go there, inside the document); on a
   note's number, read the note; elsewhere, move the cursor." []
   (def buf (buffer/current))
@@ -1378,15 +1378,15 @@
   [buf table]
   (if-let [f (buf :reshow)]
     (f buf table)
-    (document/view (get-in buf [:document :source]) table)))
+    (view (get-in buf [:document :source]) table)))
 
-(defcommand document/redisplay
+(defcommand redisplay
   "Show this document again from its file, as the settings are now:
   after changing how elements look, or if the file has changed." []
   (def buf (doc-buffer))
   (reshow buf (get-in buf [:locals :document/table])))
 
-(defcommand document/set-table
+(defcommand set-table
   "Show this document with another translation table (spc+u first: use
   it for every document from now on); empty for the usual one."
   [(table-name :table "document table")]
@@ -1398,7 +1398,7 @@
 (defmode document "A document shown as braille to read."
   :parent :text :title "Document"
   :files [".docx" ".odt" ".epub" ".rtf" ".fb2" ".pdf"]
-  :open document/view
+  :open view
   :info where
   :syntax document-syntax
   :settings {:wrap :lines}

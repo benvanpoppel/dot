@@ -12,7 +12,7 @@
 # details.
 
 
-# gutenberg on the spc+13478 menu, or gutenberg/find:
+# gutenberg on the spc+13478 menu, or gutenberg/find-books:
 #
 #   a or t   by author or by title, then some words of it
 #
@@ -249,7 +249,7 @@
       (list/open "gutenberg" found line-for save-book)
       (message (string (length found) (if (= 1 (length found)) " book" " books"))))))
 
-(defcommand gutenberg/find
+(defcommand find-books
   "Find books at Project Gutenberg, by author (a) or title (t); return in
   the list saves one." []
   (editor/commit-composition)
@@ -258,7 +258,7 @@
   (def words (string/trim (prompts/read-field (string by ":") :history (keyword "gutenberg-" by))))
   (when (empty? words) (command/abandon))
   (def age (age-days))
-  (defn refresh [then]
+  (defn refresh-catalogue [then]
     (ev/spawn
       (def [ok err] (protect (fetch-catalogue)))
       (editor/post (fn [] (if ok (then) (error-message (string err)))))))
@@ -270,12 +270,12 @@
         (ev/spawn (protect (fetch-catalogue)))))
     (do
       (message "fetching Gutenberg's catalogue, this first time")
-      (refresh (fn [] (show by words))))))
+      (refresh-catalogue (fn [] (show by words))))))
 
-(defcommand gutenberg/refresh "Fetch Gutenberg's catalogue again now." []
+(defcommand refresh "Fetch Gutenberg's catalogue again now." []
   (message "fetching Gutenberg's catalogue")
   (ev/spawn
     (def [ok err] (protect (fetch-catalogue)))
     (editor/post (fn [] (if ok (message "Gutenberg's catalogue is up to date") (error-message (string err)))))))
 
-(apps/register "gutenberg" :gutenberg/find)
+(apps/register "gutenberg" :gutenberg/find-books)

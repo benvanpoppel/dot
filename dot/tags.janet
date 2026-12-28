@@ -18,11 +18,11 @@
 #   tags/goto-this-definition     go to the definition of the name at the cursor
 #   tags/set-local-table     the table this buffer uses
 #   tags/set-global-table    the table every other buffer uses
-#   tags/return   back to where you were before going to one
+#   tags/go-back   back to where you were before going to one
 #
 # spc+j d is tags/goto-definition, spc+j ⣙ (d with 78, the thing at the
 # cursor) tags/goto-this-definition, spc+j backspace
-# (dot 7) tags/return, as backspace goes back elsewhere.
+# (dot 7) tags/go-back, as backspace goes back elsewhere.
 #
 # A tags table is a file named tags, in the format ctags writes.
 # tags/build-file has Universal Ctags make it (the setting
@@ -213,7 +213,7 @@
         (error (string (place :name) " is past the end of " (buf :name) "; build the tags table again")))
       (place :line))))
 
-(def- trail-limit "How many places tags/return can go back through." 100)
+(def- trail-limit "How many places tags/go-back can go back through." 100)
 
 (defn- go-to [place]
   (def ed (editor))
@@ -236,7 +236,7 @@
   # No message: the display shows the jump.
   (buffer/goto buf [l col]))
 
-(defcommand tags/return
+(defcommand go-back
   "Go back to where you were before the last tags/goto-definition or
   tags/goto-this-definition; again, to where you were before that." []
   (def ed (editor))
@@ -273,7 +273,7 @@
       (when-let [k (last (string/find-all "/" bare))]
         (names (string/slice bare (inc k))))))
 
-(defcommand tags/goto-definition
+(defcommand goto-definition
   "Ask for a name, completing from the tags table, and go to where it is
   defined. If it's defined in several places, a menu asks which." []
   (def names (read-tags (current-table)))
@@ -298,7 +298,7 @@
   (while (and (< z (length line)) (ok? (in line z))) (++ z))
   (when (< a z) (native/utf8-encode (array/slice line a z))))
 
-(defcommand tags/goto-this-definition
+(defcommand goto-this-definition
   "Go to where the name at the cursor is defined, as the tags table
   says. A Janet name with a module prefix, buffer/goto, finds goto if
   buffer/goto itself isn't there, and a keyword, :open-file, finds the
@@ -311,7 +311,7 @@
 # ------------------------------------------------------------------
 # Making and choosing tables
 
-(defcommand tags/build-file
+(defcommand build-file
   "Make a tags table, a file named tags, of the definitions in a file or
   folder. For a folder it asks whether to take in the folders inside;
   the table goes in that folder and covers just what was read. For a
@@ -354,14 +354,14 @@
   (read-tags file)
   file)
 
-(defcommand tags/set-local-table
+(defcommand set-local-table
   "Choose the tags table this buffer uses: a tags file, or a folder
   with one. Other buffers keep the global one." [(p :file "tags table")]
   (def file (check-table p))
   (settings/set-local (buffer/current) :tags-table file)
   (message (string "this buffer uses " (paths/short-home file))))
 
-(defcommand tags/set-global-table
+(defcommand set-global-table
   "Choose the tags table every buffer uses unless it has its own: a tags
   file, or a folder with one." [(p :file "tags table")]
   (def file (check-table p))

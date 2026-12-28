@@ -251,7 +251,7 @@
   (def b (inc (math/rng-int (g :rng) 6)))
   (if (= a b) @[a a a a] @[a b]))
 
-(defn new-game
+(defn make-game
   "A game, with `seed` for the dice. :opening is who starts, :you or
   :dot, with :opening-dice, the dice they start with."
   [&opt seed]
@@ -473,7 +473,7 @@
              pos (s :pos)
              dice (s :dice)
              _ (and (= 29 (length pos)) (all int? pos) (<= 2 (length dice) 4))]
-    (def g (new-game))
+    (def g (make-game))
     (put g :pos (array ;pos))
     (put g :last (s :last))
     (start-turn g (array ;dice))
@@ -560,7 +560,7 @@
            (= kind :route)
            (when-let [r (get (in (line g ((editor/display) :width) true) 1) (ev :cell))]
              (if (ev :space) (say (describe g (in r 1))) (unless (g :over) (routed (in r 1)))))
-           (g :over) (when (enter?) (put ed :modal nil) (start (new-game)))
+           (g :over) (when (enter?) (put ed :modal nil) (start (make-game)))
            (or (and (index-of kind [:dots :chord]) (= dots 0x40)) (key-is ev :backspace))
            (take-back g)
            (enter?) (end-turn)
@@ -571,7 +571,7 @@
   (put ed :modal game)
   (if (g :dice-ready) nil (begin)))
 
-(defcommand backgammon/play
+(defcommand play
   "Play backgammon against Dot, the board along the line, your home at
   the left. Routing keys pick up a checker and put it down, dot 7 takes
   a move back, dot 8 ends your turn; p the pips, r Dot's last move, h a
@@ -581,19 +581,19 @@
     (do (put g :dice-ready true)
         (start g)
         (message (string "backgammon: carrying on; you " (string/join (map string (slice (g :dice) 0 (min 2 (length (g :dice))))) " "))))
-    (start (new-game))))
+    (start (make-game))))
 
-(defcommand backgammon/rules
+(defcommand rules
   "Read how backgammon is played, explained from scratch on Dot's
   board." []
   (def file (or (paths/doc-file "backgammon.md") (error "the rules of backgammon aren't here")))
   (modes/ensure :document)
   ((get-in modes/all [:document :open]) file))
 
-(defcommand backgammon/new-game
+(defcommand new-game
   "Start a new game of backgammon, leaving any game stopped." []
   (editor/commit-composition)
   (forget-game)
-  (start (new-game)))
+  (start (make-game)))
 
 (apps/register "backgammon" :backgammon/play)

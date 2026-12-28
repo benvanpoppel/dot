@@ -182,18 +182,18 @@
        (goto-offset buf o)
        (error ,none))))
 
-(defmove janet/forward-form "Move past the next form." form-forward "no more forms here")
-(defmove janet/backward-form "Move back to the start of the form before the cursor." form-backward
+(defmove forward-form "Move past the next form." form-forward "no more forms here")
+(defmove backward-form "Move back to the start of the form before the cursor." form-backward
          "no forms before this one here")
 
-(defcommand janet/up-form "Move to the start of the form holding the cursor." :repeat []
+(defcommand up-form "Move to the start of the form holding the cursor." :repeat []
   (editor/commit-composition)
   (def buf (buffer/current))
   (if-let [p (enclosing (forms-of buf) (offset-of buf (buffer/point buf)))]
     (goto-offset buf (p :start))
     (error "at the top level")))
 
-(defcommand janet/next-definition "Move to the start of the next top-level form." :repeat []
+(defcommand next-definition "Move to the start of the next top-level form." :repeat []
   (editor/commit-composition)
   (def buf (buffer/current))
   (def off (offset-of buf (buffer/point buf)))
@@ -201,7 +201,7 @@
     (goto-offset buf (f :start))
     (error "no more top-level forms")))
 
-(defcommand janet/previous-definition
+(defcommand previous-definition
   "Move to the start of this top-level form, or the one before." :repeat []
   (editor/commit-composition)
   (def buf (buffer/current))
@@ -247,7 +247,7 @@
   (while (and (< z (length line)) (name-char? (in line z))) (++ z))
   (when (< a z) (native/utf8-encode (array/slice line a z))))
 
-(defcommand janet/describe-this-function
+(defcommand describe-this-function
   "Show the documentation of the Janet function, variable or special
   form named at the cursor, in any buffer, without asking. On a keyword
   that names a command (:open-file), that command's." []
@@ -364,7 +364,7 @@
 # ------------------------------------------------------------------
 # The REPL
 #
-# janet/repl (the spc+13478 menu's janet repl) is a buffer where what
+# janet/show-repl (the spc+13478 menu's janet repl) is a buffer where what
 # you type at the end is evaluated when you press return, if it's a
 # whole form (else return starts a new line of it), and what it printed
 # and its value come after it. What's above can be read and copied from,
@@ -437,7 +437,7 @@
   (set-input repl typed)
   (eval/report r))
 
-(defcommand janet/repl-eval-region
+(defcommand repl-eval-region
   "Evaluate the region's Janet in the REPL, where what it printed and
   its value are kept; its value is said here too." []
   (editor/commit-composition)
@@ -447,7 +447,7 @@
   (send-to-repl (native/utf8-encode (buffer/slice-range buf a z)) (string "region of " (buf :name))
                 (when (buf :file) (paths/absolute (buf :file)))))
 
-(defcommand janet/repl-eval-buffer
+(defcommand repl-eval-buffer
   "Evaluate this buffer's Janet in the REPL, where what it printed and
   its value are kept; its value is said here too." []
   (editor/commit-composition)
@@ -492,10 +492,10 @@
   :mode-keys {"1234" :janet-repl/previous     # p
               "1345" :janet-repl/next})       # n
 
-(defcommand janet/repl "Show the Janet REPL, starting it if need be." []
+(defcommand show-repl "Show the Janet REPL, starting it if need be." []
   (editor/commit-composition)
   (def new (nil? (repl-buffer)))
   (buffer/show (open-repl))
   (when new (message "type a form, then return")))
 
-(apps/register "janet repl" :janet/repl)
+(apps/register "janet repl" :janet/show-repl)

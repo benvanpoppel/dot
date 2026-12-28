@@ -53,7 +53,7 @@
 (defn find-by [key words]
   (def ed (editor))
   (put ed :message nil)
-  (command/start (fn [] (call-command :gutenberg/find)))
+  (command/start (fn [] (call-command :gutenberg/find-books)))
   (send (typed key) ;(type-braille (get (native/louis-translate "en-ueb-g1.ctb" words) :braille)) (typed "8")))
 
 (print "-- gutenberg")
@@ -97,7 +97,7 @@
   (find-by "2345" "jeeves")
   (check "no languages set means all" (= 3 (length (lines))))
   (put ed :message nil)
-  (command/start (fn [] (call-command :gutenberg/find)))
+  (command/start (fn [] (call-command :gutenberg/find-books)))
   (send (chord "123456"))
   (check "spc+123456 cancels" (nil? (editor/waiting))))
 
