@@ -218,15 +218,15 @@
 # ------------------------------------------------------------------
 # Lines and brackets
 #
-# What a mode knows of its text's structure is in modes/syntax (see
+# What a mode knows of its text's structure is in modes/syntaxes (see
 # modes.janet), from defmode's :syntax.
 
 (defn- syntax-fn [buf key]
-  (some |(get-in modes/syntax [$ key]) (settings/mode-chain (buf :mode))))
+  (some |(get-in modes/syntaxes [$ key]) (settings/mode-chain (buf :mode))))
 
 (defn- move-heading [dir]
   (def f (syntax-fn (buffer/current) :move-heading))
-  (unless f (error (string (modes/title ((buffer/current) :mode)) " mode has no headings")))
+  (unless f (error (string (modes/title-of ((buffer/current) :mode)) " mode has no headings")))
   (f dir))
 
 (defcommand cursor/next-heading "Move to the next heading." :repeat [] (move-heading 1))

@@ -341,26 +341,26 @@
   (get command/renamed name name))
 
 (defn command/entry
-  "The command called `name`, its module loaded first if it is one
+  "The command called `cmd`, its module loaded first if it is one
   that loads when first used. Nil if there's no such command."
-  [name]
-  (def name (command/name name))
-  (var c (get command/defined name))
+  [cmd]
+  (def cmd (command/name cmd))
+  (var c (get command/defined cmd))
   # Not known, but named for a lazy module: loading it may define it.
   (when (nil? c)
-    (when-let [f (hooks/wiring :module-for) module (f (string name))]
+    (when-let [f (hooks/wiring :module-for) module (f (string cmd))]
       ((hooks/wiring :load-module) module)
-      (set c (get command/defined name))))
+      (set c (get command/defined cmd))))
   (if-let [module (and c (c :autoload))]
     (do ((hooks/wiring :load-module) module)
-        (def now (get command/defined name))
+        (def now (get command/defined cmd))
         (when (get now :autoload)
-          (error (string module " didn't define the command " name)))
+          (error (string module " didn't define the command " cmd)))
         now)
     c))
 
 # called-as-command? tells a command's body whether it was run as a
-# command (from a key, by name, or by call-command) rather than called
+# command (from a key, by cmd, or by call-command) rather than called
 # from Janet. call-command notes which command it is about to run; the
 # command's function takes that note as it starts, so that the commands
 # and other functions it calls don't see it.

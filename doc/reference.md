@@ -6064,15 +6064,15 @@ Function: `(modes/set-minor buf name on)`.
 
 Switch minor mode `name` on or off in `buf`, running its hook.
 
-#### `modes/syntax`
+#### `modes/syntaxes`
 
 Table or value.
 
 Structure functions by major mode: mode -> table, from defmode's :syntax (see above).
 
-#### `modes/title`
+#### `modes/title-of`
 
-Function: `(modes/title m)`.
+Function: `(modes/title-of m)`.
 
 A major mode's name as spc+i says it.
 

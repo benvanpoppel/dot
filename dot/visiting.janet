@@ -585,9 +585,9 @@
   (unless (os/stat path) (error (string "no file " path)))
   (def other (buffer/load-file path))
   (def buf (buffer/current))
-  (def text (buffer/text other))
+  (def contents (buffer/text other))
   (if (= (buffer/source-format other) (buffer/source-format buf))
-    (buffer/insert-string buf text)
+    (buffer/insert-string buf contents)
     (error "can't mix braille and print files yet; translate first")))
 
 (defcommand buffer/save-as "Save the buffer to a new file." [(path :file "save as")]

@@ -76,26 +76,26 @@
 # Running commands by name
 
 (defn command/complete
-  "The commands a typed `name` could mean: the command of that name, or
-  that used to have it; for the name of a module, its open command (mail
+  "The commands a typed `typed` could mean: the command of that typed, or
+  that used to have it; for the typed of a module, its open command (mail
   is mail/open); every command starting with it; or, failing those, the
-  command whose name after its prefix is `name`, or every command whose
-  name after its prefix starts with it."
-  [name]
+  command whose typed after its prefix is `typed`, or every command whose
+  typed after its prefix starts with it."
+  [typed]
   (def all (map string (keys command/defined)))
   (defn after-slash [c] (if-let [i (string/find "/" c)] (string/slice c (inc i)) c))
-  (def by-start (sort (filter |(string/has-prefix? name $) all)))
+  (def by-start (sort (filter |(string/has-prefix? typed $) all)))
   (cond
-    (get command/defined (keyword name)) @[(keyword name)]
-    (get command/renamed (keyword name)) @[(command/name (keyword name))]
-    (get command/defined (keyword name "/open")) @[(keyword name "/open")]
+    (get command/defined (keyword typed)) @[(keyword typed)]
+    (get command/renamed (keyword typed)) @[(command/name (keyword typed))]
+    (get command/defined (keyword typed "/open")) @[(keyword typed "/open")]
     # Typing the part after the prefix finds a command too: save is
     # buffer/save, cursor/next-word cursor/next-word.
     (not (empty? by-start)) (map keyword by-start)
-    (let [exact (filter |(= name (after-slash $)) all)]
+    (let [exact (filter |(= typed (after-slash $)) all)]
       (if (= 1 (length exact))
         @[(keyword (first exact))]
-        (map keyword (sort (filter |(string/has-prefix? name (after-slash $)) all)))))))
+        (map keyword (sort (filter |(string/has-prefix? typed (after-slash $)) all)))))))
 
 (defcommand command/execute "Run a command by name." []
   (def ed (editor))
@@ -287,7 +287,7 @@
   (def mode ((buffer/current) :mode))
   (unless (keymap/modes mode)
     (put keymap/modes mode (table/setproto @{} keymap/global)))
-  (rebind (keymap/modes mode) (string " in " (modes/title mode) " mode")))
+  (rebind (keymap/modes mode) (string " in " (modes/title-of mode) " mode")))
 
 (defcommand help/describe-command "Show what a command does, and its keys, in the help buffer." [(cmd :command "command")]
   # An old name describes the command as it's called now.
@@ -376,9 +376,9 @@
   (buffer/show-text "help"
     (string/join
       (array/concat
-        @[(string (modes/title (buf :mode)) " mode: " (get-in modes/defined [(buf :mode) :doc] ""))]
+        @[(string (modes/title-of (buf :mode)) " mode: " (get-in modes/defined [(buf :mode) :doc] ""))]
         (if (> (length chain) 1)
-          @[(string "inherits from: " (string/join (map modes/title (slice chain 1)) ", "))] @[])
+          @[(string "inherits from: " (string/join (map modes/title-of (slice chain 1)) ", "))] @[])
         (map |(string (get-in modes/minor [$ :title] (string $)) ": " (get-in modes/minor [$ :doc] ""))
              (buf :minor-modes))
         @[(string "source format: " (buffer/source-format buf) ", view: " (formats/view-name buf))

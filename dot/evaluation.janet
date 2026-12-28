@@ -74,8 +74,8 @@
   module that is loaded, as module/name: buffer/goto, files/open-folder,
   mail/account. Run again whenever a module loads."
   []
-  (each [name env] (dot-modules)
-    (each [sym binding] (public-bindings env)
+  (each [name module-env] (dot-modules)
+    (each [sym binding] (public-bindings module-env)
       # A name that has its prefix already, as buffer/show, is in reach as
       # it is.
       (def full (if (string/find "/" sym) sym (symbol name "/" sym)))

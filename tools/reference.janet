@@ -64,7 +64,7 @@
   (array/concat
     @[["everywhere" (own-bindings keymap/global)]]
     (seq [m :in (sort (keys keymap/modes))]
-      [(string (modes/title m) " mode") (own-bindings (keymap/modes m))])
+      [(string (modes/title-of m) " mode") (own-bindings (keymap/modes m))])
     (seq [m :in (sort (keys keymap/minor-modes))]
       [(string (words m) " (minor mode)") (own-bindings (keymap/minor-modes m))])))
 

@@ -38,7 +38,7 @@
 #              :out "en-us-comp8-ext.utb" #   typing, showing and search;
 #              :isearch "en-us-comp8-ext.utb"}  # its parent's if not given
 #     :syntax {:indent (fn [buf line] ...)}    # what it knows of its
-#                                        #   text's structure (modes/syntax)
+#                                        #   text's structure (modes/syntaxes)
 #     :info (fn [buf] "in defn main")      # added to spc+i
 #     :open (fn [path] ...))             # such files aren't read in as
 #                                        #   text: this shows them instead
@@ -92,13 +92,13 @@
   [dots]
   [:key :f3 dots])
 
-(def modes/syntax
+(def modes/syntaxes
   "Structure functions by major mode: mode -> table, from defmode's
   :syntax (see above)."
   @{})
 (def modes/minor "Minor modes: name -> description table." @{})
 
-(defn modes/title "A major mode's name as spc+i says it." [m] (get-in modes/defined [m :title] (string m)))
+(defn modes/title-of "A major mode's name as spc+i says it." [m] (get-in modes/defined [m :title] (string m)))
 
 (defn- capitalise [s] (string (string/ascii-upper (string/slice s 0 1)) (string/slice s 1)))
 
@@ -403,7 +403,7 @@
     (put km modes/prefix-key own))
   (eachp [k v] (or settings {}) (settings/set-for-mode name k v))
   (when tables (put tables/base-tables name (merge-into @{} tables)))
-  (when syntax (put modes/syntax name syntax))
+  (when syntax (put modes/syntaxes name syntax))
   # Files that open in it: by name, by #! line, by content.
   (defn register [all-settings entries]
     (each e (or entries [])
@@ -413,7 +413,7 @@
   (register buffer/interpreter-modes interpreters)
   (register buffer/content-modes content)
   (command/define (keyword name "-mode")
-    @{:doc (string "Switch this buffer to " (modes/title name) " mode: " docstring)
+    @{:doc (string "Switch this buffer to " (modes/title-of name) " mode: " docstring)
       :repeat false :args [] :arg-names []
       :fn (fn [] (modes/set-major (buffer/current) name))})
   name)
@@ -490,7 +490,7 @@
              (when (buf :read-only) "read-only")
              (when (buf :narrowed) "narrowed")
              (when (buf :mark) "mark set")
-             (string/join (array/concat @[(modes/title (buf :mode))]
+             (string/join (array/concat @[(modes/title-of (buf :mode))]
                                         (map |(get-in modes/minor [$ :title] (string $)) (buf :minor-modes)))
                           " ")
              (when (not= (formats/view-name buf) ((formats/format-of buf) :default-view))
