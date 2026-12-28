@@ -643,7 +643,7 @@ Dot runs `:<mode>-mode`, `:after-major-mode`, `:<minor>-mode` (with
 on or off), `:after-visit`, `:before-save`, `:after-save`,
 `:leave-buffer` (a buffer stopped being the one showing, was closed, or
 Dot is quitting) and `:setting-declared`. `dot/hooks.janet` lists them
-with their arguments, and the top of `dot/buffer.janet` lists every
+with their arguments, and the top of `dot/text.janet` lists every
 field a buffer may carry and which of them a mode or app may set.
 
 | Mode | Parent | For |
@@ -1791,7 +1791,7 @@ Anywhere, by name with spc+x:
 | `eval/region` | Evaluate the forms in the region |
 | `eval/this-buffer` | Evaluate the whole buffer: a module you're changing, so what it defines takes effect now |
 | `eval/backtrace` | Show where the last error came from, its stack trace |
-| `janet/repl-eval-region` / `janet/repl-eval-buffer` | Evaluate the region, or this buffer, in the Janet REPL (below), where what it printed and its value are kept; the value is said where you are too |
+| `repl/eval-region` / `repl/eval-buffer` | Evaluate the region, or this buffer, in the Janet REPL (below), where what it printed and its value are kept; the value is said where you are too |
 
 Whatever way a form is evaluated, what it prints comes first, then its
 value: evaluating `(do (print "hi") 42)` says `hi => 42`. An error is
@@ -1843,7 +1843,7 @@ on `:open-file` it goes to `buffer/open-file`.
 
 ## The Janet REPL
 
-`janet repl` on the spc+13478 menu (or `janet/show-repl`) is a buffer for
+`janet repl` on the spc+13478 menu (or `repl/show`) is a buffer for
 trying Janet a form at a time. Type a form at the end and press return:
 if it's whole, it's evaluated, and what it printed and its value
 (`=> 3`) follow it; if not, return starts a new line of it. What's above

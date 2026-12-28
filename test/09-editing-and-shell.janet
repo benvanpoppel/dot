@@ -16,7 +16,7 @@
 
 (import spork/sh)
 (import ../dot/cells)
-(import ../dot/keys)
+(import ../dot/key)
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
@@ -25,6 +25,7 @@
 (import ../dot/formats)
 (import ../dot/customise)
 (import ../dot/janet)
+(import ../dot/repl)
 (import ../dot/files)
 (import ../dot/archives)
 (import ../dot/document)
@@ -503,7 +504,7 @@
   (buffer/goto buf (buf :input-start))
   (buffer/insert-string buf text))
 (let [ed (editor-with "")]
-  (call-command :janet/show-repl)
+  (call-command :repl/show)
   (def buf (buffer/current))
   (defn type-in [text] (send ;(comp text) (typed "8")))
   (type-in "(+ 1 2)")
@@ -527,14 +528,14 @@
   # From another buffer, into the REPL, keeping what was being typed there.
   (set-input-text buf "(half")
   (def src (buffer/add (buffer/make :name "code.janet" :text "(def sent 5)\n(print \"sent\")\n(* sent 2)" :mode :janet)))
-  (call-command :janet/repl-eval-buffer)
-  (check "janet/repl-eval-buffer says the value where you are" (= "sent => 10" (editor/message-text)))
+  (call-command :repl/eval-buffer)
+  (check "repl/eval-buffer says the value where you are" (= "sent => 10" (editor/message-text)))
   (check "and you stay there" (= src (buffer/current)))
   (check "the REPL notes what came, then what it printed and its value"
          (string/has-suffix? "# code.janet, 3 lines\nsent\n=> 10\n(half" (text-of-buf buf)))
   (put src :mark [2 0])
   (buffer/goto src [2 10])
-  (call-command :janet/repl-eval-region)
-  (check "janet/repl-eval-region sends the region" (= "10" (editor/message-text))))
+  (call-command :repl/eval-region)
+  (check "repl/eval-region sends the region" (= "10" (editor/message-text))))
 
 (finish)

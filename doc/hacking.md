@@ -64,10 +64,12 @@ so the module's own file needn't keep saying it: in `soup.janet`,
 `(defcommand make ...)` defines the command soup/make, bound and run
 by that name, and the function `make`, which the module calls as
 `make` and other modules as `soup/make`. Dot's own modules are the
-same: `mail.janet` defines `expunge`, the command mail/expunge. A name
-written with a slash is taken as it is. Commands defined in
-`init.janet`, in `apps/` or evaluated in a Janet buffer have no
-module, so they keep the name given (`my/hello` below).
+same: `mail.janet` defines `expunge`, the command mail/expunge.
+`defcommand` refuses a name with a slash in it, since in Dot a slash
+always means a module. A file in `apps/` gets its file's name as a
+module does. Commands defined in `init.janet` or evaluated in a Janet
+buffer belong to no module, so they are named as written (`hello`
+below).
 
 A module can import Dot's modules, and other modules in
 `~/.dot.d/autoload`, by name:
@@ -113,8 +115,8 @@ buffers afterwards:
 ```janet
 (settings/set-global :status-cells [:modified :time])
 (settings/set-for-mode :janet :route-style :expand)
-(defcommand my/hello "Say hello." [] (message "hello"))
-(keymap/bind [:key :display1] :my/hello)
+(defcommand hello "Say hello." [] (message "hello"))
+(keymap/bind [:key :display1] :hello)
 ```
 
 Apps such as Claude and mail load when first used, so their settings
@@ -132,31 +134,43 @@ so if a setting hasn't changed, look there first.
 A few names are there bare: `editor`, `message`, `error-message`,
 `call-command`, `with-editor` and the forms that define things
 (`defcommand`, `defmode`, `defminor`, `defsetting`, `defgroup`).
-Everything else has a prefix and a slash saying what it is about:
-`buffer/current`, `buffer/show`, `keymap/bind`, `key/chord`,
-`prompts/read-string`, `program/run`, `settings/set-global`,
-`hooks/add-hook`. The prefix of a module's own names is the module's
-name, the file in `dot/` that defines it: `files/open-folder`,
-`document/define-style`, `native/louis-translate`. To have a module's
-names bare, or under a prefix of your own:
+Everything else has a prefix and a slash, and the prefix is always
+the module the name comes from, the file in `dot/` that defines it:
+`buffer/current` is `current` in `buffer.janet`, and so are
+`keymap/bind`, `key/chord`, `prompts/read-string`, `program/run`,
+`settings/set-global`, `hooks/add-hook`, `files/open-folder` and
+`native/louis-translate`. Inside its own file a module's names are
+short. To have a module's names bare, or under a prefix of your own:
 
 ```janet
 (eval/use-module "files")            # open-folder, as well as files/open-folder
 (eval/use-module "buffer" "buf/")    # buf/goto
 ```
 
+Dot's own modules import one another by name, lower ones first: hooks,
+paths and the other small modules at the bottom, then key, command,
+settings and text (a buffer's text), keymap, editor, modes, buffer,
+prompts and the rest, and `commands.janet` at the top, which passes
+every one of them on to apps and `init.janet`. Janet won't let two
+modules import each other, so where a lower module needs a function
+from a higher one, it says so at its top, `(hooks/later prompts
+prompts/y-or-n?)`, and the name means that module's function, looked
+up when it is called. Macros and tables to change have to come from
+below.
+
 Mail and Claude load when first used, so `mail/...` and `claude/...`
 aren't there until they have; `(eval/use-module "mail")` loads the module
 there and then. `help/reference` lists every name.
 
 An app is a Janet file that adds commands and settings and, if it
-likes, a place on the menu. One in `apps/` runs where `init.janet`
-does, not as a module, so its names are written in full:
+likes, a place on the menu. One in `apps/`, say `salad.janet`, runs
+where `init.janet` does; its commands take the file's name, as a
+module's do:
 
 ```janet
 (defsetting salad/preference :crisp "How you like your salad."
   :type :choice :choices [:crisp :tired :glutinous] :safe true)
-(defcommand salad/report "Report on the salad." []
+(defcommand report "Report on the salad." []
   (message (string "salad " (settings/current :salad/preference))))
 (apps/register "salad" :salad/report)
 ```
@@ -182,10 +196,10 @@ Open the Janet buffer (spc+13478, then janet), type a form, and evaluate it
 with spc+2356:
 
 ```janet
-(defcommand my/hello "Say hi." [] (message "hi"))
-(keymap/bind [:key :display1] :my/hello)
-(keymap/bind (key/chord "12356") :my/hello)                    # spc+of
-(put (keymap/global (key/chord "245")) (key/letter "125") :my/hello)  # spc+j h
+(defcommand hello "Say hi." [] (message "hi"))
+(keymap/bind [:key :display1] :hello)
+(keymap/bind (key/chord "12356") :hello)                    # spc+of
+(put (keymap/global (key/chord "245")) (key/letter "125") :hello)  # spc+j h
 ```
 
 There is one editor, and functions find it themselves: nothing takes
@@ -202,20 +216,20 @@ keys, spc+x and `call-command` run it as a command, asking for any
 argument not given (with completion where it applies):
 
 ```janet
-(defcommand my/to-line "Go to a line." [(l :number "line")]
+(defcommand to-line "Go to a line." [(l :number "line")]
   (buffer/goto (buffer/current) [(dec l) 0])
   (when (called-as-command?) (message (string "line " l))))
 
-(my/to-line 12)                   # a function call: no prompt, no message
-(call-command :my/to-line 12)     # run as a command: the message too
-(call-command :my/to-line)        # asks for the line, as the key does
+(to-line 12)                   # a function call: no prompt, no message
+(call-command :to-line 12)     # run as a command: the message too
+(call-command :to-line)        # asks for the line, as the key does
 ```
 
 `(called-as-command?)` is true in the body of a command run as a
 command, and false when it was called from Janet, as from another
-command. A command's name has a prefix like any function's
-(`buffer/save`, `cursor/next-word`; in a module's own file, the
-module's name, put on for you); spc+x also finds it by the part
+command. A command defined in a module has the module's name as its
+prefix, like the module's functions (`buffer/save`, `cursor/next-word`);
+spc+x also finds it by the part
 after the slash, and commands' names from before they had prefixes
 (`save`, `next-word`) still work wherever a command is named.
 
@@ -233,7 +247,7 @@ Commands can also ask questions part way through; the command waits for
 the answer:
 
 ```janet
-(defcommand my/greet "Greet someone." []
+(defcommand greet "Greet someone." []
   (def name (prompts/read-string "name"))
   (when (prompts/y-or-n? (string "greet " name "?"))
     (message (string "hello " name))))

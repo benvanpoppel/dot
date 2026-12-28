@@ -50,7 +50,7 @@
 
 (import ./native)
 (import ./cells)
-(import ./buffer)
+(import ./text)
 (import ./settings)
 (import ./tables)
 
@@ -165,7 +165,7 @@
    :views
    @{:braille {:doc "contracted or uncontracted braille, by the output table"
                :render (fn [buf text cursor]
-                         (def tl (buffer/table-for buf :out))
+                         (def tl (text/table-for buf :out))
                          (cond
                            (not (and cursor (= (settings/setting buf :route-style) :expand)))
                            (translate tl text)
@@ -191,7 +191,7 @@
                :search :braille}
      :print {:doc "print back-translated from the braille, in computer braille"
              :render (fn [buf text cursor]
-                       (def bt (back-translate (buffer/table-for buf :in) text))
+                       (def bt (back-translate (text/table-for buf :in) text))
                        (def ft (translate (settings/setting buf :code-table) (native/utf8-encode (bt :cps))))
                        # Compose the maps: display cell -> print char -> braille cell.
                        {:cells (ft :cells)
@@ -199,8 +199,8 @@
              :input nil
              :search :print
              :derive (fn [buf i]
-                       (def bt (back-translate (buffer/table-for buf :in)
-                                               (native/utf8-encode (buffer/line-at buf i))))
+                       (def bt (back-translate (text/table-for buf :in)
+                                               (native/utf8-encode (text/line-at buf i))))
                        {:cps (bt :cps) :to-col (bt :input-pos) :from-col (bt :output-pos)})}}})
 
 # ------------------------------------------------------------------

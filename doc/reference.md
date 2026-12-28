@@ -54,6 +54,14 @@ List Bluetooth devices. Return connects one, pairing first if it's new, or disco
 
 Switch this buffer to braille mode: braille cells in, braille cells out, no translation. For an empty buffer or one already in braille; a print buffer has spc+b t b to make a braille copy.
 
+## `buffer/backward`
+
+Show the buffer you were looking at before this one; again goes further back.
+
+Keys: spc+23; 7 in Man mode.
+
+A number given first with spc+u repeats it.
+
 ## `buffer/bury`
 
 Leave a buffer without closing it, this one if none is given: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
@@ -75,6 +83,14 @@ Make a new empty buffer.
 Keys: alt+f alt+c, alt+f c, spc+f c.
 
 Asks for: name (string).
+
+## `buffer/forward`
+
+Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
+
+Keys: spc+56.
+
+A number given first with spc+u repeats it.
 
 ## `buffer/info`
 
@@ -102,14 +118,6 @@ List buffers; return shows one.
 
 Keys: alt+f alt+m alt+b, alt+f alt+m b, alt+f m alt+b, alt+f m b, spc+f m b.
 
-## `buffer/forward`
-
-Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
-
-Keys: spc+56.
-
-A number given first with spc+u repeats it.
-
 ## `buffer/open-file`
 
 Open a file.
@@ -123,14 +131,6 @@ Asks for: path (file).
 Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
 
 Keys: alt+f O, spc+f 13578.
-
-## `buffer/backward`
-
-Show the buffer you were looking at before this one; again goes further back.
-
-Keys: spc+23; 7 in Man mode.
-
-A number given first with spc+u repeats it.
 
 ## `buffer/pwd`
 
@@ -658,10 +658,6 @@ Keys: alt+q Q, spc+q 1234578.
 
 Show where the last Janet error came from: its stack trace.
 
-## `eval/this-buffer`
-
-Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
-
 ## `eval/complete-symbol`
 
 Complete the Janet name before the cursor; again to cycle. Straight after, spc+48 and spc+17 step forward and back through the candidates.
@@ -695,6 +691,10 @@ Keys: spc+23568; spc+e in Janet mode.
 ## `eval/region`
 
 Evaluate the Janet forms in the region, and show the last one's result.
+
+## `eval/this-buffer`
+
+Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
 
 ## `files-mode`
 
@@ -854,10 +854,6 @@ Keys: alt+h alt+v, alt+h v, spc+h v.
 
 Asks for: name (setting).
 
-## `help/info`
-
-Read an info manual: its name (coreutils), or a topic in the directory of manuals; nothing for the directory itself.
-
 ## `help/janet`
 
 Show the Janet interaction buffer.
@@ -873,10 +869,6 @@ Keys: alt+h alt+d alt+j, alt+h alt+d j, alt+h d alt+j, alt+h d j, spc+h d j.
 Read Dot's licence, the GNU General Public License.
 
 Keys: alt+h alt+d alt+l, alt+h alt+d l, alt+h d alt+l, alt+h d l, spc+h d l.
-
-## `help/man`
-
-Show a manual page: a name (ls), or a section then a name (3 printf). spc+45 completes the name.
 
 ## `help/manual`
 
@@ -928,6 +920,10 @@ Go where the reference under the cursor leads.
 
 Keys: 8, spc+8 in Info mode.
 
+## `info/manual`
+
+Read an info manual: its name (coreutils), or a topic in the directory of manuals; nothing for the directory itself.
+
 ## `info/next-node`
 
 Go to the next node.
@@ -976,24 +972,6 @@ Switch this buffer to Janet mode: Janet source code.
 
 Switch this buffer to Janet REPL mode: A Janet REPL: forms typed at the end are evaluated.
 
-## `janet-repl/next`
-
-Bring back what you typed after this.
-
-Keys: f3+n, spc+m n in Janet REPL mode.
-
-## `janet-repl/previous`
-
-Bring back what you typed before this.
-
-Keys: f3+p, spc+m p in Janet REPL mode.
-
-## `janet-repl/return`
-
-Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
-
-Keys: 8, spc+8, spc+e in Janet REPL mode.
-
 ## `janet/backward-form`
 
 Move back to the start of the form before the cursor.
@@ -1032,18 +1010,6 @@ Keys: spc+17 in Janet mode.
 
 A number given first with spc+u repeats it.
 
-## `janet/repl-eval-buffer`
-
-Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
-
-## `janet/repl-eval-region`
-
-Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
-
-## `janet/show-repl`
-
-Show the Janet REPL, starting it if need be.
-
 ## `janet/up-form`
 
 Move to the start of the form holding the cursor.
@@ -1072,6 +1038,12 @@ List the keys that work in this buffer.
 
 Keys: alt+h alt+b, alt+h b, spc+h b.
 
+## `language/newline`
+
+Start a new line, indented as the language has it.
+
+Keys: 8, spc+8 in C mode; 8, spc+8 in Python mode; 8, spc+8 in Rust mode; 8, spc+8 in Shell mode; 8, spc+8 in YAML mode.
+
 ## `language/next-definition`
 
 Move to the next definition (in YAML, the next key at this level or above).
@@ -1087,12 +1059,6 @@ Move to the definition before this one (in YAML, the key).
 Keys: spc+17 in C mode; spc+17 in Python mode; spc+17 in Rust mode; spc+17 in Shell mode; spc+17 in YAML mode.
 
 A number given first with spc+u repeats it.
-
-## `language/return`
-
-Start a new line, indented as the language has it.
-
-Keys: 8, spc+8 in C mode; 8, spc+8 in Python mode; 8, spc+8 in Rust mode; 8, spc+8 in Shell mode; 8, spc+8 in YAML mode.
 
 ## `language/run`
 
@@ -1290,6 +1256,10 @@ Go to the next reference to another page.
 
 Keys: n in Man mode.
 
+## `man/page`
+
+Show a manual page: a name (ls), or a section then a name (3 printf). spc+45 completes the name.
+
 ## `man/previous-reference`
 
 Go to the previous reference to another page.
@@ -1379,6 +1349,36 @@ Keys: alt+a, spc+3678.
 Show the whole buffer again, after narrow-to-region.
 
 Keys: spc+245678.
+
+## `repl/enter`
+
+Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
+
+Keys: 8, spc+8, spc+e in Janet REPL mode.
+
+## `repl/eval-buffer`
+
+Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+
+## `repl/eval-region`
+
+Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+
+## `repl/next-input`
+
+Bring back what you typed after this.
+
+Keys: f3+n, spc+m n in Janet REPL mode.
+
+## `repl/previous-input`
+
+Bring back what you typed before this.
+
+Keys: f3+p, spc+m p in Janet REPL mode.
+
+## `repl/show`
+
+Show the Janet REPL, starting it if need be.
 
 ## `rust-mode`
 
@@ -2458,12 +2458,12 @@ Parent: `program`. Files: `.c` `.h`.
 
 Keys:
 
-- 8: `language/return`
+- 8: `language/newline`
 - f3+r: `language/run`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
 - spc+48: `language/next-definition`
-- spc+8: `language/return`
+- spc+8: `language/newline`
 - spc+m r: `language/run`
 
 ### `claude`
@@ -2564,7 +2564,7 @@ Keys:
 
 A node of an info manual.
 
-Parent: `text`. Loaded when first used, from `manuals`. Settings: `:wrap :lines`.
+Parent: `text`. Loaded when first used, from `info`. Settings: `:wrap :lines`.
 
 Keys:
 
@@ -2606,13 +2606,13 @@ Parent: `janet`.
 
 Keys:
 
-- 8: `janet-repl/return`
-- f3+n: `janet-repl/next`
-- f3+p: `janet-repl/previous`
-- spc+8: `janet-repl/return`
-- spc+e: `janet-repl/return`
-- spc+m n: `janet-repl/next`
-- spc+m p: `janet-repl/previous`
+- 8: `repl/enter`
+- f3+n: `repl/next-input`
+- f3+p: `repl/previous-input`
+- spc+8: `repl/enter`
+- spc+e: `repl/enter`
+- spc+m n: `repl/next-input`
+- spc+m p: `repl/previous-input`
 
 ### `list`
 
@@ -2693,7 +2693,7 @@ Keys:
 
 A manual page.
 
-Parent: `text`. Loaded when first used, from `manuals`. Settings: `:wrap :lines`.
+Parent: `text`. Loaded when first used, from `man`. Settings: `:wrap :lines`.
 
 Keys:
 
@@ -2730,12 +2730,12 @@ Parent: `program`. Files: `.py` `.pyw`.
 
 Keys:
 
-- 8: `language/return`
+- 8: `language/newline`
 - f3+r: `language/run`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
 - spc+48: `language/next-definition`
-- spc+8: `language/return`
+- spc+8: `language/newline`
 - spc+m r: `language/run`
 
 ### `rust`
@@ -2746,12 +2746,12 @@ Parent: `program`. Files: `.rs`.
 
 Keys:
 
-- 8: `language/return`
+- 8: `language/newline`
 - f3+r: `language/run`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
 - spc+48: `language/next-definition`
-- spc+8: `language/return`
+- spc+8: `language/newline`
 - spc+m r: `language/run`
 
 ### `sh`
@@ -2762,12 +2762,12 @@ Parent: `program`. Files: `.bash` `.sh`.
 
 Keys:
 
-- 8: `language/return`
+- 8: `language/newline`
 - f3+r: `language/run`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
 - spc+48: `language/next-definition`
-- spc+8: `language/return`
+- spc+8: `language/newline`
 - spc+m r: `language/run`
 
 ### `shell-output`
@@ -2836,15 +2836,35 @@ Parent: `program`. Files: `.yaml` `.yml`.
 
 Keys:
 
-- 8: `language/return`
+- 8: `language/newline`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
 - spc+48: `language/next-definition`
-- spc+8: `language/return`
+- spc+8: `language/newline`
 
 # Functions, macros and tables
 
 What code can use: in `init.janet`, in an app, or evaluated in a Janet buffer. Each is under the file that defines it, by the name `init.janet` knows it by: bare for the core, otherwise its module's name and a slash. `(use-module "files")` brings a module's names in bare. Mail and Claude load when first used, so their names are there once they have, or after `(use-module "mail")`.
+
+## `dot/apps.janet`
+
+#### `apps/menu`
+
+Function: `(apps/menu)`.
+
+Choose an application to run.
+
+#### `apps/register`
+
+Function: `(apps/register name command &opt docstring)`.
+
+Add an application to the menu, run by command `command`.
+
+#### `apps/registered`
+
+Variable.
+
+Registered applications for the menu (spc+13478): {:name :doc :command}.
 
 ## `dot/archives.janet`
 
@@ -3058,311 +3078,191 @@ bluetoothctl's output without its colours and prompt redrawing.
 
 ## `dot/buffer.janet`
 
-#### `buffer/auto-mode`
+#### `buffer/add`
 
-Function: `(buffer/auto-mode name)`.
+Function: `(buffer/add buf)`.
 
-The mode auto-modes gives a file called `name`, or nil.
+Add `buf` to the editor and show it.
 
-#### `modes/auto`
+#### `buffer/backward`
 
-Table or value.
+Function: `(buffer/backward)`.
 
-Which major mode a file opens in, by its name: glob -> mode. ".janet" is short for "\*.janet"; "Makefile" is a whole name; `\*` and `?` work as usual. The most specific matching glob wins. defmode's :files fills it in, autoload's :modes too, and init.janet may simply put more: (put auto-modes ".log" :list).
+Show the buffer you were looking at before this one; again goes further back.
 
-#### `buffer/blank-line?`
+#### `buffer/bury`
 
-Function: `(buffer/blank-line? buf l)`.
+Function: `(buffer/bury &opt buf)`.
 
-Whether line `l` is empty or only spaces.
+Leave a buffer without closing it, this one if none is given: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
 
-#### `buffer/braille-text?`
+#### `buffer/cd`
 
-Function: `(buffer/braille-text? s)`.
+Function: `(buffer/cd)`.
 
-True if every character other than spaces and newlines is a braille pattern (and there is at least one).
+Change the folder this buffer works in: where shell commands run, and where spc+f o and the like start. In the file manager, show that folder.
 
-#### `buffer/char-backward`
+#### `buffer/completer`
 
-Function: `(buffer/char-backward buf)`.
+Function: `(buffer/completer)`.
 
-Move the cursor back a character, to the line before at the start of one.
+A completer for the buffers by name.
 
-#### `buffer/char-forward`
+#### `buffer/copy-file-name`
 
-Function: `(buffer/char-forward buf)`.
+Function: `(buffer/copy-file-name)`.
 
-Move the cursor on a character, to the next line at the end of one.
+Put the whole path of this buffer's file (or the folder it shows) in the copy ring, for spc+p.
 
-#### `buffer/clamp-point`
+#### `buffer/create`
 
-Function: `(buffer/clamp-point buf)`.
+Function: `(buffer/create name)`.
 
-Keep the cursor inside the buffer.
+Make a new empty buffer.
 
-#### `buffer/content-modes`
+#### `buffer/current`
 
-Variable.
+Function: `(buffer/current)`.
 
-Modes for files whose content says what they are: \[test mode] pairs, filled in by defmode's :content. A test is a string the file starts with (after spaces, ignoring case) or a function of the text.
+The buffer that is showing.
 
-#### `buffer/delete-backward`
+#### `buffer/folder`
 
-Function: `(buffer/delete-backward buf)`.
+Function: `(buffer/folder buf)`.
 
-Delete one code point before the cursor (joining lines at column 0).
+The folder a buffer is about: the one it shows, or its file's, or the one Dot was started in.
 
-#### `buffer/delete-forward`
+#### `buffer/for-file`
 
-Function: `(buffer/delete-forward buf)`.
+Function: `(buffer/for-file file)`.
 
-Delete one code point after the cursor (joining lines at the end).
+Show the buffer of `file`, opening the file if no buffer has it, and return the buffer.
 
-#### `buffer/delete-range`
+#### `buffer/forward`
 
-Function: `(buffer/delete-range buf a b)`.
+Function: `(buffer/forward)`.
 
-Delete between two positions; returns the deleted code points and leaves the cursor at the start of the range.
+Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
 
-#### `buffer/forget-undo`
+#### `buffer/info`
 
-Function: `(buffer/forget-undo buf)`.
+Function: `(buffer/info)`.
 
-Drop the buffer's undo history and count it unmodified: for buffers whose text comes from elsewhere (a story, a program's output).
+Say where you are and what the buffer is: its name, position, state, modes, and whatever the modes add (like Emacs's mode line).
 
-#### `buffer/goto`
+#### `buffer/insert-file`
 
-Function: `(buffer/goto buf [l c])`.
+Function: `(buffer/insert-file path)`.
 
-Put the cursor at \[line col], kept within the text.
+Insert a file's contents at the cursor.
 
-#### `buffer/goto-whole`
+#### `buffer/kill`
 
-Function: `(buffer/goto-whole buf [l c])`.
+Function: `(buffer/kill)`.
 
-Go to \[line col] counted among all the lines, revealing it if it is out of sight.
+Close this buffer.
 
-#### `buffer/insert`
+#### `buffer/manager`
 
-Function: `(buffer/insert buf cps)`.
+Function: `(buffer/manager)`.
 
-Insert code points at the cursor; 10 (newline) splits the line.
+List buffers; return shows one.
 
-#### `buffer/insert-string`
+#### `buffer/note-viewed`
 
-Function: `(buffer/insert-string buf s)`.
+Function: `(buffer/note-viewed)`.
 
-Insert the string `s` at the cursor.
+Keep the record of which buffers were looked at most recently (ed :recent, newest first) up to date with the one showing now.
 
-#### `buffer/interpreter-modes`
+#### `buffer/notes`
 
-Variable.
+Function: `(buffer/notes)`.
 
-Modes for files whose first line is \#! naming an interpreter: \[interpreter mode] pairs, filled in by defmode's :interpreters.
+A new, empty notes buffer: print in text mode, or braille in braille mode if translate-notes-buffer? is off.
 
-#### `buffer/line-at`
+#### `buffer/open-file`
 
-Function: `(buffer/line-at buf i)`.
+Function: `(buffer/open-file path)`.
 
-Line `i`: an array of code points.
+Open a file.
 
-#### `buffer/line-backward`
+#### `buffer/open-file-at-cursor`
 
-Function: `(buffer/line-backward buf)`.
+Function: `(buffer/open-file-at-cursor)`.
 
-Move the cursor up a line.
+Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
 
-#### `buffer/line-count`
+#### `buffer/pwd`
 
-Function: `(buffer/line-count buf)`.
+Function: `(buffer/pwd)`.
 
-How many lines the buffer has.
+Say the folder this buffer works in: where shell commands run, and where spc+f o and the like start.
 
-#### `buffer/line-forward`
+#### `buffer/remove`
 
-Function: `(buffer/line-forward buf)`.
+Function: `(buffer/remove buf)`.
 
-Move the cursor down a line.
+Close a buffer. If it was showing, show the one before it. A buffer's :on-close function, if it has one, runs first.
 
-#### `buffer/line-length`
+#### `buffer/rename`
 
-Function: `(buffer/line-length buf i)`.
+Function: `(buffer/rename)`.
 
-How many characters line `i` has.
+Give this buffer another name. Its file keeps its own.
 
-#### `buffer/line-string`
+#### `buffer/revert`
 
-Function: `(buffer/line-string buf i)`.
+Function: `(buffer/revert)`.
 
-Line `i` as a string.
+Read this buffer's file again, as it is now, after asking if you've changes that would be lost. The cursor stays where it was, as near as it can.
 
-#### `buffer/load-file`
+#### `buffer/save`
 
-Function: `(buffer/load-file path)`.
+Function: `(buffer/save)`.
 
-Read a file into a new buffer. .brf files and files of Unicode braille become braille buffers in braille mode; .janet files open in Janet mode; anything else is print text. Folder and file settings are read too; any problems with them are in the buffer's :settings-problems.
+Save the buffer to its file.
 
-#### `buffer/make`
+#### `buffer/save-as`
 
-Function: `(buffer/make &named name format mode text file read-only)`.
+Function: `(buffer/save-as path)`.
 
-Make a buffer. :format, if given, sets its source format (:text, :braille); :mode is its major mode (see modes.janet), :text if not given.
+Save the buffer to a new file.
 
-#### `buffer/mode-for-file`
+#### `buffer/save-some`
 
-Function: `(buffer/mode-for-file path &opt text)`.
+Function: `(buffer/save-some)`.
 
-The major mode a file opens in, from what it says about itself: a \#! line (the mode for its interpreter, or program mode), then content a mode recognises, then its name; :text otherwise. (Its own dot: line and folder settings, which come first, are read with its settings.)
+Save the files with unsaved changes: each, y saves it and n leaves it.
 
-#### `buffer/narrow`
+#### `buffer/show`
 
-Function: `(buffer/narrow buf a b)`.
+Function: `(buffer/show buf)`.
 
-Show only the text between positions `a` and `b`; narrowed already, narrow further.
+Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered).
 
-#### `buffer/narrowed?`
+#### `buffer/show-text`
 
-Function: `(buffer/narrowed? buf)`.
+Function: `(buffer/show-text name text &opt mode)`.
 
-Whether the buffer shows only part of itself (narrow).
+Show read-only text in a buffer called `name`, replacing any old one.
 
-#### `buffer/offset-of`
+#### `buffer/switch`
 
-Function: `(buffer/offset-of buf [l c] &opt whole)`.
+Function: `(buffer/switch buf)`.
 
-How many characters come before position \[l c] (a newline counts one); with `whole`, counted in the whole buffer if it's narrowed.
+Show a buffer by name.
 
-#### `buffer/ordered`
+#### `buffer/visit`
 
-Function: `(buffer/ordered a b)`.
+Function: `(buffer/visit path)`.
 
-Two positions, the earlier first.
+Show a file: as text in a new buffer, or the way its mode's :open says.
 
-#### `buffer/paragraph-backward`
+#### `buffer/visit-text`
 
-Function: `(buffer/paragraph-backward buf)`.
+Function: `(buffer/visit-text path)`.
 
-Move to the start of this paragraph, or of the previous one if already there.
-
-#### `buffer/paragraph-forward`
-
-Function: `(buffer/paragraph-forward buf)`.
-
-Move to the start of the next paragraph (lines separated by blank lines), or the end of the buffer.
-
-#### `buffer/point`
-
-Function: `(buffer/point buf)`.
-
-The cursor's position: \[line col].
-
-#### `buffer/pos<`
-
-Function: `(buffer/pos< [l1 c1] [l2 c2])`.
-
-Whether position \[l1 c1] comes before \[l2 c2].
-
-#### `buffer/redo`
-
-Function: `(buffer/redo buf)`.
-
-Redo the last undone group; false if there is none.
-
-#### `buffer/save-file`
-
-Function: `(buffer/save-file buf &opt path)`.
-
-Write the buffer to its file (or `path`). Braille buffers saved as .brf become braille ASCII; others are written as UTF-8.
-
-#### `buffer/search-backward`
-
-Function: `(buffer/search-backward buf needle from)`.
-
-Find code points `needle` starting before `from`; returns \[line col] or nil. Matching as in search-forward.
-
-#### `buffer/search-forward`
-
-Function: `(buffer/search-forward buf needle from)`.
-
-Find code points `needle` at or after `from`; returns \[line col] or nil. Print text is matched case-insensitively for ASCII.
-
-#### `buffer/size`
-
-Function: `(buffer/size buf &opt whole)`.
-
-How many characters the buffer has; with `whole`, the whole of it if it's narrowed.
-
-#### `buffer/slice-range`
-
-Function: `(buffer/slice-range buf a b)`.
-
-Code points between two positions, newlines as 10.
-
-#### `buffer/source-format`
-
-Function: `(buffer/source-format buf)`.
-
-The buffer's source format: :text, :braille...
-
-#### `buffer/table-for`
-
-Function: `(buffer/table-for buf dir)`.
-
-The table list a buffer uses for :in, :out or :isearch: its setting, else the mode's own (with user rules).
-
-#### `buffer/text`
-
-Function: `(buffer/text buf)`.
-
-The buffer as a string (Unicode braille for braille buffers): what shows, so only the narrowed part if it is narrowed.
-
-#### `buffer/undo`
-
-Function: `(buffer/undo buf)`.
-
-Undo the last change group; false if there is none.
-
-#### `buffer/undo-boundary`
-
-Function: `(buffer/undo-boundary buf)`.
-
-End the current undo step: what is done next is undone separately.
-
-#### `buffer/whole-line`
-
-Function: `(buffer/whole-line buf &opt l)`.
-
-Which line, of all of them, buffer line `l` (default: the cursor's) is.
-
-#### `buffer/whole-lines`
-
-Function: `(buffer/whole-lines buf)`.
-
-Every line of what the buffer shows: its own lines, unless it is showing only some of them (a folded document).
-
-#### `buffer/whole-text`
-
-Function: `(buffer/whole-text buf)`.
-
-The whole buffer as a string, whatever it is narrowed to: what saving writes.
-
-#### `buffer/widen`
-
-Function: `(buffer/widen buf)`.
-
-Show the whole buffer again. Changes made while narrowed join the undo history from before.
-
-#### `buffer/word-backward`
-
-Function: `(buffer/word-backward buf)`.
-
-Move the cursor to the start of this word, or the one before.
-
-#### `buffer/word-forward`
-
-Function: `(buffer/word-forward buf)`.
-
-Move the cursor to the start of the next word.
+Show a file as text in a new buffer, reporting any folder or file settings that were ignored.
 
 ## `dot/cells.janet`
 
@@ -3728,6 +3628,134 @@ Function: `(codebreaker/score code guess)`.
 
 How close `guess` is to `code`: \[letters in place, letters in the code elsewhere].
 
+## `dot/command.janet`
+
+#### `command/abandon`
+
+Function: `(command/abandon)`.
+
+Abandon the current command quietly.
+
+#### `command/arg-readers`
+
+Table or value.
+
+How to read each kind of command argument: kind -> (fn \[prompt]). Add your own kinds here.
+
+#### `command/back-out`
+
+Function: `(command/back-out)`.
+
+Back out one level: pending input, then the mark.
+
+#### `call-command`
+
+Function: `(call-command name & given)`.
+
+Run command `name` as a command, with the given arguments; any not given are read as when the command is run from a key. Returns what the command returns.
+
+#### `called-as-command?`
+
+Function: `(called-as-command?)`.
+
+Whether the command whose body this is was run as a command, from a key, by name or with call-command, rather than called from Janet.
+
+#### `command/complete`
+
+Function: `(command/complete typed)`.
+
+The commands a typed `typed` could mean: the command of that typed, or that used to have it; for the typed of a module, its open command (mail is mail/open); every command starting with it; or, failing those, the command whose typed after its prefix is `typed`, or every command whose typed after its prefix starts with it.
+
+#### `command/completer`
+
+Function: `(command/completer _)`.
+
+Completer: every command's name, and each name after its prefix.
+
+#### `defcommand`
+
+Macro: `(defcommand name docstring & more)`.
+
+Define a command, and a function of the same name: (defcommand name "doc" \[] body...) (defcommand name "doc" \[(line :number "line") (path :file "file")] body...) In a module's own file, the command's name is the module's name, a slash and `name`: in mail.janet, (defcommand expunge ...) defines the command mail/expunge and the function expunge, which other modules call as mail/expunge. `name` itself has no slash: a slash means a module. In init.janet and evaluated code the command is `name`. Arguments are (name kind prompt). Run from a key, by name or with call-command, each argument not given is read with its kind's reader in command/arg-readers (prompting where needed). Called as a function, it takes them in order like any other. A plain symbol is an argument that is nil unless given; those at the end may be left out. Put :repeat before the argument list to have a numeric argument run the command that many times. (called-as-command?) tells the body which way it was run. The body finds the editor, if it needs it, with (editor).
+
+#### `command/define`
+
+Function: `(command/define name entry)`.
+
+Add or replace a command. It notes the file defining it, so that loading one module that loads another can tell their commands apart.
+
+#### `command/defined`
+
+Table or value.
+
+Command name -> {:doc :fn :repeat}
+
+#### `command/drive`
+
+Function: `(command/drive f input)`.
+
+Resume a command fiber with `input` and deal with what comes back.
+
+#### `command/entry`
+
+Function: `(command/entry cmd)`.
+
+The command called `cmd`, its module loaded first if it is one that loads when first used. Nil if there's no such command.
+
+#### `command/execute`
+
+Function: `(command/execute)`.
+
+Run a command by name.
+
+#### `command/mark-call`
+
+Function: `(command/mark-call name)`.
+
+Not for apps: call-command notes that it runs command `name`.
+
+#### `command/name`
+
+Function: `(command/name name)`.
+
+The name command `name` goes by now: itself, unless it's an old name.
+
+#### `command/prefix-here`
+
+Function: `(command/prefix-here)`.
+
+The prefix defcommand gives a command named here without one: the dynamic binding :dot/command-prefix if it's set (false for none), else the name of the file being loaded, the name other modules import it under. init.janet and evaluated code get none; a file in apps/ gets its name too.
+
+#### `command/read-arg`
+
+Function: `(command/read-arg kind lbl)`.
+
+Read one command argument of `kind` with its reader in command/arg-readers, prompting with `lbl`.
+
+#### `command/renamed`
+
+Table or value.
+
+Commands' old names: old name -> name. The old names still work wherever a command is named.
+
+#### `command/run-body`
+
+Function: `(command/run-body name f)`.
+
+Not for apps: run a command's body, `f`, with called-as-command? true if call-command ran command `name`.
+
+#### `command/start`
+
+Function: `(command/start thunk)`.
+
+Run `thunk` as a command that may prompt.
+
+#### `command/universal-argument`
+
+Function: `(command/universal-argument)`.
+
+Give the next command a number: 4, or 16 if pressed twice, or type digits (with or without the number sign).
+
 ## `dot/commands.janet`
 
 #### `braille-mode`
@@ -3736,131 +3764,11 @@ Function: `(braille-mode)`.
 
 Switch this buffer to braille mode: braille cells in, braille cells out, no translation. For an empty buffer or one already in braille; a print buffer has spc+b t b to make a braille copy.
 
-#### `buffer/save-some`
-
-Function: `(buffer/save-some)`.
-
-Save the files with unsaved changes: each, y saves it and n leaves it.
-
-#### `command/back-out`
-
-Function: `(command/back-out)`.
-
-Back out one level: pending input, then the mark.
-
-#### `editor/exit`
-
-Function: `(editor/exit)`.
-
-Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
-
-#### `editor/exit-silently`
-
-Function: `(editor/exit-silently)`.
-
-Leave Dot at once, saving nothing and asking nothing.
-
-#### `keyboard/toggle-mode`
-
-Function: `(keyboard/toggle-mode)`.
-
-Switch a computer keyboard between typing mode, where keys type their characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8 (Caps Lock does this). Switching to typing mode in a braille buffer asks first, as typing there does.
-
 #### `text-mode`
 
 Function: `(text-mode)`.
 
 Switch this buffer to text mode: print, typed through your input table. An empty buffer that held braille becomes print; one with braille in it keeps its braille (spc+b v shows its print, spc+b t b makes a print copy).
-
-#### `translation/add-rule`
-
-Function: `(translation/add-rule output rule)`.
-
-Add a liblouis rule to this mode's output or input table. It takes effect at once and is kept until saved or discarded.
-
-#### `translation/discard-rules`
-
-Function: `(translation/discard-rules)`.
-
-Drop this mode's rules added since the last save.
-
-#### `translation/merge-rules`
-
-Function: `(translation/merge-rules)`.
-
-Fold this mode's saved rules into a table of its own that includes the base table.
-
-#### `translation/reload-tables`
-
-Function: `(translation/reload-tables)`.
-
-Read every braille table again from its file, so changes to a table take effect without restarting Dot.
-
-#### `translation/save-rules`
-
-Function: `(translation/save-rules)`.
-
-Keep this mode's added rules for later sessions.
-
-#### `translation/set-input-table`
-
-Function: `(translation/set-input-table table-name)`.
-
-Set this buffer's input table (spc+u first: every buffer's); empty for the mode's own.
-
-#### `translation/set-isearch-table`
-
-Function: `(translation/set-isearch-table table-name)`.
-
-Set this buffer's search table (spc+u first: every buffer's); empty for the mode's own.
-
-#### `translation/set-message-table`
-
-Function: `(translation/set-message-table table-name)`.
-
-Set the table used for messages.
-
-#### `translation/set-output-table`
-
-Function: `(translation/set-output-table table-name)`.
-
-Set this buffer's output table (spc+u first: every buffer's); empty for the mode's own.
-
-#### `translation/translate-buffer`
-
-Function: `(translation/translate-buffer)`.
-
-Make a braille copy of a print buffer, or a print copy of a braille buffer, using this buffer's tables.
-
-#### `view/switch`
-
-Function: `(view/switch)`.
-
-Show this buffer the other way: its braille, or its print in computer braille. Print derived from braille can be read and searched but not typed into.
-
-#### `view/toggle-region-style`
-
-Function: `(view/toggle-region-style)`.
-
-Show the region as a block of dots 7-8, or only the mark's cell (spc+u first: for every buffer).
-
-#### `view/toggle-route-style`
-
-Function: `(view/toggle-route-style)`.
-
-Switch between parking on a contraction and expanding the word under the cursor (spc+u first: for every buffer).
-
-#### `view/toggle-status-cells`
-
-Function: `(view/toggle-status-cells)`.
-
-Show or hide the status cells, everywhere. Which ones is the status-fields setting.
-
-#### `view/toggle-wrap`
-
-Function: `(view/toggle-wrap)`.
-
-Reflow paragraphs to fill the display, or keep every line of text on lines of its own (spc+u first: for every buffer).
 
 ## `dot/config.janet`
 
@@ -3935,6 +3843,122 @@ Customise's state: {:unsaved how-many-changes}.
 Table or value.
 
 Values custom.janet has for settings nothing has declared yet: those of apps that load when first used. Each is applied when its setting is declared, and saved again meanwhile.
+
+## `dot/cursor.janet`
+
+#### `cursor/beginning-of-buffer`
+
+Function: `(cursor/beginning-of-buffer)`.
+
+Move to the start of the buffer.
+
+#### `cursor/beginning-of-line`
+
+Function: `(cursor/beginning-of-line)`.
+
+Move to the start of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+
+#### `cursor/display-line-move`
+
+Function: `(cursor/display-line-move dir)`.
+
+Move to the start of the next or previous display line. Returns false at either end of the buffer.
+
+#### `cursor/end-of-buffer`
+
+Function: `(cursor/end-of-buffer)`.
+
+Move to the end of the buffer.
+
+#### `cursor/end-of-line`
+
+Function: `(cursor/end-of-line)`.
+
+Move to the end of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+
+#### `cursor/next-character`
+
+Function: `(cursor/next-character)`.
+
+Move forward one character.
+
+#### `cursor/next-heading`
+
+Function: `(cursor/next-heading)`.
+
+Move to the next heading.
+
+#### `cursor/next-line`
+
+Function: `(cursor/next-line)`.
+
+Move to the next line: the next display line when paragraphs are reflowed, the next line of text when lines matter (the wrap setting).
+
+#### `cursor/next-paragraph`
+
+Function: `(cursor/next-paragraph)`.
+
+Move to the start of the next paragraph.
+
+#### `cursor/next-word`
+
+Function: `(cursor/next-word)`.
+
+Move to the next word.
+
+#### `cursor/previous-character`
+
+Function: `(cursor/previous-character)`.
+
+Move back one character.
+
+#### `cursor/previous-heading`
+
+Function: `(cursor/previous-heading)`.
+
+Move to this heading, or the one before.
+
+#### `cursor/previous-line`
+
+Function: `(cursor/previous-line)`.
+
+Move to the previous line: the previous display line when paragraphs are reflowed, the previous line of text when lines matter.
+
+#### `cursor/previous-paragraph`
+
+Function: `(cursor/previous-paragraph)`.
+
+Move to the start of this or the previous paragraph.
+
+#### `cursor/previous-word`
+
+Function: `(cursor/previous-word)`.
+
+Move to the previous word.
+
+#### `cursor/to-line`
+
+Function: `(cursor/to-line l)`.
+
+Go to a line: the numeric argument, or ask.
+
+#### `cursor/to-mark`
+
+Function: `(cursor/to-mark)`.
+
+Swap the cursor and the mark.
+
+#### `cursor/to-position`
+
+Function: `(cursor/to-position pos)`.
+
+Go to a character position in the buffer, counting from 1: the numeric argument, or ask.
+
+#### `cursor/to-route`
+
+Function: `(cursor/to-route)`.
+
+Move the cursor to the routed cell.
 
 ## `dot/customise.janet`
 
@@ -4172,108 +4196,6 @@ Show a document as braille, in a new read-only buffer called `name`: `tree` is t
 
 ## `dot/editing.janet`
 
-#### `command/universal-argument`
-
-Function: `(command/universal-argument)`.
-
-Give the next command a number: 4, or 16 if pressed twice, or type digits (with or without the number sign).
-
-#### `cursor/beginning-of-buffer`
-
-Function: `(cursor/beginning-of-buffer)`.
-
-Move to the start of the buffer.
-
-#### `cursor/beginning-of-line`
-
-Function: `(cursor/beginning-of-line)`.
-
-Move to the start of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
-
-#### `cursor/end-of-buffer`
-
-Function: `(cursor/end-of-buffer)`.
-
-Move to the end of the buffer.
-
-#### `cursor/end-of-line`
-
-Function: `(cursor/end-of-line)`.
-
-Move to the end of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
-
-#### `cursor/next-character`
-
-Function: `(cursor/next-character)`.
-
-Move forward one character.
-
-#### `cursor/next-heading`
-
-Function: `(cursor/next-heading)`.
-
-Move to the next heading.
-
-#### `cursor/next-line`
-
-Function: `(cursor/next-line)`.
-
-Move to the next line: the next display line when paragraphs are reflowed, the next line of text when lines matter (the wrap setting).
-
-#### `cursor/next-paragraph`
-
-Function: `(cursor/next-paragraph)`.
-
-Move to the start of the next paragraph.
-
-#### `cursor/previous-character`
-
-Function: `(cursor/previous-character)`.
-
-Move back one character.
-
-#### `cursor/previous-heading`
-
-Function: `(cursor/previous-heading)`.
-
-Move to this heading, or the one before.
-
-#### `cursor/previous-line`
-
-Function: `(cursor/previous-line)`.
-
-Move to the previous line: the previous display line when paragraphs are reflowed, the previous line of text when lines matter.
-
-#### `cursor/previous-paragraph`
-
-Function: `(cursor/previous-paragraph)`.
-
-Move to the start of this or the previous paragraph.
-
-#### `cursor/to-line`
-
-Function: `(cursor/to-line l)`.
-
-Go to a line: the numeric argument, or ask.
-
-#### `cursor/to-mark`
-
-Function: `(cursor/to-mark)`.
-
-Swap the cursor and the mark.
-
-#### `cursor/to-position`
-
-Function: `(cursor/to-position pos)`.
-
-Go to a character position in the buffer, counting from 1: the numeric argument, or ask.
-
-#### `cursor/to-route`
-
-Function: `(cursor/to-route)`.
-
-Move the cursor to the routed cell.
-
 #### `editing/backspace`
 
 Function: `(editing/backspace)`.
@@ -4351,6 +4273,12 @@ Indent this line as its mode says it should be.
 Function: `(editing/indent-line-to buf l col)`.
 
 Make line `l` start in column `col`, keeping the cursor on its text.
+
+#### `editing/insert-date`
+
+Function: `(editing/insert-date)`.
+
+Put today's date at the cursor; with spc+u first, the time too. In a braille buffer it goes in as braille, in your output table.
 
 #### `editing/insert-parentheses`
 
@@ -4436,133 +4364,19 @@ Function: `(editing/undo)`.
 
 Undo the last change.
 
-#### `position/column`
-
-Function: `(position/column)`.
-
-Say which column the cursor is in, and how long the line is.
-
-#### `position/line`
-
-Function: `(position/line)`.
-
-Say which line the cursor is on, and how many there are.
-
-#### `position/percent`
-
-Function: `(position/percent)`.
-
-Say how far into the buffer the cursor is, in characters: into the narrowed part, if it's narrowed.
-
-#### `position/whole-percent`
-
-Function: `(position/whole-percent)`.
-
-Say how far into the buffer the cursor is, in characters, counting the whole of it, whatever it's narrowed to.
-
-#### `region/narrow`
-
-Function: `(region/narrow)`.
-
-Show only the region, until widen: every command then works within it, and saving still writes the whole. Narrowed already, narrow further.
-
-#### `region/set-mark`
-
-Function: `(region/set-mark)`.
-
-Set the mark at the cursor. If there was a mark already, pressing again straight away swaps the cursor and that mark instead: the region is as it was, with the cursor at its other end. Each further press swaps them back and forth.
-
-#### `region/set-mark-at-route`
-
-Function: `(region/set-mark-at-route)`.
-
-Set the mark at the routed cell.
-
-#### `region/whole-buffer`
-
-Function: `(region/whole-buffer)`.
-
-Make the whole buffer the region: the cursor at its start, the mark at its end.
-
-#### `region/widen`
-
-Function: `(region/widen)`.
-
-Show the whole buffer again, after narrow-to-region.
-
-#### `search/incremental`
-
-Function: `(search/incremental)`.
-
-Search forward incrementally.
-
-#### `search/incremental-backward`
-
-Function: `(search/incremental-backward)`.
-
-Search backward incrementally.
-
-#### `search/regexp-backward`
-
-Function: `(search/regexp-backward pattern)`.
-
-Go to the start of the previous match of a regexp, typed in computer braille. Nothing typed uses the last one again.
-
-#### `search/regexp-forward`
-
-Function: `(search/regexp-forward pattern)`.
-
-Go to the start of the next match of a regexp, typed in computer braille. Nothing typed uses the last one again.
-
-#### `search/replace`
-
-Function: `(search/replace from to)`.
-
-Replace every occurrence of a plain string in the buffer (spc+u first: in the region). It is one change to undo.
-
-#### `search/replace-regexp`
-
-Function: `(search/replace-regexp pattern to)`.
-
-Replace every match of a regexp in the buffer (spc+u first: in the region), both typed in computer braille. In the replacement, \0 is the match and \1 to \9 its groups. It is one change to undo.
-
-#### `view/pan-backward`
-
-Function: `(view/pan-backward)`.
-
-Show the previous display line.
-
-#### `view/pan-forward`
-
-Function: `(view/pan-forward)`.
-
-Show the next display line.
-
 ## `dot/editor.janet`
 
-#### `call-command`
+#### `editor/argument`
 
-Function: `(call-command name & given)`.
+Function: `(editor/argument)`.
 
-Run command `name` as a command, with the given arguments; any not given are read as when the command is run from a key. Returns what the command returns.
+The numeric argument given with spc+u, or nil.
 
-#### `command/arg-readers`
+#### `editor/buffers`
 
-Table or value.
+Function: `(editor/buffers)`.
 
-How to read each kind of command argument: kind -> (fn \[prompt]). Add your own kinds here.
-
-#### `command/read-arg`
-
-Function: `(command/read-arg kind lbl)`.
-
-Read one command argument of `kind` with its reader in command/arg-readers, prompting with `lbl`.
-
-#### `command/start`
-
-Function: `(command/start thunk)`.
-
-Run `thunk` as a command that may prompt.
+The open buffers, in the order spc+b lists them.
 
 #### `editor/commit-composition`
 
@@ -4570,11 +4384,83 @@ Function: `(editor/commit-composition)`.
 
 Back-translate pending cells with the buffer's input table and insert the result at the cursor.
 
+#### `editor/date-text`
+
+Function: `(editor/date-text &opt time)`.
+
+Today's date as Dot writes it: Sunday 22 November 2026. With `time`, the time after it: Sunday 22 November 2026, 16:31.
+
+#### `editor/display`
+
+Function: `(editor/display)`.
+
+The display the editor writes to.
+
+#### `editor`
+
+Function: `(editor)`.
+
+The editor in force.
+
+#### `editor?`
+
+Function: `(editor? x)`.
+
+Whether `x` is an editor.
+
+#### `error-message`
+
+Function: `(error-message text)`.
+
+Say what went wrong: the display flashes every dot for error-flash seconds, then shows `text` as a message.
+
+#### `editor/exit`
+
+Function: `(editor/exit)`.
+
+Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
+
+#### `editor/exit-silently`
+
+Function: `(editor/exit-silently)`.
+
+Leave Dot at once, saving nothing and asking nothing.
+
 #### `editor/handle-event`
 
 Function: `(editor/handle-event ev)`.
 
 Act on one event from the display: run what its key is bound to, type it, or pass it to a prompt.
+
+#### `editor/in-force`
+
+Function: `(editor/in-force)`.
+
+The editor in force, or nil if there's none.
+
+#### `message`
+
+Function: `(message text &opt tables)`.
+
+Flash `text` on the line, and keep it in the message log.
+
+#### `editor/message-text`
+
+Function: `(editor/message-text)`.
+
+The text of the message showing, or nil.
+
+#### `editor/modal`
+
+Function: `(editor/modal)`.
+
+The modal view that has the keys, such as a menu, or nil.
+
+#### `editor/new`
+
+Function: `(editor/new display)`.
+
+A new editor on `display`, with no buffers yet. It is the editor in force from now on.
 
 #### `editor/post`
 
@@ -4606,6 +4492,12 @@ Function: `(editor/self-insert m)`.
 
 Type the cell `m` into the current buffer, as its view takes input.
 
+#### `editor/set-in-force`
+
+Function: `(editor/set-in-force ed)`.
+
+Make `ed` the editor in force. Code seldom needs this: editor/new does it, and with-editor does it for a while.
+
 #### `editor/status-cells`
 
 Function: `(editor/status-cells)`.
@@ -4618,49 +4510,43 @@ Table or value.
 
 Status cell fields: name -> function of ed returning dot patterns. Each field keeps its width, blank when it has nothing to say.
 
+#### `editor/time-text`
+
+Function: `(editor/time-text &opt at)`.
+
+The time and date as Dot says them, the time first: 16:31, Sunday 22 November 2026. `at` is seconds since 1970 (default: now).
+
+#### `editor/tip`
+
+Function: `(editor/tip text)`.
+
+Offer `text` as a tip, said as a message, if show-tips? is on; else say nothing. For help you didn't ask for: what's said in answer to you goes through message.
+
 #### `editor/type-text`
 
 Function: `(editor/type-text text)`.
 
 Type `text` (print, from a computer keyboard in typing mode) into the current buffer. Into a braille buffer only if you say so: asked, yes puts it in text mode (an empty one becomes print; one holding braille takes what you type forward-translated, word by word); no puts the keyboard in Perkins mode, to type braille. In an input area (a conversation, a game) it's forward-translated without asking, word by word, and read back like any braille when it's sent.
 
-#### `key/to-text`
+#### `editor/waiting`
 
-Function: `(key/to-text key)`.
+Function: `(editor/waiting)`.
 
-Readable name for a key: \[:chord 13] -> "spc+k".
+What a command is waiting for, such as an answer to a prompt, or nil if none is.
 
-#### `key/dot-names`
+#### `with-editor`
 
-Table or value.
+Macro: `(with-editor ed & body)`.
 
-Letters and contractions for chords, used when describing keys.
+Run `body` with `ed` as the editor in force, then put back the one that was in force before, even if `body` fails. The one before is noted before `ed` is evaluated, so (with-editor (editor/new d) ...) works too.
 
-#### `key/prefix-help`
+## `dot/eval.janet`
 
-Table or value.
+#### `eval/backtrace`
 
-The key that, after a prefix, lists what the prefix offers - unless the prefix binds it to something of its own.
+Function: `(eval/backtrace)`.
 
-## `dot/evaluation.janet`
-
-#### `cursor/next-word`
-
-Function: `(cursor/next-word)`.
-
-Move to the next word.
-
-#### `cursor/previous-word`
-
-Function: `(cursor/previous-word)`.
-
-Move to the previous word.
-
-#### `eval/this-buffer`
-
-Function: `(eval/this-buffer)`.
-
-Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
+Show where the last Janet error came from: its stack trace.
 
 #### `eval/complete-source?`
 
@@ -4757,6 +4643,12 @@ Say how an evaluation went: what it printed, if anything, and its value; or the 
 Table or value.
 
 Janet's special forms: built into its compiler, so not in any environment.
+
+#### `eval/this-buffer`
+
+Function: `(eval/this-buffer)`.
+
+Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
 
 #### `eval/use-module`
 
@@ -5140,48 +5032,6 @@ Books with every one of `words` in their author or title (`by`), in order of tit
 
 ## `dot/help.janet`
 
-#### `buffer/info`
-
-Function: `(buffer/info)`.
-
-Say where you are and what the buffer is: its name, position, state, modes, and whatever the modes add (like Emacs's mode line).
-
-#### `command/complete`
-
-Function: `(command/complete name)`.
-
-The commands a typed `name` could mean: the command of that name, or that used to have it; for the name of a module, its open command (mail is mail/open); every command starting with it; or, failing those, the command whose name after its prefix is `name`, or every command whose name after its prefix starts with it.
-
-#### `command/execute`
-
-Function: `(command/execute)`.
-
-Run a command by name.
-
-#### `editing/insert-date`
-
-Function: `(editing/insert-date)`.
-
-Put today's date at the cursor; with spc+u first, the time too. In a braille buffer it goes in as braille, in your output table.
-
-#### `editor/date-text`
-
-Function: `(editor/date-text &opt time)`.
-
-Today's date as Dot writes it: Sunday 22 November 2026. With `time`, the time after it: Sunday 22 November 2026, 16:31.
-
-#### `editor/time-text`
-
-Function: `(editor/time-text &opt at)`.
-
-The time and date as Dot says them, the time first: 16:31, Sunday 22 November 2026. `at` is seconds since 1970 (default: now).
-
-#### `eval/backtrace`
-
-Function: `(eval/backtrace)`.
-
-Show where the last Janet error came from: its stack trace.
-
 #### `help/apropos`
 
 Function: `(help/apropos word)`.
@@ -5230,11 +5080,41 @@ Function: `(help/describe-setting name)`.
 
 Show a setting: its value here, where that comes from, and what it does.
 
+#### `help/janet`
+
+Function: `(help/janet)`.
+
+Show the Janet interaction buffer.
+
+#### `help/janet-reference`
+
+Function: `(help/janet-reference)`.
+
+Read the Janet reference: the language guide from janet-lang.org, then every function, macro and value Janet has, from its own documentation.
+
+#### `help/licence`
+
+Function: `(help/licence)`.
+
+Read Dot's licence, the GNU General Public License.
+
+#### `help/manual`
+
+Function: `(help/manual)`.
+
+Read Dot's manual: its keys, its settings, and each thing it does.
+
 #### `help/messages`
 
 Function: `(help/messages)`.
 
 Show recent messages in a buffer.
+
+#### `help/reference`
+
+Function: `(help/reference)`.
+
+Read Dot's reference: every command, setting, mode and function, from the descriptions in its source.
 
 #### `help/time`
 
@@ -5247,66 +5127,6 @@ Say the time and the date.
 Function: `(help/where-is cmd)`.
 
 Say which keys run a command.
-
-#### `keymap/bind-globally`
-
-Function: `(keymap/bind-globally)`.
-
-Change what a key does everywhere: press the key, then name the command. An empty answer takes the binding away.
-
-#### `keymap/bind-locally`
-
-Function: `(keymap/bind-locally)`.
-
-Change what a key does in this buffer's mode: press the key, then name the command. An empty answer gives the key back what it does everywhere.
-
-#### `keymap/bind-sequence`
-
-Function: `(keymap/bind-sequence keymap ks binding)`.
-
-Bind the key sequence `ks` to `binding` in `keymap` (nil unbinds). Prefix keymaps the keymap only inherits get a table of its own that still inherits the rest, so one new binding hides nothing else.
-
-#### `keymap/keys-for`
-
-Function: `(keymap/keys-for command)`.
-
-Readable names of the keys that run `command` in the current buffer.
-
-#### `keymap/list-local`
-
-Function: `(keymap/list-local)`.
-
-List the keys that work in this buffer.
-
-#### `prompts/read-key-sequence`
-
-Function: `(prompts/read-key-sequence top lbl)`.
-
-Read a key from the display, following prefix keymaps from `top` until a press that isn't a prefix. Returns \[keys names]: the keys as keymaps hold them, and their names ("spc+f x").
-
-#### `settings/change`
-
-Function: `(settings/change name value)`.
-
-Change a setting for this buffer, or for every buffer if a numeric argument (spc+u) was given. Typed, the value is Janet data, e.g. :expand, 5, \[:modified :time]. Returns the value.
-
-#### `settings/list`
-
-Function: `(settings/list)`.
-
-List every setting with its value here; return describes one.
-
-#### `settings/reload-file-settings`
-
-Function: `(settings/reload-file-settings)`.
-
-Read this buffer's folder and file settings again.
-
-#### `settings/unset-local`
-
-Function: `(settings/unset-local name)`.
-
-Drop this buffer's own value of a setting, so it inherits again.
 
 ## `dot/hooks.janet`
 
@@ -5321,6 +5141,12 @@ Run `f` whenever hook `name` runs. Adding the same function twice does nothing.
 Table or value.
 
 Hooks: name -> array of functions. See the top of hooks.janet for those Dot runs.
+
+#### `hooks/later`
+
+Macro: `(hooks/later mod & names)`.
+
+Not for apps. Names from module `mod`, one above this module that it can't import (it imports this one, perhaps through others), written here as they are used: (later prompts prompts/y-or-n? message) gives this module prompts/y-or-n? and message, each looked up in the prompts module when it is called. Functions only: a macro, or a table to change, has to come from a module below.
 
 #### `hooks/remove-hook`
 
@@ -5344,7 +5170,75 @@ As run-hooks, but a function that fails doesn't stop the rest, or whatever ran t
 
 Table or value.
 
-Not for apps. Dot's lower modules reach its higher ones through this table, which the higher ones fill in as they load: :mode-wanted (fn \[mode]) modes, for buffer: a file is about to open in `mode`; returns the mode to use :load-module (fn \[name]) modes, for editor: load a lazy module :module-for (fn \[command]) modes, for editor: the lazy module a command name points to, if any :load-file (fn \[file]) commands, for modes: run a file as init.janet is run :module-loaded (fn \[name]) commands, for modes: a module loaded :add-application (fn \[title command]) commands, for modes
+Not for apps. Dot's lower modules reach its higher ones through this table, which the higher ones fill in as they load (later, below, does the same for a function by its name): :mode-wanted (fn \[mode]) modes, for text: a file is about to open in `mode`; returns the mode to use :load-module (fn \[name]) modules, for command: load a lazy module :module-for (fn \[command]) modules, for command: the lazy module a command name points to, if any :run-key (fn \[ev]) editor, for prompts: run what a key is bound to :app-env eval, for modules: the environment your modules see :load-file (fn \[file]) eval, for modules: run a file as init.janet is run :module-loaded (fn \[name]) eval, for modules: a module loaded :add-application (fn \[title command]) apps, for modules
+
+## `dot/info.janet`
+
+#### `info/back`
+
+Function: `(info/back)`.
+
+Go back to the node you were reading before.
+
+#### `info/directory`
+
+Function: `(info/directory)`.
+
+Go to the directory of every manual.
+
+#### `info/follow`
+
+Function: `(info/follow)`.
+
+Go where the reference under the cursor leads.
+
+#### `info/manual`
+
+Function: `(info/manual)`.
+
+Read an info manual: its name (coreutils), or a topic in the directory of manuals; nothing for the directory itself.
+
+#### `info/next-node`
+
+Function: `(info/next-node)`.
+
+Go to the next node.
+
+#### `info/next-reference`
+
+Function: `(info/next-reference)`.
+
+Go to the next reference.
+
+#### `info/previous-node`
+
+Function: `(info/previous-node)`.
+
+Go to the previous node.
+
+#### `info/previous-reference`
+
+Function: `(info/previous-reference)`.
+
+Go to the previous reference.
+
+#### `info/top`
+
+Function: `(info/top)`.
+
+Go to this manual's first node.
+
+#### `info/up`
+
+Function: `(info/up)`.
+
+Go up to the node this one is part of.
+
+#### `info/where`
+
+Function: `(info/where)`.
+
+Say which manual and node this is.
 
 ## `dot/janet.janet`
 
@@ -5372,24 +5266,6 @@ Function: `(janet/indent-for buf l)`.
 
 The column line `l` of Janet source should start in, or nil if it starts inside a string.
 
-#### `janet-repl/next`
-
-Function: `(janet-repl/next)`.
-
-Bring back what you typed after this.
-
-#### `janet-repl/previous`
-
-Function: `(janet-repl/previous)`.
-
-Bring back what you typed before this.
-
-#### `janet-repl/return`
-
-Function: `(janet-repl/return)`.
-
-Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
-
 #### `janet/next-definition`
 
 Function: `(janet/next-definition)`.
@@ -5402,29 +5278,11 @@ Function: `(janet/previous-definition)`.
 
 Move to the start of this top-level form, or the one before.
 
-#### `janet/repl-eval-buffer`
-
-Function: `(janet/repl-eval-buffer)`.
-
-Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
-
-#### `janet/repl-eval-region`
-
-Function: `(janet/repl-eval-region)`.
-
-Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
-
 #### `janet/scan`
 
 Function: `(janet/scan cps)`.
 
 The forms in a run of code points: an array of {:start :end :depth :list bool}, in order of their starts. :depth is how many lists hold the form; :end is just past it.
-
-#### `janet/show-repl`
-
-Function: `(janet/show-repl)`.
-
-Show the Janet REPL, starting it if need be.
 
 #### `janet/up-form`
 
@@ -5457,6 +5315,128 @@ JSON text for `v`.
 Function: `(json/splitter)`.
 
 A function that takes chunks of a stream of JSON values and returns an array of the complete values (as text) the chunks have finished.
+
+## `dot/key.janet`
+
+#### `key/chord`
+
+Function: `(key/chord s)`.
+
+Key for space + dots: (key/chord "14").
+
+#### `key/chord-assembler`
+
+Function: `(key/chord-assembler keymap)`.
+
+Returns a function that takes raw key events {:press bool :group g :number n} and returns a Dot event when the last key of a chord is released, else nil. `keymap` is as keymap-for makes.
+
+#### `key/dot-names`
+
+Table or value.
+
+Letters and contractions for chords, used when describing keys.
+
+#### `key/from-command`
+
+Function: `(key/from-command k)`.
+
+Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot event. Partial: raw mode is the intended way to run Dot.
+
+#### `key/keyboard-assembler`
+
+Function: `(key/keyboard-assembler &opt mode-of)`.
+
+Returns a function that takes a computer keyboard's key events (keyboard/read-key's {:key :press :repeat}) and returns a Dot event or nil, as the keyboard's mode is (keyboard-mode, or `mode-of`, a function giving it).
+
+#### `key/keyboard-dots`
+
+Table or value.
+
+Perkins mode: the key that is each dot.
+
+#### `key/keyboard-keys`
+
+Table or value.
+
+The keys Dot takes by name in either mode, by the name they get.
+
+#### `key/keyboard-layout`
+
+Table or value.
+
+Typing mode: each key's character, and with Shift (US and Australian).
+
+#### `key/keyboard-mode`
+
+Function: `(key/keyboard-mode)`.
+
+The computer keyboard's mode: :typing or :perkins.
+
+#### `key/keyboard-modifier-order`
+
+Table or value.
+
+How modifiers are written in a key: \[:ctrl :alt :x].
+
+#### `key/keymap-for`
+
+Function: `(key/keymap-for driver model named)`.
+
+The keymap for a display: from BRLTTY's names for its keys (`named`, or nil if it can't say) and Dot's key table for it; else from the table's key numbers; else nil, and BRLTTY's own table must do. Also says how it was made: \[keymap how].
+
+#### `key/keymap-from-names`
+
+Function: `(key/keymap-from-names named &opt renames)`.
+
+A keymap for chord-assembler from BRLTTY's own account of the keys: `named` is \[group number name] for each (number 255: every key in the group). `renames`, a key table's :names, gives keys Dot's names.
+
+#### `key/letter`
+
+Function: `(key/letter s)`.
+
+Key for a typed cell: (key/letter "14").
+
+#### `key/name-for`
+
+Function: `(key/name-for name)`.
+
+Dot's name for a key BRLTTY calls `name`: ThumbPrevious -> :thumb-previous, LeftScrollUp -> :left-scroll-up, F1 -> :f1.
+
+#### `key/of-event`
+
+Function: `(key/of-event ev)`.
+
+The key an event is, as keymaps name it: \[:chord m], \[:dots m], \[:key name], \[:char "a"], \[:alt :x]..., or nil.
+
+#### `key/prefix-help`
+
+Table or value.
+
+The key that, after a prefix, lists what the prefix offers - unless the prefix binds it to something of its own.
+
+#### `key/set-keyboard-mode`
+
+Function: `(key/set-keyboard-mode m)`.
+
+Set the computer keyboard's mode.
+
+#### `key/table-for`
+
+Function: `(key/table-for driver model)`.
+
+Dot's key table for a display, by BRLTTY's driver and model names: "Driver/model" if there is one, else "Driver", else nil.
+
+#### `key/tables`
+
+Table or value.
+
+Dot's key tables, by "Driver/model" or "Driver" as BRLTTY names them. Each may have :names, BRLTTY key name -> Dot key name (a keyword), and :numbers, {:groups {group {number key}} :routing-group g}, for a BRLTTY that can't name the keys.
+
+#### `key/to-text`
+
+Function: `(key/to-text key)`.
+
+Readable name for a key: \[:chord 13] -> "spc+k".
 
 ## `dot/keyboard.janet`
 
@@ -5514,105 +5494,147 @@ Function: `(keyboard/source ch part make-assembler &opt tell)`.
 
 Read every input device of the keyboards named like `part` (as find-keyboard matches: one keyboard can be several devices, and the keys may come through any of them). Their key events go through one assembler, (make-assembler), and each Dot event it makes is given to channel `ch`. A keyboard not there yet, or unplugged, is looked for again every few seconds. `tell` (fn \[text]) hears what goes wrong, once each time. The keyboard is taken for Dot alone only while Dot's console is the one showing: on another, it's let go, so it types there as usual, and Dot ignores its keys. While Dot has it, Alt (or Ctrl and Alt) with F1 to F12 switch consoles, as they would without Dot. Dot not on a text console keeps the keyboard throughout.
 
-## `dot/keys.janet`
+#### `keyboard/toggle-mode`
 
-#### `keys/chord-assembler`
+Function: `(keyboard/toggle-mode)`.
 
-Function: `(keys/chord-assembler keymap)`.
+Switch a computer keyboard between typing mode, where keys type their characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8 (Caps Lock does this). Switching to typing mode in a braille buffer asks first, as typing there does.
 
-Returns a function that takes raw key events {:press bool :group g :number n} and returns a Dot event when the last key of a chord is released, else nil. `keymap` is as keymap-for makes.
+## `dot/keymap.janet`
 
-#### `keys/from-command`
-
-Function: `(keys/from-command k)`.
-
-Map a BRLTTY command key (BRLTTY's own key table in charge) to a Dot event. Partial: raw mode is the intended way to run Dot.
-
-#### `keys/keyboard-assembler`
-
-Function: `(keys/keyboard-assembler &opt mode-of)`.
-
-Returns a function that takes a computer keyboard's key events (keyboard/read-key's {:key :press :repeat}) and returns a Dot event or nil, as the keyboard's mode is (keyboard-mode, or `mode-of`, a function giving it).
-
-#### `keys/keyboard-dots`
+#### `keymap/at-prompt`
 
 Table or value.
 
-Perkins mode: the key that is each dot.
+What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (keymap/completion), pan, or run their usual command. (keymap/bind (key/chord "13") :cancel keymap/at-prompt) changes one.
 
-#### `keys/keyboard-keys`
+#### `keymap/bind`
 
-Table or value.
+Function: `(keymap/bind key binding &opt keymap)`.
 
-The keys Dot takes by name in either mode, by the name they get.
+Bind `key` to `binding` in `keymap` (default: the global keymap).
 
-#### `keys/keyboard-layout`
+#### `keymap/bind-globally`
 
-Table or value.
+Function: `(keymap/bind-globally)`.
 
-Typing mode: each key's character, and with Shift (US and Australian).
+Change what a key does everywhere: press the key, then name the command. An empty answer takes the binding away.
 
-#### `keys/keyboard-mode`
+#### `keymap/bind-locally`
 
-Function: `(keys/keyboard-mode)`.
+Function: `(keymap/bind-locally)`.
 
-The computer keyboard's mode: :typing or :perkins.
+Change what a key does in this buffer's mode: press the key, then name the command. An empty answer gives the key back what it does everywhere.
 
-#### `keys/keyboard-modifier-order`
+#### `keymap/bind-sequence`
 
-Table or value.
+Function: `(keymap/bind-sequence keymap ks binding)`.
 
-How modifiers are written in a key: \[:ctrl :alt :x].
+Bind the key sequence `ks` to `binding` in `keymap` (nil unbinds). Prefix keymaps the keymap only inherits get a table of its own that still inherits the rest, so one new binding hides nothing else.
 
-#### `keys/keymap-for`
+#### `keymap/binding`
 
-Function: `(keys/keymap-for driver model named)`.
+Function: `(keymap/binding ev)`.
 
-The keymap for a display: from BRLTTY's names for its keys (`named`, or nil if it can't say) and Dot's key table for it; else from the table's key numbers; else nil, and BRLTTY's own table must do. Also says how it was made: \[keymap how].
+What `ev` is bound to in the current state, or nil.
 
-#### `keys/keymap-from-names`
-
-Function: `(keys/keymap-from-names named &opt renames)`.
-
-A keymap for chord-assembler from BRLTTY's own account of the keys: `named` is \[group number name] for each (number 255: every key in the group). `renames`, a key table's :names, gives keys Dot's names.
-
-#### `keys/name-for`
-
-Function: `(keys/name-for name)`.
-
-Dot's name for a key BRLTTY calls `name`: ThumbPrevious -> :thumb-previous, LeftScrollUp -> :left-scroll-up, F1 -> :f1.
-
-#### `keys/set-keyboard-mode`
-
-Function: `(keys/set-keyboard-mode m)`.
-
-Set the computer keyboard's mode.
-
-#### `keys/table-for`
-
-Function: `(keys/table-for driver model)`.
-
-Dot's key table for a display, by BRLTTY's driver and model names: "Driver/model" if there is one, else "Driver", else nil.
-
-#### `keys/tables`
+#### `keymap/completion`
 
 Table or value.
 
-Dot's key tables, by "Driver/model" or "Driver" as BRLTTY names them. Each may have :names, BRLTTY key name -> Dot key name (a keyword), and :numbers, {:groups {group {number key}} :routing-group g}, for a BRLTTY that can't name the keys.
+Keys while choosing among completions: at a prompt that completes, and in a buffer straight after completing a name. Bind others with (keymap/bind key :eval/next-completion keymap/completion).
 
-## `dot/languages.janet`
+#### `keymap/every-binding`
 
-#### `languages/definitions`
+Function: `(keymap/every-binding km &opt prefix)`.
 
-Function: `(languages/definitions buf)`.
+Pairs of \[key-names binding] for a keymap and its prototypes.
+
+#### `keymap/global`
+
+Table or value.
+
+Bindings for every buffer; filled in by commands.janet.
+
+#### `keymap/keys-for`
+
+Function: `(keymap/keys-for command)`.
+
+Readable names of the keys that run `command` in the current buffer.
+
+#### `keymap/list-local`
+
+Function: `(keymap/list-local)`.
+
+List the keys that work in this buffer.
+
+#### `keymap/lookup`
+
+Function: `(keymap/lookup km ev)`.
+
+What `ev`'s key is bound to in keymap `km`, or nil.
+
+#### `keymap/major`
+
+Function: `(keymap/major buf)`.
+
+The keymap of `buf`'s major mode.
+
+#### `keymap/menu`
+
+Table or value.
+
+What keys do in a menu: key -> :next, :previous, :accept, :finish (accept, or in a menu of ticks, done) or :cancel. Keys bound to moving by line or panning step through a menu too, whatever they are on this display.
+
+#### `keymap/minor-modes`
+
+Table or value.
+
+Minor mode keymaps by name. A buffer lists its minor modes in :minor-modes; their keymaps are searched before the major mode's.
+
+#### `keymap/modes`
+
+Table or value.
+
+Major mode keymaps by mode. Each inherits from keymap/global.
+
+#### `keymap/prefix`
+
+Function: `(keymap/prefix name & pairs)`.
+
+A prefix keymap called `name`. Pairs are dot strings (typed letters) and bindings, which may be further prefix keymaps: (keymap/prefix "file" "135" :open-file "134" (keymap/prefix ...))
+
+#### `keymap/transient`
+
+Variable.
+
+Keymaps in force only while something is going on: \[active? keymap] pairs, where (active? ed) says whether it is. They come before a buffer's own keys, so their keys are free for anything else the rest of the time.
+
+## `dot/language.janet`
+
+#### `language/definitions`
+
+Function: `(language/definitions buf)`.
 
 Every definition in `buf`: \[{:line :kind :name :end}], in order.
 
-#### `languages/indent-of`
+#### `language/indent-of`
 
-Function: `(languages/indent-of text)`.
+Function: `(language/indent-of text)`.
 
 How far a line of text is indented, in columns: a tab goes to the next multiple of 8.
+
+#### `language/languages`
+
+Table or value.
+
+The languages with modes of their own: mode -> description.
+
+#### `language/newline`
+
+Function: `(language/newline)`.
+
+Start a new line, indented as the language has it.
 
 #### `language/next-definition`
 
@@ -5626,12 +5648,6 @@ Function: `(language/previous-definition)`.
 
 Move to the definition before this one (in YAML, the key).
 
-#### `language/return`
-
-Function: `(language/return)`.
-
-Start a new line, indented as the language has it.
-
 #### `language/run`
 
 Function: `(language/run)`.
@@ -5644,17 +5660,37 @@ Function: `(language/up)`.
 
 Move to the line this one is inside: the nearest line above with text that is indented less.
 
-#### `languages/languages`
+#### `language/yaml-path`
 
-Table or value.
-
-The languages with modes of their own: mode -> description.
-
-#### `languages/yaml-path`
-
-Function: `(languages/yaml-path buf l)`.
+Function: `(language/yaml-path buf l)`.
 
 The path to line `l` in YAML: server.ports\[1].name.
+
+## `dot/list.janet`
+
+#### `list/activate`
+
+Function: `(list/activate)`.
+
+Act on the list item under the cursor.
+
+#### `list/open`
+
+Function: `(list/open name items line-of activate &named braille keys at)`.
+
+Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[item index]), as {(key/letter "145") (fn \[item i] ...)} :at the item to start on (its index)
+
+#### `list/remove-item`
+
+Function: `(list/remove-item buf index)`.
+
+Take the item at `index` out of list buffer `buf`, leaving the cursor on the one that follows.
+
+#### `list/set-items`
+
+Function: `(list/set-items buf items line-of key-of)`.
+
+Show other items in list buffer `buf`, keeping the cursor on the item it was on, as `key-of` knows it, if that's still there.
 
 ## `dot/mail.janet`
 
@@ -5868,79 +5904,7 @@ Function: `(mail/unmark-all)`.
 
 Unmark every message.
 
-## `dot/manuals.janet`
-
-#### `help/info`
-
-Function: `(help/info)`.
-
-Read an info manual: its name (coreutils), or a topic in the directory of manuals; nothing for the directory itself.
-
-#### `help/man`
-
-Function: `(help/man)`.
-
-Show a manual page: a name (ls), or a section then a name (3 printf). spc+45 completes the name.
-
-#### `info/back`
-
-Function: `(info/back)`.
-
-Go back to the node you were reading before.
-
-#### `info/directory`
-
-Function: `(info/directory)`.
-
-Go to the directory of every manual.
-
-#### `info/follow`
-
-Function: `(info/follow)`.
-
-Go where the reference under the cursor leads.
-
-#### `info/next-node`
-
-Function: `(info/next-node)`.
-
-Go to the next node.
-
-#### `info/next-reference`
-
-Function: `(info/next-reference)`.
-
-Go to the next reference.
-
-#### `info/previous-node`
-
-Function: `(info/previous-node)`.
-
-Go to the previous node.
-
-#### `info/previous-reference`
-
-Function: `(info/previous-reference)`.
-
-Go to the previous reference.
-
-#### `info/top`
-
-Function: `(info/top)`.
-
-Go to this manual's first node.
-
-#### `info/up`
-
-Function: `(info/up)`.
-
-Go up to the node this one is part of.
-
-#### `info/where`
-
-Function: `(info/where)`.
-
-Say which manual and node this is.
+## `dot/man.janet`
 
 #### `man/follow`
 
@@ -5954,37 +5918,69 @@ Function: `(man/next-reference)`.
 
 Go to the next reference to another page.
 
+#### `man/page`
+
+Function: `(man/page)`.
+
+Show a manual page: a name (ls), or a section then a name (3 printf). spc+45 completes the name.
+
 #### `man/previous-reference`
 
 Function: `(man/previous-reference)`.
 
 Go to the previous reference to another page.
 
-## `dot/modes.janet`
+## `dot/manuals.janet`
 
-#### `defminor`
-
-Macro: `(defminor name docstring & opts)`.
-
-(defminor name "doc" :title ".." :bindings {...} :settings {...} :info f)
-
-#### `defmode`
-
-Macro: `(defmode name docstring & opts)`.
-
-(defmode name "doc" :parent :text :files \[...] :title ".." :bindings {...} :settings {...} :info f)
-
-#### `modes/defined`
+#### `manuals/heading-syntax`
 
 Table or value.
 
-Major modes: name -> description table.
+The syntax both modes have: spc+35 and spc+26 go to the next and previous heading.
+
+#### `manuals/move-ref`
+
+Function: `(manuals/move-ref buf refs-of dir)`.
+
+Go to the next (dir 1) or previous reference.
+
+#### `manuals/move-to-line`
+
+Function: `(manuals/move-to-line buf dir keep? none)`.
+
+Go to the next (dir 1) or previous line after this one for which (keep? l) is true, or say `none`.
+
+#### `manuals/ref-at`
+
+Function: `(manuals/ref-at refs-of buf)`.
+
+The reference on line `l` under column `c`, else the first on the line.
+
+#### `manuals/refs-in`
+
+Function: `(manuals/refs-in grammar text)`.
+
+Each reference `grammar` finds in `text`: \[from to target].
+
+#### `manuals/show-page`
+
+Function: `(manuals/show-page name mode text fields)`.
+
+Show `text` in the read-only buffer `name` in `mode`, replacing what it had, and give it `fields`.
+
+#### `manuals/word-here`
+
+Function: `(manuals/word-here buf)`.
+
+The name under the cursor: letters, digits and \_ . : + -, with a (section) after it if there is one.
+
+## `dot/modes.janet`
 
 #### `modes/auto`
 
 Table or value.
 
-Which major mode a file opens in, by its name: glob -> mode. See auto-modes in buffer.janet; this is the same table.
+Which major mode a file opens in, by its name: glob -> mode. See auto-modes in text.janet; this is the same table.
 
 #### `modes/autoloads`
 
@@ -6009,6 +6005,24 @@ Define a major mode; see the top of modes.janet.
 Function: `(modes/define-minor name docstring &named title bindings settings info)`.
 
 Define a minor mode; see the top of modes.janet.
+
+#### `modes/defined`
+
+Table or value.
+
+Major modes: name -> description table.
+
+#### `defminor`
+
+Macro: `(defminor name docstring & opts)`.
+
+(defminor name "doc" :title ".." :bindings {...} :settings {...} :info f)
+
+#### `defmode`
+
+Macro: `(defmode name docstring & opts)`.
+
+(defmode name "doc" :parent :text :files \[...] :title ".." :bindings {...} :settings {...} :info f)
 
 #### `modes/ensure`
 
@@ -6075,6 +6089,8 @@ Structure functions by major mode: mode -> table, from defmode's :syntax (see ab
 Function: `(modes/title-of m)`.
 
 A major mode's name as spc+i says it.
+
+## `dot/modules.janet`
 
 #### `modules/autoload`
 
@@ -6194,11 +6210,35 @@ Function: `(paths/absolute p)`.
 
 A path as an absolute one: ~ expanded, the current folder put before a relative one, and . and .. worked out.
 
+#### `paths/at-cursor`
+
+Function: `(paths/at-cursor buf)`.
+
+The file name under or just before the cursor in `buf`, or nil: the run of characters around it that aren't blanks, quotes or brackets, less any punctuation ending it.
+
+#### `paths/completer`
+
+Function: `(paths/completer text)`.
+
+Paths that extend `text`; folders end in /. A leading ~ is kept.
+
+#### `paths/doc-file`
+
+Function: `(paths/doc-file name)`.
+
+Where Dot's document `name` is: beside its source (Dot run from its repository), else in ~/.dot.d/doc, where make install puts them. Nil if neither has it.
+
 #### `paths/dot-home`
 
 Function: `(paths/dot-home)`.
 
 Where your Dot files are: $DOT\_HOME, else ~/.dot.d.
+
+#### `paths/dot-root`
+
+Table or value.
+
+The folder Dot itself is in.
 
 #### `paths/expand-home`
 
@@ -6218,11 +6258,29 @@ Function: `(paths/folder-of p)`.
 
 The folder a path is in, without a trailing slash: /a/b for /a/b/c, / for /a, . for a bare name.
 
+#### `paths/place-named`
+
+Function: `(paths/place-named folder text)`.
+
+\[path line col] for text naming a file, maybe with :line and :column after it as compilers, tests and grep write them (dot/tags.janet:12:5); line and col count from 0 and may be nil. A path not starting / or ~ is from `folder`. Nil if no such file.
+
+#### `paths/short-home`
+
+Function: `(paths/short-home p)`.
+
+A path with the home folder written ~.
+
 #### `paths/stem`
 
 Function: `(paths/stem p)`.
 
 A path without its file name's extension: /a/notes for /a/notes.txt.
+
+#### `paths/typed`
+
+Function: `(paths/typed text)`.
+
+The path meant by what was typed after a folder already there: a second start (// or /~/) begins again from the root or the home folder, so the folder needn't be deleted first.
 
 ## `dot/places.janet`
 
@@ -6268,25 +6326,77 @@ Function: `(places/remember buf)`.
 
 Note where the cursor is in `buf`, if it shows a file.
 
+## `dot/position.janet`
+
+#### `position/column`
+
+Function: `(position/column)`.
+
+Say which column the cursor is in, and how long the line is.
+
+#### `position/line`
+
+Function: `(position/line)`.
+
+Say which line the cursor is on, and how many there are.
+
+#### `position/percent`
+
+Function: `(position/percent)`.
+
+Say how far into the buffer the cursor is, in characters: into the narrowed part, if it's narrowed.
+
+#### `position/whole-percent`
+
+Function: `(position/whole-percent)`.
+
+Say how far into the buffer the cursor is, in characters, counting the whole of it, whatever it's narrowed to.
+
+## `dot/program.janet`
+
+#### `program/result`
+
+Function: `(program/result args &opt input)`.
+
+Run a program to its end and return {:status :out :err}, whatever its status. `input`, if given, is put on its standard input, which other users can't see as they can its arguments. It waits without holding anything else up when called in a fiber of its own (ev/spawn).
+
+#### `program/run`
+
+Function: `(program/run args needed-for)`.
+
+Run a program (args: its name, then its arguments) and return what it printed; an error if it failed. `needed-for` finishes the message when the program isn't there: "to view documents".
+
+#### `program/spawn`
+
+Function: `(program/spawn args &named in out err dir env)`.
+
+Start a program (args: its name, then its arguments) without waiting for it, and return the process, as os/spawn does. It never shares Dot's own input: unless :in says otherwise it has nothing to read (a program that waits for input it will never get hangs). :out and :err are pipes unless given (:err :out sends errors down the same pipe). :dir is the folder to start it in; :env, extra environment (name -> value). If it's still running when Dot quits, it's stopped then.
+
+#### `program/stop`
+
+Function: `(program/stop proc)`.
+
+Stop a process and everything it started: a shell command is often a shell with the real work running under it.
+
+#### `program/stop-all`
+
+Function: `(program/stop-all &opt grace)`.
+
+End every program Dot started that is still running: close each one's input, which is all most need, wait up to `grace` seconds (1) for them to go, then send what's left and everything it started SIGTERM (program/stop) and, half a second on, SIGKILL.
+
+#### `program/track`
+
+Function: `(program/track proc)`.
+
+Keep `proc`, as os/spawn returns it, to be stopped when Dot quits. Returns it.
+
+#### `program/which`
+
+Function: `(program/which name)`.
+
+Where program `name` is: a path as given, else Dot's build/bin, ~/.dot.d/bin, then each folder on PATH. Nil if nowhere.
+
 ## `dot/prompts.janet`
-
-#### `command/abandon`
-
-Function: `(command/abandon)`.
-
-Abandon the current command quietly.
-
-#### `keymap/menu`
-
-Table or value.
-
-What keys do in a menu: key -> :next, :previous, :accept, :finish (accept, or in a menu of ticks, done) or :cancel. Keys bound to moving by line or panning step through a menu too, whatever they are on this display.
-
-#### `keymap/at-prompt`
-
-Table or value.
-
-What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (keymap/completion), pan, or run their usual command. (keymap/bind (key/chord "13") :cancel keymap/at-prompt) changes one.
 
 #### `prompts/cancel?`
 
@@ -6348,11 +6458,23 @@ Function: `(prompts/read-key render)`.
 
 Wait for the next key event, showing `render` (a function of \[width blink] returning dots) meanwhile.
 
+#### `prompts/read-key-sequence`
+
+Function: `(prompts/read-key-sequence top lbl)`.
+
+Read a key from the display, following prefix keymaps from `top` until a press that isn't a prefix. Returns \[keys names]: the keys as keymaps hold them, and their names ("spc+f x").
+
 #### `prompts/read-number`
 
 Function: `(prompts/read-number lbl)`.
 
 A number: the numeric argument if one was given, else typed at a prompt (UEB with the number sign, or computer braille).
+
+#### `prompts/read-path`
+
+Function: `(prompts/read-path lbl &opt completer)`.
+
+Read a file path, starting from the current buffer's folder and completing with spc+45; ~ means the home folder.
 
 #### `prompts/read-string`
 
@@ -6421,6 +6543,38 @@ Replace every match of `re` in `cps` between columns `lo` and `hi` (default: all
 Function: `(regexp/template re text)`.
 
 A replacement for regexp `re`: code points and \[group] references. \0 to \9 are groups, \n and \t as usual, \\ a backslash.
+
+## `dot/region.janet`
+
+#### `region/narrow`
+
+Function: `(region/narrow)`.
+
+Show only the region, until widen: every command then works within it, and saving still writes the whole. Narrowed already, narrow further.
+
+#### `region/set-mark`
+
+Function: `(region/set-mark)`.
+
+Set the mark at the cursor. If there was a mark already, pressing again straight away swaps the cursor and that mark instead: the region is as it was, with the cursor at its other end. Each further press swaps them back and forth.
+
+#### `region/set-mark-at-route`
+
+Function: `(region/set-mark-at-route)`.
+
+Set the mark at the routed cell.
+
+#### `region/whole-buffer`
+
+Function: `(region/whole-buffer)`.
+
+Make the whole buffer the region: the cursor at its start, the mark at its end.
+
+#### `region/widen`
+
+Function: `(region/widen)`.
+
+Show the whole buffer again, after narrow-to-region.
 
 ## `dot/render.janet`
 
@@ -6520,277 +6674,81 @@ Function: `(render/wrap-mode buf)`.
 
 The buffer's wrapping: :lines or :reflow.
 
-## `dot/session.janet`
+## `dot/repl.janet`
 
-#### `buffer/add`
+#### `repl/enter`
 
-Function: `(buffer/add buf)`.
+Function: `(repl/enter)`.
 
-Add `buf` to the editor and show it.
+Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
 
-#### `buffer/current`
+#### `repl/eval-buffer`
 
-Function: `(buffer/current)`.
+Function: `(repl/eval-buffer)`.
 
-The buffer that is showing.
+Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
 
-#### `buffer/note-viewed`
+#### `repl/eval-region`
 
-Function: `(buffer/note-viewed)`.
+Function: `(repl/eval-region)`.
 
-Keep the record of which buffers were looked at most recently (ed :recent, newest first) up to date with the one showing now.
+Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
 
-#### `buffer/notes`
+#### `repl/next-input`
 
-Function: `(buffer/notes)`.
+Function: `(repl/next-input)`.
 
-A new, empty notes buffer: print in text mode, or braille in braille mode if translate-notes-buffer? is off.
+Bring back what you typed after this.
 
-#### `buffer/remove`
+#### `repl/previous-input`
 
-Function: `(buffer/remove buf)`.
+Function: `(repl/previous-input)`.
 
-Close a buffer. If it was showing, show the one before it. A buffer's :on-close function, if it has one, runs first.
+Bring back what you typed before this.
 
-#### `buffer/show`
+#### `repl/show`
 
-Function: `(buffer/show buf)`.
+Function: `(repl/show)`.
 
-Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered).
+Show the Janet REPL, starting it if need be.
 
-#### `called-as-command?`
+## `dot/search.janet`
 
-Function: `(called-as-command?)`.
+#### `search/incremental`
 
-Whether the command whose body this is was run as a command, from a key, by name or with call-command, rather than called from Janet.
+Function: `(search/incremental)`.
 
-#### `command/defined`
+Search forward incrementally.
 
-Table or value.
+#### `search/incremental-backward`
 
-Command name -> {:doc :fn :repeat}
+Function: `(search/incremental-backward)`.
 
-#### `command/define`
+Search backward incrementally.
 
-Function: `(command/define name entry)`.
+#### `search/regexp-backward`
 
-Add or replace a command. It notes the file defining it, so that loading one module that loads another can tell their commands apart.
+Function: `(search/regexp-backward pattern)`.
 
-#### `command/entry`
+Go to the start of the previous match of a regexp, typed in computer braille. Nothing typed uses the last one again.
 
-Function: `(command/entry name)`.
+#### `search/regexp-forward`
 
-The command called `name`, its module loaded first if it is one that loads when first used. Nil if there's no such command.
+Function: `(search/regexp-forward pattern)`.
 
-#### `command/mark-call`
+Go to the start of the next match of a regexp, typed in computer braille. Nothing typed uses the last one again.
 
-Function: `(command/mark-call name)`.
+#### `search/replace`
 
-Not for apps: call-command notes that it runs command `name`.
+Function: `(search/replace from to)`.
 
-#### `command/name`
+Replace every occurrence of a plain string in the buffer (spc+u first: in the region). It is one change to undo.
 
-Function: `(command/name name)`.
+#### `search/replace-regexp`
 
-The name command `name` goes by now: itself, unless it's an old name.
+Function: `(search/replace-regexp pattern to)`.
 
-#### `command/prefix-here`
-
-Function: `(command/prefix-here)`.
-
-The prefix defcommand gives a command named here without one: the dynamic binding :dot/command-prefix if it's set (false for none), else the name of the file being loaded, the name other modules import it under. init.janet and evaluated code get none.
-
-#### `command/renamed`
-
-Table or value.
-
-Commands' old names: old name -> name. The old names still work wherever a command is named.
-
-#### `command/run-body`
-
-Function: `(command/run-body name f)`.
-
-Not for apps: run a command's body, `f`, with called-as-command? true if call-command ran command `name`.
-
-#### `defcommand`
-
-Macro: `(defcommand name docstring & more)`.
-
-Define a command, and a function of the same name: (defcommand name "doc" \[] body...) (defcommand name "doc" \[(line :number "line") (path :file "file")] body...) In a module's own file, the command's name is the module's name, a slash and `name`: in mail.janet, (defcommand expunge ...) defines the command mail/expunge and the function expunge, which other modules call as mail/expunge. A name with a slash in it is taken as it is. Arguments are (name kind prompt). Run from a key, by name or with call-command, each argument not given is read with its kind's reader in command/arg-readers (prompting where needed). Called as a function, it takes them in order like any other. A plain symbol is an argument that is nil unless given; those at the end may be left out. Put :repeat before the argument list to have a numeric argument run the command that many times. (called-as-command?) tells the body which way it was run. The body finds the editor, if it needs it, with (editor).
-
-#### `editor`
-
-Function: `(editor)`.
-
-The editor in force.
-
-#### `editor/argument`
-
-Function: `(editor/argument)`.
-
-The numeric argument given with spc+u, or nil.
-
-#### `editor/buffers`
-
-Function: `(editor/buffers)`.
-
-The open buffers, in the order spc+b lists them.
-
-#### `editor/display`
-
-Function: `(editor/display)`.
-
-The display the editor writes to.
-
-#### `editor/in-force`
-
-Function: `(editor/in-force)`.
-
-The editor in force, or nil if there's none.
-
-#### `editor/message-text`
-
-Function: `(editor/message-text)`.
-
-The text of the message showing, or nil.
-
-#### `editor/modal`
-
-Function: `(editor/modal)`.
-
-The modal view that has the keys, such as a menu, or nil.
-
-#### `editor/new`
-
-Function: `(editor/new display)`.
-
-A new editor on `display`, with no buffers yet. It is the editor in force from now on.
-
-#### `editor/tip`
-
-Function: `(editor/tip text)`.
-
-Offer `text` as a tip, said as a message, if show-tips? is on; else say nothing. For help you didn't ask for: what's said in answer to you goes through message.
-
-#### `editor/set-in-force`
-
-Function: `(editor/set-in-force ed)`.
-
-Make `ed` the editor in force. Code seldom needs this: editor/new does it, and with-editor does it for a while.
-
-#### `editor/waiting`
-
-Function: `(editor/waiting)`.
-
-What a command is waiting for, such as an answer to a prompt, or nil if none is.
-
-#### `editor?`
-
-Function: `(editor? x)`.
-
-Whether `x` is an editor.
-
-#### `error-message`
-
-Function: `(error-message text)`.
-
-Say what went wrong: the display flashes every dot for error-flash seconds, then shows `text` as a message.
-
-#### `key/chord`
-
-Function: `(key/chord s)`.
-
-Key for space + dots: (key/chord "14").
-
-#### `key/letter`
-
-Function: `(key/letter s)`.
-
-Key for a typed cell: (key/letter "14").
-
-#### `key/of-event`
-
-Function: `(key/of-event ev)`.
-
-The key an event is, as keymaps name it: \[:chord m], \[:dots m], \[:key name], \[:char "a"], \[:alt :x]..., or nil.
-
-#### `keymap/bind`
-
-Function: `(keymap/bind key binding &opt keymap)`.
-
-Bind `key` to `binding` in `keymap` (default: the global keymap).
-
-#### `keymap/binding`
-
-Function: `(keymap/binding ev)`.
-
-What `ev` is bound to in the current state, or nil.
-
-#### `keymap/completion`
-
-Table or value.
-
-Keys while choosing among completions: at a prompt that completes, and in a buffer straight after completing a name. Bind others with (keymap/bind key :eval/next-completion keymap/completion).
-
-#### `keymap/global`
-
-Table or value.
-
-Bindings for every buffer; filled in by commands.janet.
-
-#### `keymap/lookup`
-
-Function: `(keymap/lookup km ev)`.
-
-What `ev`'s key is bound to in keymap `km`, or nil.
-
-#### `keymap/major`
-
-Function: `(keymap/major buf)`.
-
-The keymap of `buf`'s major mode.
-
-#### `keymap/minor-modes`
-
-Table or value.
-
-Minor mode keymaps by name. A buffer lists its minor modes in :minor-modes; their keymaps are searched before the major mode's.
-
-#### `keymap/modes`
-
-Table or value.
-
-Major mode keymaps by mode. Each inherits from keymap/global.
-
-#### `keymap/prefix`
-
-Function: `(keymap/prefix name & pairs)`.
-
-A prefix keymap called `name`. Pairs are dot strings (typed letters) and bindings, which may be further prefix keymaps: (keymap/prefix "file" "135" :open-file "134" (keymap/prefix ...))
-
-#### `keymap/transient`
-
-Variable.
-
-Keymaps in force only while something is going on: \[active? keymap] pairs, where (active? ed) says whether it is. They come before a buffer's own keys, so their keys are free for anything else the rest of the time.
-
-#### `message`
-
-Function: `(message text &opt tables)`.
-
-Flash `text` on the line, and keep it in the message log.
-
-#### `settings/current`
-
-Function: `(settings/current name)`.
-
-A setting's value for the current buffer.
-
-#### `with-editor`
-
-Macro: `(with-editor ed & body)`.
-
-Run `body` with `ed` as the editor in force, then put back the one that was in force before, even if `body` fails. The one before is noted before `ed` is evaluated, so (with-editor (editor/new d) ...) works too.
+Replace every match of a regexp in the buffer (spc+u first: in the region), both typed in computer braille. In the replacement, \0 is the match and \1 to \9 its groups. It is one change to undo.
 
 ## `dot/settings.janet`
 
@@ -6799,6 +6757,12 @@ Run `body` with `ed` as the editor in force, then put back the one that was in f
 Table or value.
 
 Declared settings: name -> {:default :doc :check :safe}.
+
+#### `settings/change`
+
+Function: `(settings/change name value)`.
+
+Change a setting for this buffer, or for every buffer if a numeric argument (spc+u) was given. Typed, the value is Janet data, e.g. :expand, 5, \[:modified :time]. Returns the value.
 
 #### `settings/check-value`
 
@@ -6811,6 +6775,12 @@ Error unless `value` is acceptable for setting `name`.
 Function: `(settings/choices-of s)`.
 
 The choices of a :choice or :set setting.
+
+#### `settings/current`
+
+Function: `(settings/current name)`.
+
+A setting's value for the current buffer.
 
 #### `fourfall/width`
 
@@ -6884,6 +6854,12 @@ Function: `(settings/kill-local buf name)`.
 
 Drop `buf`'s own value, so it inherits again.
 
+#### `settings/list`
+
+Function: `(settings/list)`.
+
+List every setting with its value here; return describes one.
+
 #### `settings/load-file-settings`
 
 Function: `(settings/load-file-settings buf path text)`.
@@ -6913,6 +6889,12 @@ Each major mode's parent, if it has one (see modes.janet): a mode inherits its p
 Table or value.
 
 Values by major mode: mode -> table.
+
+#### `settings/reload-file-settings`
+
+Function: `(settings/reload-file-settings)`.
+
+Read this buffer's folder and file settings again.
 
 #### `settings/renamed-settings`
 
@@ -6961,6 +6943,12 @@ Where the value of `name` for `buf` comes from, as text.
 Function: `(settings/type-ok? s value)`.
 
 True if `value` suits setting description `s`.
+
+#### `settings/unset-local`
+
+Function: `(settings/unset-local name)`.
+
+Drop this buffer's own value of a setting, so it inherits again.
 
 #### `settings/value-text`
 
@@ -7081,6 +7069,12 @@ Add a liblouis rule to a mode's pending rules. Returns \[true nil] or \[false me
 Table or value.
 
 Each mode's own tables: mode -> {:in :out :isearch}, from defmode's :tables. A mode without them uses its nearest ancestor's; text mode's are the last resort.
+
+#### `tables/completer`
+
+Function: `(tables/completer text)`.
+
+liblouis table names, your merged tables, or paths.
 
 #### `tables/discard-rules`
 
@@ -7210,6 +7204,376 @@ Function: `(tags/write-tags prog out files deep keep-others)`.
 
 Write the tags ctags (`prog`) finds into the tags file `out`: for `files`, or with `deep` everything under out's folder. With `keep-others`, what it already says about other files stays. Returns \[definitions files], how many of each were written.
 
+## `dot/text.janet`
+
+#### `text/auto-mode`
+
+Function: `(text/auto-mode name)`.
+
+The mode auto-modes gives a file called `name`, or nil.
+
+#### `modes/auto`
+
+Table or value.
+
+Which major mode a file opens in, by its name: glob -> mode. ".janet" is short for "\*.janet"; "Makefile" is a whole name; `\*` and `?` work as usual. The most specific matching glob wins. defmode's :files fills it in, autoload's :modes too, and init.janet may simply put more: (put auto-modes ".log" :list).
+
+#### `text/blank-line?`
+
+Function: `(text/blank-line? buf l)`.
+
+Whether line `l` is empty or only spaces.
+
+#### `text/braille-text?`
+
+Function: `(text/braille-text? s)`.
+
+True if every character other than spaces and newlines is a braille pattern (and there is at least one).
+
+#### `text/char-backward`
+
+Function: `(text/char-backward buf)`.
+
+Move the cursor back a character, to the line before at the start of one.
+
+#### `text/char-forward`
+
+Function: `(text/char-forward buf)`.
+
+Move the cursor on a character, to the next line at the end of one.
+
+#### `text/clamp-point`
+
+Function: `(text/clamp-point buf)`.
+
+Keep the cursor inside the buffer.
+
+#### `text/content-modes`
+
+Variable.
+
+Modes for files whose content says what they are: \[test mode] pairs, filled in by defmode's :content. A test is a string the file starts with (after spaces, ignoring case) or a function of the text.
+
+#### `text/delete-backward`
+
+Function: `(text/delete-backward buf)`.
+
+Delete one code point before the cursor (joining lines at column 0).
+
+#### `text/delete-forward`
+
+Function: `(text/delete-forward buf)`.
+
+Delete one code point after the cursor (joining lines at the end).
+
+#### `text/delete-range`
+
+Function: `(text/delete-range buf a b)`.
+
+Delete between two positions; returns the deleted code points and leaves the cursor at the start of the range.
+
+#### `text/forget-undo`
+
+Function: `(text/forget-undo buf)`.
+
+Drop the buffer's undo history and count it unmodified: for buffers whose text comes from elsewhere (a story, a program's output).
+
+#### `text/goto`
+
+Function: `(text/goto buf [l c])`.
+
+Put the cursor at \[line col], kept within the text.
+
+#### `text/goto-whole`
+
+Function: `(text/goto-whole buf [l c])`.
+
+Go to \[line col] counted among all the lines, revealing it if it is out of sight.
+
+#### `text/insert`
+
+Function: `(text/insert buf cps)`.
+
+Insert code points at the cursor; 10 (newline) splits the line.
+
+#### `text/insert-string`
+
+Function: `(text/insert-string buf s)`.
+
+Insert the string `s` at the cursor.
+
+#### `text/interpreter-modes`
+
+Variable.
+
+Modes for files whose first line is \#! naming an interpreter: \[interpreter mode] pairs, filled in by defmode's :interpreters.
+
+#### `text/line-at`
+
+Function: `(text/line-at buf i)`.
+
+Line `i`: an array of code points.
+
+#### `text/line-backward`
+
+Function: `(text/line-backward buf)`.
+
+Move the cursor up a line.
+
+#### `text/line-count`
+
+Function: `(text/line-count buf)`.
+
+How many lines the buffer has.
+
+#### `text/line-forward`
+
+Function: `(text/line-forward buf)`.
+
+Move the cursor down a line.
+
+#### `text/line-length`
+
+Function: `(text/line-length buf i)`.
+
+How many characters line `i` has.
+
+#### `text/line-string`
+
+Function: `(text/line-string buf i)`.
+
+Line `i` as a string.
+
+#### `text/load-file`
+
+Function: `(text/load-file path)`.
+
+Read a file into a new buffer. .brf files and files of Unicode braille become braille buffers in braille mode; .janet files open in Janet mode; anything else is print text. Folder and file settings are read too; any problems with them are in the buffer's :settings-problems.
+
+#### `text/make`
+
+Function: `(text/make &named name format mode text file read-only)`.
+
+Make a buffer. :format, if given, sets its source format (:text, :braille); :mode is its major mode (see modes.janet), :text if not given.
+
+#### `text/mode-for-file`
+
+Function: `(text/mode-for-file path &opt text)`.
+
+The major mode a file opens in, from what it says about itself: a \#! line (the mode for its interpreter, or program mode), then content a mode recognises, then its name; :text otherwise. (Its own dot: line and folder settings, which come first, are read with its settings.)
+
+#### `text/narrow`
+
+Function: `(text/narrow buf a b)`.
+
+Show only the text between positions `a` and `b`; narrowed already, narrow further.
+
+#### `text/narrowed?`
+
+Function: `(text/narrowed? buf)`.
+
+Whether the buffer shows only part of itself (narrow).
+
+#### `text/offset-of`
+
+Function: `(text/offset-of buf [l c] &opt whole)`.
+
+How many characters come before position \[l c] (a newline counts one); with `whole`, counted in the whole buffer if it's narrowed.
+
+#### `text/ordered`
+
+Function: `(text/ordered a b)`.
+
+Two positions, the earlier first.
+
+#### `text/paragraph-backward`
+
+Function: `(text/paragraph-backward buf)`.
+
+Move to the start of this paragraph, or of the previous one if already there.
+
+#### `text/paragraph-forward`
+
+Function: `(text/paragraph-forward buf)`.
+
+Move to the start of the next paragraph (lines separated by blank lines), or the end of the buffer.
+
+#### `text/point`
+
+Function: `(text/point buf)`.
+
+The cursor's position: \[line col].
+
+#### `text/pos<`
+
+Function: `(text/pos< [l1 c1] [l2 c2])`.
+
+Whether position \[l1 c1] comes before \[l2 c2].
+
+#### `text/redo`
+
+Function: `(text/redo buf)`.
+
+Redo the last undone group; false if there is none.
+
+#### `text/save-file`
+
+Function: `(text/save-file buf &opt path)`.
+
+Write the buffer to its file (or `path`). Braille buffers saved as .brf become braille ASCII; others are written as UTF-8.
+
+#### `text/search-backward`
+
+Function: `(text/search-backward buf needle from)`.
+
+Find code points `needle` starting before `from`; returns \[line col] or nil. Matching as in search-forward.
+
+#### `text/search-forward`
+
+Function: `(text/search-forward buf needle from)`.
+
+Find code points `needle` at or after `from`; returns \[line col] or nil. Print text is matched case-insensitively for ASCII.
+
+#### `text/size`
+
+Function: `(text/size buf &opt whole)`.
+
+How many characters the buffer has; with `whole`, the whole of it if it's narrowed.
+
+#### `text/slice-range`
+
+Function: `(text/slice-range buf a b)`.
+
+Code points between two positions, newlines as 10.
+
+#### `text/source-format`
+
+Function: `(text/source-format buf)`.
+
+The buffer's source format: :text, :braille...
+
+#### `text/table-for`
+
+Function: `(text/table-for buf dir)`.
+
+The table list a buffer uses for :in, :out or :isearch: its setting, else the mode's own (with user rules).
+
+#### `text/text`
+
+Function: `(text/text buf)`.
+
+The buffer as a string (Unicode braille for braille buffers): what shows, so only the narrowed part if it is narrowed.
+
+#### `text/undo`
+
+Function: `(text/undo buf)`.
+
+Undo the last change group; false if there is none.
+
+#### `text/undo-boundary`
+
+Function: `(text/undo-boundary buf)`.
+
+End the current undo step: what is done next is undone separately.
+
+#### `text/whole-line`
+
+Function: `(text/whole-line buf &opt l)`.
+
+Which line, of all of them, buffer line `l` (default: the cursor's) is.
+
+#### `text/whole-lines`
+
+Function: `(text/whole-lines buf)`.
+
+Every line of what the buffer shows: its own lines, unless it is showing only some of them (a folded document).
+
+#### `text/whole-text`
+
+Function: `(text/whole-text buf)`.
+
+The whole buffer as a string, whatever it is narrowed to: what saving writes.
+
+#### `text/widen`
+
+Function: `(text/widen buf)`.
+
+Show the whole buffer again. Changes made while narrowed join the undo history from before.
+
+#### `text/word-backward`
+
+Function: `(text/word-backward buf)`.
+
+Move the cursor to the start of this word, or the one before.
+
+#### `text/word-forward`
+
+Function: `(text/word-forward buf)`.
+
+Move the cursor to the start of the next word.
+
+## `dot/translation.janet`
+
+#### `translation/add-rule`
+
+Function: `(translation/add-rule output rule)`.
+
+Add a liblouis rule to this mode's output or input table. It takes effect at once and is kept until saved or discarded.
+
+#### `translation/discard-rules`
+
+Function: `(translation/discard-rules)`.
+
+Drop this mode's rules added since the last save.
+
+#### `translation/merge-rules`
+
+Function: `(translation/merge-rules)`.
+
+Fold this mode's saved rules into a table of its own that includes the base table.
+
+#### `translation/reload-tables`
+
+Function: `(translation/reload-tables)`.
+
+Read every braille table again from its file, so changes to a table take effect without restarting Dot.
+
+#### `translation/save-rules`
+
+Function: `(translation/save-rules)`.
+
+Keep this mode's added rules for later sessions.
+
+#### `translation/set-input-table`
+
+Function: `(translation/set-input-table table-name)`.
+
+Set this buffer's input table (spc+u first: every buffer's); empty for the mode's own.
+
+#### `translation/set-isearch-table`
+
+Function: `(translation/set-isearch-table table-name)`.
+
+Set this buffer's search table (spc+u first: every buffer's); empty for the mode's own.
+
+#### `translation/set-message-table`
+
+Function: `(translation/set-message-table table-name)`.
+
+Set the table used for messages.
+
+#### `translation/set-output-table`
+
+Function: `(translation/set-output-table table-name)`.
+
+Set this buffer's output table (spc+u first: every buffer's); empty for the mode's own.
+
+#### `translation/translate-buffer`
+
+Function: `(translation/translate-buffer)`.
+
+Make a braille copy of a print buffer, or a print copy of a braille buffer, using this buffer's tables.
+
 ## `dot/unhandled.janet`
 
 #### `unhandled/cluster-end`
@@ -7236,319 +7600,49 @@ Function: `(unhandled/invisible? cp)`.
 
 Does cp only change the character before it, or have nothing of its own to show: a selector, a skin tone, a joiner, a zero-width space or no-break, a soft hyphen? A table may leave these out on purpose.
 
-## `dot/visiting.janet`
+## `dot/view.janet`
 
-#### `apps/registered`
+#### `view/pan-backward`
 
-Variable.
+Function: `(view/pan-backward)`.
 
-Registered applications for the menu (spc+13478): {:name :doc :command}.
+Show the previous display line.
 
-#### `apps/menu`
+#### `view/pan-forward`
 
-Function: `(apps/menu)`.
+Function: `(view/pan-forward)`.
 
-Choose an application to run.
+Show the next display line.
 
-#### `apps/register`
+#### `view/switch`
 
-Function: `(apps/register name command &opt docstring)`.
+Function: `(view/switch)`.
 
-Add an application to the menu, run by command `command`.
+Show this buffer the other way: its braille, or its print in computer braille. Print derived from braille can be read and searched but not typed into.
 
-#### `buffer/bury`
+#### `view/toggle-region-style`
 
-Function: `(buffer/bury &opt buf)`.
+Function: `(view/toggle-region-style)`.
 
-Leave a buffer without closing it, this one if none is given: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
+Show the region as a block of dots 7-8, or only the mark's cell (spc+u first: for every buffer).
 
-#### `buffer/cd`
+#### `view/toggle-route-style`
 
-Function: `(buffer/cd)`.
+Function: `(view/toggle-route-style)`.
 
-Change the folder this buffer works in: where shell commands run, and where spc+f o and the like start. In the file manager, show that folder.
+Switch between parking on a contraction and expanding the word under the cursor (spc+u first: for every buffer).
 
-#### `buffer/completer`
+#### `view/toggle-status-cells`
 
-Function: `(buffer/completer)`.
+Function: `(view/toggle-status-cells)`.
 
-A completer for the buffers by name.
+Show or hide the status cells, everywhere. Which ones is the status-fields setting.
 
-#### `buffer/copy-file-name`
+#### `view/toggle-wrap`
 
-Function: `(buffer/copy-file-name)`.
+Function: `(view/toggle-wrap)`.
 
-Put the whole path of this buffer's file (or the folder it shows) in the copy ring, for spc+p.
-
-#### `buffer/create`
-
-Function: `(buffer/create name)`.
-
-Make a new empty buffer.
-
-#### `buffer/folder`
-
-Function: `(buffer/folder buf)`.
-
-The folder a buffer is about: the one it shows, or its file's, or the one Dot was started in.
-
-#### `buffer/for-file`
-
-Function: `(buffer/for-file file)`.
-
-Show the buffer of `file`, opening the file if no buffer has it, and return the buffer.
-
-#### `buffer/insert-file`
-
-Function: `(buffer/insert-file path)`.
-
-Insert a file's contents at the cursor.
-
-#### `buffer/kill`
-
-Function: `(buffer/kill)`.
-
-Close this buffer.
-
-#### `buffer/manager`
-
-Function: `(buffer/manager)`.
-
-List buffers; return shows one.
-
-#### `buffer/forward`
-
-Function: `(buffer/forward)`.
-
-Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
-
-#### `buffer/open-file`
-
-Function: `(buffer/open-file path)`.
-
-Open a file.
-
-#### `buffer/open-file-at-cursor`
-
-Function: `(buffer/open-file-at-cursor)`.
-
-Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
-
-#### `buffer/backward`
-
-Function: `(buffer/backward)`.
-
-Show the buffer you were looking at before this one; again goes further back.
-
-#### `buffer/pwd`
-
-Function: `(buffer/pwd)`.
-
-Say the folder this buffer works in: where shell commands run, and where spc+f o and the like start.
-
-#### `buffer/rename`
-
-Function: `(buffer/rename)`.
-
-Give this buffer another name. Its file keeps its own.
-
-#### `buffer/revert`
-
-Function: `(buffer/revert)`.
-
-Read this buffer's file again, as it is now, after asking if you've changes that would be lost. The cursor stays where it was, as near as it can.
-
-#### `buffer/save`
-
-Function: `(buffer/save)`.
-
-Save the buffer to its file.
-
-#### `buffer/save-as`
-
-Function: `(buffer/save-as path)`.
-
-Save the buffer to a new file.
-
-#### `buffer/show-text`
-
-Function: `(buffer/show-text name text &opt mode)`.
-
-Show read-only text in a buffer called `name`, replacing any old one.
-
-#### `buffer/switch`
-
-Function: `(buffer/switch buf)`.
-
-Show a buffer by name.
-
-#### `buffer/visit`
-
-Function: `(buffer/visit path)`.
-
-Show a file: as text in a new buffer, or the way its mode's :open says.
-
-#### `buffer/visit-text`
-
-Function: `(buffer/visit-text path)`.
-
-Show a file as text in a new buffer, reporting any folder or file settings that were ignored.
-
-#### `command/completer`
-
-Function: `(command/completer _)`.
-
-Completer: every command's name, and each name after its prefix.
-
-#### `help/janet`
-
-Function: `(help/janet)`.
-
-Show the Janet interaction buffer.
-
-#### `help/janet-reference`
-
-Function: `(help/janet-reference)`.
-
-Read the Janet reference: the language guide from janet-lang.org, then every function, macro and value Janet has, from its own documentation.
-
-#### `help/licence`
-
-Function: `(help/licence)`.
-
-Read Dot's licence, the GNU General Public License.
-
-#### `help/manual`
-
-Function: `(help/manual)`.
-
-Read Dot's manual: its keys, its settings, and each thing it does.
-
-#### `help/reference`
-
-Function: `(help/reference)`.
-
-Read Dot's reference: every command, setting, mode and function, from the descriptions in its source.
-
-#### `list/activate`
-
-Function: `(list/activate)`.
-
-Act on the list item under the cursor.
-
-#### `list/open`
-
-Function: `(list/open name items line-of activate &named braille keys at)`.
-
-Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[item index]), as {(key/letter "145") (fn \[item i] ...)} :at the item to start on (its index)
-
-#### `list/remove-item`
-
-Function: `(list/remove-item buf index)`.
-
-Take the item at `index` out of list buffer `buf`, leaving the cursor on the one that follows.
-
-#### `list/set-items`
-
-Function: `(list/set-items buf items line-of key-of)`.
-
-Show other items in list buffer `buf`, keeping the cursor on the item it was on, as `key-of` knows it, if that's still there.
-
-#### `paths/at-cursor`
-
-Function: `(paths/at-cursor buf)`.
-
-The file name under or just before the cursor in `buf`, or nil: the run of characters around it that aren't blanks, quotes or brackets, less any punctuation ending it.
-
-#### `paths/completer`
-
-Function: `(paths/completer text)`.
-
-Paths that extend `text`; folders end in /. A leading ~ is kept.
-
-#### `paths/doc-file`
-
-Function: `(paths/doc-file name)`.
-
-Where Dot's document `name` is: beside its source (Dot run from its repository), else in ~/.dot.d/doc, where make install puts them. Nil if neither has it.
-
-#### `paths/dot-root`
-
-Table or value.
-
-The folder Dot itself is in.
-
-#### `paths/place-named`
-
-Function: `(paths/place-named folder text)`.
-
-\[path line col] for text naming a file, maybe with :line and :column after it as compilers, tests and grep write them (dot/tags.janet:12:5); line and col count from 0 and may be nil. A path not starting / or ~ is from `folder`. Nil if no such file.
-
-#### `paths/short-home`
-
-Function: `(paths/short-home p)`.
-
-A path with the home folder written ~.
-
-#### `paths/typed`
-
-Function: `(paths/typed text)`.
-
-The path meant by what was typed after a folder already there: a second start (// or /~/) begins again from the root or the home folder, so the folder needn't be deleted first.
-
-#### `program/which`
-
-Function: `(program/which name)`.
-
-Where program `name` is: a path as given, else Dot's build/bin, ~/.dot.d/bin, then each folder on PATH. Nil if nowhere.
-
-#### `program/result`
-
-Function: `(program/result args &opt input)`.
-
-Run a program to its end and return {:status :out :err}, whatever its status. `input`, if given, is put on its standard input, which other users can't see as they can its arguments. It waits without holding anything else up when called in a fiber of its own (ev/spawn).
-
-#### `program/run`
-
-Function: `(program/run args needed-for)`.
-
-Run a program (args: its name, then its arguments) and return what it printed; an error if it failed. `needed-for` finishes the message when the program isn't there: "to view documents".
-
-#### `program/spawn`
-
-Function: `(program/spawn args &named in out err dir env)`.
-
-Start a program (args: its name, then its arguments) without waiting for it, and return the process, as os/spawn does. It never shares Dot's own input: unless :in says otherwise it has nothing to read (a program that waits for input it will never get hangs). :out and :err are pipes unless given (:err :out sends errors down the same pipe). :dir is the folder to start it in; :env, extra environment (name -> value). If it's still running when Dot quits, it's stopped then.
-
-#### `program/stop`
-
-Function: `(program/stop proc)`.
-
-Stop a process and everything it started: a shell command is often a shell with the real work running under it.
-
-#### `program/stop-all`
-
-Function: `(program/stop-all &opt grace)`.
-
-End every program Dot started that is still running: close each one's input, which is all most need, wait up to `grace` seconds (1) for them to go, then send what's left and everything it started SIGTERM (program/stop) and, half a second on, SIGKILL.
-
-#### `program/track`
-
-Function: `(program/track proc)`.
-
-Keep `proc`, as os/spawn returns it, to be stopped when Dot quits. Returns it.
-
-#### `prompts/read-path`
-
-Function: `(prompts/read-path lbl &opt completer)`.
-
-Read a file path, starting from the current buffer's folder and completing with spc+45; ~ means the home folder.
-
-#### `tables/completer`
-
-Function: `(tables/completer text)`.
-
-liblouis table names, your merged tables, or paths.
+Reflow paragraphs to fill the display, or keep every line of text on lines of its own (spc+u first: for every buffer).
 
 ## `dot/web.janet`
 
@@ -7879,6 +7973,7 @@ Names code can reach that have no description in the source yet.
 - `backgammon/point-name (dot/backgammon.janet)`
 - `backgammon/start-position (dot/backgammon.janet)`
 - `backgammon/your-steps (dot/backgammon.janet)`
+- `buffer/unsaved (dot/buffer.janet)`
 - `chess/colour-of (dot/chess.janet)`
 - `chess/describe-square (dot/chess.janet)`
 - `chess/file-of (dot/chess.janet)`
@@ -7900,10 +7995,16 @@ Names code can reach that have no description in the source yet.
 - `chess/view-count (dot/chess.janet)`
 - `codebreaker/letter-text (dot/codebreaker.janet)`
 - `codebreaker/move-cursor (dot/codebreaker.janet)`
-- `defgroup (dot/session.janet)`
-- `defsetting (dot/session.janet)`
-- `languages/c-lang (dot/languages.janet)`
-- `languages/python-lang (dot/languages.janet)`
-- `languages/rust-lang (dot/languages.janet)`
-- `languages/sh-lang (dot/languages.janet)`
-- `languages/yaml-lang (dot/languages.janet)`
+- `editing/region (dot/editing.janet)`
+- `editing/syntax-fn (dot/editing.janet)`
+- `keymap/binding-name (dot/keymap.janet)`
+- `keymap/run-binding (dot/keymap.janet)`
+- `language/c-lang (dot/language.janet)`
+- `language/python-lang (dot/language.janet)`
+- `language/rust-lang (dot/language.janet)`
+- `language/sh-lang (dot/language.janet)`
+- `language/yaml-lang (dot/language.janet)`
+- `manuals/byte->char (dot/manuals.janet)`
+- `manuals/line-text (dot/manuals.janet)`
+- `settings/show-value (dot/settings.janet)`
+- `translation/read-table (dot/translation.janet)`

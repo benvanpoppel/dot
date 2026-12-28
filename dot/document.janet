@@ -1270,7 +1270,7 @@
 # ------------------------------------------------------------------
 # Getting about
 
-# cursor/next-heading and cursor/previous-heading (in commands.janet) ask the mode:
+# cursor/next-heading and cursor/previous-heading (in cursor.janet) ask the mode:
 # here, among the headings on show.
 (def- document-syntax
      {:move-heading

@@ -63,16 +63,21 @@
 
 (def wiring
   "Not for apps. Dot's lower modules reach its higher ones through this
-  table, which the higher ones fill in as they load:
-  :mode-wanted (fn [mode])      modes, for buffer: a file is about to
+  table, which the higher ones fill in as they load (later, below, does
+  the same for a function by its name):
+  :mode-wanted (fn [mode])      modes, for text: a file is about to
                                 open in `mode`; returns the mode to use
-  :load-module (fn [name])      modes, for editor: load a lazy module
-  :module-for (fn [command])    modes, for editor: the lazy module a
+  :load-module (fn [name])      modules, for command: load a lazy module
+  :module-for (fn [command])    modules, for command: the lazy module a
                                 command name points to, if any
-  :load-file (fn [file])        commands, for modes: run a file as
+  :run-key (fn [ev])            editor, for prompts: run what a key is
+                                bound to
+  :app-env                      eval, for modules: the environment your
+                                modules see
+  :load-file (fn [file])        eval, for modules: run a file as
                                 init.janet is run
-  :module-loaded (fn [name])    commands, for modes: a module loaded
-  :add-application (fn [title command])  commands, for modes"
+  :module-loaded (fn [name])    eval, for modules: a module loaded
+  :add-application (fn [title command])  apps, for modules"
   @{})
 
 (defmacro later

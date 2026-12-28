@@ -20,7 +20,7 @@
 
 (import ./native)
 (import ./cells)
-(import ./buffer)
+(import ./text)
 (import ./settings)
 (import ./formats)
 
@@ -140,7 +140,7 @@
   (def v (settings/setting buf :wrap))
   (if (= v :auto) (if (formats/braille-canonical? buf) :lines :reflow) v))
 
-(def- blank-line? buffer/blank-line?)
+(def- blank-line? text/blank-line?)
 
 (def- max-block-lines
   "The most lines of text reflowed as one block. A longer paragraph is
@@ -161,12 +161,12 @@
       (var a l)
       (var z l)
       (while (and (> a 0) (not (apart? (dec a)))) (-- a))
-      (while (and (< z (dec (buffer/line-count buf))) (not (apart? (inc z)))) (++ z))
+      (while (and (< z (dec (text/line-count buf))) (not (apart? (inc z)))) (++ z))
       # Chunks of a long paragraph, fixed from its start.
       (def start (+ a (* max-block-lines (div (- l a) max-block-lines))))
       [start (min z (+ start max-block-lines -1))])))
 
-(defn- pos<= [p q] (not (buffer/pos< q p)))
+(defn- pos<= [p q] (not (text/pos< q p)))
 
 (defn sentence-units
   "Code point ranges [start end] splitting print `text` after each
@@ -290,20 +290,20 @@
   (def charpos @[])
   (def parts @[])
   (for l a (inc z)
-    (def line (buffer/line-at buf l))
+    (def line (text/line-at buf l))
     (for c 0 (length line) (array/push charpos [l c]))
     (array/push parts (native/utf8-encode line))
     (when (< l z) (array/push charpos [l (length line)])))
   (def text (string/join parts (formats/separator buf)))
   (def cursor-index (when cursor (index-of cursor charpos (length charpos))))
   (def r (render-units buf text cursor-index))
-  (def block-end [z (buffer/line-length buf z)])
+  (def block-end [z (text/line-length buf z)])
   (var positions (map |(get charpos $ block-end) (r :input-pos)))
   (var cs (r :cells))
   # With indent-display number, a kept line shows from its first
   # character; the number is shown beside it (indent-number).
   (when (and (= a z) (= :number (settings/setting buf :indent-display)) (= :lines (wrap-mode buf)))
-    (def lead (length (take-while |(or (= $ 32) (= $ 9)) (buffer/line-at buf a))))
+    (def lead (length (take-while |(or (= $ 32) (= $ 9)) (text/line-at buf a))))
     (when (> lead 0)
       (def k (length (take-while |(< (last $) lead) positions)))
       (set cs (array/slice cs k))
@@ -336,7 +336,7 @@
   [buf l]
   (when (and (= :number (settings/setting buf :indent-display)) (= :lines (wrap-mode buf)))
     (var col 0)
-    (each c (buffer/line-at buf l)
+    (each c (text/line-at buf l)
       (case c 32 (++ col) 9 (set col (* 8 (inc (div col 8)))) (break)))
     col))
 
@@ -364,7 +364,7 @@
     (when (pos<= ((in dls i) :start) pos) (set k i)))
   (def [_ z] block)
   {:block block :lines dls :k k
-   :cell (cell-of (in dls k) pos [z (buffer/line-length buf z)])})
+   :cell (cell-of (in dls k) pos [z (text/line-length buf z)])})
 
 (defn next-display-line
   "Start of the display line after the one showing `pos`, or nil."
@@ -373,7 +373,7 @@
   (def [_ z] (loc :block))
   (cond
     (< (inc (loc :k)) (length (loc :lines))) ((in (loc :lines) (inc (loc :k))) :start)
-    (< (inc z) (buffer/line-count buf)) [(inc z) 0]
+    (< (inc z) (text/line-count buf)) [(inc z) 0]
     nil))
 
 (defn previous-display-line
@@ -398,8 +398,8 @@
   [((in lines k) :start)
    (if (< (inc k) (length lines))
      (let [[l c] ((in lines (inc k)) :start)]
-       (if (> c 0) [l (dec c)] [(dec l) (buffer/line-length buf (dec l))]))
-     [z (buffer/line-length buf z)])])
+       (if (> c 0) [l (dec c)] [(dec l) (text/line-length buf (dec l))]))
+     [z (text/line-length buf z)])])
 
 # ------------------------------------------------------------------
 # Frames
@@ -412,7 +412,7 @@
   keys find the text under a cell (nil over pending input)."
   [buf width blink-on &opt mark-on]
   (default mark-on true)
-  (def point (buffer/point buf))
+  (def point (text/point buf))
   (def loc (locate buf point width point))
   (def dl (in (loc :lines) (loc :k)))
   (def ccell (loc :cell))
@@ -433,10 +433,10 @@
   (when-let [m (buf :mark)]
     (case (settings/setting buf :region-style)
       # Region: the whole of it in steady dots 7-8.
-      :block (let [[rf rt] (buffer/ordered m point)]
+      :block (let [[rf rt] (text/ordered m point)]
                (for k s e
                  (when-let [p (in shown-pos k)]
-                   (when (and (pos<= rf p) (buffer/pos< p rt)) (mark-cell k)))))
+                   (when (and (pos<= rf p) (text/pos< p rt)) (mark-cell k)))))
       # Mark: only its own cell.
       :mark (when mark-on
               (def mloc (locate buf m width))
@@ -452,7 +452,7 @@
   (def past (when (empty? comp)
               (if (and (>= e (length shown))
                        (= (loc :k) (dec (length (loc :lines)))))
-                (let [[_ z] (loc :block)] [z (buffer/line-length buf z)])
+                (let [[_ z] (loc :block)] [z (text/line-length buf z)])
                 (get shown-pos (dec e)))))
   {:dots dots :positions (array/slice shown-pos s e) :past past :width width})
 

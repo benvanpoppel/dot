@@ -1,5 +1,5 @@
-# dot/prompts.janet - prompts: asking for something in the middle of a
-# command
+# dot/prompts.janet - prompts on the line: text, keys, choices and
+# answers
 #
 # This file is part of Dot.
 #
@@ -12,92 +12,55 @@
 # fitness for a particular purpose. See the file COPYING for further
 # details.
 
-# Prompts: asking the reader for something in the middle of a command.
-#
-# A prompt (prompts/read-key, prompts/read-string, choose, prompts/y-or-n? ...) suspends the
-# command's fiber until the reader answers, so commands can ask
-# questions in the middle of their work.
+# A prompt (prompts/read-key, prompts/read-string, prompts/choose,
+# prompts/y-or-n? ...) suspends the command's fiber until the reader
+# answers, so commands can ask questions in the middle of their work.
 
+(import ./hooks)
+(import ./paths)
 (import ./native)
 (import ./cells)
-(import ./buffer)
+(import ./key)
+(import ./command)
+(import ./settings)
 (import ./render)
-(import ./formats)
-(import ./session :prefix "" :export true)
+(import ./keymap)
+(import ./editor)
+(import ./buffer)
+(import ./editor :prefix "" :only [editor message])
 
 # ------------------------------------------------------------------
 # Prompts
 #
 # These can only be called from a command (they suspend its fiber).
 
-(defn prompts/read-key
+(defn read-key
   "Wait for the next key event, showing `render` (a function of
   [width blink] returning dots) meanwhile."
   [render]
   (yield {:render render}))
 
-(def keymap/at-prompt
-  "What keys do at a prompt: key -> :cancel, :delete, :accept,
-  :complete, :previous-history or :next-history. Other keys type, step
-  through completions (keymap/completion), pan, or run their usual
-  command. (keymap/bind (key/chord \"13\") :cancel keymap/at-prompt) changes one."
-  @{[:chord (cells/dots "123456")] :cancel          # spc+123456
-    [:dots (cells/dots "7")] :delete
-    [:chord (cells/dots "7")] :delete
-    [:dots (cells/dots "8")] :accept
-    [:chord (cells/dots "8")] :accept
-    [:chord (cells/dots "45")] :complete
-    [:chord (cells/dots "1")] :previous-history
-    [:chord (cells/dots "4")] :next-history
-    # A computer keyboard's own keys (the keyboard setting)
-    [:key :escape] :cancel
-    [:key :backspace] :delete
-    [:key :enter] :accept
-    [:key :tab] :complete
-    [:key :up] :previous-history
-    [:key :down] :next-history})
-
-(def keymap/menu
-  "What keys do in a menu: key -> :next, :previous, :accept, :finish
-  (accept, or in a menu of ticks, done) or :cancel. Keys bound to moving
-  by line or panning step through a menu too, whatever they are on this
-  display."
-  @{[:chord (cells/dots "4")] :next
-    [:chord (cells/dots "1")] :previous
-    [:dots (cells/dots "8")] :accept
-    [:chord (cells/dots "8")] :finish
-    [:chord (cells/dots "15")] :finish              # spc+e
-    [:chord (cells/dots "123456")] :cancel
-    # A computer keyboard's own keys (the keyboard setting)
-    [:key :enter] :accept
-    [:key :escape] :cancel})
-
 (defn- keymap-action [km ev] (when (key/of-event ev) (get km (key/of-event ev))))
 
-(defn prompts/cancel?
+(defn cancel?
   "Whether `ev` is the key that cancels, as keymap/at-prompt has it."
   [ev]
   (= :cancel (keymap-action keymap/at-prompt ev)))
 
-(defn prompts/show-text
+(defn show-text
   "A print string as a display line, in the table for messages: for
   what a command shows while it waits for a key."
   [text width &opt segment]
   (render/render-text text width (settings/current :message-table) segment))
 
-(defn command/abandon
-  "Abandon the current command quietly."
-  []
-  (error :cancelled))
-
-(defn prompts/label-text
+(defn label-text
   "A prompt's label as shown: ending in a colon, unless it's a question."
   [lbl]
   (def l (string/trim lbl))
   (if (or (string/has-suffix? ":" l) (string/has-suffix? "?" l)) l (string l ":")))
 
 (defn- input-cells [lbl cells tables]
-  (def head (native/louis-translate tables (prompts/label-text lbl)))
+  (def head (native/louis-translate tables (label-text lbl)))
   (array/concat (seq [d :in (head :dots)] d) @[0] cells))
 
 (defn- show-input
@@ -122,7 +85,7 @@
 # and back through the candidates for what's there.
 
 
-(defn prompts/common-prefix "The longest string every one of `strs` starts with." [strs]
+(defn common-prefix "The longest string every one of `strs` starts with." [strs]
   (if (empty? strs) ""
     (do
       (var p (first strs))
@@ -132,12 +95,12 @@
         (set p (string/slice p 0 i)))
       p)))
 
-(defn prompts/completions
+(defn completions
   "Sorted candidates from `completer` that extend `text`."
   [completer text]
   (sort (distinct (filter |(string/has-prefix? text $) (completer text)))))
 
-(defn prompts/make-completion
+(defn make-completion
   "Completion state for a prompt or a buffer: call the result with the
   current text; it returns the new text, or nil if nothing completes.
   Call (reset) on it via :reset when the reader types anything else."
@@ -148,7 +111,7 @@
     # One candidate on (step 1) or back (step -1), round and round.
     :step (fn [text step]
             (unless cycle
-              (def cands (prompts/completions completer text))
+              (def cands (completions completer text))
               (unless (empty? cands)
                 (set cycle cands)
                 # Starting forward lands on the first that isn't the
@@ -162,8 +125,8 @@
     :next (fn [text]
             (if cycle
               (do (set index (% (inc index) (length cycle))) (in cycle index))
-              (let [cands (prompts/completions completer text)
-                    p (prompts/common-prefix cands)]
+              (let [cands (completions completer text)
+                    p (common-prefix cands)]
                 (cond
                   (empty? cands) nil
                   (> (length p) (length text)) p
@@ -185,7 +148,7 @@
 (defn- cells->text [tables cells]
   (get (native/louis-back-translate tables (native/cells->braille cells)) :text))
 
-(defn prompts/read-cells
+(defn read-cells
   "Read cells typed after a print label until return. Dot 7 deletes,
   spc+123456 cancels, and with a `completer`, spc+45 completes (`tables`
   translates between the cells and the completer's text). `initial`
@@ -196,7 +159,7 @@
   Returns the cells."
   [lbl &opt tables completer initial history]
   (def cells (if (and initial tables) (text->cells tables initial) @[]))
-  (def comp (when completer (prompts/make-completion completer)))
+  (def comp (when completer (make-completion completer)))
   (var h-index (when history (length history)))
   (defn complete [&opt step]
     (def text (cells->text tables cells))
@@ -215,7 +178,7 @@
   # The label is print, shown as messages are.
   (def label-tables (settings/current :message-table))
   (while (not done)
-    (def ev (prompts/read-key (fn [width blink] (show-input lbl cells width blink label-tables back))))
+    (def ev (read-key (fn [width blink] (show-input lbl cells width blink label-tables back))))
     (def m (ev :dots))
     (def action (keymap-action keymap/at-prompt ev))
     # The keys that pan (spc+2 and spc+5, unless they've been bound to
@@ -253,7 +216,7 @@
       (nested-runner ev)))
   cells)
 
-(defn prompts/read-field
+(defn read-field
   "An edit field: `lbl` (end it with a colon) and an answer typed after
   it, back-translated with :tables (default: the prompt table). Options:
   :initial, text to start from; :completer, for spc+45; :history, a name
@@ -265,17 +228,17 @@
             (unless (ed :histories) (put ed :histories @{}))
             (or (get-in ed [:histories history])
                 (let [h @[]] (put-in ed [:histories history] h) h))))
-  (def text (cells->text t (prompts/read-cells lbl t completer initial
+  (def text (cells->text t (read-cells lbl t completer initial
                                        (when hs (array/slice hs)))))
   (when (and hs (not (empty? text)) (not= text (last hs)))
     (array/push hs text))
   text)
 
-(defn prompts/read-string
+(defn read-string
   "Read braille at a prompt and back-translate it with `tables`
   (default: the prompt table). With a `completer`, spc+45 completes."
   [lbl &opt tables completer]
-  (prompts/read-field lbl :tables tables :completer completer))
+  (read-field lbl :tables tables :completer completer))
 
 # ------------------------------------------------------------------
 # Menus
@@ -314,8 +277,8 @@
   (var done false)
   (def letter-of |(get (native/utf8-decode (string/ascii-lower ((in items $) :text))) 0))
   (while (not done)
-    (def ev (prompts/read-key (fn [width blink]
-                           (prompts/show-text (if (< i 0) lbl ((in items i) :text)) width))))
+    (def ev (read-key (fn [width blink]
+                           (show-text (if (< i 0) lbl ((in items i) :text)) width))))
     (def m (ev :dots))
     (def action (keymap-action keymap/menu ev))
     (def step (menu-step ev action))
@@ -339,7 +302,7 @@
         (when-let [k (find |(= c (letter-of (% (+ i 1 $) n))) (range n))]
           (set i (% (+ i 1 k) n)))))))
 
-(defn prompts/choose
+(defn choose
   "Ask for one of `choices` with a menu: values shown as their words, or
   {:text :value :selectable} tables. The first line is `lbl`. Starts on
   :initial (a value) if given, or on line :at (0 is the first choice,
@@ -361,7 +324,7 @@
                  (unless (nil? v) (set picked v) true))))
   picked)
 
-(defn prompts/choose-many
+(defn choose-many
   "Ask for some of `choices` with a menu: dot 8 ticks or unticks a line,
   spc+8 or spc+e finishes. `chosen` are those ticked to start with.
   Returns the ticked values in the order of `choices`."
@@ -380,7 +343,7 @@
              true)
   (tuple ;(filter on choices)))
 
-(defn prompts/y-or-n?
+(defn y-or-n?
   "Ask a question answered with a single y or n (typed or with space).
   The question shows from its start, broken at words; the keys that pan
   show the rest of a long one."
@@ -392,42 +355,90 @@
   (var segments 1)
   (var answer nil)
   (while (nil? answer)
-    (def ev (prompts/read-key (fn [width blink]
+    (def ev (read-key (fn [width blink]
                            (def tables (settings/current :message-table))
                            (set segments (length (render/text-segments text width tables)))
                            (set segment (min segment (dec segments)))
-                           (prompts/show-text text width segment))))
+                           (show-text text width segment))))
     (def m (ev :dots))
     (def pan ({:view/pan-backward -1 :view/pan-forward 1} (keymap/lookup keymap/global ev)))
     (cond
-      (prompts/cancel? ev) (command/abandon)
+      (cancel? ev) (command/abandon)
       pan (set segment (max 0 (min (dec segments) (+ segment pan))))
       (or (= m y) (= (ev :text) "y")) (set answer :yes)
       (or (= m no) (= (ev :text) "n")) (set answer :no)))
   (= answer :yes))
 
-(defn prompts/yes-or-no?
+(defn yes-or-no?
   "Ask a question answered with the whole word yes or no, then return."
   [question]
   (var answer nil)
   (while (nil? answer)
-    (def text (string/ascii-lower (string/trim (prompts/read-string (string question " (yes or no)")))))
+    (def text (string/ascii-lower (string/trim (read-string (string question " (yes or no)")))))
     (case text
       "yes" (set answer :yes)
       "no" (set answer :no)
       (message "please type yes or no")))
   (= answer :yes))
 
-(defn prompts/read-number
+(defn read-number
   "A number: the numeric argument if one was given, else typed at a
   prompt (UEB with the number sign, or computer braille)."
   [lbl]
   (def ed (editor))
   (or (when-let [a (editor/argument)] (put ed :arg nil) a)
-      (let [cells (prompts/read-cells lbl)
+      (let [cells (read-cells lbl)
             braille (native/cells->braille cells)
             try-table |(scan-number (string/trim (get (native/louis-back-translate $ braille) :text)))]
         (or (try-table (settings/current :prompt-table))
             (try-table (settings/current :code-table))
             (error "not a number")))))
 
+(defn read-path
+  "Read a file path, starting from the current buffer's folder and
+  completing with spc+45; ~ means the home folder."
+  [lbl &opt completer]
+  (def here (paths/short-home (buffer/folder (buffer/current))))
+  (paths/typed (read-field lbl :tables (settings/current :code-table)
+                          :completer (or completer paths/completer)
+                          :initial (if (string/has-suffix? "/" here) here (string here "/"))
+                          :history :file)))
+
+# ------------------------------------------------------------------
+# Rebinding keys
+#
+# keymap/bind-globally and keymap/bind-locally ask for a key, pressed on the
+# display, then for the command it should run. A key may be several
+# presses: after a prefix such as spc+f, Dot waits for the next, which
+# can be any control: spc+f f, spc+f spc+f and spc+f thumb-left are
+# three different keys, none standing in for another. Locally
+# means in the current buffer's major mode (and the modes built on it).
+# An empty answer takes the binding away; a local one then falls back
+# to what the key does everywhere.
+#
+# They have no keys of their own, on purpose: run them by name
+# (spc+x). spc+123456 cancels, so it can't be rebound this way. What
+# they change lasts until Dot quits; (bind ...) in init.janet is for
+# keeps.
+
+(defn read-key-sequence
+  "Read a key from the display, following prefix keymaps from `top`
+  until a press that isn't a prefix. Returns [keys names]: the keys as
+  keymaps hold them, and their names (\"spc+f x\")."
+  [top lbl]
+  (def ks @[])
+  (def names @[])
+  (var km nil)
+  (var done false)
+  (while (not done)
+    (def ev (read-key (fn [width blink]
+                           (show-text (string lbl ": " (string/join names " ") (if (empty? names) "" " ") "-") width))))
+    (when (cancel? ev) (command/abandon))
+    # Any control counts, after a prefix as much as on its own: a
+    # letter, a chord, a thumb key, a routing key.
+    (when-let [key (key/of-event ev)]
+      (def v (keymap/lookup (or km top) ev))
+      (array/push ks key)
+      (array/push names (key/to-text key))
+      (if (table? v) (set km v) (set done true))))
+  [ks (string/join names " ")])

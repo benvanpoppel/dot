@@ -1,5 +1,5 @@
-# dot/commands.janet - Dot's commands, basic modes and default key
-# bindings
+# dot/commands.janet - Dot's commands gathered, its basic modes and
+# default key bindings
 #
 # This file is part of Dot.
 #
@@ -12,211 +12,60 @@
 # fitness for a particular purpose. See the file COPYING for further
 # details.
 
-# Dot's commands and default key bindings.
-#
-# This module gathers the core: the commands in editing.janet,
-# evaluation.janet, visiting.janet and help.janet, those here (braille
-# and translation, quitting), the default keymap and the basic modes.
-# Everything they define is passed on, so an app imports only this, and
-# code evaluated from a buffer (spc+2356) or in init.janet has it all in
-# scope under plain names.
+# Everything an app or init.janet needs: every module of the editor
+# under its own name (buffer/show, keymap/bind, prompts/y-or-n?), the
+# few names that are bare (message, defcommand ...), Dot's basic modes
+# and its default key bindings. An app imports only this.
 
-(import ./native)
-(import spork/path)
-(import spork/sh)
-(import ./paths :export true)
 (import ./cells)
-(import ./keys)
-(import ./buffer)
-(import ./render)
-(import ./tables)
+(import ./text)
 (import ./formats)
-(import ./editor :prefix "" :export true)
-(import ./modes :prefix "" :export true)
-(import ./editing :prefix "" :export true)
-(import ./evaluation :prefix "" :export true)
-(import ./visiting :prefix "" :export true)
-(import ./help :prefix "" :export true)
+(import ./hooks :export true)
+(import ./paths :export true)
+(import ./settings :export true)
+(import ./tables :export true)
+(import ./key :export true)
+(import ./keyboard :export true)
+(import ./command :export true)
+(import ./keymap :export true)
+(import ./editor :export true)
+(import ./modes :export true)
+(import ./modules :export true)
+(import ./buffer :export true)
+(import ./prompts :export true)
+(import ./list :export true)
+(import ./program :export true)
+(import ./apps :export true)
+(import ./editing :export true)
+(import ./cursor :export true)
+(import ./region :export true)
+(import ./position :export true)
+(import ./search :export true)
+(import ./view :export true)
+(import ./translation :export true)
+(import ./eval :export true)
+(import ./help :export true)
+(import ./editor :prefix "" :only [editor editor? with-editor message error-message] :export true)
+(import ./command :prefix "" :only [call-command called-as-command? defcommand] :export true)
+(import ./settings :prefix "" :only [defsetting defgroup] :export true)
+(import ./modes :prefix "" :only [defmode defminor] :export true)
+
+# Help text stays up in a buffer of its own, in help mode: q (typed, or
+# the braille letter) closes it; dot 7, or a computer keyboard's Escape,
+# puts it to the back for later.
+(defmode help
+  "Help: what help/describe-function, help/describe-command, help/describe-mode and
+  help/describe-setting show. q closes it; dot 7, or a computer keyboard's
+  Escape, puts it to the back, still there."
+  :parent :text :title "Help"
+  :bindings {(key/letter "12345") :buffer/kill
+             [:char "q"] :buffer/kill
+             (key/letter "7") :buffer/bury
+             [:key :escape] :buffer/bury})
 
 # The editor's own commands are named in full here: text-mode and
 # braille-mode keep the bare names their mode hooks use.
 (setdyn :dot/command-prefix false)
-
-# ------------------------------------------------------------------
-# Braille and translation
-
-(defcommand view/toggle-route-style
-  "Switch between parking on a contraction and expanding the word under
-  the cursor (spc+u first: for every buffer)." []
-  (def v (settings/change :route-style
-                         (if (= (settings/current :route-style) :park) :expand :park)))
-  (message (string "routing " v)))
-
-(defcommand view/toggle-wrap
-  "Reflow paragraphs to fill the display, or keep every line of text on
-  lines of its own (spc+u first: for every buffer)." []
-  (def v (settings/change :wrap (if (= (render/wrap-mode (buffer/current)) :reflow) :lines :reflow)))
-  (message (string "wrap " v)))
-
-(defcommand view/toggle-region-style
-  "Show the region as a block of dots 7-8, or only the mark's cell
-  (spc+u first: for every buffer)." []
-  (def v (settings/change :region-style
-                         (if (= (settings/current :region-style) :block) :mark :block)))
-  (message (string "region " v)))
-
-(defcommand view/toggle-status-cells
-  "Show or hide the status cells, everywhere. Which ones is the
-  status-fields setting." []
-  (def on (empty? (settings/current :status-cells)))
-  (settings/set-global :status-cells (if on (settings/current :status-fields) []))
-  (message (if on "status cells on" "status cells off")))
-
-(defcommand view/switch
-  "Show this buffer the other way: its braille, or its print in computer
-  braille. Print derived from braille can be read and searched but not
-  typed into." []
-  (editor/commit-composition)
-  (def buf (buffer/current))
-  (when (index-of :braille (settings/mode-chain (buf :mode)))
-    (error "braille mode is braille only; text-mode gives this buffer a print view"))
-  (def views (sort (keys ((formats/format-of buf) :views))))
-  (def now (formats/view-name buf))
-  (def next (in views (% (inc (index-of now views)) (length views))))
-  (put buf :view next)
-  (message (string next " view")))
-
-(defcommand translation/translate-buffer
-  "Make a braille copy of a print buffer, or a print copy of a braille
-  buffer, using this buffer's tables." []
-  (editor/commit-composition)
-  (def buf (buffer/current))
-  (if (not (formats/braille-canonical? buf))
-    (let [tl (buffer/table-for buf :out)
-          lines (map |(get (native/louis-translate tl (native/utf8-encode $)) :braille) (buf :lines))]
-      (buffer/add (buffer/make :name (string (buf :name) " braille") :format :braille :mode :braille
-                                :text (string/join lines "\n"))))
-    (let [tl (tables/table-list :text :in)
-          lines (map |(get (native/louis-back-translate tl (native/utf8-encode $)) :text) (buf :lines))]
-      (buffer/add (buffer/make :name (string (buf :name) " print")
-                                :text (string/join lines "\n"))))))
-
-(defn- read-table [lbl]
-  (def name (paths/expand-home (string/trim (prompts/read-field lbl :tables (settings/current :code-table)
-                                                  :completer tables/completer :history :table))))
-  (when (empty? name) (break nil))
-  (unless (native/louis-check-table name)
-    (error (string "bad table: " (first (string/split "\n" (native/louis-messages))))))
-  name)
-
-(defmacro- deftable-setter [name dir lbl]
-  ~(defcommand ,name ,(string "Set this buffer's " lbl " table (spc+u first: every buffer's); empty for the mode's own.")
-     [(table-name :table ,lbl)]
-     (settings/change ,({:in :input-table :out :output-table :isearch :isearch-table} dir) table-name)
-     (message (string ,lbl " table " (buffer/table-for (buffer/current) ,dir)))))
-
-(deftable-setter translation/set-input-table :in "input")
-(deftable-setter translation/set-output-table :out "output")
-(deftable-setter translation/set-isearch-table :isearch "search")
-
-(defcommand translation/set-message-table "Set the table used for messages." [(table-name :table "message")]
-  (if table-name (settings/set-global :message-table table-name) (put settings/global :message-table nil))
-  (message (string "message table " (settings/current :message-table))))
-
-(defn- rule-direction []
-  (if (prompts/y-or-n? "output table? (n for input)") :out :in))
-
-(defcommand translation/add-rule
-  "Add a liblouis rule to this mode's output or input table. It takes
-  effect at once and is kept until saved or discarded."
-  [(output :y-or-n "output table? (n for input)") (rule :code "rule")]
-  (def buf (buffer/current))
-  (def dir (if output :out :in))
-  (when (native/janet-table? (buffer/table-for buf dir))
-    (error (string "this buffer uses " (buffer/table-for buf dir)
-                   "; janet-braille rules go in the table file itself")))
-  (def [ok msg] (tables/add-rule (buf :mode) dir rule))
-  (if ok
-    (message "rule added")
-    (error msg)))
-
-(defn- each-direction [f verb]
-  (def mode ((buffer/current) :mode))
-  (def counts (map |(f mode $) [:out :in]))
-  (message (string verb " " (+ ;counts) " rules for " mode " mode")))
-
-(defcommand translation/save-rules "Keep this mode's added rules for later sessions." []
-  (each-direction tables/save-rules "saved"))
-
-(defcommand translation/discard-rules "Drop this mode's rules added since the last save." []
-  (each-direction tables/discard-rules "discarded"))
-
-(defcommand translation/merge-rules
-  "Fold this mode's saved rules into a table of its own that includes
-  the base table." []
-  (def mode ((buffer/current) :mode))
-  (def dir (rule-direction))
-  (when (prompts/yes-or-no? (string "merge " mode " " dir " rules into one table?"))
-    (message (string "merged into " (tables/merge-rules mode dir)))))
-
-(defcommand translation/reload-tables
-  "Read every braille table again from its file, so changes to a table
-  take effect without restarting Dot." []
-  (tables/reload)
-  (def buf (buffer/current))
-  (def bad (find |(not (native/louis-check-table $))
-                 (distinct (filter truthy? (map |(buffer/table-for buf $) [:out :in])))))
-  (if bad
-    (error (string "bad table " bad ": "
-                   (first (string/split "\n" (string/trim (native/louis-messages))))))
-    (message "tables reloaded")))
-
-# ------------------------------------------------------------------
-# Control
-
-(defcommand command/back-out
-  "Back out one level: pending input, then the mark." []
-  (def buf (buffer/current))
-  (cond
-    (not (empty? (buf :composition))) (array/clear (buf :composition))
-    (buf :mark) (do (put buf :mark nil) (message "mark cleared"))
-    nil))
-
-(defn- unsaved [] (filter |(and ($ :modified) ($ :file)) (editor/buffers)))
-
-(defcommand buffer/save-some
-  "Save the files with unsaved changes: each, y saves it and n leaves it." []
-  (editor/commit-composition)
-  (def bufs (unsaved))
-  (when (empty? bufs) (error "nothing to save"))
-  (var saved 0)
-  (each buf bufs
-    (when (prompts/y-or-n? (string "save " (buf :name) "?"))
-      (hooks/run-hooks :before-save buf)
-      (buffer/save-file buf)
-      (hooks/run-hooks :after-save buf)
-      (++ saved)))
-  (message (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
-
-(defcommand editor/exit
-  "Leave Dot. For each file with unsaved changes, y saves it and n
-  leaves it; if any are still unsaved, asks yes or no before leaving." []
-  (def ed (editor))
-  (editor/commit-composition)
-  (each buf (unsaved)
-    (when (prompts/y-or-n? (string "save " (buf :name) "?"))
-      (hooks/run-hooks :before-save buf)
-      (buffer/save-file buf)
-      (hooks/run-hooks :after-save buf)))
-  (def left (unsaved))
-  (when (or (empty? left)
-            (prompts/yes-or-no? (string "unsaved: " (string/join (map |($ :name) left) ", ")
-                                   "; really quit?")))
-    (put ed :quit true)))
-
-(defcommand editor/exit-silently "Leave Dot at once, saving nothing and asking nothing." []
-  (def ed (editor))
-  (put ed :quit true))
 
 # ------------------------------------------------------------------
 # Key bindings
@@ -450,24 +299,8 @@
       [:key :capslock] :keyboard/toggle-mode}))
 
 (install-global-keymap)
-(install-typing-keys)
 
-(defcommand keyboard/toggle-mode
-  "Switch a computer keyboard between typing mode, where keys type their
-  characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8
-  (Caps Lock does this). Switching to typing mode in a braille buffer
-  asks first, as typing there does." []
-  (if (= (keys/keyboard-mode) :typing)
-    (do (keys/set-keyboard-mode :perkins) (message "Perkins"))
-    (let [buf (buffer/current)]
-      (if (and (= ((formats/view-of buf) :input) :cells) (not (buf :type-print)) (not (buf :input-start)))
-        (if (prompts/y-or-n? "type print into this braille buffer, in text mode?")
-          (do (call-command :text-mode)
-              (put buf :type-print true)
-              (keys/set-keyboard-mode :typing)
-              (message "typing"))
-          (message "Perkins"))
-        (do (keys/set-keyboard-mode :typing) (message "typing"))))))
+(install-typing-keys)
 
 # ------------------------------------------------------------------
 # Dot's basic modes. Janet mode is in janet.janet.
@@ -529,7 +362,7 @@
   every character shows exactly. The parent of the modes for particular
   languages."
   :parent :text :title "Program"
-  :info (fn [buf] (string "indent " (length (take-while |(= $ 32) (buffer/line-at buf (buf :line))))))
+  :info (fn [buf] (string "indent " (length (take-while |(= $ 32) (text/line-at buf (buf :line))))))
   # Files where every line and character matters: build files, scripts,
   # source in languages with no mode of their own, configuration, data.
   # (A file starting #! is a script whatever it's called; see
@@ -572,11 +405,11 @@
       (fn [dir]
         (editor/commit-composition)
         (def buf (buffer/current))
-        (def here (buffer/point buf))
+        (def here (text/point buf))
         (if-let [l (if (> dir 0)
                      (find |(> $ (buf :line)) (md-headings buf))
-                     (last (filter |(buffer/pos< [$ 0] here) (md-headings buf))))]
-          (buffer/goto buf [l 0])
+                     (last (filter |(text/pos< [$ 0] here) (md-headings buf))))]
+          (text/goto buf [l 0])
           (error (if (> dir 0) "no more headings" "no heading before this"))))})
 
 (defmode markdown
@@ -614,7 +447,7 @@
             (get parsed 1))
     :file (fn [p] (prompts/read-path p))
     :symbol (fn [p] (string/trim (prompts/read-string p (settings/current :code-table) eval/completer)))
-    :table (fn [p] (read-table p))
+    :table (fn [p] (translation/read-table p))
     :command (fn [p]
                (def name (string/trim (string/ascii-lower (prompts/read-string p nil command/completer))))
                (def matches (command/complete name))

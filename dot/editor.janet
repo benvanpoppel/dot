@@ -1,5 +1,5 @@
-# dot/editor.janet - the editor core: running commands, redrawing, and
-# the event loop
+# dot/editor.janet - the editor: the one in force, its state and
+# messages, and the loop that reads keys and runs commands
 #
 # This file is part of Dot.
 #
@@ -12,54 +12,141 @@
 # fitness for a particular purpose. See the file COPYING for further
 # details.
 
-# The Dot editor core: running commands, and the event loop. Its state
-# and keymaps are in session.janet and prompts in prompts.janet; both
-# are passed on from here. The commands themselves are in commands.janet
-# and the files it gathers.
-#
-# Commands run in fibers. A prompt (prompts/read-key, prompts/read-string, prompts/y-or-n? ...)
-# suspends the command until the reader answers, so commands can ask
-# questions in the middle of their work:
-#
-#   (defcommand tidy "..." [ed]
-#     (when (prompts/y-or-n? ed "remove blank lines?") ...))
-
+(import ./hooks)
 (import ./native)
 (import ./cells)
-(import ./keys)
-(import ./keyboard)
-(import ./buffer)
-(import ./render)
+(import ./key)
+(import ./command)
+(import ./settings)
+(import ./text)
 (import ./formats)
-(import ./session :prefix "" :export true)
-(import ./prompts :prefix "" :export true)
+(import ./render)
+(import ./keyboard)
+(import ./keymap)
+(import ./command :prefix "" :only [call-command defcommand])
+
+(hooks/later buffer buffer/current buffer/note-viewed buffer/unsaved)
+(hooks/later prompts prompts/read-key prompts/show-text prompts/y-or-n? prompts/yes-or-no?)
 
 # ------------------------------------------------------------------
-# Running commands in fibers
+# The editor in force
+#
+# There is one editor in force, which functions find with (editor)
+# rather than being passed it. editor/new makes the editor it creates
+# the one in force; code that works with more than one, such as a test,
+# makes another the one in force for a while with with-editor.
 
-(defn- drive
-  "Resume a command fiber with `input` and deal with what comes back."
-  [f input]
+(def- editor-proto "What every editor inherits from, so it can be told from other tables." @{})
+
+(defn editor? "Whether `x` is an editor." [x]
+  (and (table? x) (= (table/getproto x) editor-proto)))
+
+(var- the-editor nil)
+
+(defn editor "The editor in force." []
+  (or the-editor (error "no editor in force")))
+
+(defn set-in-force
+  "Make `ed` the editor in force. Code seldom needs this: editor/new
+  does it, and with-editor does it for a while."
+  [ed]
+  (set the-editor ed))
+
+(defn in-force "The editor in force, or nil if there's none." [] the-editor)
+
+(defmacro with-editor
+  "Run `body` with `ed` as the editor in force, then put back the one
+  that was in force before, even if `body` fails. The one before is
+  noted before `ed` is evaluated, so (with-editor (editor/new d) ...)
+  works too."
+  [ed & body]
+  (def old (gensym))
+  # The functions are embedded as values, so the macro works from any
+  # module or evaluated buffer.
+  ~(let [,old (,in-force)]
+     (,set-in-force ,ed)
+     (defer (,set-in-force ,old) ,;body)))
+
+# ------------------------------------------------------------------
+# State
+
+(defn new
+  "A new editor on `display`, with no buffers yet. It is the editor in
+  force from now on."
+  [display]
+  (def ed (table/setproto @{:display display
+                            :buffers @[]
+                            :buffer nil
+                            :copy-ring @[]
+                            :ring-index 0
+                            :blink-on true
+                            :message nil
+                            :message-log @[]
+                            :modal nil
+                            :waiting nil
+                            :prefix nil
+                            :arg nil
+                            :last-command nil
+                            :frame nil
+                            :ticks 0}
+                          editor-proto))
+  (set-in-force ed)
+  ed)
+
+# What the editor holds that code most often asks about.
+(defn buffers "The open buffers, in the order spc+b lists them." [] ((editor) :buffers))
+
+(defn display "The display the editor writes to." [] ((editor) :display))
+
+(defn message-text "The text of the message showing, or nil." [] (get-in (editor) [:message :text]))
+
+(defn waiting
+  "What a command is waiting for, such as an answer to a prompt, or nil
+  if none is."
+  [] ((editor) :waiting))
+
+(defn modal "The modal view that has the keys, such as a menu, or nil." [] ((editor) :modal))
+
+(defn argument "The numeric argument given with spc+u, or nil." [] ((editor) :arg))
+
+(def- message-log-limit 500)
+
+(defn message
+  "Flash `text` on the line, and keep it in the message log."
+  [text &opt tables]
   (def ed (editor))
-  (def v (resume f input))
-  (case (fiber/status f)
-    :pending (put ed :waiting {:fiber f :render (v :render)})
-    :error (do (put ed :waiting nil)
-               (unless (= v :cancelled) (error-message (string v))))
-    (put ed :waiting nil)))
+  (def text (string text))
+  (array/push (ed :message-log) text)
+  (when (> (length (ed :message-log)) message-log-limit)
+    (array/remove (ed :message-log) 0))
+  (put ed :message {:text text
+                    :tables (or tables (settings/current :message-table))
+                    :time (os/clock)}))
 
-(defn command/start
-  "Run `thunk` as a command that may prompt."
-  [thunk]
-  # i: the command sees the same dynamic bindings as the rest of Dot.
-  # Without it a pattern using Janet's named rules (:d, :s, :w...)
-  # can't be compiled inside a command.
-  (drive (fiber/new thunk :yei) nil))
+(defn tip
+  "Offer `text` as a tip, said as a message, if show-tips? is on; else say
+  nothing. For help you didn't ask for: what's said in answer to you
+  goes through message."
+  [text]
+  (when (settings/current :show-tips?) (message text)))
+
+(defn error-message
+  "Say what went wrong: the display flashes every dot for error-flash
+  seconds, then shows `text` as a message."
+  [text]
+  (def ed (editor))
+  (message text)
+  (def t (settings/current :error-flash))
+  (when (and t (> t 0))
+    (put ed :flash-until (+ (os/clock :monotonic) t))
+    # Once it's over, the display is drawn again (a :call redraws).
+    (when-let [ch (ed :channel)]
+      (ev/spawn (ev/sleep t) (ev/give ch {:kind :call :fn (fn [] nil)})))))
 
 # ------------------------------------------------------------------
 # Composition (contracted input)
 
-(defn editor/commit-composition
+(defn commit-composition
   "Back-translate pending cells with the buffer's input table and insert
   the result at the cursor."
   []
@@ -67,109 +154,31 @@
   (def comp (buf :composition))
   (unless (empty? comp)
     (def braille (native/cells->braille comp))
-    (def res (native/louis-back-translate (buffer/table-for buf :in) braille))
+    (def res (native/louis-back-translate (text/table-for buf :in) braille))
     (array/clear comp)
-    (buffer/insert-string buf (res :text))))
+    (text/insert-string buf (res :text))))
 
-(defn editor/self-insert "Type the cell `m` into the current buffer, as its view takes input." [m]
+(defn self-insert "Type the cell `m` into the current buffer, as its view takes input." [m]
   (def buf (buffer/current))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   # In a buffer with an input area (a game), typing goes to the end.
   (when-let [s (buf :input-start)]
-    (when (and (empty? (buf :composition)) (buffer/pos< (buffer/point buf) s))
-      (buffer/goto buf [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])))
+    (when (and (empty? (buf :composition)) (text/pos< (text/point buf) s))
+      (text/goto buf [(dec (text/line-count buf)) (text/line-length buf (dec (text/line-count buf)))])))
   # The view decides what typing means (see formats.janet).
   (case ((formats/view-of buf) :input)
     :compose (if (= m 0)
-               (do (editor/commit-composition) (buffer/insert-string buf " "))
+               (do (commit-composition) (text/insert-string buf " "))
                (array/push (buf :composition) m))
-    :code (buffer/insert-string buf
+    :code (text/insert-string buf
                            (if (= m 0) " "
                              (get (native/louis-back-translate (settings/setting buf :code-table)
                                                           (native/utf8-encode [(cells/cell->cp m)]))
                                   :text)))
-    :cells (buffer/insert buf [(cells/cell->cp m)])
+    :cells (text/insert buf [(cells/cell->cp m)])
     (error (string "this view can't be typed into; spc+b v changes view"))))
 
-# ------------------------------------------------------------------
-# Running commands with arguments
-
-(def command/arg-readers
-  "How to read each kind of command argument: kind -> (fn [prompt]).
-  Add your own kinds here."
-  @{:string (fn [p] (prompts/read-string p))
-    :code (fn [p] (prompts/read-string p (settings/current :code-table)))
-    :number (fn [p] (prompts/read-number p))
-    :y-or-n (fn [p] (prompts/y-or-n? p))
-    :yes-or-no (fn [p] (prompts/yes-or-no? p))
-    :arg (fn [_] (editor/argument))
-    :point (fn [_] (buffer/point (buffer/current)))
-    :region (fn [_]
-              (def buf (buffer/current))
-              (unless (buf :mark) (error "no mark set"))
-              (buffer/ordered (buf :mark) (buffer/point buf)))})
-
-(defn command/read-arg "Read one command argument of `kind` with its reader in command/arg-readers, prompting with `lbl`." [kind lbl]
-  (when kind
-    (def reader (get command/arg-readers kind))
-    (unless reader (error (string "no reader for " kind " arguments")))
-    (reader (or lbl (string kind)))))
-
-(defn call-command
-  "Run command `name` as a command, with the given arguments; any not
-  given are read as when the command is run from a key. Returns what
-  the command returns."
-  [name & given]
-  (def ed (editor))
-  (def c (command/entry name))
-  (unless c (error (string "no command " name)))
-  (put ed :this-command name)
-  (def specs (c :args))
-  (when (> (length specs) (length given)) (editor/commit-composition))
-  (def args (seq [i :range [0 (length specs)]]
-              (if (< i (length given))
-                (in given i)
-                (command/read-arg ;(in specs i)))))
-  (def times (if (c :repeat) (or (editor/argument) 1) 1))
-  (var result nil)
-  (repeat times
-    (command/mark-call name)
-    (set result (defer (command/mark-call nil) ((c :fn) ;args))))
-  # command/universal-argument sets :keep-arg so its count reaches the next command.
-  (if (ed :keep-arg) (put ed :keep-arg nil) (put ed :arg nil))
-  # A command run by name (command/execute) counts as itself.
-  (put ed :last-command (ed :this-command))
-  result)
-
-(def key/dot-names
-  "Letters and contractions for chords, used when describing keys."
-  {"1" "a" "12" "b" "14" "c" "145" "d" "15" "e" "124" "f" "1245" "g" "125" "h"
-   "24" "i" "245" "j" "13" "k" "123" "l" "134" "m" "1345" "n" "135" "o" "1234" "p"
-   "12345" "q" "1235" "r" "234" "s" "2345" "t" "136" "u" "1236" "v" "2456" "w"
-   "1346" "x" "13456" "y" "1356" "z" "12346" "and" "2346" "the"})
-
-(defn key/to-text
-  "Readable name for a key: [:chord 13] -> \"spc+k\"."
-  [key]
-  (def [kind v m] [(first key) (get key 1) (get key 2)])
-  (defn dn [m] (if (= m 0) "space" (let [s (cells/dots->string m)] (get key/dot-names s s))))
-  (case kind
-    :chord (string "spc+" (dn v))
-    :dots (dn v)
-    :route "routing"
-    :route-space "spc+routing"
-    :key (if m (string v "+" (dn m)) (string v))
-    :key-space (string "spc+" v)
-    :char v
-    (if (index-of kind [:ctrl :alt :meta :shift])
-      # a computer keyboard's key with modifiers: alt+x
-      (string/join (map |(if (keyword? $) (string $) (string/format "%q" $)) key) "+")
-      (string/format "%q" key))))
-
-(def key/prefix-help
-  "The key that, after a prefix, lists what the prefix offers - unless
-  the prefix binds it to something of its own."
-  [:chord (cells/dots "125")])                                          # spc+h
+                                          # spc+h
 
 (defn- prefix-help
   "List the bindings under prefix keymap `km`, reached by `names`."
@@ -227,7 +236,7 @@
   (unless (and typing
                (= (ed :last-command) :self-insert)
                (not= (ev :dots) 0))
-    (buffer/undo-boundary (buffer/current))))
+    (text/undo-boundary (buffer/current))))
 
 (defn- type-into-braille
   "Type print `text` into a braille buffer, forward-translated with its
@@ -236,17 +245,17 @@
   table writes the whole word. A space, or typing anywhere else, ends
   the word."
   [buf text]
-  (def here (buffer/point buf))
+  (def here (text/point buf))
   (def run (buf :typed-run))
   (def r (if (and run (deep= here (run :end))) run @{:start here :text ""}))
-  (unless (deep= (r :start) here) (buffer/delete-range buf (r :start) here))
+  (unless (deep= (r :start) here) (text/delete-range buf (r :start) here))
   (def t (string (r :text) text))
-  (buffer/insert buf (native/utf8-decode ((native/louis-translate (buffer/table-for buf :out) t) :braille)))
+  (text/insert buf (native/utf8-decode ((native/louis-translate (text/table-for buf :out) t) :braille)))
   (put buf :typed-run
        (unless (index-of text [" " "\t" "\n"])
-         @{:start (r :start) :text t :end (buffer/point buf)})))
+         @{:start (r :start) :text t :end (text/point buf)})))
 
-(defn editor/type-text
+(defn type-text
   "Type `text` (print, from a computer keyboard in typing mode) into the
   current buffer. Into a braille buffer only if you say so: asked, yes
   puts it in text mode (an empty one becomes print; one holding braille
@@ -258,12 +267,12 @@
   (def buf (buffer/current))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
   (when-let [s (buf :input-start)]
-    (when (and (empty? (buf :composition)) (buffer/pos< (buffer/point buf) s))
-      (buffer/goto buf [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])))
+    (when (and (empty? (buf :composition)) (text/pos< (text/point buf) s))
+      (text/goto buf [(dec (text/line-count buf)) (text/line-length buf (dec (text/line-count buf)))])))
   (defn type-in [buf]
     (case ((formats/view-of buf) :input)
-      :compose (do (editor/commit-composition) (buffer/insert-string buf text))
-      :code (buffer/insert-string buf text)
+      :compose (do (commit-composition) (text/insert-string buf text))
+      :code (text/insert-string buf text)
       :cells (type-into-braille buf text)
       (error (string "this view can't be typed into; spc+b v changes view"))))
   (cond
@@ -278,10 +287,10 @@
           (do (call-command :text-mode)
               (put buf :type-print true)
               (type-in buf))
-          (do (keys/set-keyboard-mode :perkins) (message "Perkins")))))
+          (do (key/set-keyboard-mode :perkins) (message "Perkins")))))
     (type-in buf)))
 
-(defn editor/handle-event "Act on one event from the display: run what its key is bound to, type it, or pass it to a prompt." [ev]
+(defn handle-event "Act on one event from the display: run what its key is bound to, type it, or pass it to a prompt." [ev]
   (def ed (editor))
   (case (ev :kind)
     :tick (do
@@ -294,7 +303,7 @@
     (if-let [m (ed :message)
              step (and (not (ed :prefix))
                        ({:view/pan-forward 1 :view/pan-backward -1} (keymap/lookup keymap/global ev)))
-             n (length (render/text-segments (m :text) ((editor/display) :width) (m :tables)))
+             n (length (render/text-segments (m :text) ((display) :width) (m :tables)))
              seg (+ (get m :segment 0) step)
              _ (< -1 seg n)]
       # The keys that pan (spc+5 and spc+2; the outer thumb keys where
@@ -307,8 +316,8 @@
       (put ed :event ev)
       (try
         (cond
-          (editor/modal) ((get-in ed [:modal :handle]) ev)
-          (editor/waiting) (drive (get-in ed [:waiting :fiber]) ev)
+          (modal) ((get-in ed [:modal :handle]) ev)
+          (waiting) (command/drive (get-in ed [:waiting :fiber]) ev)
           (let [prefix (ed :prefix)
                 key (key/of-event ev)
                 # The key so far: the prefixes pressed, then this press.
@@ -328,12 +337,12 @@
               (nil? key) nil
               # A cell typed on its own is text, where text can go.
               (and (= (ev :kind) :dots) (not prefix) (not (buf :read-only)))
-              (do (editor/self-insert (ev :dots))
+              (do (self-insert (ev :dots))
                   (put ed :arg nil)
                   (put ed :last-command :self-insert))
               # So is a character from a computer keyboard in typing mode.
               (and (= (ev :kind) :char) (not prefix) (not (buf :read-only)))
-              (do (editor/type-text (ev :text))
+              (do (type-text (ev :text))
                   (put ed :arg nil)
                   (put ed :last-command :self-insert))
               # Every other key that leads nowhere says so.
@@ -345,12 +354,12 @@
       # on its own.
       (when-let [again (ed :replay)]
         (put ed :replay nil)
-        (editor/handle-event again))))))
+        (handle-event again))))))
 
 # ------------------------------------------------------------------
 # Status cells
 
-(def editor/status-fields
+(def status-fields
   "Status cell fields: name -> function of ed returning dot patterns.
   Each field keeps its width, blank when it has nothing to say."
   @{:modified (fn [] @[(if ((buffer/current) :modified) (cells/dots "134") 0)])       # m
@@ -364,14 +373,14 @@
 (each name [:status-cells :status-fields]
   (put-in settings/all-settings [name :choices]
           (fn [] (distinct (array/concat @[:modified :region :time]
-                                         (sort (keys editor/status-fields)))))))
+                                         (sort (keys status-fields)))))))
 
-(defn editor/status-cells
+(defn status-cells
   "The status cells for the current state, or an empty array."
   []
   (def out @[])
   (each f (settings/current :status-cells)
-    (when-let [field (get editor/status-fields f)]
+    (when-let [field (get status-fields f)]
       (unless (empty? out) (array/push out 0))
       (array/concat out (field))))
   out)
@@ -382,7 +391,7 @@
   after the last line (the newest line is written once the time is up)."
   [dots]
   (def ed (editor))
-  (def d (editor/display))
+  (def d (display))
   (def line (string dots))
   (def interval (settings/current :display-write-interval))
   (def now (os/clock :monotonic))
@@ -401,10 +410,10 @@
         (put ed :written line)
         (put ed :written-at now))))
 
-(defn editor/redraw "Show the current state on the display." []
+(defn redraw "Show the current state on the display." []
   (def ed (editor))
   (buffer/note-viewed)
-  (def d (editor/display))
+  (def d (display))
   (def width (d :width))
   (def blink (or (not (d :blink)) (not (settings/current :cursor-blink?)) (ed :blink-on)))
   (put ed :text-offset 0)
@@ -415,11 +424,11 @@
       # An error: every dot, for a moment (error-message).
       flashing (buffer/new-filled width 0xFF)
       (ed :message) (let [m (ed :message)] (render/render-text (m :text) width (m :tables) (m :segment)))
-      (editor/modal) ((get-in ed [:modal :render]) width blink)
-      (editor/waiting) ((get-in ed [:waiting :render]) width blink)
+      (modal) ((get-in ed [:modal :render]) width blink)
+      (waiting) ((get-in ed [:waiting :render]) width blink)
       (ed :prefix) (prompts/show-text (string ((ed :prefix) :name) " -") width)
       # The buffer, with status cells (and a blank cell) at one end.
-      (let [status (editor/status-cells)
+      (let [status (status-cells)
             sw (if (empty? status) 0 (inc (length status)))
             left (= (settings/current :status-side) :left)
             mark-on (if-let [n (settings/current :mark-blink)] (even? (div (ed :ticks) n)) true)
@@ -441,7 +450,7 @@
         out)))
   (write-dots dots))
 
-(defn editor/post
+(defn post
   "Have `f` called with the editor from the event loop, as an event:
   for work done in the background (a game's output arriving, say). The
   display is redrawn after. Without an event loop (in tests), it waits
@@ -453,7 +462,7 @@
     (do (unless (ed :posted) (put ed :posted @[]))
         (array/push (ed :posted) f))))
 
-(defn editor/run-posted
+(defn run-posted
   "Call what was posted without an event loop. Returns how many."
   []
   (def ed (editor))
@@ -462,30 +471,71 @@
   (each f fs (try (f) ([err] (error-message (string err)))))
   (length fs))
 
-(defn editor/run
+(defn run
   "Run the event loop until the quit command or end of input."
   []
   (def ed (editor))
-  (def d (editor/display))
+  (def d (display))
   (def ch (ev/chan 64))
   (put ed :channel ch)
   (ev/spawn (forever (ev/give ch (:read d))))
   # A computer keyboard to type braille on (Perkins mode), if one is set
   (when-let [part (settings/current :keyboard)]
-    (keys/set-keyboard-mode (or (settings/current :keyboard-start-mode) :typing))
-    (keyboard/source ch part keys/keyboard-assembler
+    (key/set-keyboard-mode (or (settings/current :keyboard-start-mode) :typing))
+    (keyboard/source ch part key/keyboard-assembler
                      (fn [why] (ev/give ch {:kind :call :fn (fn [] (message why))}))))
   (when (d :blink)
     (ev/spawn (forever (ev/sleep 0.5) (ev/give ch {:kind :tick}))))
-  (editor/redraw)
+  (redraw)
   (while (not (ed :quit))
     (def e (ev/take ch))
     (case (e :kind)
       :eof (put ed :quit true)
-      :reconnected (do (message "display reconnected") (editor/redraw))
-      :call (do (try ((e :fn)) ([err] (error-message (string err)))) (editor/redraw))
-      (do (editor/handle-event e) (editor/redraw))))
-  (each buf (editor/buffers) (hooks/run-hooks-safely :leave-buffer buf))
+      :reconnected (do (message "display reconnected") (redraw))
+      :call (do (try ((e :fn)) ([err] (error-message (string err)))) (redraw))
+      (do (handle-event e) (redraw))))
+  (each buf (buffers) (hooks/run-hooks-safely :leave-buffer buf))
   (hooks/run-hooks-safely :quit)
   (:close d))
 
+(def- day-names ["Sunday" "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday"])
+
+(def- month-names ["January" "February" "March" "April" "May" "June" "July" "August"
+                   "September" "October" "November" "December"])
+
+(defn time-text
+  "The time and date as Dot says them, the time first: 16:31, Sunday 22
+  November 2026. `at` is seconds since 1970 (default: now)."
+  [&opt at]
+  (def t (os/date at true))
+  (string/format "%02d:%02d, %s %d %s %d" (t :hours) (t :minutes)
+                 (in day-names (t :week-day)) (inc (t :month-day))
+                 (in month-names (t :month)) (t :year)))
+
+(defn date-text
+  "Today's date as Dot writes it: Sunday 22 November 2026. With `time`,
+  the time after it: Sunday 22 November 2026, 16:31."
+  [&opt time]
+  (def t (os/date nil true))
+  (string (in day-names (t :week-day)) " " (inc (t :month-day)) " " (in month-names (t :month)) " " (t :year)
+          (if time (string/format ", %02d:%02d" (t :hours) (t :minutes)) "")))
+
+(defcommand exit
+  "Leave Dot. For each file with unsaved changes, y saves it and n
+  leaves it; if any are still unsaved, asks yes or no before leaving." []
+  (def ed (editor))
+  (commit-composition)
+  (each buf (buffer/unsaved)
+    (when (prompts/y-or-n? (string "save " (buf :name) "?"))
+      (hooks/run-hooks :before-save buf)
+      (text/save-file buf)
+      (hooks/run-hooks :after-save buf)))
+  (def left (buffer/unsaved))
+  (when (or (empty? left)
+            (prompts/yes-or-no? (string "unsaved: " (string/join (map |($ :name) left) ", ")
+                                   "; really quit?")))
+    (put ed :quit true)))
+
+(defcommand exit-silently "Leave Dot at once, saving nothing and asking nothing." []
+  (def ed (editor))
+  (put ed :quit true))

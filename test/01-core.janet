@@ -16,7 +16,7 @@
 
 (import spork/sh)
 (import ../dot/cells)
-(import ../dot/keys)
+(import ../dot/key)
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
@@ -36,6 +36,9 @@
 (import ../dot/settings)
 (import ../dot/config)
 (import ../dot/native)
+
+# Commands defined here are test/...
+(setdyn :dot/command-prefix "test")
 (use ./helpers)
 
 (print "-- cells and keys")
@@ -50,13 +53,13 @@
                [0 8 "Space"] [0 16 "LeftScrollUp"] [0 19 "LeftScrollDown"] [0 17 "RightScrollUp"] [0 18 "RightScrollDown"]
                [0 11 "Control"] [0 12 "Alt"] [0 22 "F1"] [0 23 "F2"] [0 9 "F3"] [0 10 "F4"]]
       # A model with no table of Dot's own.
-      [km how] (keys/keymap-for "HIMS" "sample" emotion)
-      asm (keys/chord-assembler km)
+      [km how] (key/keymap-for "HIMS" "sample" emotion)
+      asm (key/chord-assembler km)
       press (fn [g n] (asm {:press true :group g :number n}))
       release (fn [g n] (asm {:press false :group g :number n}))]
   (check "key names become Dot's: capitals to hyphens"
          (deep= @[:thumb-previous :left-scroll-up :f1 :display1 :action]
-                (map keys/name-for ["ThumbPrevious" "LeftScrollUp" "F1" "Display1" "Action"])))
+                (map key/name-for ["ThumbPrevious" "LeftScrollUp" "F1" "Display1" "Action"])))
   (check "a display with no table of Dot's own is known by BRLTTY's names" (= how :names))
   (check "and has a braille keyboard" (km :braille))
   (press 0 8) (press 0 0) (press 0 3) (release 0 0) (release 0 3)
@@ -71,36 +74,36 @@
   (press 0 22)
   (check "numbers that mean something else on other models are this model's" (= :f1 ((release 0 22) :name)))
   # The eMotion by USB: its keys get the names they have by Bluetooth.
-  (def [kmu howu] (keys/keymap-for "HIMS" "emotion" emotion))
-  (def asmu (keys/chord-assembler kmu))
+  (def [kmu howu] (key/keymap-for "HIMS" "emotion" emotion))
+  (def asmu (key/chord-assembler kmu))
   (defn name-of [num] (asmu {:press true :group 0 :number num}) ((asmu {:press false :group 0 :number num}) :name))
   (check "the eMotion by USB names its keys as it does by Bluetooth"
          (and (= howu :table) (deep= @[:f7 :f8 :f1 :f2 :f3 :f4] (map name-of [22 23 9 10 11 12]))))
-  (def saved-emotion (keys/tables "HIMS/emotion"))
+  (def saved-emotion (key/tables "HIMS/emotion"))
   # A table of Dot's own gives keys the names the default bindings use.
-  (put keys/tables "HIMS/emotion" {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
-  (def [km2 how2] (keys/keymap-for "HIMS" "emotion" emotion))
-  (def asm2 (keys/chord-assembler km2))
+  (put key/tables "HIMS/emotion" {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
+  (def [km2 how2] (key/keymap-for "HIMS" "emotion" emotion))
+  (def asm2 (key/chord-assembler km2))
   (asm2 {:press true :group 0 :number 16})
   (check "a table for the model renames keys"
          (and (= how2 :table) (= :thumb-previous ((asm2 {:press false :group 0 :number 16}) :name))))
-  (put keys/tables "HIMS/emotion" saved-emotion)
-  (put keys/tables "HIMS" {:names {"F1" :display1}})
+  (put key/tables "HIMS/emotion" saved-emotion)
+  (put key/tables "HIMS" {:names {"F1" :display1}})
   (check "a table for the driver serves its models"
-         (= [:key :display1] (get-in (first (keys/keymap-for "HIMS" "sample" emotion)) [:groups 0 22])))
-  (put keys/tables "HIMS" nil)
+         (= [:key :display1] (get-in (first (key/keymap-for "HIMS" "sample" emotion)) [:groups 0 22])))
+  (put key/tables "HIMS" nil)
   (check "a BRLTTY that can't name keys falls back on a table's numbers"
-         (let [[km how] (keys/keymap-for "HumanWare" "BI40" nil)]
+         (let [[km how] (key/keymap-for "HumanWare" "BI40" nil)]
            (and (= how :numbers) (= [:space] (get-in km [:groups 0 10])))))
   (check "and with neither, BRLTTY's own table runs the display"
-         (deep= [nil :commands] (keys/keymap-for "Nobody" "x" nil)))
-  (def hw (first (keys/keymap-for "HumanWare" "BI40"
+         (deep= [nil :commands] (key/keymap-for "Nobody" "x" nil)))
+  (def hw (first (key/keymap-for "HumanWare" "BI40"
                                   [[1 255 "RoutingKey"] [0 2 "Dot1"] [0 10 "Space"] [0 17 "ThumbPrevious"] [0 11 "Display1"]])))
   (check "the Brailliant's names come out as they always were"
          (and (= [:key :thumb-previous] (get-in hw [:groups 0 17])) (= [:key :display1] (get-in hw [:groups 0 11]))
               (= 1 (hw :routing-group))))
   (check "space keys by other names are space; backspace isn't"
-         (let [km (keys/keymap-from-names [[0 1 "LeftSpace"] [0 2 "SpaceRight"] [0 3 "Backspace"]])]
+         (let [km (key/keymap-from-names [[0 1 "LeftSpace"] [0 2 "SpaceRight"] [0 3 "Backspace"]])]
            (and (= [:space] (get-in km [:groups 0 1])) (= [:space] (get-in km [:groups 0 2]))
                 (= [:key :backspace] (get-in km [:groups 0 3]))))))
 
@@ -113,7 +116,7 @@
   (send (chord "5"))
   (check "and they pan a long message" (= 1 (get-in ed [:message :segment]))))
 
-(let [asm (keys/chord-assembler (get-in keys/tables ["HumanWare" :numbers]))
+(let [asm (key/chord-assembler (get-in key/tables ["HumanWare" :numbers]))
       press |{:press true :group 0 :number $}
       release |{:press false :group 0 :number $}]
   (check "keys pressed together give nothing until released"
@@ -443,8 +446,8 @@
          (and (not (first (protect (with-editor ed1 (error "no")))))
               (= ed2 (editor))))
   (with-editor ed1
-    (defcommand test/where-am-i "Say which buffer." [] (message (buffer/text (buffer/current))))
-    (defcommand test/add "Add to a number." [(n :number "n")] (message (string (+ n 1))))
+    (defcommand where-am-i "Say which buffer." [] (message (buffer/text (buffer/current))))
+    (defcommand add "Add to a number." [(n :number "n")] (message (string (+ n 1))))
     (call-command :test/where-am-i)
     (check "a command uses the editor in force" (= "one" ((ed1 :message) :text)))
     (call-command :test/add 41)
@@ -452,20 +455,20 @@
 
 # A command is a function too.
 (let [ed (editor-with "")]
-  (defcommand test/double "Double a number, saying so when run as a command."
+  (defcommand double "Double a number, saying so when run as a command."
     [(n :number "n")]
     (when (called-as-command?) (message (string (* 2 n))))
     (* 2 n))
-  (check "defcommand defines a function, called with its arguments" (= 10 (test/double 5)))
+  (check "defcommand defines a function, called with its arguments" (= 10 (double 5)))
   (check "called from Janet, it isn't run as a command" (nil? (editor/message-text)))
   (check "call-command runs it as one, and returns its value"
          (and (= 14 (call-command :test/double 7)) (= "14" (editor/message-text))))
-  (defcommand test/outer "Call test/double from inside a command." [] (test/double 1))
+  (defcommand outer "Call double from inside a command." [] (double 1))
   (put ed :message nil)
   (call-command :test/outer)
   (check "a command another calls isn't run as a command" (nil? (editor/message-text)))
-  (defcommand test/optional "Plain arguments at the end may be left out." [(a :string "a") b] [a b])
-  (check "plain arguments at the end may be left out" (deep= ["x" nil] (test/optional "x")))
+  (defcommand optional "Plain arguments at the end may be left out." [(a :string "a") b] [a b])
+  (check "plain arguments at the end may be left out" (deep= ["x" nil] (optional "x")))
   (check "a command's old name finds it" (= :buffer/save (command/name :save)))
   (check "and runs it" (= (command/entry :save) (command/entry :buffer/save)))
   (check "spc+x finds a command by the part after its prefix"
@@ -478,12 +481,22 @@
          (and (command/entry :soup/make) (nil? (command/entry :make))))
   (check "its function has the name it was given"
          (and (function? soup) (= :soup (soup)) (= :soup (call-command :soup/make))))
-  (with-dyns [:current-file "/tmp/autoload/soup.janet" :dot/command-prefix :file]
-    (eval '(defcommand other/stir "Stir." [] :stirred)))
-  (check "a name with a slash is taken as it is" (= :stirred (call-command :other/stir)))
+  (check "a name with a slash is refused: a slash means a module"
+         (not (first (protect (eval '(defcommand other/stir "Stir." [] :stirred))))))
   (eval/evaluate "(defcommand typed-here \"Typed here.\" [] :typed)" "/tmp/notes.janet")
   (check "evaluated code keeps the name given, wherever its file is"
          (= :typed (call-command :typed-here))))
+
+# A slash means a module: no module of Dot's defines a name with one.
+(let [here (dyn :current-file)
+      dir (string (string/slice here 0 (inc (last (string/find-all "/" here)))) "../dot/")
+      def-slash ~(* (any " ") "(" (+ "defcommand" "defmacro" "defmove" "defn" "def" "var") (? "-") " "
+                    (some (+ :w (set "-?!*<>="))) "/")]
+  (check "no module of Dot's defines a name with a slash in it"
+         (empty? (seq [f :in (os/dir dir) :when (string/has-suffix? ".janet" f)
+                       line :in (string/split "\n" (slurp (string dir f)))
+                       :when (peg/match def-slash line)]
+                   [f line]))))
 
 (check "with none in force, asking for it is an error"
        (with-editor nil (not (first (protect (editor))))))

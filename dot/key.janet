@@ -36,11 +36,11 @@
 #    bound from the start.
 #
 # 2. A key table of Dot's own for the display, if there is one in
-#    keys/tables, can then give keys the names Dot's default bindings
+#    key/tables, can then give keys the names Dot's default bindings
 #    use (:thumb-previous and :thumb-next pan, :thumb-left and
 #    :thumb-right move by line), so those bindings work on that model:
 #
-#      (put keys/tables "HIMS/emotion"
+#      (put key/tables "HIMS/emotion"
 #           {:names {"LeftScrollUp" :thumb-previous "LeftScrollDown" :thumb-next}})
 #
 #    A table is looked up by "Driver/model", then "Driver", as BRLTTY
@@ -326,3 +326,63 @@
     "FWINLT" {:kind :key :name :thumb-left :space false :dots 0}
     "FWINRT" {:kind :key :name :thumb-right :space false :dots 0}
     nil))
+
+# ------------------------------------------------------------------
+# Keymaps
+#
+# Keys are tuples: [:chord m] (space + dots), [:dots m] (typed cell),
+# [:key name] or [:key name m] (a display key, alone or with dots),
+# [:key-space name], [:route], [:route-space].
+# Values are command names, functions of no arguments, or prefix keymaps
+# (tables with a :name). Every control is its own key, inside a prefix
+# as anywhere: after spc+f, the letter s and spc+s are different keys.
+#
+# Lookup order: prefix keymap, then the buffer's minor modes in order,
+# then its major mode keymap, which inherits from keymap/global.
+
+(defn chord "Key for space + dots: (key/chord \"14\")." [s] [:chord (cells/dots s)])
+
+(defn letter "Key for a typed cell: (key/letter \"14\")." [s] [:dots (cells/dots s)])
+
+(defn of-event "The key an event is, as keymaps name it: [:chord m], [:dots m], [:key name], [:char \"a\"], [:alt :x]..., or nil." [ev]
+  (case (ev :kind)
+    :chord [:chord (ev :dots)]
+    :dots [:dots (ev :dots)]
+    :route (if (ev :space) [:route-space] [:route])
+    :key (cond (ev :mods) [;(ev :mods) (ev :name)]
+               (ev :space) [:key-space (ev :name)]
+               (not= 0 (get ev :dots 0)) [:key (ev :name) (ev :dots)]
+               [:key (ev :name)])
+    # A computer keyboard in typing mode: a character typed
+    :char [:char (ev :text)]
+    nil))
+
+(def dot-names
+  "Letters and contractions for chords, used when describing keys."
+  {"1" "a" "12" "b" "14" "c" "145" "d" "15" "e" "124" "f" "1245" "g" "125" "h"
+   "24" "i" "245" "j" "13" "k" "123" "l" "134" "m" "1345" "n" "135" "o" "1234" "p"
+   "12345" "q" "1235" "r" "234" "s" "2345" "t" "136" "u" "1236" "v" "2456" "w"
+   "1346" "x" "13456" "y" "1356" "z" "12346" "and" "2346" "the"})
+
+(defn to-text
+  "Readable name for a key: [:chord 13] -> \"spc+k\"."
+  [key]
+  (def [kind v m] [(first key) (get key 1) (get key 2)])
+  (defn dn [m] (if (= m 0) "space" (let [s (cells/dots->string m)] (get dot-names s s))))
+  (case kind
+    :chord (string "spc+" (dn v))
+    :dots (dn v)
+    :route "routing"
+    :route-space "spc+routing"
+    :key (if m (string v "+" (dn m)) (string v))
+    :key-space (string "spc+" v)
+    :char v
+    (if (index-of kind [:ctrl :alt :meta :shift])
+      # a computer keyboard's key with modifiers: alt+x
+      (string/join (map |(if (keyword? $) (string $) (string/format "%q" $)) key) "+")
+      (string/format "%q" key))))
+
+(def prefix-help
+  "The key that, after a prefix, lists what the prefix offers - unless
+  the prefix binds it to something of its own."
+  [:chord (cells/dots "125")])

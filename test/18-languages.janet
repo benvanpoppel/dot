@@ -20,7 +20,7 @@
 (import ../dot/settings)
 (import ../dot/native)
 (import ../dot/render)
-(import ../dot/languages)
+(import ../dot/language)
 (use ./helpers)
 
 (print "-- languages")
@@ -84,9 +84,9 @@ db:
 ``)
 (let [ed (editor-with yml :mode :yaml)]
   (go 6 6)
-  (check "in YAML, the path to the key" (string/has-prefix? "server.ports[1].proto" (languages/yaml-path (buffer/current) 6)))
+  (check "in YAML, the path to the key" (string/has-prefix? "server.ports[1].proto" (language/yaml-path (buffer/current) 6)))
   (check "and spc+i says it" (string/find "server.ports[1].proto, indent 6" (info)))
-  (check "an item's own key is in its path" (= "server.ports[0].port" (languages/yaml-path (buffer/current) 3)))
+  (check "an item's own key is in its path" (= "server.ports[0].port" (language/yaml-path (buffer/current) 3)))
   (go 1 2)
   (send (chord "48"))
   (check "spc+48 goes to the next key at this level or above" (= 2 (at-line)))
@@ -116,7 +116,7 @@ int main(void) {
 }
 ``)
 (let [ed (editor-with csrc :mode :c)]
-  (def ds (languages/definitions (buffer/current)))
+  (def ds (language/definitions (buffer/current)))
   (check "C's functions and structs are found, not its statements or #include"
          (deep= @[[2 :struct "point"] [6 :function "add"] [11 :function "main"]]
                 (map |[($ :line) ($ :kind) ($ :name)] ds)))
@@ -146,7 +146,7 @@ pub(crate) async fn run() {}
 (let [ed (editor-with rs :mode :rust)]
   (check "Rust's items, with an impl named by what it's for"
          (deep= @[[2 :struct "Point"] [4 :impl "fmt::Display for Point"] [5 :fn "fmt"] [10 :fn "run"]]
-                (map |[($ :line) ($ :kind) ($ :name)] (languages/definitions (buffer/current)))))
+                (map |[($ :line) ($ :kind) ($ :name)] (language/definitions (buffer/current)))))
   (go 6 8)
   (check "spc+i in Rust" (string/find "in fn fmt, in impl fmt::Display for Point" (info))))
 
@@ -163,7 +163,7 @@ function clean {
 ``)
 (let [ed (editor-with shsrc :mode :sh)]
   (check "shell functions, both ways of writing them"
-         (deep= @[[1 "build"] [6 "clean"]] (map |[($ :line) ($ :name)] (languages/definitions (buffer/current)))))
+         (deep= @[[1 "build"] [6 "clean"]] (map |[($ :line) ($ :name)] (language/definitions (buffer/current)))))
   (go 2 26)
   (send (typed "8"))
   (check "return after then indents" (= "        " (native/utf8-encode (buffer/line-at (buffer/current) 3)))))

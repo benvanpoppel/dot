@@ -22,7 +22,7 @@
 #   :blink            false if the cursor should not blink (e.g. terminal)
 
 (import ./native)
-(import ./keys)
+(import ./key)
 (import ./cells)
 
 (def- poll-interval 0.02)
@@ -64,7 +64,7 @@
     # Which display is this, and what are its keys? Asked afresh at
     # every connection, so another display can take this one's place.
     (def [keymap how] (if raw
-                        (keys/keymap-for (info :driver) (info :model) (native/brlapi-driver-keys h))
+                        (key/keymap-for (info :driver) (info :model) (native/brlapi-driver-keys h))
                         [nil :commands]))
     (set use-raw (not (nil? keymap)))
     (def id (string (info :driver) "/" (info :model)))
@@ -81,7 +81,7 @@
         (eprintf "dot: %s reports no braille keyboard" id)))
     (set key-source how)
     (native/brlapi-enter-tty h tty use-raw)
-    (set assemble (when use-raw (keys/chord-assembler keymap))))
+    (set assemble (when use-raw (key/chord-assembler keymap))))
   (defn drop-connection []
     (when h (protect (native/brlapi-close h)))
     (set h nil))
@@ -128,7 +128,7 @@
                                    (drop-connection))
                       k (do (timing (string/format "key %s %j" (if (k :press) "press" "release")
                                                    [(k :group) (k :number)]))
-                            (set ev (if use-raw (assemble k) (keys/from-command k)))
+                            (set ev (if use-raw (assemble k) (key/from-command k)))
                             (when ev (timing (string/format "event %j" ev))))
                       (ev/sleep poll-interval)))))
               ev)

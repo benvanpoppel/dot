@@ -39,10 +39,9 @@
               "2 Tossing\n=========\n\nGently.\n\x1f\nTag Table:\n\x1f\nEnd Tag Table\n"))
 (os/setenv "INFOPATH" dir)
 
-(def M (require "../dot/manuals"))
-(defn private [s] ((M s) :value))
-(def info-topic (private 'info-topic))
-(def man-page (private 'man-page))
+(defn private [module s] (((require (string "../dot/" module)) s) :value))
+(def info-topic (private "info" 'info-topic))
+(def man-page (private "man" 'man-page))
 
 (defn here [] ((buffer/current) :node))
 (defn line [] (native/utf8-encode (buffer/line-at (buffer/current) ((buffer/current) :line))))

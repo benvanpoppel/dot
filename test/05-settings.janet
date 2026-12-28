@@ -16,7 +16,7 @@
 
 (import spork/sh)
 (import ../dot/cells)
-(import ../dot/keys)
+(import ../dot/key)
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
@@ -408,8 +408,8 @@
   (os/mkdir dir)
   (spit (string dir "/soup.janet")
         (string "(defsetting soup/salt 1 \"Salt.\" :type :number)\n"
-                "(defcommand soup/make \"Make soup.\" [(n :number \"bowls\")] (message (string \"soup \" n)))\n"
-                "(defcommand soup/stir \"Stir.\" [] (message \"stirred\"))\n"
+                "(defcommand make \"Make soup.\" [(n :number \"bowls\")] (message (string \"soup \" n)))\n"
+                "(defcommand stir \"Stir.\" [] (message \"stirred\"))\n"
                 "(defmode soup \"Soup notes.\" :parent :text :settings {:wrap :lines} :files [\".soup\"])\n"
                 "(defmode stew \"Stew.\" :parent :list :files [\".stew\"]\n"
                 "  :open (fn [path] (list/open \"stew\" [path] string (fn [it] nil))))\n"
@@ -446,7 +446,7 @@
   (buffer/visit (string custom-home "/beef.stew"))
   (check "and a mode with :open shows such files its own way" (= "stew" ((buffer/current) :name)))
   # A module that changes is read again.
-  (spit (string dir "/broth.janet") "(defcommand broth/boil \"Boil it.\" [] (message \"boiling\"))\n")
+  (spit (string dir "/broth.janet") "(defcommand boil \"Boil it.\" [] (message \"boiling\"))\n")
   (check "a changed module is read again" (empty? (modules/index)))
   (call-command :broth/boil)
   (check "and its commands run" (= "boiling" (editor/message-text)))
@@ -469,13 +469,13 @@
                 "(defn- secret [] 42)\n"
                 "(defn boil [] (secret))\n"
                 "(def same-buffer (= buffer/goto (get-in (curenv) ['buffer/goto :value])))\n"
-                "(defcommand pot/fill \"Fill the pot.\" [] (message \"filled\"))\n"
+                "(defcommand fill \"Fill the pot.\" [] (message \"filled\"))\n"
                 "(defmode pot \"A pot.\" :parent :text :files [\".pot\"])\n"
                 "(apps/register \"pot\" :pot/fill)\n"))
   (spit (string dir "/kettle.janet")
         (string "(import pot)\n"
                 "(defn whistle [] (pot/boil))\n"
-                "(defcommand kettle/boil \"Boil the kettle.\" [] (message (string \"boiled \" (whistle))))\n"))
+                "(defcommand boil \"Boil the kettle.\" [] (message (string \"boiled \" (whistle))))\n"))
   (def problems (modules/index))
   (check "a module that imports another is read without trouble" (empty? problems))
   (check "and the other's commands, modes and menu entries stay the other's"
@@ -505,7 +505,7 @@
 
 # Dot itself starts without mail or Claude, and loads each when asked.
 (let [script (string "(import ./dot/startup) (import ./dot/commands :prefix \"\")"
-                     "(assert (deep= @[\"backgammon\" \"bluetooth\" \"chess\" \"claude\" \"codebreaker\" \"fourfall\" \"gutenberg\" \"mail\" \"manuals\" \"stopwatch\" \"tags\" \"web\" \"wifi\"] (map |($ :name) (modules/lazy))))"
+                     "(assert (deep= @[\"backgammon\" \"bluetooth\" \"chess\" \"claude\" \"codebreaker\" \"fourfall\" \"gutenberg\" \"info\" \"mail\" \"man\" \"manuals\" \"stopwatch\" \"tags\" \"web\" \"wifi\"] (map |($ :name) (modules/lazy))))"
                      "(assert (empty? (modules/index)))"
                      "(assert (nil? (modes/defined :claude))) (assert (nil? (modes/defined :mail)))"
                      "(assert (get-in command/defined [:claude/open :autoload]))"
@@ -513,7 +513,7 @@
                      "(command/entry :claude/open) (modes/ensure :mail-compose)"
                      "(assert (modes/defined :claude)) (assert (modes/defined :mail))"
                      "(assert (nil? (get-in command/defined [:mail/open :autoload])))"
-                     "(assert (deep= @[\"backgammon\" \"bluetooth\" \"chess\" \"codebreaker\" \"fourfall\" \"gutenberg\" \"manuals\" \"stopwatch\" \"tags\" \"web\" \"wifi\"] (map |($ :name) (modules/lazy))))"
+                     "(assert (deep= @[\"backgammon\" \"bluetooth\" \"chess\" \"codebreaker\" \"fourfall\" \"gutenberg\" \"info\" \"man\" \"manuals\" \"stopwatch\" \"tags\" \"web\" \"wifi\"] (map |($ :name) (modules/lazy))))"
                      "(print \"lazy ok\")")
       out (sh/exec-slurp "janet" "-e" script)]
   (check "mail and Claude are found, and load when first used, into the same Dot" (string/find "lazy ok" out))

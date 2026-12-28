@@ -116,13 +116,21 @@
   (try (do (dofile path :env eval/env) nil)
     ([err] (string (path/basename path) ": " err))))
 
+(defn- run-app
+  "Run a file in apps/ as init.janet is run, but with its commands taking
+  its file's name as their prefix, as a module's do."
+  [path]
+  (put eval/env :dot/command-prefix :file)
+  (defer (put eval/env :dot/command-prefix false)
+    (run-file path)))
+
 (defn load-apps
   "Load every .janet file in apps/, in name order. Returns problems."
   []
   (def dir (apps-dir))
   (if (= :directory (os/stat dir :mode))
     (filter truthy? (seq [f :in (sort (os/dir dir)) :when (string/has-suffix? ".janet" f)]
-                      (run-file (string dir "/" f))))
+                      (run-app (string dir "/" f))))
     @[]))
 
 (defn run-init

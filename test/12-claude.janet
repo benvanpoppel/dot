@@ -16,7 +16,7 @@
 
 (import spork/sh)
 (import ../dot/cells)
-(import ../dot/keys)
+(import ../dot/key)
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)

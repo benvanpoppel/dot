@@ -35,6 +35,12 @@
 (import spork/path)
 (import ./paths)
 (import ./hooks)
+(import ./native)
+(import ./command :prefix "" :only [call-command called-as-command? defcommand])
+
+(hooks/later editor editor/argument message)
+(hooks/later buffer buffer/current buffer/show)
+(hooks/later list list/open)
 
 (def all-settings "Declared settings: name -> {:default :doc :check :safe}." @{})
 
@@ -403,7 +409,6 @@
     (when-let [t (get-in d [:modes m])] (take-from t)))
   [out ignored])
 
-
 (defn- folder-files
   "The .dot files that apply to `path`, nearest folder first."
   [path]
@@ -496,7 +501,6 @@
 
 # ------------------------------------------------------------------
 # Dot's own settings
-
 
 (defgroup display "How things show on the line." :parent :dot)
 (defgroup status "Status cells." :parent :display)
@@ -674,3 +678,41 @@
 (defsetting isearch-table nil
   "Table for incremental search input; none uses the mode's own."
   :type :table :nullable true :group :tables :safe true)
+
+(defn current
+  "A setting's value for the current buffer."
+  [name]
+  (setting (buffer/current) name))
+
+(defn show-value [v] (string/format "%j" v))
+
+(defcommand change
+  "Change a setting for this buffer, or for every buffer if a numeric
+  argument (spc+u) was given. Typed, the value is Janet data, e.g.
+  :expand, 5, [:modified :time]. Returns the value."
+  [(name :setting "change") (value :data "value")]
+  (if (editor/argument)
+    (set-global name value)
+    (set-local (buffer/current) name value))
+  (when (called-as-command?)
+    (message (string name " " (show-value value) (if (editor/argument) " everywhere" ""))))
+  value)
+
+(defcommand unset-local "Drop this buffer's own value of a setting, so it inherits again."
+  [(name :setting "unset")]
+  (kill-local (buffer/current) name)
+  (message (string name " " (show-value (current name)) " from " (setting-source (buffer/current) name))))
+
+(defcommand list "List every setting with its value here; return describes one." []
+  (def buf (buffer/current))
+  (list/open "settings" (sort (keys all-settings))
+               (fn [k] (string k " " (show-value (setting buf k)) ", " (setting-source buf k)))
+               (fn [k]
+                 (buffer/show buf)
+                 (call-command :help/describe-setting k))))
+
+(defcommand reload-file-settings "Read this buffer's folder and file settings again." []
+  (def buf (buffer/current))
+  (unless (buf :file) (error "this buffer has no file"))
+  (def problems (load-file-settings buf (buf :file) (string/join (map native/utf8-encode (take 3 (buf :lines))) "\n")))
+  (message (if (empty? problems) "settings reloaded" (string/join problems "; "))))

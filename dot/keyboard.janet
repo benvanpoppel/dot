@@ -28,6 +28,14 @@
 #                            events, given to channel ch
 
 (import ./native)
+(import ./hooks)
+(import ./key)
+(import ./formats)
+(import ./command :prefix "" :only [call-command defcommand])
+
+(hooks/later editor message)
+(hooks/later buffer buffer/current)
+(hooks/later prompts prompts/y-or-n?)
 
 # Linux's key codes (linux/input-event-codes.h), by name.
 (def- code-names
@@ -217,3 +225,20 @@
                 (reader path s))
             (say (string "can't read " path ": " s)))))
       (ev/sleep recheck-interval))))
+
+(defcommand toggle-mode
+  "Switch a computer keyboard between typing mode, where keys type their
+  characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8
+  (Caps Lock does this). Switching to typing mode in a braille buffer
+  asks first, as typing there does." []
+  (if (= (key/keyboard-mode) :typing)
+    (do (key/set-keyboard-mode :perkins) (message "Perkins"))
+    (let [buf (buffer/current)]
+      (if (and (= ((formats/view-of buf) :input) :cells) (not (buf :type-print)) (not (buf :input-start)))
+        (if (prompts/y-or-n? "type print into this braille buffer, in text mode?")
+          (do (call-command :text-mode)
+              (put buf :type-print true)
+              (key/set-keyboard-mode :typing)
+              (message "typing"))
+          (message "Perkins"))
+        (do (key/set-keyboard-mode :typing) (message "typing"))))))

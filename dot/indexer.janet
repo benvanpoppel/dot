@@ -12,7 +12,7 @@
 # fitness for a particular purpose. See the file COPYING for further
 # details.
 
-# Says what lazy modules provide, for modules/index (see modes.janet).
+# Says what lazy modules provide, for modules/index (see modules.janet).
 #
 #   janet dot/indexer.janet fiction mail soup
 #

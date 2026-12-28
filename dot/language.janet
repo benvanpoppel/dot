@@ -1,4 +1,4 @@
-# dot/languages.janet - modes for particular programming languages
+# dot/language.janet - modes for particular programming languages
 #
 # This file is part of Dot.
 #
@@ -315,12 +315,12 @@
   (unless target (error (if (> dir 0) "no more definitions" "no definition before this")))
   (buffer/goto buf [target (indent-of (line-text buf target))]))
 
-(defcommand language/next-definition "Move to the next definition (in YAML, the next key at this level or above)." :repeat []
+(defcommand next-definition "Move to the next definition (in YAML, the next key at this level or above)." :repeat []
   (move-definition 1))
-(defcommand language/previous-definition "Move to the definition before this one (in YAML, the key)." :repeat []
+(defcommand previous-definition "Move to the definition before this one (in YAML, the key)." :repeat []
   (move-definition -1))
 
-(defcommand language/up
+(defcommand up
   "Move to the line this one is inside: the nearest line above with
   text that is indented less." :repeat []
   (editor/commit-composition)
@@ -364,7 +364,7 @@
                 (if ((lang :opens) (code-of lang above)) step 0)
                 (if (and (not (empty? here)) ((lang :closes) here)) (- step) 0))))))
 
-(defcommand language/return "Start a new line, indented as the language has it." []
+(defcommand newline "Start a new line, indented as the language has it." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (buffer/insert buf [10])
@@ -375,7 +375,7 @@
 
 (defn- shell-quote [s] (string "'" (string/replace-all "'" "'\\''" s) "'"))
 
-(defcommand language/run
+(defcommand run
   "Run this buffer's file, in its folder, its output in *Async Shell
   Output*: by language-run-command, else the language's own way." []
   (editor/commit-composition)
@@ -403,8 +403,8 @@
                     (and (lang :comment) (string/has-prefix? (lang :comment) t)))})
 
 (def- language-bindings
-  {[:dots (cells/dots "8")] :language/return
-   (key/chord "8") :language/return
+  {[:dots (cells/dots "8")] :language/newline
+   (key/chord "8") :language/newline
    (key/chord "17") :language/previous-definition
    (key/chord "48") :language/next-definition
    (key/chord "236") :language/up})

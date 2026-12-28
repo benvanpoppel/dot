@@ -1,5 +1,5 @@
-# dot/evaluation.janet - evaluating Janet from a buffer, and the
-# environment it runs in
+# dot/eval.janet - evaluating Janet from a buffer, and the environment
+# it runs in
 #
 # This file is part of Dot.
 #
@@ -16,23 +16,25 @@
 # is init.janet's too: every Dot module's names by module, and
 # completion of names.
 
-(import ./native)
 (import spork/path)
-(import spork/sh)
-(import ./paths :export true)
-(import ./cells)
+(import ./hooks)
+(import ./paths)
+(import ./native)
+(import ./command)
+(import ./settings)
+(import ./text)
+(import ./keymap)
+(import ./editor)
+(import ./modules)
 (import ./buffer)
-(import ./render)
-(import ./tables)
-(import ./formats)
-(import ./editor :prefix "" :export true)
-(import ./modes :prefix "" :export true)
-(import ./editing :prefix "" :export true)
+(import ./prompts)
+(import ./command :prefix "" :only [defcommand])
+(import ./editor :prefix "" :only [editor message])
 
 # ------------------------------------------------------------------
 # Janet evaluation
 
-(def eval/env
+(def env
   "Environment for code evaluated from buffers and for init.janet.
   commands.janet puts everything the core defines within its reach."
   (make-env (curenv)))
@@ -40,16 +42,20 @@
 # A module of yours in ~/.dot.d/autoload is a module of its own, seeing
 # what init.janet sees; one named by its path is run as init.janet is.
 # Commands defined in init.janet or evaluated code keep the names given.
-(put eval/env :dot/command-prefix false)
-(put hooks/wiring :app-env eval/env)
-(put hooks/wiring :load-file (fn [file] (dofile file :env eval/env)))
+(put env :dot/command-prefix false)
+
+(put hooks/wiring :app-env env)
+
+(put hooks/wiring :load-file (fn [file] (dofile file :env env)))
 
 (defn- public-bindings
-  "A module's own public bindings (not what it passes on from others)."
-  [env]
+  "A module's public bindings: its own, and with `passed-on` those it
+  passes on from others too, as buffer passes on text's. The commands
+  hub passes on everything, so its are left out."
+  [env &opt passed-on]
   (seq [[sym binding] :pairs env
         :when (and (symbol? sym) (table? binding) (not (binding :private))
-                   (nil? (table/getproto binding)))]
+                   (or passed-on (nil? (table/getproto binding))))]
     [sym binding]))
 
 (defn- dot-modules
@@ -69,53 +75,51 @@
         (array/push found [(string/slice (path/basename file) 0 -7) env]))))
   (array/concat (sort-by first found) shim))
 
-(defn eval/expose-modules
+(defn expose-modules
   "Give evaluated code and init.janet every public name of every Dot
   module that is loaded, as module/name: buffer/goto, files/open-folder,
   mail/account. Run again whenever a module loads."
   []
   (each [name module-env] (dot-modules)
-    (each [sym binding] (public-bindings module-env)
-      # A name that has its prefix already, as buffer/show, is in reach as
-      # it is.
-      (def full (if (string/find "/" sym) sym (symbol name "/" sym)))
-      (unless (and (= name "native") (get eval/env full))
-        (put eval/env full binding)))))
+    (each [sym binding] (public-bindings module-env (not= name "commands"))
+      (def full (symbol name "/" sym))
+      (unless (and (= name "native") (get env full))
+        (put env full binding)))))
 
-(put hooks/wiring :module-loaded (fn [name] (eval/expose-modules)))
+(put hooks/wiring :module-loaded (fn [name] (expose-modules)))
 
-(defn eval/use-module
+(defn use-module
   "Bring every public name of a Dot module in without its prefix, for
   init.janet: after (eval/use-module \"mail\"), mail/account is also account.
   A module that loads when first used is loaded now. `prefix`, if
   given, goes before each name instead: (eval/use-module \"buffer\" \"buf/\")."
   [name &opt prefix]
   (when (index-of name (keys modules/autoloads)) (modules/load name))
-  (eval/expose-modules)
+  (expose-modules)
   (def found (find |(= (first $) name) (dot-modules)))
   (unless found (error (string "no module " name " is loaded")))
-  (each [sym binding] (public-bindings (last found))
-    (put eval/env (symbol (or prefix "") sym) binding))
+  (each [sym binding] (public-bindings (last found) (not= name "commands"))
+    (put env (symbol (or prefix "") sym) binding))
   name)
 
-(def eval/special-forms
+(def special-forms
   "Janet's special forms: built into its compiler, so not in any
   environment."
   ["break" "def" "do" "fn" "if" "quasiquote" "quote" "set" "splice"
    "unquote" "upscope" "var" "while"])
 
-(defn eval/completer
+(defn completer
   "Names defined in the evaluation environment, Janet's core included,
   and the special forms."
   [_]
-  (def out (array ;eval/special-forms))
-  (var t eval/env)
+  (def out (array ;special-forms))
+  (var t env)
   (while t
     (eachk k t (when (symbol? k) (array/push out (string k))))
     (set t (table/getproto t)))
   out)
 
-(defn eval/last-form-start
+(defn last-form-start
   "Byte index where the last complete top-level form in `src` starts, or nil."
   [src]
   (def p (parser/new))
@@ -137,7 +141,7 @@
     (when (parser/has-more p) (set last-start cand)))
   last-start)
 
-(defn eval/read-forms
+(defn read-forms
   "The forms in Janet source `src`, in order; an error if it's not
   complete or can't be read."
   [src]
@@ -149,7 +153,7 @@
   (while (parser/has-more p) (array/push out (parser/produce p)))
   out)
 
-(defn eval/complete-source?
+(defn complete-source?
   "Whether Janet source `src` is whole: every bracket and string closed."
   [src]
   (def p (parser/new))
@@ -157,7 +161,7 @@
   (and (not= :error (parser/status p)) (= "" ((parser/state p) :delimiters))
        (not= :pending (parser/status p))))
 
-(defn eval/evaluate
+(defn evaluate
   "Evaluate the forms of Janet source `src` in eval/env, in order:
   {:value (the last one's) :out (what they printed) :error :trace}. An
   error is caught and its stack trace kept, except cancelling a prompt,
@@ -172,7 +176,7 @@
   (with-dyns [:out out :err out :current-file (or file (dyn :current-file))
               :dot/command-prefix false]
     (try
-      (each form (eval/read-forms src) (set value (eval form eval/env)))
+      (each form (read-forms src) (set value (eval form env)))
       ([err fib]
         (when (= err :cancelled) (propagate err fib))
         (set problem err)
@@ -184,7 +188,7 @@
 (defn- one-line [text]
   (string/join (filter |(not (empty? $)) (map string/trim (string/split "\n" text))) " "))
 
-(defn eval/report
+(defn report
   "Say how an evaluation went: what it printed, if anything, and its
   value; or the error, its stack trace kept for janet-backtrace."
   [r]
@@ -200,10 +204,10 @@
 (defn- eval-before-cursor []
   (editor/commit-composition)
   (def buf (buffer/current))
-  (def text (native/utf8-encode (buffer/slice-range buf [0 0] (buffer/point buf))))
-  (def start (eval/last-form-start text))
+  (def text (native/utf8-encode (text/slice-range buf [0 0] (text/point buf))))
+  (def start (last-form-start text))
   (unless start (error "no complete form before the cursor"))
-  (eval/evaluate (string/slice text start) (buf :file)))
+  (evaluate (string/slice text start) (buf :file)))
 
 (defn- symbol-char? [c]
   (not (or (<= c 32) (index-of c (map |(in $ 0) ["(" ")" "[" "]" "{" "}" "\"" "'" "`" "," ";" "@" "|"])))))
@@ -216,7 +220,7 @@
   (def buf (buffer/current))
   (and (buf :completion)
        (index-of (ed :last-command) [:eval/complete-symbol :eval/next-completion :eval/previous-completion])
-       (deep= (buf :completion-point) (buffer/point buf))))
+       (deep= (buf :completion-point) (text/point buf))))
 
 (defn- complete-here
   "Complete the Janet name before the cursor: with no `step`, as spc+45
@@ -224,19 +228,19 @@
   [&opt step]
   (editor/commit-composition)
   (def buf (buffer/current))
-  (def line (buffer/line-at buf (buf :line)))
+  (def line (text/line-at buf (buf :line)))
   (var start (buf :col))
   (while (and (> start 0) (symbol-char? (in line (dec start)))) (-- start))
   (def text (native/utf8-encode (array/slice line start (buf :col))))
   (unless (completing-here?)
-    (put buf :completion (prompts/make-completion eval/completer)))
+    (put buf :completion (prompts/make-completion completer)))
   (def new (if step (((buf :completion) :step) text step) (((buf :completion) :next) text)))
   (unless new (error "no completions"))
-  (buffer/delete-range buf [(buf :line) start] (buffer/point buf))
-  (buffer/insert-string buf new)
-  (put buf :completion-point (buffer/point buf)))
+  (text/delete-range buf [(buf :line) start] (text/point buf))
+  (text/insert-string buf new)
+  (put buf :completion-point (text/point buf)))
 
-(defcommand eval/complete-symbol
+(defcommand complete-symbol
   "Complete the Janet name before the cursor; again to cycle. Straight
   after, spc+48 and spc+17 step forward and back through the candidates."
   []
@@ -247,57 +251,53 @@
 # those keys are whatever else they are bound to.
 (array/push keymap/transient [completing-here? keymap/completion])
 
-(defcommand eval/next-completion
+(defcommand next-completion
   "Show the next completion of the name before the cursor." []
   (complete-here 1))
 
-(defcommand eval/previous-completion
+(defcommand previous-completion
   "Show the previous completion of the name before the cursor." []
   (complete-here -1))
 
-(defcommand cursor/next-word "Move to the next word." :repeat []
-  (editor/commit-composition)
-  (buffer/word-forward (buffer/current)))
-
-(defcommand cursor/previous-word "Move to the previous word." :repeat []
-  (editor/commit-composition)
-  (buffer/word-backward (buffer/current)))
-
-(defcommand eval/last-form
+(defcommand last-form
   "Evaluate the Janet form before the cursor and show the result, after
   anything it printed." []
-  (eval/report (eval-before-cursor)))
+  (report (eval-before-cursor)))
 
-(defcommand eval/print-last-form
+(defcommand print-last-form
   "Evaluate the form before the cursor and insert what it printed, then
   the result." []
   (def r (eval-before-cursor))
-  (when (r :error) (eval/report r))
-  (buffer/insert-string (buffer/current) (string "\n" (r :out) (string/format "%q" (r :value)) "\n")))
+  (when (r :error) (report r))
+  (text/insert-string (buffer/current) (string "\n" (r :out) (string/format "%q" (r :value)) "\n")))
 
-(defcommand eval/expression
+(defcommand expression
   "Type a Janet form, from any buffer, and see its result." []
   (def src (prompts/read-field "eval:" :tables (settings/current :code-table) :history :janet-expression))
   (when (empty? (string/trim src)) (command/abandon))
-  (eval/report (eval/evaluate src)))
+  (report (evaluate src)))
 
-(defcommand eval/region "Evaluate the Janet forms in the region, and show the last one's result." []
+(defcommand region "Evaluate the Janet forms in the region, and show the last one's result." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (unless (buf :mark) (error "no region"))
-  (def [a z] (buffer/ordered (buf :mark) (buffer/point buf)))
-  (eval/report (eval/evaluate (native/utf8-encode (buffer/slice-range buf a z)) (buf :file))))
+  (def [a z] (text/ordered (buf :mark) (text/point buf)))
+  (report (evaluate (native/utf8-encode (text/slice-range buf a z)) (buf :file))))
 
-(defcommand eval/this-buffer
+(defcommand this-buffer
   "Evaluate the whole buffer as Janet: a module you're changing, say, so
   that what it defines takes effect now." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (when (= :janet-repl (buf :mode))
-    (error "this is the REPL: type a form and press return; janet/repl-eval-buffer sends another buffer here"))
-  (def r (eval/evaluate (buffer/text buf) (when (buf :file) (paths/absolute (buf :file)))))
+    (error "this is the REPL: type a form and press return; repl/eval-buffer sends another buffer here"))
+  (def r (evaluate (text/text buf) (when (buf :file) (paths/absolute (buf :file)))))
   (if (r :error)
-    (eval/report r)
+    (report r)
     (message (string "evaluated " (buf :name)
                      (let [p (one-line (r :out))] (if (empty? p) "" (string "; it printed " p)))))))
 
+(defcommand backtrace "Show where the last Janet error came from: its stack trace." []
+  (def ed (editor))
+  (def trace (or (ed :janet-trace) (error "no Janet error to trace")))
+  (buffer/show-text "backtrace" trace))

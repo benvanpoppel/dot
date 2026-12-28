@@ -16,7 +16,7 @@
 
 (import spork/sh)
 (import ../dot/cells)
-(import ../dot/keys)
+(import ../dot/key)
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
@@ -36,6 +36,9 @@
 (import ../dot/settings)
 (import ../dot/config)
 (import ../dot/native)
+
+# Commands defined here are test/...
+(setdyn :dot/command-prefix "test")
 (use ./helpers)
 
 (print "-- prompts from code, thumb keys")
@@ -109,7 +112,7 @@
   # From BRLTTY's names for the Focus 80's keys, all the way to commands.
   (let [names ["PanLeft" "PanRight" "LeftBumperUp" "LeftBumperDown" "RightBumperUp" "RightBumperDown"
                "LeftRockerUp" "LeftRockerDown" "RightRockerUp" "RightRockerDown"]
-        [km _] (keys/keymap-for "FreedomScientific" "focus80"
+        [km _] (key/keymap-for "FreedomScientific" "focus80"
                                 [;(seq [i :range [0 (length names)]] [0 (+ 40 i) (in names i)])
                                  [0 0 "Dot1"] [0 15 "Space"] [1 255 "RoutingKey"] [2 255 "NavrowKey"]])]
     (check "the Focus's pan buttons, bumpers and rockers pan and move by line"
@@ -262,7 +265,7 @@
   (check "call-command passes arguments without prompting"
          (and (= 2 ((buffer/current) :line)) (nil? (editor/waiting))))
   (put command/arg-readers :colour (fn [p] (prompts/read-string p nil (fn [_] ["red" "green"]))))
-  (defcommand test/pick "Pick a colour." [(c :colour "colour")] (message c))
+  (defcommand pick "Pick a colour." [(c :colour "colour")] (message c))
   (send (chord "1346") ;(type-braille "⠏⠊⠉⠅") (typed "8")
         (typed "1245") (chord "45") (typed "8"))
   (check "new argument kinds can be added" (= "green" (editor/message-text)))
@@ -373,8 +376,8 @@
 
 (finish)
 
-# A computer keyboard in Perkins mode (keys/keyboard-assembler)
-(let [asm (keys/keyboard-assembler (fn [] :perkins))
+# A computer keyboard in Perkins mode (key/keyboard-assembler)
+(let [asm (key/keyboard-assembler (fn [] :perkins))
       feed (fn [& evs] (seq [[k press rep] :in evs :let [r (asm {:key k :press press :repeat rep})] :when r] r))]
   (check "keyboard: keys held together are one chord, made when the last is let go"
          (deep= @[{:kind :dots :dots (d "12")}]
@@ -397,7 +400,7 @@
          (deep= @[{:kind :key :name :capslock :space false :dots 0}] (feed [:capslock true] [:capslock false]))))
 
 # Typing mode
-(let [asm (keys/keyboard-assembler (fn [] :typing))
+(let [asm (key/keyboard-assembler (fn [] :typing))
       feed (fn [& evs] (seq [[k press rep] :in evs :let [r (asm {:key k :press press :repeat rep})] :when r] r))]
   (check "typing: keys type their characters as they go down, Shift for capitals and symbols"
          (deep= @[{:kind :char :text "h"} {:kind :char :text "I"} {:kind :char :text "!"} {:kind :char :text " "}]
@@ -441,14 +444,14 @@
 
 (let [ed (editor-with "")
       ch (fn [t] {:kind :char :text t})]
-  (keys/set-keyboard-mode :typing)
+  (key/set-keyboard-mode :typing)
   (call-command :braille-mode)
   (send (ch "a"))
   (check "typing into a braille buffer asks first" (truthy? (or (editor/modal) (editor/waiting))))
   (send (typed "1345"))
   (check "no: the keyboard goes to Perkins mode, nothing typed"
-         (and (= :perkins (keys/keyboard-mode)) (= "" (text-of))))
-  (keys/set-keyboard-mode :typing)
+         (and (= :perkins (key/keyboard-mode)) (= "" (text-of))))
+  (key/set-keyboard-mode :typing)
   (send (ch "a"))
   (send (typed "13456"))
   (check "yes: text mode, and an empty braille buffer becomes print, typed into"
@@ -458,7 +461,7 @@
 # translated as you go, without asking; braille typed stays as typed
 (let [ed (editor-with "")
       ch (fn [t] {:kind :char :text t})]
-  (keys/set-keyboard-mode :typing)
+  (key/set-keyboard-mode :typing)
   (call-command :braille-mode)
   (def buf (buffer/current))
   (put buf :input-start [0 0])
@@ -474,12 +477,12 @@
             (text-of))))
 
 (let [ed (editor-with "")]
-  (keys/set-keyboard-mode :typing)
+  (key/set-keyboard-mode :typing)
   (send {:kind :key :name :capslock :space false :dots 0})
   (check "Caps Lock: typing mode to Perkins, saying so"
-         (and (= :perkins (keys/keyboard-mode)) (= "Perkins" (editor/message-text))))
+         (and (= :perkins (key/keyboard-mode)) (= "Perkins" (editor/message-text))))
   (send {:kind :key :name :capslock :space false :dots 0})
-  (check "and back" (and (= :typing (keys/keyboard-mode)) (= "typing" (editor/message-text)))))
+  (check "and back" (and (= :typing (key/keyboard-mode)) (= "typing" (editor/message-text)))))
 
 (let [ed (editor-with "one\ntwo")
       buf (buffer/current)

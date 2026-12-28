@@ -205,3 +205,13 @@
   (write-lines (rule-file mode dir :saved) [])
   (reload)
   merged)
+
+(defn completer
+  "liblouis table names, your merged tables, or paths."
+  [text]
+  (if (string/find "/" text)
+    (paths/completer text)
+    (let [base |(path/basename $)
+          user (try (filter |(string/has-suffix? ".ctb" $) (os/dir (folder))) ([_] @[]))]
+      (array/concat (map base (native/louis-list-tables))
+                    (map |(string (folder) "/" $) user)))))

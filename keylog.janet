@@ -31,7 +31,7 @@
 (printf "driver %s, model %s, %d cells" (info :driver) (info :model) (info :width))
 (printf "Dot's key table for it would be \"%s/%s\" or \"%s\"" (info :driver) (info :model) (info :driver))
 (def named (native/brlapi-driver-keys h))
-(def [keymap how] (keys/keymap-for (info :driver) (info :model) named))
+(def [keymap how] (key/keymap-for (info :driver) (info :model) named))
 (print (case how
          :names "keys named by BRLTTY; Dot has no table of its own for this display"
          :table "keys named by BRLTTY, renamed by Dot's table"
@@ -43,7 +43,7 @@
 (unless keymap (os/exit 1))
 (native/brlapi-enter-tty h nil true)
 (native/brlapi-write-dots h (render/render-text "dot key log" (info :width)))
-(def assemble (keys/chord-assembler keymap))
+(def assemble (key/chord-assembler keymap))
 (def start (os/clock :monotonic))
 (forever
   (if-let [k (native/brlapi-read-key h 100)]
