@@ -29,9 +29,9 @@ written to make it so. Put a module in `~/.dot.d/autoload/`, say
 `soup.janet`, and that is all:
 
 ```janet
-(defcommand soup/make "Make soup." [ed] (message ed "soup"))
+(defcommand soup/make "Make soup." [] (message "soup"))
 (defmode soup "Soup notes." :parent :text :files [".soup" "Soupfile"])
-(register-application "soup" :soup/make)
+(apps/register "soup" :soup/make)
 ```
 
 When Dot starts it reads each such module once, in a separate Janet so
@@ -61,9 +61,9 @@ it has loaded. A module can import Dot's modules, and other modules in
 `~/.dot.d/autoload`, by name:
 
 ```janet
-(import dot/buffer :as b)        # the very buffer module Dot is using
+(import dot/buffer)              # the very buffer module Dot is using
 (import dot/commands :prefix "") # everything a module of Dot's sees
-(import intfiction :as fic)      # ~/.dot.d/autoload/intfiction.janet
+(import intfiction)              # ~/.dot.d/autoload/intfiction.janet
 ```
 
 An app with more to it than one file (programs to build, tests, its
@@ -84,9 +84,9 @@ Things to know:
   full names, which tries to load it.
 - The first start after installing or changing a lazy module takes a
   moment longer (about 0.15 seconds here) while it is read.
-- `autoload` is still there to declare a module by hand, for one that
-  lives somewhere else: `(autoload "~/src/soup/soup.janet" :commands
-  {:soup/make "Make soup."})`.
+- `modules/autoload` is still there to declare a module by hand, for
+  one that lives somewhere else: `(modules/autoload "~/src/soup/soup.janet"
+  :commands {:soup/make "Make soup."})`.
 
 Settings an app declares don't exist until it loads. A value saved in
 `custom.janet` for one waits and is applied when the app loads, and
@@ -99,10 +99,10 @@ Hacking section below works there, and what it defines can be used from Janet
 buffers afterwards:
 
 ```janet
-(set-global :status-cells [:modified :time])
-(set-for-mode :janet :route-style :expand)
-(defcommand hello "Say hello." [ed] (message ed "hello"))
-(bind [:key :display1] :hello)
+(settings/set-global :status-cells [:modified :time])
+(settings/set-for-mode :janet :route-style :expand)
+(defcommand my/hello "Say hello." [] (message "hello"))
+(keymap/bind [:key :display1] :my/hello)
 ```
 
 Apps such as Claude and mail load when first used, so their settings
@@ -110,38 +110,42 @@ don't exist yet when `init.janet` runs. Add `:declare` and the value is
 kept until the setting is declared:
 
 ```janet
-(set-global :claude/allowed-tools "Bash(make *)" :declare)
+(settings/set-global :claude/allowed-tools "Bash(make *)" :declare)
 ```
 
 Dot can't check the name or the value until then. A misspelt name is
 never used and a value of the wrong type is dropped, without a message,
 so if a setting hasn't changed, look there first.
 
-The core's names are there bare (`bind`, `message`, `set-global`,
-`defcommand`). Everything else is under its module's name and a slash,
-the module being the file in `dot/` that defines it:
-`buffer/goto`, `files/open-folder`, `document/define-style`,
-`places/remember?`, `native/louis-translate`. To have a module's names
-bare, or under a prefix of your own:
+A few names are there bare: `editor`, `message`, `error-message`,
+`call-command`, `with-editor` and the forms that define things
+(`defcommand`, `defmode`, `defminor`, `defsetting`, `defgroup`).
+Everything else has a prefix and a slash saying what it is about:
+`buffer/current`, `buffer/show`, `keymap/bind`, `key/chord`,
+`prompts/read-string`, `program/run`, `settings/set-global`,
+`hooks/add-hook`. The prefix of a module's own names is the module's
+name, the file in `dot/` that defines it: `files/open-folder`,
+`document/define-style`, `native/louis-translate`. To have a module's
+names bare, or under a prefix of your own:
 
 ```janet
-(use-module "files")          # open-folder, as well as files/open-folder
-(use-module "buffer" "b/")    # b/goto
+(eval/use-module "files")            # open-folder, as well as files/open-folder
+(eval/use-module "buffer" "buf/")    # buf/goto
 ```
 
 Mail and Claude load when first used, so `mail/...` and `claude/...`
-aren't there until they have; `(use-module "mail")` loads the module
-there and then. `dot-reference` lists every name.
+aren't there until they have; `(eval/use-module "mail")` loads the module
+there and then. `help/reference` lists every name.
 
 An app is a Janet file that adds commands and settings and, if it
 likes, a place on the menu:
 
 ```janet
-(defsetting salad-preference :crisp "How you like your salad."
+(defsetting salad/preference :crisp "How you like your salad."
   :type :choice :choices [:crisp :tired :glutinous] :safe true)
-(defcommand salad "Report on the salad." [ed]
-  (message ed (string "salad " (ed-setting ed :salad-preference))))
-(register-application "salad" :salad)
+(defcommand salad/report "Report on the salad." []
+  (message (string "salad " (settings/current :salad/preference))))
+(apps/register "salad" :salad/report)
 ```
 
 # Menus and fields for apps
@@ -149,9 +153,9 @@ likes, a place on the menu:
 The same pieces are there for any command:
 
 ```janet
-(choose ed "dressing" [:oil :vinegar :tahini])          # one of
-(choose-many ed "toppings" [:nuts :seeds :croutons])    # some of
-(read-field ed "name:" :initial "Ben" :history :names)  # an edit field
+(prompts/choose "dressing" [:oil :vinegar :tahini])          # one of
+(prompts/choose-many "toppings" [:nuts :seeds :croutons])    # some of
+(prompts/read-field "name:" :initial "Ben" :history :names)  # an edit field
 ```
 
 A menu line can be `{:text "..." :value v :selectable false}`, for
@@ -165,51 +169,59 @@ Open the Janet buffer (spc+13478, then janet), type a form, and evaluate it
 with spc+2356:
 
 ```janet
-(defcommand hello "Say hi." [] (message "hi"))
-(bind [:key :display1] :hello)
-(bind (chord "12356") :hello)        # spc+of
-(put (global-keymap (chord "245")) (letter "125") :hello)  # spc+j h
+(defcommand my/hello "Say hi." [] (message "hi"))
+(keymap/bind [:key :display1] :my/hello)
+(keymap/bind (key/chord "12356") :my/hello)                    # spc+of
+(put (keymap/global (key/chord "245")) (key/letter "125") :my/hello)  # spc+j h
 ```
 
-Most of Dot's functions take the editor first, but you can leave it
-out: `(current)`, `(message "hi")` and `(call-command :save)` use the
-editor in force, which `(editor)` returns. It's the one running, or
-the one handling the key just pressed. A function you define with
-`defed` instead of `defn` takes the editor first in the same way, so
-callers may leave it out. A command whose arguments start with `ed`,
-as in `(defcommand hello "Say hi." [ed] (message ed "hi"))`, is given
-the editor as before. Only code that works with more than one editor
-(tests, mostly) needs to pass it, or bind it with
-`(with-dyns [:editor ed] ...)`.
+There is one editor, and functions find it themselves: nothing takes
+it as an argument. `(buffer/current)` is the buffer showing,
+`(editor/buffers)` all of them, `(editor/message-text)` the message on
+the line, `(editor/waiting)` what a command is waiting for, and
+`(editor)` the editor itself, a table, for anything else. Only code
+that works with more than one editor (tests, mostly) needs
+`(with-editor ed ...)`, which makes `ed` the one in force for a while.
 
-Commands declare the arguments they need. Run from a key or by name,
-Dot asks for each (with completion where it applies); called from code,
-you pass them:
+A command is a function too. `defcommand` defines a function of the
+command's name, which code calls with its arguments like any other;
+keys, spc+x and `call-command` run it as a command, asking for any
+argument not given (with completion where it applies):
 
 ```janet
-(defcommand jump-to-line "Go to a line." [(l :number "line")]
-  (b/goto (current) [(dec l) 0]))
+(defcommand my/to-line "Go to a line." [(l :number "line")]
+  (buffer/goto (buffer/current) [(dec l) 0])
+  (when (called-as-command?) (message (string "line " l))))
 
-(call-command :jump-to-line 12)   # no prompt
+(my/to-line 12)                   # a function call: no prompt, no message
+(call-command :my/to-line 12)     # run as a command: the message too
+(call-command :my/to-line)        # asks for the line, as the key does
 ```
+
+`(called-as-command?)` is true in the body of a command run as a
+command, and false when it was called from Janet, as from another
+command. A command's name has a prefix like any function's
+(`buffer/save`, `cursor/next-word`); spc+x also finds it by the part
+after the slash, and commands' names from before they had prefixes
+(`save`, `next-word`) still work wherever a command is named.
 
 Argument kinds: `:string`, `:code` (computer braille), `:number` (uses
 spc+u if given), `:y-or-n`, `:yes-or-no`, `:file`, `:buffer`,
 `:command`, `:table`, `:symbol`, `:region`, `:point` and `:arg` (the raw
-numeric argument). Add your own to `arg-readers`:
+numeric argument). Add your own to `command/arg-readers`:
 
 ```janet
-(put arg-readers :colour
-     (fn [ed p] (read-string ed p nil (fn [_] ["red" "green"]))))
+(put command/arg-readers :colour
+     (fn [p] (prompts/read-string p nil (fn [_] ["red" "green"]))))
 ```
 
 Commands can also ask questions part way through; the command waits for
 the answer:
 
 ```janet
-(defcommand greet "Greet someone." []
-  (def name (read-string "name"))
-  (when (y-or-n? (string "greet " name "?"))
+(defcommand my/greet "Greet someone." []
+  (def name (prompts/read-string "name"))
+  (when (prompts/y-or-n? (string "greet " name "?"))
     (message (string "hello " name))))
 ```
 
@@ -217,23 +229,27 @@ While a prompt waits, other command keys still work: the command runs,
 and the prompt carries on afterwards. A command that prompts too gives a
 prompt within a prompt; spc+123456 backs out one level.
 
-`read-string` takes an optional table (`(ed :code-table)` for computer
-braille) and an optional completer, a function from the text so far to
-candidates: `(read-string ed "colour" nil (fn [_] ["red" "green"]))`.
-`command-completer`, `buffer-completer`, `file-completer`,
-`table-completer` and `symbol-completer` are ready made. `read-number` uses the numeric argument if given.
-`yes-or-no?` wants the whole word. spc+123456 cancels any prompt.
+`prompts/read-string` takes an optional table (`(settings/current
+:code-table)` for computer braille) and an optional completer, a
+function from the text so far to candidates:
+`(prompts/read-string "colour" nil (fn [_] ["red" "green"]))`.
+`command/completer`, `buffer/completer`, `paths/completer`,
+`tables/completer` and `eval/completer` are ready made.
+`prompts/read-number` uses the numeric argument if given.
+`prompts/yes-or-no?` wants the whole word. spc+123456 cancels any
+prompt.
 
-Running a command by name that also has a key ends with a reminder of
-the key, as Emacs does.
+Help Dot volunteers, such as which key a command run by name is on, goes
+through `(editor/tip text)`, which says it only while the `show-tips?`
+setting is on.
 
 Other conventions:
 
-- `(defcommand name "doc" :repeat [ed] ...)` repeats with spc+u.
-- `(prefix-keymap "name" "dots" binding ...)` makes a prefix; bindings can
-  be further prefixes.
-- `(list-buffer ed name items line-of activate)` shows a menu.
-- `(register-application "name" :command)` adds to spc+13478.
+- `(defcommand name "doc" :repeat [] ...)` repeats with spc+u.
+- `(keymap/prefix "name" "dots" binding ...)` makes a prefix; bindings
+  can be further prefixes.
+- `(list/open name items line-of activate)` shows a list.
+- `(apps/register "name" :command)` adds to spc+13478.
 - spc+m is kept for a mode's own commands, as Emacs keeps C-c; nothing
   global is bound to it. The rule for what goes there: a chord that
   does a general thing, which a mode only specialises, stays where it
@@ -244,10 +260,10 @@ Other conventions:
   so it puts its commands after spc+m with `defmode`'s `:mode-keys`:
   `:mode-keys {"234" :mail/send "1" :mail/attach}` makes spc+m s and
   spc+m a. A mode inherits its parent's, and spc+m spc+h lists them.
-  In `init.janet`, `(bind-sequence (mode-keymaps :markdown)
-  [mode-prefix-key (letter "1235")] :document/view)` adds one to an
-  existing mode.
-- Minor modes are keymaps in `minor-mode-keymaps`, named in a buffer's
+  In `init.janet`, `(keymap/bind-sequence (keymap/modes :markdown)
+  [modes/prefix-key (key/letter "1235")] :document/view)` adds one to
+  an existing mode.
+- Minor modes are keymaps in `keymap/minor-modes`, named in a buffer's
   `:minor-modes`, searched before the major mode.
 - Messages stay up for `message-timeout` seconds (a setting), or until a
   key if that is nil. spc+13478, then messages, shows the log.
@@ -257,7 +273,7 @@ Other conventions:
 `doc/reference.md` lists every command (with its keys), setting, mode
 and the functions, macros and tables code can use, each with the
 description from its source. `make reference` writes it again, and the
-tests fail if it's out of date. The command `dot-reference` opens it in
+tests fail if it's out of date. The command `help/reference` opens it in
 the viewer: c folds it to its sections, return opens the one you're on,
 o lists every entry, and searching that list finds a name. It ends with
 the names that have no description yet.

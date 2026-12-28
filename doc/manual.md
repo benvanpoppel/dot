@@ -2,7 +2,7 @@
 title: Dot manual
 ---
 
-How to use Dot: its keys, its settings, and each of the things it does. In Dot, the command `dot-manual` opens this; c folds it to its sections, return opens the one you are on, and o lists every heading. Building and running Dot are in the README; writing code for it is in `doc/hacking.md`; every command, setting and function is listed in `doc/reference.md` (`dot-reference`).
+How to use Dot: its keys, its settings, and each of the things it does. In Dot, the command `help/manual` opens this; c folds it to its sections, return opens the one you are on, and o lists every heading. Building and running Dot are in the README; writing code for it is in `doc/hacking.md`; every command, setting and function is listed in `doc/reference.md` (`help/reference`).
 
 # Introduction
 
@@ -175,10 +175,10 @@ These are commands by name (spc+x):
 
 | Command | Does |
 | --- | --- |
-| re-search-forward | Go to the start of the next match of a regexp |
-| re-search-backward | Go to the start of the previous match |
-| replace-string | Replace every occurrence of a plain string |
-| replace-regexp | Replace every match of a regexp |
+| search/regexp-forward | Go to the start of the next match of a regexp |
+| search/regexp-backward | Go to the start of the previous match |
+| search/replace | Replace every occurrence of a plain string |
+| search/replace-regexp | Replace every match of a regexp |
 
 A search leaves the mark where it began. Typing nothing at the regexp
 prompt uses the last regexp again, so a search repeats with return, and
@@ -194,7 +194,7 @@ Regexps and their replacements are typed in computer braille, so every
 character is exact. Plain strings are typed as you usually type in that
 buffer, through its input table, or as the cells themselves in a braille
 buffer. Regexps work on print: in a braille buffer, spc+b v shows it as
-print to search it, and replace-string is the way to change it.
+print to search it, and search/replace is the way to change it.
 
 | In a regexp | Means |
 | --- | --- |
@@ -232,7 +232,7 @@ command is. (Alt may be held through the second key or not.) A letter
 with dots 7 and 8 there is its capital here: spc+h ⣋ is Alt+h then
 Shift+f. Alt+x cuts, Alt+a marks the whole buffer, and the Windows key
 or the application key runs a command by name. Ctrl, and Alt with keys these don't use, are free to
-bind: `(bind [:ctrl :s] :save-buffer)`, `(bind [:alt :shift :x] ...)`.
+bind: `(keymap/bind [:ctrl :s] :buffer/save)`, `(keymap/bind [:alt :shift :x] ...)`.
 
 The Alt keys are a copy, made as Dot starts, of what space and a letter
 do: after that they're keys of their own, so rebinding a chord doesn't
@@ -340,7 +340,7 @@ contraction stays the cells you brailled. Dots 7 and 8 alone are
 backspace and return, as everywhere, and spc+7 and spc+8 type them. The
 setting `require-chord-for-backspace?` on swaps them round: dots 7 and 8
 are typed like any other dot, spc+7 deletes and spc+8 starts a line
-(change-setting changes it for one buffer). Lines are kept as they are.
+(settings/change changes it for one buffer). Lines are kept as they are.
 
 `.brf` files and files of Unicode braille open in it, and a braille copy
 made with spc+b t b is in it. `braille-mode` (by name) switches an empty
@@ -439,10 +439,10 @@ it:
 | Keys or command | Does |
 | --- | --- |
 | spc+h v | Describe a setting: value here, where it comes from, default, what it does |
-| change-setting | Change one for this buffer (spc+u first: for every buffer) |
-| kill-local-setting | Drop this buffer's own value |
-| list-settings | All settings with their values here; return describes one |
-| reload-file-settings | Read the folder and file settings again |
+| settings/change | Change one for this buffer (spc+u first: for every buffer) |
+| settings/unset-local | Drop this buffer's own value |
+| settings/list | All settings with their values here; return describes one |
+| settings/reload-file-settings | Read the folder and file settings again |
 
 The toggles (spc+25, spc+b r, d, m) change this buffer only, or every
 buffer with spc+u first. Values are typed as Janet data in computer
@@ -474,10 +474,10 @@ anything else is ignored and reported when the file opens.
 From Janet:
 
 ```janet
-(setting (current) :route-style)
-(set-global :status-side :left)
-(set-global :claude/model "opus" :declare)   # for an app not loaded yet
-(set-for-mode :janet :route-style :expand)
+(settings/setting (buffer/current) :route-style)
+(settings/set-global :status-side :left)
+(settings/set-global :claude/model "opus" :declare)   # for an app not loaded yet
+(settings/set-for-mode :janet :route-style :expand)
 (defsetting tab-width 4 "Spaces per tab." :type :number :group :display :safe true)
 ```
 
@@ -498,7 +498,7 @@ field of your own, give it a function returning cells, then name it in
 `status-fields`:
 
 ```janet
-(put status-field-functions :lines (fn [ed] ...))
+(put editor/status-fields :lines (fn [] ...))
 ```
 
 When something goes wrong, the display first shows every dot of every
@@ -507,14 +507,20 @@ cell for a tenth of a second, a flash you feel, then says what it was.
 
 # How things are named
 
-A name says where it lives. What belongs to Dot's core has a plain
-name: `next-line`, `cut`, `save`, the `wrap` setting. Everything else
-is its module's name, a slash, and a name that doesn't repeat the
-module: the commands `mail/compose`, `files/rename`, `claude/open`,
-`document/outline`; the settings `mail/account`, `document/table`,
-`places/limit`. The module is the file in `dot/` that defines it, and
-the same prefix is what `init.janet` uses for its functions.
+A name says what it is about. A command's name is a prefix, a slash,
+and a name that doesn't repeat the prefix: `cursor/next-line`,
+`editing/cut`, `buffer/save`, `help/describe-key`; for a module's own,
+the module's name: `mail/compose`, `files/rename`, `claude/open`,
+`document/outline`. A module's settings are named the same way:
+`mail/account`, `document/table`, `places/limit`; Dot's core settings
+have plain names, such as `wrap`. The module is the file in `dot/` that
+defines it, and the same prefixes are what `init.janet` uses for
+functions.
 
+- At spc+x, the part after the slash will do: `save` runs
+  `buffer/save`, and `next-word` runs `cursor/next-word`. Commands'
+  names from before they had prefixes (`save-as`, `jump-to-line`)
+  still work there, in key bindings and in `init.janet`.
 - At spc+x, typing a module's name and completing steps through
   what it offers: `mail/` then spc+45. A slash at the prompt is the UEB
   one, ⠸⠌.
@@ -537,11 +543,11 @@ through the matches.
 What keys do at a prompt and in a menu is in keymaps too, so they can
 be changed and so they follow your display:
 
-- `prompt-keymap` maps keys to `:cancel` (spc+123456), `:delete` (dot 7),
+- `keymap/prompt` maps keys to `:cancel` (spc+123456), `:delete` (dot 7),
   `:accept` (dot 8), `:complete` (spc+45), `:previous-history` and
   `:next-history` (spc+1, spc+4).
-  `(bind (chord "13") :cancel prompt-keymap)` adds a key.
-- `menu-keymap` maps keys to `:next`, `:previous`, `:accept`, `:finish`
+  `(keymap/bind (key/chord "13") :cancel keymap/prompt)` adds a key.
+- `keymap/menu` maps keys to `:next`, `:previous`, `:accept`, `:finish`
   and `:cancel`. Whatever keys move by line or pan on your display step
   through a menu as well, with no table needed.
 
@@ -549,11 +555,11 @@ Prompt labels, menus and the time in the status cells are shown in your
 `message-table`, and a letter typed to jump in a menu is read with your
 `prompt-table`.
 
-Those two keys are in a keymap of their own, `completion-keymap`, that
+Those two keys are in a keymap of their own, `keymap/completion`, that
 is in force only at a prompt that completes and straight after
 completing a name. The rest of the time spc+17 and spc+48 are ordinary
 keys: they move by paragraph, unless you bind them to something else. To step with other keys:
-`(bind (chord "5") :next-completion completion-keymap)`.
+`(keymap/bind (key/chord "5") :eval/next-completion keymap/completion)`.
 
 A prompt's label ends in a colon. A prompt for a file starts with the
 current buffer's folder already typed (your home folder written `~`), so
@@ -568,8 +574,8 @@ manager. spc+1 and spc+4 step through the files you've given before.
 Two commands, run by name (spc+x) so they can't be pressed by
 accident:
 
-- `bind-key-globally` changes what a key does everywhere.
-- `bind-key-locally` changes it in the current buffer's mode, and the
+- `keymap/bind-globally` changes what a key does everywhere.
+- `keymap/bind-locally` changes it in the current buffer's mode, and the
   modes built on that one.
 
 Each asks you to press the key on the display. A key can be several
@@ -589,9 +595,9 @@ These changes last until Dot quits. To keep one, put it in
 `~/.dot.d/init.janet`:
 
 ```janet
-(bind (chord "156") :end-of-buffer)                        # everywhere
-(bind (chord "156") :end-of-buffer (mode-keymaps :janet))  # in Janet mode
-(bind (letter "1346") :writing/count-words (global-keymap (chord "124")))   # spc+f x
+(keymap/bind (key/chord "156") :cursor/end-of-buffer)                        # everywhere
+(keymap/bind (key/chord "156") :cursor/end-of-buffer (keymap/modes :janet))  # in Janet mode
+(keymap/bind (key/letter "1346") :writing/count-words (keymap/global (key/chord "124")))   # spc+f x
 ```
 
 On a display with an F3 (the eMotion's Control), F3 pressed with a letter
@@ -600,12 +606,12 @@ in the mode it belongs to, so any of them can be changed or taken away
 and the rest stay. F4 with other keys is left for you:
 
 ```janet
-(ensure-mode :claude)                                                 # load the mode
-(bind [:key :f3 (cells/dots "234")] nil (mode-keymaps :claude))       # F3+s: nothing
-(bind [:key :f4 (cells/dots "234")] :save-buffer)                     # F4+s, everywhere
+(modes/ensure :claude)                                                       # load the mode
+(keymap/bind [:key :f3 (cells/dots "234")] nil (keymap/modes :claude))       # F3+s: nothing
+(keymap/bind [:key :f4 (cells/dots "234")] :buffer/save)                    # F4+s, everywhere
 ```
 
-A key added after spc+m by your own `bind` gets no F3 key unless you bind
+A key added after spc+m by your own `keymap/bind` gets no F3 key unless you bind
 that too; those in a `defmode`'s `:mode-keys` do.
 
 # Modes
@@ -618,9 +624,9 @@ of minor modes. Modes are defined in Janet:
   :parent :text                 # inherits its keys and settings
   :files [".salad"]             # files that open in it
   :title "Salad"                # its name in spc+i spc+i
-  :bindings {(chord "1256") :end-of-buffer}
+  :bindings {(key/chord "1256") :cursor/end-of-buffer}
   :settings {:route-style :expand}
-  :info (fn [ed buf] "3 leaves"))   # added to spc+i spc+i
+  :info (fn [buf] "3 leaves"))   # added to spc+i spc+i
 
 (defminor croutons "Crunchy." :title "crunchy" :settings {:status-side :left})
 ```
@@ -632,7 +638,7 @@ its source format) and its minor modes, then runs the hooks of the
 mode's ancestors and the mode, oldest first. spc+h m describes the
 modes and lists the keys the major mode adds.
 
-Hooks are lists of functions: `(add-hook :salad-mode (fn [ed buf] ...))`.
+Hooks are lists of functions: `(hooks/add-hook :salad-mode (fn [buf] ...))`.
 Dot runs `:<mode>-mode`, `:after-major-mode`, `:<minor>-mode` (with
 on or off), `:after-visit`, `:before-save`, `:after-save`,
 `:leave-buffer` (a buffer stopped being the one showing, was closed, or
@@ -1078,8 +1084,8 @@ with it here doesn't appear in the cloud session.
 
 Both kinds run with your shell (`$SHELL`, or `sh`) in the folder of the
 current buffer: its file's folder, or the folder the file manager is
-showing. `pwd` (spc+x, then pwd) says what that folder is, and
-`cd` changes it for the buffer you're in; in the file manager, it shows the folder you give. They have nothing to read from, so a command that waits for
+showing. `buffer/pwd` (spc+x, then pwd) says what that folder is, and
+`buffer/cd` changes it for the buffer you're in; in the file manager, it shows the folder you give. They have nothing to read from, so a command that waits for
 typing gets end of input. Output and errors come together, without
 colour codes.
 
@@ -1595,14 +1601,14 @@ Run by name, with spc+x:
 
 | Command | What it does |
 | --- | --- |
-| `pwd` | Say the folder this buffer works in |
-| `cd` | Change it (see Shell commands) |
-| `revert-buffer` | Read the buffer's file again, after asking if you've changes that would be lost |
-| `save-some-buffers` | Save the files with changes, asking about each |
-| `insert-date` | Put today's date at the cursor (Thursday 4 December 2026); with spc+u first, the time too |
-| `copy-file-name` | Put the whole path of the buffer's file in the copy ring, for spc+p |
-| `rename-buffer` | Give the buffer another name; its file keeps its own |
-| `delete-blank-lines` | On a blank line, delete those around it but one, or that one if it's alone; on a line with text, those after it |
+| `buffer/pwd` | Say the folder this buffer works in |
+| `buffer/cd` | Change it (see Shell commands) |
+| `buffer/revert` | Read the buffer's file again, after asking if you've changes that would be lost |
+| `buffer/save-some` | Save the files with changes, asking about each |
+| `editing/insert-date` | Put today's date at the cursor (Thursday 4 December 2026); with spc+u first, the time too |
+| `buffer/copy-file-name` | Put the whole path of the buffer's file in the copy ring, for spc+p |
+| `buffer/rename` | Give the buffer another name; its file keeps its own |
+| `editing/delete-blank-lines` | On a blank line, delete those around it but one, or that one if it's alone; on a line with text, those after it |
 
 # Writing tools
 
@@ -1781,15 +1787,15 @@ Anywhere, by name with spc+x:
 
 | Command | What it does |
 | --- | --- |
-| `eval-expression` | Type a Janet form and see its result |
-| `eval-region` | Evaluate the forms in the region |
-| `eval-buffer` | Evaluate the whole buffer: a module you're changing, so what it defines takes effect now |
-| `janet-backtrace` | Show where the last error came from, its stack trace |
-| `eval-region-in-repl` / `eval-buffer-in-repl` | Evaluate the region, or this buffer, in the Janet REPL (below), where what it printed and its value are kept; the value is said where you are too |
+| `eval/expression` | Type a Janet form and see its result |
+| `eval/region` | Evaluate the forms in the region |
+| `eval/buffer` | Evaluate the whole buffer: a module you're changing, so what it defines takes effect now |
+| `eval/backtrace` | Show where the last error came from, its stack trace |
+| `janet/repl-eval-region` / `janet/repl-eval-buffer` | Evaluate the region, or this buffer, in the Janet REPL (below), where what it printed and its value are kept; the value is said where you are too |
 
 Whatever way a form is evaluated, what it prints comes first, then its
 value: evaluating `(do (print "hi") 42)` says `hi => 42`. An error is
-said in one line, and `janet-backtrace` shows the rest.
+said in one line, and `eval/backtrace` shows the rest.
 
 ## Tags: going to definitions
 
@@ -1801,14 +1807,14 @@ the file manager. The rest are by name, with spc+x:
 
 | Command | What it does |
 | --- | --- |
-| `build-tags-file` | Make a tags table for a file or a folder: for a folder, asks whether to take in the folders inside too |
-| `goto-definition` | Type a name (spc+45 completes from the table) and go to where it is defined |
-| `goto-this-definition` | Go to where the name at the cursor is defined |
-| `set-local-tags-table` | Choose the table this buffer uses: a tags file, or a folder with one |
-| `set-global-tags-table` | Choose the table every other buffer uses |
-| `return-from-definition` | Go back to where you were before the last jump to a definition; again, to before the one before |
+| `tags/build-file` | Make a tags table for a file or a folder: for a folder, asks whether to take in the folders inside too |
+| `tags/goto-definition` | Type a name (spc+45 completes from the table) and go to where it is defined |
+| `tags/goto-this-definition` | Go to where the name at the cursor is defined |
+| `tags/set-local-table` | Choose the table this buffer uses: a tags file, or a folder with one |
+| `tags/set-global-table` | Choose the table every other buffer uses |
+| `tags/return` | Go back to where you were before the last jump to a definition; again, to before the one before |
 
-`build-tags-file` has Universal Ctags make the table
+`tags/build-file` has Universal Ctags make the table
 (`sudo apt install universal-ctags`; the `ctags-program` setting names
 it if it isn't `ctags` on your PATH), so every language ctags knows
 has tags: C, Python, shell, Markdown headings and well over a hundred
@@ -1831,18 +1837,18 @@ as well.
 Going to a name opens its file, or uses the buffer already showing it,
 and puts the cursor on the name. A name defined in several places gives
 a menu of them, each its file, kind and line. In Janet,
-`goto-this-definition` drops a module prefix that isn't itself defined,
-so `b/goto` finds `goto`, and a keyword finds the command of that name:
-on `:open-file` it goes to `open-file`.
+`tags/goto-this-definition` drops a module prefix that isn't itself defined,
+so `buf/goto` finds `goto`, and a keyword finds the command of that name:
+on `:open-file` it goes to `buffer/open-file`.
 
 ## The Janet REPL
 
-`janet repl` on the spc+13478 menu (or `janet-repl`) is a buffer for
+`janet repl` on the spc+13478 menu (or `janet/repl`) is a buffer for
 trying Janet a form at a time. Type a form at the end and press return:
 if it's whole, it's evaluated, and what it printed and its value
 (`=> 3`) follow it; if not, return starts a new line of it. What's above
 can be read and copied, but not changed. spc+m p and spc+m n bring back
-what you typed before. `eval-buffer` refuses here, as the REPL's buffer is a
+what you typed before. `eval/buffer` refuses here, as the REPL's buffer is a
 record of what was said, not a program. It runs in the same environment as init.janet,
 with every Dot module's names, so it can look at and change Dot as it
 runs. The `janet` buffer (`janet`, by name) is for writing Janet to
@@ -1873,7 +1879,7 @@ Janet's structure here:
 
 Indentation follows `janet-format`: two cells in for control forms such
 as `defn`, `let` and `when`, under the first argument for calls, and
-under the first element in square and curly brackets. `indent-line`
+under the first element in square and curly brackets. `editing/indent-line`
 (by name) indents the current line. In other modes a new line starts
 under the one above.
 
@@ -1898,7 +1904,7 @@ and Python and shell scripts by their `#!` line too.
 | spc+m r | Run the file (not YAML): `python3`, `sh`, `cc` then the program, `cargo run` for Rust (in the crate); the output comes in `*Async Shell Output*` |
 
 A step is the smallest indentation the file already uses, else the
-language's usual one (four, two in YAML). `indent-line` (by name) indents
+language's usual one (four, two in YAML). `editing/indent-line` (by name) indents
 the current line the same way.
 
 spc+i says what holds the cursor and how far the line is indented:
@@ -1959,7 +1965,7 @@ Adding rules from Dot (spc+b t a) is liblouis's: janet-braille tables
 are Janet, and their rules go in the table file.
 
 Tables are read once and kept. After changing a table file, liblouis's
-or janet-braille's, run `reload-tables` (spc+x) to read every table
+or janet-braille's, run `translation/reload-tables` (spc+x) to read every table
 again without restarting Dot. If the current buffer's table no longer
 loads, it says why.
 
