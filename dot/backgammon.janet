@@ -544,7 +544,7 @@
          (def kind (ev :kind))
          (def dots (get ev :dots 0))
          (def letter (letter-of ev))
-         (def panning ({:pan-forward 1 :pan-backward -1} (keymap/lookup keymap/global ev)))
+         (def panning ({:view/pan-forward 1 :view/pan-backward -1} (keymap/lookup keymap/global ev)))
          (defn enter? [] (or (and (= kind :dots) (= dots 0x80)) (key-is ev :enter)))
          (cond
            (not (input-kinds kind)) nil

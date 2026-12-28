@@ -40,7 +40,7 @@
   "What keys do at a prompt: key -> :cancel, :delete, :accept,
   :complete, :previous-history or :next-history. Other keys type, step
   through completions (keymap/completion), pan, or run their usual
-  command. (bind (chord \"13\") :cancel keymap/prompt) changes one."
+  command. (keymap/bind (key/chord \"13\") :cancel keymap/prompt) changes one."
   @{[:chord (cells/dots "123456")] :cancel          # spc+123456
     [:dots (cells/dots "7")] :delete
     [:chord (cells/dots "7")] :delete
@@ -221,12 +221,12 @@
     # The keys that pan (spc+2 and spc+5, unless they've been bound to
     # something else, and any others bound to panning) pan a prompt or
     # a completion longer than the display. Anything else shows its end.
-    (def pan (and (nil? action) ({:pan-backward -1 :pan-forward 1} (keymap/lookup keymap/global ev))))
+    (def pan (and (nil? action) ({:view/pan-backward -1 :view/pan-forward 1} (keymap/lookup keymap/global ev))))
     (def width ((editor/display) :width))
     (def furthest (max 0 (- (inc (length (input-cells lbl cells label-tables))) width)))
     (set back (if pan (max 0 (min furthest (- back (* pan width)))) 0))
     (def stepping (and comp (case (keymap/lookup keymap/completion ev)
-                              :next-completion 1 :previous-completion -1)))
+                              :eval/next-completion 1 :eval/previous-completion -1)))
     (def completing (and comp (or stepping (= action :complete))))
     (when (and comp (not completing) (not pan)) ((comp :reset)))
     (cond
@@ -298,8 +298,8 @@
     :next 1
     :previous -1
     nil (case (keymap/lookup keymap/global ev)
-          :next-line 1 :pan-forward 1
-          :previous-line -1 :pan-backward -1
+          :cursor/next-line 1 :view/pan-forward 1
+          :cursor/previous-line -1 :view/pan-backward -1
           nil)
     nil))
 
@@ -345,7 +345,7 @@
   :initial (a value) if given, or on line :at (0 is the first choice,
   selectable or not). :keys gives the menu keys of its own, key ->
   value: pressing one chooses that value at once, as
-  {(letter \"234\") :skip}; typed letters then don't jump to lines.
+  {(key/letter \"234\") :skip}; typed letters then don't jump to lines.
   Returns the chosen value."
   [lbl choices &named initial at keys]
   (def items (map menu-item choices))
@@ -398,7 +398,7 @@
                            (set segment (min segment (dec segments)))
                            (prompts/show-text text width segment))))
     (def m (ev :dots))
-    (def pan ({:pan-backward -1 :pan-forward 1} (keymap/lookup keymap/global ev)))
+    (def pan ({:view/pan-backward -1 :view/pan-forward 1} (keymap/lookup keymap/global ev)))
     (cond
       (prompts/cancel? ev) (command/abandon)
       pan (set segment (max 0 (min (dec segments) (+ segment pan))))

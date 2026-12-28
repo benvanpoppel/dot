@@ -47,7 +47,7 @@
 # Contracted UEB shows it plainly: glutinous has IN and OU.
 (let [ed (editor-with "")]
   (settings/set-global :document/code-table "en-ueb-g2.ctb")
-  (document/view sample)
+  (call-command :document/view sample)
   (def ls (doc-lines))
   (check "with document/code-table set, code within a line uses it"
          (string/find "⠛⠇⠥⠞⠔⠳⠎" (in ls 2)))
@@ -56,7 +56,7 @@
   (put settings/global :document/code-table nil))
 
 (let [ed (editor-with "")]
-  (def buf (document/view sample))
+  (def buf (call-command :document/view sample))
   (def ls (doc-lines))
   (check "a document is a read-only braille buffer in document mode"
          (and (= :document (buf :mode)) (buf :read-only) (= :braille (buffer/source-format buf))))
@@ -205,7 +205,7 @@ Table (block):
 
 # Tables.
 (let [ed (editor-with "")]
-  (def shown (document/view sample))
+  (def shown (call-command :document/view sample))
   (check "a document is in your usual braille" (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines)))
   (buffer/goto shown [14 0])
   (send (typed "2345"))
@@ -226,12 +226,12 @@ Table (block):
   (check "an empty answer goes back to the usual table" (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines)))
   (buffer/remove (buffer/current))
   (settings/set-global :output-table "en-ueb-g1.ctb")
-  (document/view sample)
+  (call-command :document/view sample)
   (check "your output table, if you've set one, is the usual table" (find |(= "⠠⠅⠊⠝⠙⠎" $) (doc-lines)))
   (settings/set-global :output-table nil)
   (buffer/remove (buffer/current))
   (when native/engine
-    (def g3 (document/view sample "g3m.janet"))
+    (def g3 (call-command :document/view sample "g3m.janet"))
     (check "a janet-braille table can show a document"
            (and (> (buffer/line-count g3) 30) (not (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines)))
                 (= "g3m.janet" (document/table-for g3))))))
@@ -243,7 +243,7 @@ Table (block):
   (settings/set-global :document/emphasis? false)
   (settings/set-global :document/tables :cells)
   (settings/set-global :document/styles {:heading-2 {:prefix "⠿⠀"} :quote {:indent 4}})
-  (document/view sample)
+  (call-command :document/view sample)
   (def ls (doc-lines))
   (check "paragraphs can be marked by two cells instead of a blank line"
          (string/has-prefix? "⠀⠀⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (in ls 2)))
@@ -260,13 +260,13 @@ Table (block):
   (def [ok g3m] (protect (native/louis-translate "en-g3m.ctb" "•")))
   (when ok
     (settings/set-global :document/table "en-g3m.ctb")
-    (def g (document/view sample))
+    (def g (call-command :document/view sample))
     (check "a bullet is written as the document's table writes one"
            (some |(string/has-prefix? (string (g3m :braille) "⠀") (native/utf8-encode $)) (g :lines)))
     (settings/set-global :document/table nil))
   (document/define-style :bullet-item {:prefix "⠤⠀"})
   (document/define-renderer "HorizontalRule" (fn [ctx c] (document/emit ctx (document/braille ctx "* * *") {:kind :rule})))
-  (document/view sample)
+  (call-command :document/view sample)
   (def ls2 (doc-lines))
   (check "defstyle changes a style from Janet" (find |(= "⠤⠀⠠⠉⠕⠎" $) ls2))
   (check "define-renderer replaces how an element is shown" (find |(= "⠐⠔⠀⠐⠔⠀⠐⠔" $) ls2))
@@ -323,10 +323,10 @@ Table (block):
                 (get-in (parse (slurp (places/file))) [(os/realpath file) :bookmarks])))
   (send (typed "12345"))
   # A document.
-  (def d (document/view sample))
+  (def d (call-command :document/view sample))
   (buffer/goto d [14 5])
   (buffer/remove d)
-  (def d2 (document/view sample))
+  (def d2 (call-command :document/view sample))
   (check "a document opens where you left it" (deep= [14 5] (buffer/point d2)))
   (send (chord "245") (typed "1") (chord "245") (typed "12"))
   (check "a document's bookmarks are in its braille"
@@ -334,7 +334,7 @@ Table (block):
   (send (typed "12345"))
   (buffer/remove d2)
   (settings/set-global :document/tables :cells)
-  (def d3 (document/view sample))
+  (def d3 (call-command :document/view sample))
   (check "shown differently, it's as far through"
          (and (not= (buffer/line-count d3) 39) (= (d3 :line) (math/floor (* (buffer/line-count d3) (/ 14 39))))))
   (settings/set-global :document/tables :rows)
@@ -441,12 +441,12 @@ Table (block):
   # Exporting.
   (def plain (buffer/make :text "Para one\nline two\n\n*Starred* two" :file (string dir "/p.txt")))
   (def out (string dir "/p.docx"))
-  (writing/export plain out)
+  (writing/export-to plain out)
   (def back (document/read plain out))
   (check "plain text exports as paragraphs, its characters left alone"
          (deep= @["Para one line two" "*Starred* two"] (map document/plain-text (back :blocks))))
   (def md (buffer/make :text "# Head\n\nSome *starred* text." :file (string dir "/m.md")))
-  (writing/export md (string dir "/m.docx"))
+  (writing/export-to md (string dir "/m.docx"))
   (def back2 (document/read md (string dir "/m.docx")))
   (check "Markdown exports as what it means"
          (and (= "Header" (get-in back2 [:blocks 0 :t]))
@@ -466,13 +466,13 @@ Table (block):
       dir (string (os/getenv "TMPDIR" "/tmp") "/dot-doc-char")]
   (os/mkdir dir)
   (spit (string dir "/c.md") "# Café\n\nAn arrow → and [é](http://x).\n\n```\nx → y\n```\n")
-  (def buf (document/view (string dir "/c.md")))
+  (def buf (call-command :document/view (string dir "/c.md")))
   (defn line-with [cells] (find-index |(string/find cells (native/utf8-encode $)) (buf :lines)))
   (defn said [l cells]
     (def l (or l (line-with cells)))
     (def c (string/find cells (native/utf8-encode (buffer/line-at buf l))))
     (buffer/goto buf [l (length (native/utf8-decode (string/slice (native/utf8-encode (buffer/line-at buf l)) 0 c)))])
-    (call-command :describe-char)
+    (call-command :help/describe-char)
     (editor/message-text))
   (def arrow (get (native/louis-translate (document/table-for buf) "→") :braille))
   (check "spc+h 16 on a symbol's cells in a document says the print character"
@@ -481,10 +481,10 @@ Table (block):
   (check "in a link" (string/has-prefix? "latin small letter e with acute"
                                          (said (line-with arrow) (get (native/louis-translate (document/table-for buf) "é") :braille))))
   (buffer/goto buf [(dec (buffer/line-count buf)) 2])
-  (call-command :describe-char)
+  (call-command :help/describe-char)
   (check "in code" (string/has-prefix? "rightwards arrow" (editor/message-text)))
   (buffer/goto buf [(inc (line-with arrow)) 0])
-  (call-command :describe-char)
+  (call-command :help/describe-char)
   (check "a blank line is still the end of the line" (= "end of line" (editor/message-text)))
   (sh/rm dir))
 

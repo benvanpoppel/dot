@@ -123,7 +123,7 @@
     (error (if (string/has-prefix? (first args) (string why)) why
              (string "can't run " (first args) ": " why)))))
 
-(defn unpack
+(defn unpack-into
   "Unpack a packed file into folder `dir`, replacing nothing. Returns
   the path of what appeared: a file or a folder."
   [archive dir]
@@ -195,7 +195,7 @@
   (def es (files/targets))
   (def result
     (if (and (= 1 (length es)) (not ((first es) :dir)) (kind-of ((first es) :name)))
-      (unpack ((first es) :path) dir)
+      (unpack-into ((first es) :path) dir)
       (let [fmt (settings/setting buf :archives/format)
             names (map |($ :name) es)
             name (when (> (length es) 1)
@@ -238,7 +238,7 @@
   (put buf :lines (map |(native/utf8-decode (string ($ :name) (if ($ :dir) "/" ""))) items))
   (buffer/goto buf [(or (and on (find-index |(= ($ :name) on) items)) 0) 0]))
 
-(defn open
+(defn show
   "Show what's in a tar archive, to look through like a folder."
   [archive]
   (def archive (paths/absolute archive))
@@ -289,7 +289,7 @@
 
 (defcommand archives/unpack "Unpack the whole archive into the folder it's in." []
   (def a ((buffer/current) :archive))
-  (def result (unpack (a :path) (paths/folder-of (a :path))))
+  (def result (unpack-into (a :path) (paths/folder-of (a :path))))
   (message (string "made " (path/basename result))))
 
 (defn- where [buf]
@@ -305,7 +305,7 @@
 (defmode archive "A tar archive, looked through like a folder."
   :parent :list :title "Archive"
   :files tar-endings
-  :open open
+  :open show
   :info where
   :bindings {(key/letter "1356") :archives/unpack})                         # z
 

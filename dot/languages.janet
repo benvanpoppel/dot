@@ -368,7 +368,7 @@
   (editor/commit-composition)
   (def buf (buffer/current))
   (buffer/insert buf [10])
-  (call-command :indent-line))
+  (call-command :editing/indent-line))
 
 # ------------------------------------------------------------------
 # Running the file
@@ -384,7 +384,7 @@
   (def file (or (buf :file) (error "save this as a file first")))
   (when (buf :modified)
     (unless (prompts/y-or-n? (string "save " (buf :name) " first?")) (command/abandon))
-    (call-command :save))
+    (call-command :buffer/save))
   (def way (or (settings/setting buf :language-run-command) (get lang :run)
                (error (string "nothing to run a " (lang :name) " file with: set language-run-command"))))
   (def base (let [f (last (string/split "/" file))] (first (string/split "." f))))

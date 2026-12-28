@@ -8,33 +8,11 @@ Everything here is written out by `make reference` from the descriptions in Dot'
 
 Run any command by name with spc+123456. Keys are the ones Dot binds itself; a mode's keys work in buffers of that mode.
 
-## `activate-item`
-
-Act on the list item under the cursor.
-
-Keys: 8, spc+8, spc+e in List mode.
-
-## `add-translation-rule`
-
-Add a liblouis rule to this mode's output or input table. It takes effect at once and is kept until saved or discarded.
-
-Keys: alt+b alt+t a, alt+b alt+t alt+a, alt+b t a, alt+b t alt+a, spc+b t a.
-
-Asks for: output (y or n), rule (code).
-
-## `application-menu`
+## `apps/menu`
 
 Choose an application to run.
 
 Keys: spc+13478.
-
-## `apropos`
-
-List commands whose name or description contains a word.
-
-Keys: alt+h a, alt+h alt+a, spc+h a.
-
-Asks for: word (string).
 
 ## `archive-mode`
 
@@ -68,42 +46,6 @@ Play backgammon against Dot, the board along the line, your home at the left. Ro
 
 Read how backgammon is played, explained from scratch on Dot's board.
 
-## `backspace`
-
-Delete the cell being composed, or the character before the cursor.
-
-Keys: 7, backspace.
-
-A number given first with spc+u repeats it.
-
-## `backward-form`
-
-Move back to the start of the form before the cursor.
-
-Keys: spc+26 in Janet mode.
-
-A number given first with spc+u repeats it.
-
-## `beginning-of-buffer`
-
-Move to the start of the buffer.
-
-Keys: alt+l, spc+l.
-
-## `beginning-of-line`
-
-Move to the start of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
-
-Keys: alt+k, home, spc+k.
-
-## `bind-key-globally`
-
-Change what a key does everywhere: press the key, then name the command. An empty answer takes the binding away.
-
-## `bind-key-locally`
-
-Change what a key does in this buffer's mode: press the key, then name the command. An empty answer gives the key back what it does everywhere.
-
 ## `bluetooth/devices`
 
 List Bluetooth devices. Return connects one, pairing first if it's new, or disconnects one connected (a \* marks it); d marks a paired one to be forgotten and x forgets those marked; g looks for devices; o turns Bluetooth off or on. Your braille display is never disconnected.
@@ -112,49 +54,125 @@ List Bluetooth devices. Return connects one, pairing first if it's new, or disco
 
 Switch this buffer to braille mode: braille cells in, braille cells out, no translation. For an empty buffer or one already in braille; a print buffer has spc+b t b to make a braille copy.
 
-## `buffer-info`
+## `buffer/bury`
+
+Leave a buffer without closing it, this one if none is given: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
+
+Keys: alt+f alt+q, alt+f q, q, spc+f q; 7, escape in Help mode.
+
+## `buffer/cd`
+
+Change the folder this buffer works in: where shell commands run, and where spc+f o and the like start. In the file manager, show that folder.
+
+## `buffer/copy-file-name`
+
+Put the whole path of this buffer's file (or the folder it shows) in the copy ring, for spc+p.
+
+## `buffer/create`
+
+Make a new empty buffer.
+
+Keys: alt+f alt+c, alt+f c, spc+f c.
+
+Asks for: name (string).
+
+## `buffer/info`
 
 Say where you are and what the buffer is: its name, position, state, modes, and whatever the modes add (like Emacs's mode line).
 
 Keys: alt+i alt+i, alt+i i, spc+i i, spc+i spc+i.
 
-## `buffer-manager`
+## `buffer/insert-file`
+
+Insert a file's contents at the cursor.
+
+Keys: alt+f alt+i, alt+f i, spc+f i.
+
+Asks for: path (file).
+
+## `buffer/kill`
+
+Close this buffer.
+
+Keys: alt+f alt+k, alt+f k, spc+f k; q, q in Help mode.
+
+## `buffer/manager`
 
 List buffers; return shows one.
 
 Keys: alt+f alt+m alt+b, alt+f alt+m b, alt+f m alt+b, alt+f m b, spc+f m b.
 
-## `build-tags-file`
+## `buffer/next`
 
-Make a tags table, a file named tags, of the definitions in a file or folder. For a folder it asks whether to take in the folders inside; the table goes in that folder and covers just what was read. For a file, only that file's definitions are replaced: in the table in use if the file is in its folder or one inside it, else in a table in the file's own folder. It becomes the global table if there isn't one yet.
+Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
 
-Asks for: p (file).
+Keys: spc+56.
 
-## `bury-buffer`
+A number given first with spc+u repeats it.
 
-Leave this buffer without closing it, and go back to the one you were looking at before.
+## `buffer/open-file`
 
-Keys: alt+f alt+q, alt+f q, q, spc+f q; 7, escape in Help mode.
+Open a file.
+
+Keys: alt+f alt+o, alt+f o, spc+f o.
+
+Asks for: path (file).
+
+## `buffer/open-file-at-cursor`
+
+Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
+
+Keys: alt+f O, spc+f 13578.
+
+## `buffer/previous`
+
+Show the buffer you were looking at before this one; again goes further back.
+
+Keys: spc+23; 7 in Man mode.
+
+A number given first with spc+u repeats it.
+
+## `buffer/pwd`
+
+Say the folder this buffer works in: where shell commands run, and where spc+f o and the like start.
+
+## `buffer/rename`
+
+Give this buffer another name. Its file keeps its own.
+
+## `buffer/revert`
+
+Read this buffer's file again, as it is now, after asking if you've changes that would be lost. The cursor stays where it was, as near as it can.
+
+## `buffer/save`
+
+Save the buffer to its file.
+
+Keys: alt+f alt+s, alt+f s, spc+f s.
+
+## `buffer/save-as`
+
+Save the buffer to a new file.
+
+Keys: alt+f a, alt+f alt+a, spc+f a.
+
+Asks for: path (file).
+
+## `buffer/save-some`
+
+Save the files with unsaved changes: each, y saves it and n leaves it.
+
+## `buffer/switch`
+
+Show a buffer by name.
+
+Keys: alt+f alt+b, alt+f b, spc+f b.
+
+Asks for: buf (buffer).
 
 ## `c-mode`
 
 Switch this buffer to C mode: C source.
-
-## `cancel`
-
-Back out one level: pending input, then the mark.
-
-Keys: escape, spc+123456.
-
-## `cd`
-
-Change the folder this buffer works in: where shell commands run, and where spc+f o and the like start. In the file manager, show that folder.
-
-## `change-setting`
-
-Change a setting for this buffer (spc+u first: for every buffer). The value is typed as Janet data, e.g. :expand, 5, \[:modified :time].
-
-Asks for: name (setting), value (data).
 
 ## `chess/new-game`
 
@@ -167,22 +185,6 @@ Play chess against an engine, the board along the line a few ranks at a time. Ro
 ## `chess/save-pgn`
 
 Save the game going on, or the one stopped, as a PGN file in the chess folder in Dot's home.
-
-## `chord-7`
-
-Backspace; in a braille buffer where dot 7 alone is backspace (require-chord-for-backspace? off), type dot 7.
-
-Keys: spc+7.
-
-A number given first with spc+u repeats it.
-
-## `chord-8`
-
-New line; in a braille buffer where dot 8 alone is return (require-chord-for-backspace? off), type dot 8.
-
-Keys: spc+8.
-
-A number given first with spc+u repeats it.
 
 ## `claude-mode`
 
@@ -276,29 +278,151 @@ Keys: f3+s, spc+m s in Claude mode.
 
 Play codebreaker: guess a code of letters, a to f unless you change it. Type a guess and press dot 8; each is marked with how close it came. Dot 7 takes a letter out, routing keys move the cursor or copy an earlier guess, spc+123456 stops.
 
-## `complete-symbol`
+## `command/cancel`
 
-Complete the Janet name before the cursor; again to cycle. Straight after, spc+48 and spc+17 step forward and back through the candidates.
+Back out one level: pending input, then the mark.
 
-Keys: spc+45 in Janet mode.
+Keys: escape, spc+123456.
 
-## `copy`
+## `command/execute`
 
-Copy the region to the copy ring.
+Run a command by name.
 
-Keys: alt+c, spc+c.
+Keys: menu, spc+x.
 
-## `copy-file-name`
+## `command/universal-argument`
 
-Put the whole path of this buffer's file (or the folder it shows) in the copy ring, for spc+p.
+Give the next command a number: 4, or 16 if pressed twice, or type digits (with or without the number sign).
 
-## `create-buffer`
+Keys: alt+u, spc+u.
 
-Make a new empty buffer.
+## `cursor/beginning-of-buffer`
 
-Keys: alt+f alt+c, alt+f c, spc+f c.
+Move to the start of the buffer.
 
-Asks for: name (string).
+Keys: alt+l, spc+l.
+
+## `cursor/beginning-of-line`
+
+Move to the start of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+
+Keys: alt+k, home, spc+k.
+
+## `cursor/end-of-buffer`
+
+Move to the end of the buffer.
+
+Keys: spc+456.
+
+## `cursor/end-of-line`
+
+Move to the end of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+
+Keys: end, spc+46.
+
+## `cursor/next-character`
+
+Move forward one character.
+
+Keys: right, spc+6.
+
+A number given first with spc+u repeats it.
+
+## `cursor/next-heading`
+
+Move to the next heading.
+
+Keys: f4; spc+35 in Document mode; spc+35 in Info mode; spc+35 in Man mode; spc+35 in Markdown mode.
+
+A number given first with spc+u repeats it.
+
+## `cursor/next-line`
+
+Move to the next line: the next display line when paragraphs are reflowed, the next line of text when lines matter (the wrap setting).
+
+Keys: down, left-rocker-down, right-rocker-down, right-scroll-down, spc+4, thumb-right.
+
+A number given first with spc+u repeats it.
+
+## `cursor/next-paragraph`
+
+Move to the start of the next paragraph.
+
+Keys: spc+48.
+
+A number given first with spc+u repeats it.
+
+## `cursor/next-word`
+
+Move to the next word.
+
+A number given first with spc+u repeats it.
+
+## `cursor/previous-character`
+
+Move back one character.
+
+Keys: left, spc+3.
+
+A number given first with spc+u repeats it.
+
+## `cursor/previous-heading`
+
+Move to this heading, or the one before.
+
+Keys: f3; spc+26 in Document mode; spc+26 in Info mode; spc+26 in Man mode; spc+26 in Markdown mode.
+
+A number given first with spc+u repeats it.
+
+## `cursor/previous-line`
+
+Move to the previous line: the previous display line when paragraphs are reflowed, the previous line of text when lines matter.
+
+Keys: left-rocker-up, right-rocker-up, right-scroll-up, spc+a, thumb-left, up.
+
+A number given first with spc+u repeats it.
+
+## `cursor/previous-paragraph`
+
+Move to the start of this or the previous paragraph.
+
+Keys: spc+17.
+
+A number given first with spc+u repeats it.
+
+## `cursor/previous-word`
+
+Move to the previous word.
+
+A number given first with spc+u repeats it.
+
+## `cursor/to-line`
+
+Go to a line: the numeric argument, or ask.
+
+Keys: alt+j alt+l, alt+j l, spc+j l.
+
+Asks for: l (number).
+
+## `cursor/to-mark`
+
+Swap the cursor and the mark.
+
+Keys: alt+j alt+m, alt+j m, spc+j m.
+
+## `cursor/to-position`
+
+Go to a character position in the buffer, counting from 1: the numeric argument, or ask.
+
+Keys: alt+j alt+p, alt+j p, spc+j p.
+
+Asks for: pos (number).
+
+## `cursor/to-route`
+
+Move the cursor to the routed cell.
+
+Keys: routing.
 
 ## `customise-mode`
 
@@ -327,100 +451,6 @@ Save Customise's changes for future sessions.
 Go up a group in Customise; from the top, leave it.
 
 Keys: spc+123456 in Customise mode.
-
-## `cut`
-
-Cut the region to the copy ring.
-
-Keys: alt+x, spc+2578.
-
-## `cut-line-down`
-
-Cut this line to the copy ring and go to the line after it. Again straight away adds that line to the same cut.
-
-Keys: spc+1458.
-
-## `cut-line-up`
-
-Cut this line to the copy ring and go to the line before it. Again straight away adds that line to the same cut.
-
-Keys: spc+1457.
-
-## `delete`
-
-Delete the character at the cursor.
-
-Keys: alt+d, delete, spc+d.
-
-A number given first with spc+u repeats it.
-
-## `delete-blank-lines`
-
-On a blank line, delete the blank lines around it but one (or that one, if it's alone); on a line with text, delete the blank lines after it.
-
-## `delete-indentation`
-
-Join this line to the one before, leaving one space where they meet (none after an opening bracket or before a closing one). With a numeric argument, join the next line to this one.
-
-Keys: spc+357.
-
-## `describe-char`
-
-Say what the character at the cursor is: its Unicode name and code point (in a document shown as braille, of the print the cell under the cursor begins); an emoji by its name, the whole emoji however many characters it takes (a skin tone, a flag's two letters, people joined into a family). Names come from Unicode's own lists, as the system has them (the package unicode-data) or where unicode-data-path says, read only when asked for; without them, the code points alone. Read in your message table like any message.
-
-Keys: spc+h 16.
-
-## `describe-command`
-
-Show what a command does, and its keys, in the help buffer.
-
-Keys: alt+h alt+c, alt+h c, spc+h c.
-
-Asks for: cmd (command).
-
-## `describe-function`
-
-Show the documentation of a Janet function, variable or special form.
-
-Keys: alt+h alt+f, alt+h f, spc+h f.
-
-Asks for: name (symbol).
-
-## `describe-key`
-
-Say what the next key does.
-
-Keys: alt+h alt+k, alt+h k, spc+h k.
-
-## `describe-mode`
-
-Describe this buffer's modes, its tables, and the keys its modes add.
-
-Keys: alt+h alt+m, alt+h m, spc+h m.
-
-## `describe-prefix-bindings`
-
-List the keys that follow the prefix just pressed. Pressing spc+h after any prefix runs this.
-
-## `describe-setting`
-
-Show a setting: its value here, where that comes from, and what it does.
-
-Keys: alt+h alt+v, alt+h v, spc+h v.
-
-Asks for: name (setting).
-
-## `describe-this-function`
-
-Show the documentation of the Janet function, variable or special form named at the cursor, in any buffer, without asking. On a keyword that names a command (:open-file), that command's.
-
-Keys: alt+h F, spc+h 12478.
-
-## `discard-translation-rules`
-
-Drop this mode's rules added since the last save.
-
-Keys: alt+b alt+t alt+d, alt+b alt+t d, alt+b t alt+d, alt+b t d, spc+b t d.
 
 ## `document-mode`
 
@@ -480,75 +510,191 @@ A number given first with spc+u repeats it.
 
 ## `document/view`
 
-Show a document (Word, EPUB, HTML, Markdown...) as braille to read.
+Show the document in file `path` (Word, EPUB, HTML, Markdown...) as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
 
 Asks for: path (file).
 
-## `dot-licence`
+## `editing/backspace`
 
-Read Dot's licence, the GNU General Public License.
+Delete the cell being composed, or the character before the cursor.
 
-Keys: alt+h alt+d alt+l, alt+h alt+d l, alt+h d alt+l, alt+h d l, spc+h d l.
+Keys: 7, backspace.
 
-## `dot-manual`
+A number given first with spc+u repeats it.
 
-Read Dot's manual: its keys, its settings, and each thing it does.
+## `editing/chord-7`
 
-Keys: alt+h alt+d alt+d, alt+h alt+d d, alt+h d alt+d, alt+h d d, spc+h d d.
+Backspace; in a braille buffer where dot 7 alone is backspace (require-chord-for-backspace? off), type dot 7.
 
-## `dot-reference`
+Keys: spc+7.
 
-Read Dot's reference: every command, setting, mode and function, from the descriptions in its source.
+A number given first with spc+u repeats it.
 
-## `end-of-buffer`
+## `editing/chord-8`
 
-Move to the end of the buffer.
+New line; in a braille buffer where dot 8 alone is return (require-chord-for-backspace? off), type dot 8.
 
-Keys: spc+456.
+Keys: spc+8.
 
-## `end-of-line`
+A number given first with spc+u repeats it.
 
-Move to the end of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+## `editing/copy`
 
-Keys: end, spc+46.
+Copy the region to the copy ring.
 
-## `eval-buffer`
+Keys: alt+c, spc+c.
+
+## `editing/cut`
+
+Cut the region to the copy ring.
+
+Keys: alt+x, spc+2578.
+
+## `editing/cut-line-down`
+
+Cut this line to the copy ring and go to the line after it. Again straight away adds that line to the same cut.
+
+Keys: spc+1458.
+
+## `editing/cut-line-up`
+
+Cut this line to the copy ring and go to the line before it. Again straight away adds that line to the same cut.
+
+Keys: spc+1457.
+
+## `editing/delete`
+
+Delete the character at the cursor.
+
+Keys: alt+d, delete, spc+d.
+
+A number given first with spc+u repeats it.
+
+## `editing/delete-blank-lines`
+
+On a blank line, delete the blank lines around it but one (or that one, if it's alone); on a line with text, delete the blank lines after it.
+
+## `editing/delete-indentation`
+
+Join this line to the one before, leaving one space where they meet (none after an opening bracket or before a closing one). With a numeric argument, join the next line to this one.
+
+Keys: spc+357.
+
+## `editing/indent-line`
+
+Indent this line as its mode says it should be.
+
+## `editing/insert-date`
+
+Put today's date at the cursor; with spc+u first, the time too. In a braille buffer it goes in as braille, in your output table.
+
+## `editing/insert-parentheses`
+
+Put ( and ) around the cursor, with the cursor between them. With a numeric argument, put them around that many expressions after the cursor (words, where the mode has no expressions). A space is added before or after if they would otherwise run into a word.
+
+Keys: spc+12356.
+
+## `editing/move-past-close-and-reindent`
+
+Move past the next closing bracket, bringing it up to the text before it if it was on a line of its own, then start a new, indented line.
+
+Keys: spc+23456.
+
+## `editing/newline`
+
+Start a new line.
+
+Keys: 8, alt+e, enter, spc+e.
+
+A number given first with spc+u repeats it.
+
+## `editing/paste`
+
+Paste the copy ring entry at the pointer. Braille copied from a braille buffer is read as print when pasted into a print buffer, with that buffer's input table; spc+u first pastes the characters as they are.
+
+Keys: alt+p, spc+p.
+
+## `editing/paste-newer`
+
+Move the ring pointer to a newer entry and paste it.
+
+Keys: spc+12348.
+
+## `editing/paste-older`
+
+Move the ring pointer to an older entry and paste it.
+
+Keys: spc+12347.
+
+## `editing/redo`
+
+Redo the last change undone.
+
+Keys: spc+the.
+
+A number given first with spc+u repeats it.
+
+## `editing/undo`
+
+Undo the last change.
+
+Keys: alt+z, spc+z.
+
+A number given first with spc+u repeats it.
+
+## `editor/quit`
+
+Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
+
+Keys: alt+q alt+q, alt+q q, spc+q q.
+
+## `editor/quit-silently`
+
+Leave Dot at once, saving nothing and asking nothing.
+
+Keys: alt+q Q, spc+q 1234578.
+
+## `eval/backtrace`
+
+Show where the last Janet error came from: its stack trace.
+
+## `eval/buffer`
 
 Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
 
-## `eval-buffer-in-repl`
+## `eval/complete-symbol`
 
-Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+Complete the Janet name before the cursor; again to cycle. Straight after, spc+48 and spc+17 step forward and back through the candidates.
 
-## `eval-expression`
+Keys: spc+45 in Janet mode.
+
+## `eval/expression`
 
 Type a Janet form, from any buffer, and see its result.
 
-## `eval-last-form`
+## `eval/last-form`
 
 Evaluate the Janet form before the cursor and show the result, after anything it printed.
 
 Keys: spc+2356.
 
-## `eval-print-last-form`
+## `eval/next-completion`
+
+Show the next completion of the name before the cursor.
+
+## `eval/previous-completion`
+
+Show the previous completion of the name before the cursor.
+
+## `eval/print-last-form`
 
 Evaluate the form before the cursor and insert what it printed, then the result.
 
 Keys: spc+23568; spc+e in Janet mode.
 
-## `eval-region`
+## `eval/region`
 
 Evaluate the Janet forms in the region, and show the last one's result.
-
-## `eval-region-in-repl`
-
-Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
-
-## `execute-command`
-
-Run a command by name.
-
-Keys: menu, spc+x.
 
 ## `files-mode`
 
@@ -638,29 +784,9 @@ Keys: 7, spc+7 in Files mode.
 
 Open the file, or go into the folder, under the cursor.
 
-## `forward-form`
-
-Move past the next form.
-
-Keys: spc+35 in Janet mode.
-
-A number given first with spc+u repeats it.
-
 ## `fourfall/play`
 
 Play fourfall: pieces come in from the right and slide to the floor at the left of the line. Dots 1 and 3 move a piece up and down, dots 2 and 5 turn it, dot 4 steps it towards the floor and space drops it. Dot 8 pauses, spc+123456 stops.
-
-## `goto-definition`
-
-Ask for a name, completing from the tags table, and go to where it is defined. If it's defined in several places, a menu asks which.
-
-Keys: alt+j alt+d, alt+j d, spc+j d.
-
-## `goto-this-definition`
-
-Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, buffer/goto, finds goto if buffer/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
-
-Keys: alt+j D, spc+j 14578.
 
 ## `gutenberg/find`
 
@@ -672,43 +798,117 @@ Fetch Gutenberg's catalogue again now.
 
 ## `help-mode`
 
-Switch this buffer to Help mode: Help: what describe-function, describe-command, describe-mode and describe-setting show. q closes it; dot 7, or a computer keyboard's Escape, puts it to the back, still there.
+Switch this buffer to Help mode: Help: what help/describe-function, help/describe-command, help/describe-mode and help/describe-setting show. q closes it; dot 7, or a computer keyboard's Escape, puts it to the back, still there.
 
-## `indent-line`
+## `help/apropos`
 
-Indent this line as its mode says it should be.
+List commands whose name or description contains a word.
 
-## `info`
+Keys: alt+h a, alt+h alt+a, spc+h a.
+
+Asks for: word (string).
+
+## `help/describe-char`
+
+Say what the character at the cursor is: its Unicode name and code point (in a document shown as braille, of the print the cell under the cursor begins); an emoji by its name, the whole emoji however many characters it takes (a skin tone, a flag's two letters, people joined into a family). Names come from Unicode's own lists, as the system has them (the package unicode-data) or where unicode-data-path says, read only when asked for; without them, the code points alone. Read in your message table like any message.
+
+Keys: spc+h 16.
+
+## `help/describe-command`
+
+Show what a command does, and its keys, in the help buffer.
+
+Keys: alt+h alt+c, alt+h c, spc+h c.
+
+Asks for: cmd (command).
+
+## `help/describe-function`
+
+Show the documentation of a Janet function, variable or special form.
+
+Keys: alt+h alt+f, alt+h f, spc+h f.
+
+Asks for: name (symbol).
+
+## `help/describe-key`
+
+Say what the next key does.
+
+Keys: alt+h alt+k, alt+h k, spc+h k.
+
+## `help/describe-mode`
+
+Describe this buffer's modes, its tables, and the keys its modes add.
+
+Keys: alt+h alt+m, alt+h m, spc+h m.
+
+## `help/describe-prefix`
+
+List the keys that follow the prefix just pressed. Pressing spc+h after any prefix runs this.
+
+## `help/describe-setting`
+
+Show a setting: its value here, where that comes from, and what it does.
+
+Keys: alt+h alt+v, alt+h v, spc+h v.
+
+Asks for: name (setting).
+
+## `help/info`
 
 Read an info manual: its name (coreutils), or a topic in the directory of manuals; nothing for the directory itself.
 
-## `info-column`
+## `help/janet`
 
-Say which column the cursor is in, and how long the line is.
+Show the Janet interaction buffer.
 
-Keys: alt+i alt+c, alt+i c, spc+i c.
+## `help/janet-reference`
 
-## `info-line`
+Read the Janet reference: the language guide from janet-lang.org, then every function, macro and value Janet has, from its own documentation.
 
-Say which line the cursor is on, and how many there are.
+Keys: alt+h alt+d alt+j, alt+h alt+d j, alt+h d alt+j, alt+h d j, spc+h d j.
 
-Keys: alt+i alt+l, alt+i l, spc+i l.
+## `help/licence`
+
+Read Dot's licence, the GNU General Public License.
+
+Keys: alt+h alt+d alt+l, alt+h alt+d l, alt+h d alt+l, alt+h d l, spc+h d l.
+
+## `help/man`
+
+Show a manual page: a name (ls), or a section then a name (3 printf). spc+45 completes the name.
+
+## `help/manual`
+
+Read Dot's manual: its keys, its settings, and each thing it does.
+
+Keys: alt+h alt+d alt+d, alt+h alt+d d, alt+h d alt+d, alt+h d d, spc+h d d.
+
+## `help/messages`
+
+Show recent messages in a buffer.
+
+## `help/reference`
+
+Read Dot's reference: every command, setting, mode and function, from the descriptions in its source.
+
+## `help/time`
+
+Say the time and the date.
+
+Keys: alt+t, spc+t.
+
+## `help/where-is`
+
+Say which keys run a command.
+
+Keys: alt+h alt+w, alt+h w, spc+h w.
+
+Asks for: cmd (command).
 
 ## `info-mode`
 
 Switch this buffer to Info mode: A node of an info manual.
-
-## `info-position`
-
-Say how far into the buffer the cursor is, in characters: into the narrowed part, if it's narrowed.
-
-Keys: alt+i a, alt+i alt+a, spc+i a.
-
-## `info-whole-position`
-
-Say how far into the buffer the cursor is, in characters, counting the whole of it, whatever it's narrowed to.
-
-Keys: spc+i 17.
 
 ## `info/back`
 
@@ -768,51 +968,9 @@ Keys: u in Info mode.
 
 Say which manual and node this is.
 
-## `insert-date`
-
-Put today's date at the cursor; with spc+u first, the time too. In a braille buffer it goes in as braille, in your output table.
-
-## `insert-file`
-
-Insert a file's contents at the cursor.
-
-Keys: alt+f alt+i, alt+f i, spc+f i.
-
-Asks for: path (file).
-
-## `insert-parentheses`
-
-Put ( and ) around the cursor, with the cursor between them. With a numeric argument, put them around that many expressions after the cursor (words, where the mode has no expressions). A space is added before or after if they would otherwise run into a word.
-
-Keys: spc+12356.
-
-## `isearch`
-
-Search forward incrementally.
-
-Keys: alt+s, spc+s.
-
-## `janet`
-
-Show the Janet interaction buffer.
-
-## `janet-backtrace`
-
-Show where the last Janet error came from: its stack trace.
-
 ## `janet-mode`
 
 Switch this buffer to Janet mode: Janet source code.
-
-## `janet-reference`
-
-Read the Janet reference: the language guide from janet-lang.org, then every function, macro and value Janet has, from its own documentation.
-
-Keys: alt+h alt+d alt+j, alt+h alt+d j, alt+h d alt+j, alt+h d j, spc+h d j.
-
-## `janet-repl`
-
-Show the Janet REPL, starting it if need be.
 
 ## `janet-repl-mode`
 
@@ -836,6 +994,28 @@ Evaluate what you've typed if it's a whole form, showing what it printed and its
 
 Keys: 8, spc+8, spc+e in Janet REPL mode.
 
+## `janet/backward-form`
+
+Move back to the start of the form before the cursor.
+
+Keys: spc+26 in Janet mode.
+
+A number given first with spc+u repeats it.
+
+## `janet/describe-this-function`
+
+Show the documentation of the Janet function, variable or special form named at the cursor, in any buffer, without asking. On a keyword that names a command (:open-file), that command's.
+
+Keys: alt+h F, spc+h 12478.
+
+## `janet/forward-form`
+
+Move past the next form.
+
+Keys: spc+35 in Janet mode.
+
+A number given first with spc+u repeats it.
+
 ## `janet/next-definition`
 
 Move to the start of the next top-level form.
@@ -852,6 +1032,18 @@ Keys: spc+17 in Janet mode.
 
 A number given first with spc+u repeats it.
 
+## `janet/repl`
+
+Show the Janet REPL, starting it if need be.
+
+## `janet/repl-eval-buffer`
+
+Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+
+## `janet/repl-eval-region`
+
+Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+
 ## `janet/up-form`
 
 Move to the start of the form holding the cursor.
@@ -860,39 +1052,25 @@ Keys: spc+236 in Janet mode.
 
 A number given first with spc+u repeats it.
 
-## `jump-to-line`
+## `keyboard/toggle-mode`
 
-Go to a line: the numeric argument, or ask.
+Switch a computer keyboard between typing mode, where keys type their characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8 (Caps Lock does this). Switching to typing mode in a braille buffer asks first, as typing there does.
 
-Keys: alt+j alt+l, alt+j l, spc+j l.
+Keys: capslock.
 
-Asks for: l (number).
+## `keymap/bind-globally`
 
-## `jump-to-mark`
+Change what a key does everywhere: press the key, then name the command. An empty answer takes the binding away.
 
-Swap the cursor and the mark.
+## `keymap/bind-locally`
 
-Keys: alt+j alt+m, alt+j m, spc+j m.
+Change what a key does in this buffer's mode: press the key, then name the command. An empty answer gives the key back what it does everywhere.
 
-## `jump-to-position`
+## `keymap/list-local`
 
-Go to a character position in the buffer, counting from 1: the numeric argument, or ask.
+List the keys that work in this buffer.
 
-Keys: alt+j alt+p, alt+j p, spc+j p.
-
-Asks for: pos (number).
-
-## `kill-buffer`
-
-Close this buffer.
-
-Keys: alt+f alt+k, alt+f k, spc+f k; q, q in Help mode.
-
-## `kill-local-setting`
-
-Drop this buffer's own value of a setting, so it inherits again.
-
-Asks for: name (setting).
+Keys: alt+h alt+b, alt+h b, spc+h b.
 
 ## `language/next-definition`
 
@@ -930,19 +1108,15 @@ Keys: spc+236 in C mode; spc+236 in Python mode; spc+236 in Rust mode; spc+236 i
 
 A number given first with spc+u repeats it.
 
-## `list-local-key-bindings`
-
-List the keys that work in this buffer.
-
-Keys: alt+h alt+b, alt+h b, spc+h b.
-
 ## `list-mode`
 
 Switch this buffer to List mode: A read-only list, one item a line: menus, file and buffer lists, help. Return acts on the item.
 
-## `list-settings`
+## `list/activate`
 
-List every setting with its value here; return describes one.
+Act on the list item under the cursor.
+
+Keys: 8, spc+8, spc+e in List mode.
 
 ## `mail-compose-mode`
 
@@ -1100,10 +1274,6 @@ Unmark every message.
 
 Keys: 13678 in Mail mode.
 
-## `man`
-
-Show a manual page: a name (ls), or a section then a name (3 printf). spc+45 completes the name.
-
 ## `man-mode`
 
 Switch this buffer to Man mode: A manual page.
@@ -1126,139 +1296,9 @@ Go to the previous reference to another page.
 
 Keys: p in Man mode.
 
-## `mark-whole-buffer`
-
-Make the whole buffer the region: the cursor at its start, the mark at its end.
-
-Keys: alt+a, spc+3678.
-
 ## `markdown-mode`
 
 Switch this buffer to Markdown mode: Markdown, to write. Contracted like text, but every line stays a line of its own, so lists, tables and code keep their shape. view-file shows the finished document.
-
-## `merge-translation-rules`
-
-Fold this mode's saved rules into a table of its own that includes the base table.
-
-Keys: alt+b alt+t alt+j, alt+b alt+t j, alt+b t alt+j, alt+b t j, spc+b t j.
-
-## `move-past-close-and-reindent`
-
-Move past the next closing bracket, bringing it up to the text before it if it was on a line of its own, then start a new, indented line.
-
-Keys: spc+23456.
-
-## `narrow-to-region`
-
-Show only the region, until widen: every command then works within it, and saving still writes the whole. Narrowed already, narrow further.
-
-Keys: spc+134578.
-
-## `newline`
-
-Start a new line.
-
-Keys: 8, alt+e, enter, spc+e.
-
-A number given first with spc+u repeats it.
-
-## `next-buffer`
-
-Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
-
-Keys: spc+56.
-
-A number given first with spc+u repeats it.
-
-## `next-character`
-
-Move forward one character.
-
-Keys: right, spc+6.
-
-A number given first with spc+u repeats it.
-
-## `next-completion`
-
-Show the next completion of the name before the cursor.
-
-## `next-heading`
-
-Move to the next heading.
-
-Keys: f4; spc+35 in Document mode; spc+35 in Info mode; spc+35 in Man mode; spc+35 in Markdown mode.
-
-A number given first with spc+u repeats it.
-
-## `next-line`
-
-Move to the next line: the next display line when paragraphs are reflowed, the next line of text when lines matter (the wrap setting).
-
-Keys: down, left-rocker-down, right-rocker-down, right-scroll-down, spc+4, thumb-right.
-
-A number given first with spc+u repeats it.
-
-## `next-paragraph`
-
-Move to the start of the next paragraph.
-
-Keys: spc+48.
-
-A number given first with spc+u repeats it.
-
-## `next-word`
-
-Move to the next word.
-
-A number given first with spc+u repeats it.
-
-## `open-file`
-
-Open a file.
-
-Keys: alt+f alt+o, alt+f o, spc+f o.
-
-Asks for: path (file).
-
-## `open-this-file`
-
-Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
-
-Keys: alt+f O, spc+f 13578.
-
-## `pan-backward`
-
-Show the previous display line.
-
-Keys: left-bumper-up, left-scroll-up, page-up, pan-left, right-bumper-up, spc+2, thumb-previous.
-
-A number given first with spc+u repeats it.
-
-## `pan-forward`
-
-Show the next display line.
-
-Keys: left-bumper-down, left-scroll-down, page-down, pan-right, right-bumper-down, spc+5, thumb-next.
-
-A number given first with spc+u repeats it.
-
-## `paste`
-
-Paste the copy ring entry at the pointer. Braille copied from a braille buffer is read as print when pasted into a print buffer, with that buffer's input table; spc+u first pastes the characters as they are.
-
-Keys: alt+p, spc+p.
-
-## `paste-newer`
-
-Move the ring pointer to a newer entry and paste it.
-
-Keys: spc+12348.
-
-## `paste-older`
-
-Move the ring pointer to an older entry and paste it.
-
-Keys: spc+12347.
 
 ## `places/add-bookmark`
 
@@ -1278,223 +1318,127 @@ List the files you've had open lately, newest first, with how far through each y
 
 Keys: spc+f r.
 
-## `previous-buffer`
+## `position/column`
 
-Show the buffer you were looking at before this one; again goes further back.
+Say which column the cursor is in, and how long the line is.
 
-Keys: spc+23; 7 in Man mode.
+Keys: alt+i alt+c, alt+i c, spc+i c.
 
-A number given first with spc+u repeats it.
+## `position/line`
 
-## `previous-character`
+Say which line the cursor is on, and how many there are.
 
-Move back one character.
+Keys: alt+i alt+l, alt+i l, spc+i l.
 
-Keys: left, spc+3.
+## `position/percent`
 
-A number given first with spc+u repeats it.
+Say how far into the buffer the cursor is, in characters: into the narrowed part, if it's narrowed.
 
-## `previous-completion`
+Keys: alt+i a, alt+i alt+a, spc+i a.
 
-Show the previous completion of the name before the cursor.
+## `position/whole-percent`
 
-## `previous-heading`
+Say how far into the buffer the cursor is, in characters, counting the whole of it, whatever it's narrowed to.
 
-Move to this heading, or the one before.
-
-Keys: f3; spc+26 in Document mode; spc+26 in Info mode; spc+26 in Man mode; spc+26 in Markdown mode.
-
-A number given first with spc+u repeats it.
-
-## `previous-line`
-
-Move to the previous line: the previous display line when paragraphs are reflowed, the previous line of text when lines matter.
-
-Keys: left-rocker-up, right-rocker-up, right-scroll-up, spc+a, thumb-left, up.
-
-A number given first with spc+u repeats it.
-
-## `previous-paragraph`
-
-Move to the start of this or the previous paragraph.
-
-Keys: spc+17.
-
-A number given first with spc+u repeats it.
-
-## `previous-word`
-
-Move to the previous word.
-
-A number given first with spc+u repeats it.
+Keys: spc+i 17.
 
 ## `program-mode`
 
 Switch this buffer to Program mode: Program source. Lines are kept as they are, in computer braille, so every character shows exactly. The parent of the modes for particular languages.
 
-## `pwd`
-
-Say the folder this buffer works in: where shell commands run, and where spc+f o and the like start.
-
 ## `python-mode`
 
 Switch this buffer to Python mode: Python source.
 
-## `query-then-quit`
+## `region/narrow`
 
-Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
+Show only the region, until widen: every command then works within it, and saving still writes the whole. Narrowed already, narrow further.
 
-Keys: alt+q alt+q, alt+q q, spc+q q.
+Keys: spc+134578.
 
-## `re-search-backward`
-
-Go to the start of the previous match of a regexp, typed in computer braille. Nothing typed uses the last one again.
-
-Asks for: pattern (regexp).
-
-## `re-search-forward`
-
-Go to the start of the next match of a regexp, typed in computer braille. Nothing typed uses the last one again.
-
-Asks for: pattern (regexp).
-
-## `redo`
-
-Redo the last change undone.
-
-Keys: spc+the.
-
-A number given first with spc+u repeats it.
-
-## `reload-file-settings`
-
-Read this buffer's folder and file settings again.
-
-## `reload-tables`
-
-Read every braille table again from its file, so changes to a table take effect without restarting Dot.
-
-## `rename-buffer`
-
-Give this buffer another name. Its file keeps its own.
-
-## `replace-regexp`
-
-Replace every match of a regexp in the buffer (spc+u first: in the region), both typed in computer braille. In the replacement, \0 is the match and \1 to \9 its groups. It is one change to undo.
-
-Asks for: pattern (regexp), to (regexp replacement).
-
-## `replace-string`
-
-Replace every occurrence of a plain string in the buffer (spc+u first: in the region). It is one change to undo.
-
-Asks for: from (replace from), to (replace to).
-
-## `return-from-definition`
-
-Go back to where you were before the last goto-definition or goto-this-definition; again, to where you were before that.
-
-Keys: spc+j 7.
-
-## `reverse-isearch`
-
-Search backward incrementally.
-
-Keys: alt+r, spc+r.
-
-## `revert-buffer`
-
-Read this buffer's file again, as it is now, after asking if you've changes that would be lost. The cursor stays where it was, as near as it can.
-
-## `route-cursor`
-
-Move the cursor to the routed cell.
-
-Keys: routing.
-
-## `rust-mode`
-
-Switch this buffer to Rust mode: Rust source.
-
-## `save`
-
-Save the buffer to its file.
-
-Keys: alt+f alt+s, alt+f s, spc+f s.
-
-## `save-as`
-
-Save the buffer to a new file.
-
-Keys: alt+f a, alt+f alt+a, spc+f a.
-
-Asks for: path (file).
-
-## `save-some-buffers`
-
-Save the files with unsaved changes: each, y saves it and n leaves it.
-
-## `save-translation-rules`
-
-Keep this mode's added rules for later sessions.
-
-Keys: alt+b alt+t alt+r, alt+b alt+t r, alt+b t alt+r, alt+b t r, spc+b t r.
-
-## `set-global-tags-table`
-
-Choose the tags table every buffer uses unless it has its own: a tags file, or a folder with one.
-
-Asks for: p (file).
-
-## `set-input-table`
-
-Set this buffer's input table (spc+u first: every buffer's); empty for the mode's own.
-
-Keys: alt+b alt+t alt+i, alt+b alt+t i, alt+b t alt+i, alt+b t i, spc+b t i.
-
-Asks for: table-name (table).
-
-## `set-isearch-table`
-
-Set this buffer's search table (spc+u first: every buffer's); empty for the mode's own.
-
-Keys: alt+b alt+t alt+s, alt+b alt+t s, alt+b t alt+s, alt+b t s, spc+b t s.
-
-Asks for: table-name (table).
-
-## `set-local-tags-table`
-
-Choose the tags table this buffer uses: a tags file, or a folder with one. Other buffers keep the global one.
-
-Asks for: p (file).
-
-## `set-mark`
+## `region/set-mark`
 
 Set the mark at the cursor. If there was a mark already, pressing again straight away swaps the cursor and that mark instead: the region is as it was, with the cursor at its other end. Each further press swaps them back and forth.
 
 Keys: spc+36.
 
-## `set-mark-at-route`
+## `region/set-mark-at-route`
 
 Set the mark at the routed cell.
 
 Keys: spc+routing.
 
-## `set-message-table`
+## `region/whole-buffer`
 
-Set the table used for messages.
+Make the whole buffer the region: the cursor at its start, the mark at its end.
 
-Keys: alt+b alt+t alt+m, alt+b alt+t m, alt+b t alt+m, alt+b t m, spc+b t m.
+Keys: alt+a, spc+3678.
 
-Asks for: table-name (table).
+## `region/widen`
 
-## `set-output-table`
+Show the whole buffer again, after narrow-to-region.
 
-Set this buffer's output table (spc+u first: every buffer's); empty for the mode's own.
+Keys: spc+245678.
 
-Keys: alt+b alt+t alt+o, alt+b alt+t o, alt+b t alt+o, alt+b t o, spc+b t o.
+## `rust-mode`
 
-Asks for: table-name (table).
+Switch this buffer to Rust mode: Rust source.
+
+## `search/incremental`
+
+Search forward incrementally.
+
+Keys: alt+s, spc+s.
+
+## `search/incremental-backward`
+
+Search backward incrementally.
+
+Keys: alt+r, spc+r.
+
+## `search/regexp-backward`
+
+Go to the start of the previous match of a regexp, typed in computer braille. Nothing typed uses the last one again.
+
+Asks for: pattern (regexp).
+
+## `search/regexp-forward`
+
+Go to the start of the next match of a regexp, typed in computer braille. Nothing typed uses the last one again.
+
+Asks for: pattern (regexp).
+
+## `search/replace`
+
+Replace every occurrence of a plain string in the buffer (spc+u first: in the region). It is one change to undo.
+
+Asks for: from (replace from), to (replace to).
+
+## `search/replace-regexp`
+
+Replace every match of a regexp in the buffer (spc+u first: in the region), both typed in computer braille. In the replacement, \0 is the match and \1 to \9 its groups. It is one change to undo.
+
+Asks for: pattern (regexp), to (regexp replacement).
+
+## `settings/change`
+
+Change a setting for this buffer, or for every buffer if a numeric argument (spc+u) was given. Typed, the value is Janet data, e.g. :expand, 5, \[:modified :time]. Returns the value.
+
+Asks for: name (setting), value (data).
+
+## `settings/list`
+
+List every setting with its value here; return describes one.
+
+## `settings/reload-file-settings`
+
+Read this buffer's folder and file settings again.
+
+## `settings/unset-local`
+
+Drop this buffer's own value of a setting, so it inherits again.
+
+Asks for: name (setting).
 
 ## `sh-mode`
 
@@ -1546,93 +1490,163 @@ Stop the background commands still running.
 
 Keys: k in Shell mode.
 
-## `show-time`
-
-Say the time and the date.
-
-Keys: alt+t, spc+t.
-
-## `silently-quit`
-
-Leave Dot at once, saving nothing and asking nothing.
-
-Keys: alt+q Q, spc+q 1234578.
-
 ## `stopwatch/start`
 
 Get the stopwatch ready: any key starts it (spc+123456 instead cancels), and any key then stops it, saying the time to a thousandth of a second and putting it in the copy ring.
 
-## `switch-to-buffer`
+## `tags/build-file`
 
-Show a buffer by name.
+Make a tags table, a file named tags, of the definitions in a file or folder. For a folder it asks whether to take in the folders inside; the table goes in that folder and covers just what was read. For a file, only that file's definitions are replaced: in the table in use if the file is in its folder or one inside it, else in a table in the file's own folder. It becomes the global table if there isn't one yet.
 
-Keys: alt+f alt+b, alt+f b, spc+f b.
+Asks for: p (file).
 
-Asks for: buf (buffer).
+## `tags/goto-definition`
+
+Ask for a name, completing from the tags table, and go to where it is defined. If it's defined in several places, a menu asks which.
+
+Keys: alt+j alt+d, alt+j d, spc+j d.
+
+## `tags/goto-this-definition`
+
+Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, buffer/goto, finds goto if buffer/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
+
+Keys: alt+j D, spc+j 14578.
+
+## `tags/return`
+
+Go back to where you were before the last tags/goto-definition or tags/goto-this-definition; again, to where you were before that.
+
+Keys: spc+j 7.
+
+## `tags/set-global-table`
+
+Choose the tags table every buffer uses unless it has its own: a tags file, or a folder with one.
+
+Asks for: p (file).
+
+## `tags/set-local-table`
+
+Choose the tags table this buffer uses: a tags file, or a folder with one. Other buffers keep the global one.
+
+Asks for: p (file).
 
 ## `text-mode`
 
 Switch this buffer to text mode: print, typed through your input table. An empty buffer that held braille becomes print; one with braille in it keeps its braille (spc+b v shows its print, spc+b t b makes a print copy).
 
-## `toggle-keyboard-mode`
+## `translation/add-rule`
 
-Switch a computer keyboard between typing mode, where keys type their characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8 (Caps Lock does this). Switching to typing mode in a braille buffer asks first, as typing there does.
+Add a liblouis rule to this mode's output or input table. It takes effect at once and is kept until saved or discarded.
 
-Keys: capslock.
+Keys: alt+b alt+t a, alt+b alt+t alt+a, alt+b t a, alt+b t alt+a, spc+b t a.
 
-## `toggle-region-style`
+Asks for: output (y or n), rule (code).
 
-Show the region as a block of dots 7-8, or only the mark's cell (spc+u first: for every buffer).
+## `translation/discard-rules`
 
-Keys: alt+b alt+m, alt+b m, spc+b m.
+Drop this mode's rules added since the last save.
 
-## `toggle-route-style`
+Keys: alt+b alt+t alt+d, alt+b alt+t d, alt+b t alt+d, alt+b t d, spc+b t d.
 
-Switch between parking on a contraction and expanding the word under the cursor (spc+u first: for every buffer).
+## `translation/merge-rules`
 
-Keys: alt+b alt+r, alt+b r, spc+25, spc+b r.
+Fold this mode's saved rules into a table of its own that includes the base table.
 
-## `toggle-status-cells`
+Keys: alt+b alt+t alt+j, alt+b alt+t j, alt+b t alt+j, alt+b t j, spc+b t j.
 
-Show or hide the status cells, everywhere. Which ones is the status-fields setting.
+## `translation/reload-tables`
 
-Keys: alt+b alt+s, alt+b s, spc+b s.
+Read every braille table again from its file, so changes to a table take effect without restarting Dot.
 
-## `toggle-view`
+## `translation/save-rules`
 
-Show this buffer the other way: its braille, or its print in computer braille. Print derived from braille can be read and searched but not typed into.
+Keep this mode's added rules for later sessions.
 
-Keys: alt+b alt+v, alt+b v, spc+b v.
+Keys: alt+b alt+t alt+r, alt+b alt+t r, alt+b t alt+r, alt+b t r, spc+b t r.
 
-## `toggle-wrap`
+## `translation/set-input-table`
 
-Reflow paragraphs to fill the display, or keep every line of text on lines of its own (spc+u first: for every buffer).
+Set this buffer's input table (spc+u first: every buffer's); empty for the mode's own.
 
-Keys: alt+b alt+w, alt+b w, spc+b w.
+Keys: alt+b alt+t alt+i, alt+b alt+t i, alt+b t alt+i, alt+b t i, spc+b t i.
 
-## `translate-buffer`
+Asks for: table-name (table).
+
+## `translation/set-isearch-table`
+
+Set this buffer's search table (spc+u first: every buffer's); empty for the mode's own.
+
+Keys: alt+b alt+t alt+s, alt+b alt+t s, alt+b t alt+s, alt+b t s, spc+b t s.
+
+Asks for: table-name (table).
+
+## `translation/set-message-table`
+
+Set the table used for messages.
+
+Keys: alt+b alt+t alt+m, alt+b alt+t m, alt+b t alt+m, alt+b t m, spc+b t m.
+
+Asks for: table-name (table).
+
+## `translation/set-output-table`
+
+Set this buffer's output table (spc+u first: every buffer's); empty for the mode's own.
+
+Keys: alt+b alt+t alt+o, alt+b alt+t o, alt+b t alt+o, alt+b t o, spc+b t o.
+
+Asks for: table-name (table).
+
+## `translation/translate-buffer`
 
 Make a braille copy of a print buffer, or a print copy of a braille buffer, using this buffer's tables.
 
 Keys: alt+b alt+t alt+b, alt+b alt+t b, alt+b t alt+b, alt+b t b, spc+b t b.
 
-## `undo`
+## `view/pan-backward`
 
-Undo the last change.
+Show the previous display line.
 
-Keys: alt+z, spc+z.
+Keys: left-bumper-up, left-scroll-up, page-up, pan-left, right-bumper-up, spc+2, thumb-previous.
 
 A number given first with spc+u repeats it.
 
-## `universal-argument`
+## `view/pan-forward`
 
-Give the next command a number: 4, or 16 if pressed twice, or type digits (with or without the number sign).
+Show the next display line.
 
-Keys: alt+u, spc+u.
+Keys: left-bumper-down, left-scroll-down, page-down, pan-right, right-bumper-down, spc+5, thumb-next.
 
-## `view-messages`
+A number given first with spc+u repeats it.
 
-Show recent messages in a buffer.
+## `view/toggle`
+
+Show this buffer the other way: its braille, or its print in computer braille. Print derived from braille can be read and searched but not typed into.
+
+Keys: alt+b alt+v, alt+b v, spc+b v.
+
+## `view/toggle-region-style`
+
+Show the region as a block of dots 7-8, or only the mark's cell (spc+u first: for every buffer).
+
+Keys: alt+b alt+m, alt+b m, spc+b m.
+
+## `view/toggle-route-style`
+
+Switch between parking on a contraction and expanding the word under the cursor (spc+u first: for every buffer).
+
+Keys: alt+b alt+r, alt+b r, spc+25, spc+b r.
+
+## `view/toggle-status-cells`
+
+Show or hide the status cells, everywhere. Which ones is the status-fields setting.
+
+Keys: alt+b alt+s, alt+b s, spc+b s.
+
+## `view/toggle-wrap`
+
+Reflow paragraphs to fill the display, or keep every line of text on lines of its own (spc+u first: for every buffer).
+
+Keys: alt+b alt+w, alt+b w, spc+b w.
 
 ## `web-field-mode`
 
@@ -1741,20 +1755,6 @@ Put in your key for Brave's search service, so that searches go there; with noth
 Press Enter in the field at the cursor, which sends most forms.
 
 Keys: f3+s, spc+m s in Web mode.
-
-## `where-is`
-
-Say which keys run a command.
-
-Keys: alt+h alt+w, alt+h w, spc+h w.
-
-Asks for: cmd (command).
-
-## `widen`
-
-Show the whole buffer again, after narrow-to-region.
-
-Keys: spc+245678.
 
 ## `wifi/networks`
 
@@ -2360,13 +2360,13 @@ Tags tables: where things are defined.
 
 #### `ctags-program`
 
-The program build-tags-file runs: Universal Ctags (sudo apt install universal-ctags), a name on your PATH or a full path.
+The program tags/build-file runs: Universal Ctags (sudo apt install universal-ctags), a name on your PATH or a full path.
 
 Type: string. Default: `"ctags"`.
 
 #### `tags-table`
 
-The tags file goto-definition and goto-this-definition use. A buffer's own value (set-local-tags-table) comes before the global one (set-global-tags-table).
+The tags file tags/goto-definition and tags/goto-this-definition use. A buffer's own value (tags/set-local-table) comes before the global one (tags/set-global-table).
 
 Type: string, or nothing. Default: `nil`. Safe in files. Kept when the mode changes.
 
@@ -2518,8 +2518,8 @@ Keys:
 - l: `document/links`
 - o: `document/outline`
 - routing: `document/route`
-- spc+26: `previous-heading`
-- spc+35: `next-heading`
+- spc+26: `cursor/previous-heading`
+- spc+35: `cursor/next-heading`
 - spc+8: `document/fold-section`
 - spc+b t o: `document/set-table`
 - t: `document/set-table`
@@ -2549,16 +2549,16 @@ Keys:
 
 ### `help`
 
-Help: what describe-function, describe-command, describe-mode and describe-setting show. q closes it; dot 7, or a computer keyboard's Escape, puts it to the back, still there.
+Help: what help/describe-function, help/describe-command, help/describe-mode and help/describe-setting show. q closes it; dot 7, or a computer keyboard's Escape, puts it to the back, still there.
 
 Parent: `text`.
 
 Keys:
 
-- 7: `bury-buffer`
-- escape: `bury-buffer`
-- q: `kill-buffer`
-- q: `kill-buffer`
+- 7: `buffer/bury`
+- escape: `buffer/bury`
+- q: `buffer/kill`
+- q: `buffer/kill`
 
 ### `info`
 
@@ -2576,8 +2576,8 @@ Keys:
 - l: `info/back`
 - n: `info/next-reference`
 - p: `info/previous-reference`
-- spc+26: `previous-heading`
-- spc+35: `next-heading`
+- spc+26: `cursor/previous-heading`
+- spc+35: `cursor/next-heading`
 - spc+8: `info/follow`
 - t: `info/top`
 - u: `info/up`
@@ -2592,11 +2592,11 @@ Keys:
 
 - spc+17: `janet/previous-definition`
 - spc+236: `janet/up-form`
-- spc+26: `backward-form`
-- spc+35: `forward-form`
-- spc+45: `complete-symbol`
+- spc+26: `janet/backward-form`
+- spc+35: `janet/forward-form`
+- spc+45: `eval/complete-symbol`
 - spc+48: `janet/next-definition`
-- spc+e: `eval-print-last-form`
+- spc+e: `eval/print-last-form`
 
 ### `janet-repl`
 
@@ -2622,9 +2622,9 @@ Parent: `text`. Settings: `:wrap :lines`.
 
 Keys:
 
-- 8: `activate-item`
-- spc+8: `activate-item`
-- spc+e: `activate-item`
+- 8: `list/activate`
+- spc+8: `list/activate`
+- spc+e: `list/activate`
 
 ### `mail`
 
@@ -2697,12 +2697,12 @@ Parent: `text`. Loaded when first used, from `manuals`. Settings: `:wrap :lines`
 
 Keys:
 
-- 7: `previous-buffer`
+- 7: `buffer/previous`
 - 8: `man/follow`
 - n: `man/next-reference`
 - p: `man/previous-reference`
-- spc+26: `previous-heading`
-- spc+35: `next-heading`
+- spc+26: `cursor/previous-heading`
+- spc+35: `cursor/next-heading`
 - spc+8: `man/follow`
 
 ### `markdown`
@@ -2713,8 +2713,8 @@ Parent: `text`. Files: `.markdown` `.md` `.mdown` `.mkd`. Settings: `:wrap :line
 
 Keys:
 
-- spc+26: `previous-heading`
-- spc+35: `next-heading`
+- spc+26: `cursor/previous-heading`
+- spc+35: `cursor/next-heading`
 
 ### `program`
 
@@ -2848,6 +2848,24 @@ What code can use: in `init.janet`, in an app, or evaluated in a Janet buffer. E
 
 ## `dot/archives.janet`
 
+#### `archives/compress`
+
+Function: `(archives/compress)`.
+
+Compress or decompress: unpack the packed file under the cursor here, or pack the marked entries (or this one).
+
+#### `archives/open`
+
+Function: `(archives/open)`.
+
+Go into the folder, or open the file, under the cursor.
+
+#### `archives/unpack`
+
+Function: `(archives/unpack)`.
+
+Unpack the whole archive into the folder it's in.
+
 #### `archives/kind-of`
 
 Function: `(archives/kind-of name)`.
@@ -2860,21 +2878,21 @@ Function: `(archives/members archive)`.
 
 The names of everything in a tar or zip archive, as the archive has them.
 
-#### `archives/open`
-
-Function: `(archives/open archive)`.
-
-Show what's in a tar archive, to look through like a folder.
-
 #### `archives/pack`
 
 Function: `(archives/pack dir names fmt &opt out-name)`.
 
 Pack `names` (files and folders in folder `dir`) in `fmt` (:zip, :gz, :bz2 or :xz) as `out-name`, or a name made from them. Replaces nothing. Returns the path of what was made.
 
-#### `archives/unpack`
+#### `archives/show`
 
-Function: `(archives/unpack archive dir)`.
+Function: `(archives/show archive)`.
+
+Show what's in a tar archive, to look through like a folder.
+
+#### `archives/unpack-into`
+
+Function: `(archives/unpack-into archive dir)`.
 
 Unpack a packed file into folder `dir`, replacing nothing. Returns the path of what appeared: a file or a folder.
 
@@ -2891,6 +2909,24 @@ Every way to play `dice` from `pos`, one for each position it can lead to: {:pos
 Function: `(backgammon/apply-step pos from die)`.
 
 A checker moved from `from` by `die`: {:pos the new position :to where it went, 0 for off :hit whether it hit}.
+
+#### `backgammon/new-game`
+
+Function: `(backgammon/new-game)`.
+
+Start a new game of backgammon, leaving any game stopped.
+
+#### `backgammon/play`
+
+Function: `(backgammon/play)`.
+
+Play backgammon against Dot, the board along the line, your home at the left. Routing keys pick up a checker and put it down, dot 7 takes a move back, dot 8 ends your turn; p the pips, r Dot's last move, h a hint. spc+123456 stops; this carries on a game stopped.
+
+#### `backgammon/rules`
+
+Function: `(backgammon/rules)`.
+
+Read how backgammon is played, explained from scratch on Dot's board.
 
 #### `backgammon/best-play`
 
@@ -2952,9 +2988,9 @@ Function: `(backgammon/move g from to)`.
 
 Move your checker from `from` to `to` (0 for off), with one die or more. Whether it could go.
 
-#### `backgammon/new-game`
+#### `new-game`
 
-Function: `(backgammon/new-game &opt seed)`.
+Function: `(new-game &opt seed)`. Not reachable from `init.janet`.
 
 A game, with `seed` for the dice. :opening is who starts, :you or :dot, with :opening-dice, the dice they start with.
 
@@ -2995,6 +3031,12 @@ Function: `(backgammon/take-back g)`.
 Undo your last move this turn. Whether there was one.
 
 ## `dot/bluetooth.janet`
+
+#### `bluetooth/devices`
+
+Function: `(bluetooth/devices)`. Not reachable from `init.janet`.
+
+List Bluetooth devices. Return connects one, pairing first if it's new, or disconnects one connected (a \* marks it); d marks a paired one to be forgotten and x forgets those marked; g looks for devices; o turns Bluetooth off or on. Your braille display is never disconnected.
 
 #### `bluetooth/brltty-says`
 
@@ -3412,6 +3454,24 @@ Function: `(chess/cell-char d)`.
 
 The character a typed cell stands for in a move: a letter, a digit (dot 2 for 1 up to dots 2 3 6 for 8), - or =; nil for any other.
 
+#### `chess/new-game`
+
+Function: `(chess/new-game)`.
+
+Start a new game of chess, leaving any game stopped.
+
+#### `chess/play`
+
+Function: `(chess/play)`. Not reachable from `init.janet`.
+
+Play chess against an engine, the board along the line a few ranks at a time. Routing keys pick up a piece and put it down, or type a move and press dot 8. spc+p the pieces, spc+m the moves, spc+h a hint, spc+t take back; spc+123456 stops, and this carries on a game stopped.
+
+#### `chess/save-pgn`
+
+Function: `(chess/save-pgn)`.
+
+Save the game going on, or the one stopped, as a PGN file in the chess folder in Dot's home.
+
 #### `chess/engine-think`
 
 Function: `(chess/engine-think g seconds)`.
@@ -3504,6 +3564,84 @@ Undo moves back to before your last one. Whether there was one.
 
 ## `dot/claude.janet`
 
+#### `claude/attach`
+
+Function: `(claude/attach file)`.
+
+Attach a text file to what you send next: it goes to Claude whole, after your words. Attaching the same file again replaces it.
+
+#### `claude/conversations`
+
+Function: `(claude/conversations)`. Not reachable from `init.janet`.
+
+List your conversations with Claude, newest first; return opens one, r names one, d marks one for deletion (a - at the start of its line shows it), x deletes those marked.
+
+#### `claude/incognito`
+
+Function: `(claude/incognito)`.
+
+Start an incognito conversation with Claude, working where claude/new would: Dot keeps no copy of it, and Claude Code's own record of it is erased when you close it, start another, or quit. Claude is told not to remember anything from it.
+
+#### `claude/new`
+
+Function: `(claude/new)`.
+
+Start a new conversation with Claude, working in this buffer's folder (or the claude/folder setting's).
+
+#### `claude/next-reply`
+
+Function: `(claude/next-reply)`.
+
+Move to the start of Claude's next answer.
+
+#### `claude/open`
+
+Function: `(claude/open)`.
+
+Talk with Claude: the conversation that is open, else the last one you had, else a new one.
+
+#### `claude/previous-reply`
+
+Function: `(claude/previous-reply)`.
+
+Move to the start of this answer, or the one before.
+
+#### `claude/rename-conversation`
+
+Function: `(claude/rename-conversation name)`.
+
+Name a conversation, for the list of them: this one, or in that list the one under the cursor. An empty name goes back to what you first said.
+
+#### `claude/resume`
+
+Function: `(claude/resume id)`.
+
+Carry on a Claude Code conversation by its id: one begun outside Dot, or brought from the cloud with claude --teleport. What was said before isn't shown, but Claude has it.
+
+#### `claude/return`
+
+Function: `(claude/return)`.
+
+On a line of the conversation that names a file or folder, open it (or save it, if it's one Claude has for you); anywhere else, send what you've typed.
+
+#### `claude/send`
+
+Function: `(claude/send)`.
+
+Send Claude what you've typed, with any files attached.
+
+#### `claude/set-table`
+
+Function: `(claude/set-table table-name)`.
+
+Show this conversation with another translation table (spc+u first: use it for every document and conversation from now on); empty for the usual one: your output table, else text mode's own.
+
+#### `claude/stop`
+
+Function: `(claude/stop)`.
+
+Stop Claude answering.
+
 #### `claude/conversations`
 
 Function: `(claude/conversations)`.
@@ -3517,6 +3655,12 @@ The conversations Dot knows of: id -> {:title :folder :time}.
 Function: `(codebreaker/clue-cells pegs place elsewhere)`.
 
 The counts clue: a cell for each four letters of the code, the ones in place down the right-hand columns, those elsewhere down the left.
+
+#### `codebreaker/play`
+
+Function: `(codebreaker/play)`.
+
+Play codebreaker: guess a code of letters, a to f unless you change it. Type a guess and press dot 8; each is marked with how close it came. Dot 7 takes a letter out, routing keys move the cursor or copy an earlier guess, spc+123456 stops.
 
 #### `codebreaker/copy-guess`
 
@@ -3583,6 +3727,140 @@ Put letter `c` at the cursor and move on.
 Function: `(codebreaker/score code guess)`.
 
 How close `guess` is to `code`: \[letters in place, letters in the code elsewhere].
+
+## `dot/commands.janet`
+
+#### `braille-mode`
+
+Function: `(braille-mode)`.
+
+Switch this buffer to braille mode: braille cells in, braille cells out, no translation. For an empty buffer or one already in braille; a print buffer has spc+b t b to make a braille copy.
+
+#### `buffer/save-some`
+
+Function: `(buffer/save-some)`.
+
+Save the files with unsaved changes: each, y saves it and n leaves it.
+
+#### `command/cancel`
+
+Function: `(command/cancel)`.
+
+Back out one level: pending input, then the mark.
+
+#### `editor/quit`
+
+Function: `(editor/quit)`.
+
+Leave Dot. For each file with unsaved changes, y saves it and n leaves it; if any are still unsaved, asks yes or no before leaving.
+
+#### `editor/quit-silently`
+
+Function: `(editor/quit-silently)`.
+
+Leave Dot at once, saving nothing and asking nothing.
+
+#### `keyboard/toggle-mode`
+
+Function: `(keyboard/toggle-mode)`.
+
+Switch a computer keyboard between typing mode, where keys type their characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8 (Caps Lock does this). Switching to typing mode in a braille buffer asks first, as typing there does.
+
+#### `text-mode`
+
+Function: `(text-mode)`.
+
+Switch this buffer to text mode: print, typed through your input table. An empty buffer that held braille becomes print; one with braille in it keeps its braille (spc+b v shows its print, spc+b t b makes a print copy).
+
+#### `translation/add-rule`
+
+Function: `(translation/add-rule output rule)`.
+
+Add a liblouis rule to this mode's output or input table. It takes effect at once and is kept until saved or discarded.
+
+#### `translation/discard-rules`
+
+Function: `(translation/discard-rules)`.
+
+Drop this mode's rules added since the last save.
+
+#### `translation/merge-rules`
+
+Function: `(translation/merge-rules)`.
+
+Fold this mode's saved rules into a table of its own that includes the base table.
+
+#### `translation/reload-tables`
+
+Function: `(translation/reload-tables)`.
+
+Read every braille table again from its file, so changes to a table take effect without restarting Dot.
+
+#### `translation/save-rules`
+
+Function: `(translation/save-rules)`.
+
+Keep this mode's added rules for later sessions.
+
+#### `translation/set-input-table`
+
+Function: `(translation/set-input-table table-name)`.
+
+Set this buffer's input table (spc+u first: every buffer's); empty for the mode's own.
+
+#### `translation/set-isearch-table`
+
+Function: `(translation/set-isearch-table table-name)`.
+
+Set this buffer's search table (spc+u first: every buffer's); empty for the mode's own.
+
+#### `translation/set-message-table`
+
+Function: `(translation/set-message-table table-name)`.
+
+Set the table used for messages.
+
+#### `translation/set-output-table`
+
+Function: `(translation/set-output-table table-name)`.
+
+Set this buffer's output table (spc+u first: every buffer's); empty for the mode's own.
+
+#### `translation/translate-buffer`
+
+Function: `(translation/translate-buffer)`.
+
+Make a braille copy of a print buffer, or a print copy of a braille buffer, using this buffer's tables.
+
+#### `view/toggle`
+
+Function: `(view/toggle)`.
+
+Show this buffer the other way: its braille, or its print in computer braille. Print derived from braille can be read and searched but not typed into.
+
+#### `view/toggle-region-style`
+
+Function: `(view/toggle-region-style)`.
+
+Show the region as a block of dots 7-8, or only the mark's cell (spc+u first: for every buffer).
+
+#### `view/toggle-route-style`
+
+Function: `(view/toggle-route-style)`.
+
+Switch between parking on a contraction and expanding the word under the cursor (spc+u first: for every buffer).
+
+#### `view/toggle-status-cells`
+
+Function: `(view/toggle-status-cells)`.
+
+Show or hide the status cells, everywhere. Which ones is the status-fields setting.
+
+#### `view/toggle-wrap`
+
+Function: `(view/toggle-wrap)`.
+
+Reflow paragraphs to fill the display, or keep every line of text on lines of its own (spc+u first: for every buffer).
 
 ## `dot/config.janet`
 
@@ -3658,6 +3936,38 @@ Table or value.
 
 Values custom.janet has for settings nothing has declared yet: those of apps that load when first used. Each is applied when its setting is declared, and saved again meanwhile.
 
+## `dot/customise.janet`
+
+#### `customise/activate`
+
+Function: `(customise/activate)`.
+
+Open the group, or change the setting, on this line of Customise.
+
+#### `customise/describe`
+
+Function: `(customise/describe)`.
+
+Describe the setting on this line of Customise.
+
+#### `customise/open`
+
+Function: `(customise/open)`.
+
+Browse and change Dot's settings.
+
+#### `customise/save`
+
+Function: `(customise/save)`.
+
+Save Customise's changes for future sessions.
+
+#### `customise/up`
+
+Function: `(customise/up)`.
+
+Go up a group in Customise; from the top, leave it.
+
 ## `dot/display.janet`
 
 #### `display/brlapi`
@@ -3703,6 +4013,60 @@ Show pandoc blocks of type `name` ("Para", "Table"...) with (f ctx content).
 Function: `(document/define-style element fields)`.
 
 Change fields of an element's style: (define-style :quote {:indent 4}).
+
+#### `document/fold-all`
+
+Function: `(document/fold-all)`.
+
+Fold the whole document: top headings only, then every heading, then everything.
+
+#### `document/fold-section`
+
+Function: `(document/fold-section)`.
+
+Fold or unfold the section the cursor is in: folded, then its sub-headings only, then all of it.
+
+#### `document/links`
+
+Function: `(document/links)`.
+
+List the document's links; return goes to one.
+
+#### `document/outline`
+
+Function: `(document/outline)`.
+
+List the document's headings; return goes to one.
+
+#### `document/redisplay`
+
+Function: `(document/redisplay)`.
+
+Show this document again from its file, as the settings are now: after changing how elements look, or if the file has changed.
+
+#### `document/route`
+
+Function: `(document/route)`.
+
+On a link, say where it goes (or go there, inside the document); on a note's number, read the note; elsewhere, move the cursor.
+
+#### `document/set-table`
+
+Function: `(document/set-table table-name)`.
+
+Show this document with another translation table (spc+u first: use it for every document from now on); empty for the usual one.
+
+#### `document/up-heading`
+
+Function: `(document/up-heading)`.
+
+Move to the heading this section is under.
+
+#### `document/view`
+
+Function: `(document/view path &opt table)`.
+
+Show the document in file `path` (Word, EPUB, HTML, Markdown...) as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
 
 #### `document/emit`
 
@@ -3800,12 +4164,6 @@ Function: `(document/text-tree text)`.
 
 A document tree for plain text with no markup, such as pdftotext gives: lines up to a blank line (or a new page) are a paragraph, and a word hyphenated across lines is joined.
 
-#### `document/view`
-
-Function: `(document/view path &opt table)`.
-
-Show the document in file `path` as braille, in a new read-only buffer. A long document appears at once and fills in behind you. `table`, if given, is the table for this showing of it.
-
 #### `document/view-tree`
 
 Function: `(document/view-tree name tree &named source table mode)`.
@@ -3814,11 +4172,179 @@ Show a document as braille, in a new read-only buffer called `name`: `tree` is t
 
 ## `dot/editing.janet`
 
+#### `command/universal-argument`
+
+Function: `(command/universal-argument)`.
+
+Give the next command a number: 4, or 16 if pressed twice, or type digits (with or without the number sign).
+
+#### `cursor/beginning-of-buffer`
+
+Function: `(cursor/beginning-of-buffer)`.
+
+Move to the start of the buffer.
+
+#### `cursor/beginning-of-line`
+
+Function: `(cursor/beginning-of-line)`.
+
+Move to the start of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+
+#### `cursor/end-of-buffer`
+
+Function: `(cursor/end-of-buffer)`.
+
+Move to the end of the buffer.
+
+#### `cursor/end-of-line`
+
+Function: `(cursor/end-of-line)`.
+
+Move to the end of the line: the display line when paragraphs are reflowed, the line of text when lines matter (the wrap setting).
+
+#### `cursor/next-character`
+
+Function: `(cursor/next-character)`.
+
+Move forward one character.
+
+#### `cursor/next-heading`
+
+Function: `(cursor/next-heading)`.
+
+Move to the next heading.
+
+#### `cursor/next-line`
+
+Function: `(cursor/next-line)`.
+
+Move to the next line: the next display line when paragraphs are reflowed, the next line of text when lines matter (the wrap setting).
+
+#### `cursor/next-paragraph`
+
+Function: `(cursor/next-paragraph)`.
+
+Move to the start of the next paragraph.
+
+#### `cursor/previous-character`
+
+Function: `(cursor/previous-character)`.
+
+Move back one character.
+
+#### `cursor/previous-heading`
+
+Function: `(cursor/previous-heading)`.
+
+Move to this heading, or the one before.
+
+#### `cursor/previous-line`
+
+Function: `(cursor/previous-line)`.
+
+Move to the previous line: the previous display line when paragraphs are reflowed, the previous line of text when lines matter.
+
+#### `cursor/previous-paragraph`
+
+Function: `(cursor/previous-paragraph)`.
+
+Move to the start of this or the previous paragraph.
+
+#### `cursor/to-line`
+
+Function: `(cursor/to-line l)`.
+
+Go to a line: the numeric argument, or ask.
+
+#### `cursor/to-mark`
+
+Function: `(cursor/to-mark)`.
+
+Swap the cursor and the mark.
+
+#### `cursor/to-position`
+
+Function: `(cursor/to-position pos)`.
+
+Go to a character position in the buffer, counting from 1: the numeric argument, or ask.
+
+#### `cursor/to-route`
+
+Function: `(cursor/to-route)`.
+
+Move the cursor to the routed cell.
+
+#### `editing/backspace`
+
+Function: `(editing/backspace)`.
+
+Delete the cell being composed, or the character before the cursor.
+
+#### `editing/chord-7`
+
+Function: `(editing/chord-7)`.
+
+Backspace; in a braille buffer where dot 7 alone is backspace (require-chord-for-backspace? off), type dot 7.
+
+#### `editing/chord-8`
+
+Function: `(editing/chord-8)`.
+
+New line; in a braille buffer where dot 8 alone is return (require-chord-for-backspace? off), type dot 8.
+
 #### `editing/close-brackets`
 
 Table or value.
 
 Closing brackets, as code points.
+
+#### `editing/copy`
+
+Function: `(editing/copy)`.
+
+Copy the region to the copy ring.
+
+#### `editing/cut`
+
+Function: `(editing/cut)`.
+
+Cut the region to the copy ring.
+
+#### `editing/cut-line-down`
+
+Function: `(editing/cut-line-down)`.
+
+Cut this line to the copy ring and go to the line after it. Again straight away adds that line to the same cut.
+
+#### `editing/cut-line-up`
+
+Function: `(editing/cut-line-up)`.
+
+Cut this line to the copy ring and go to the line before it. Again straight away adds that line to the same cut.
+
+#### `editing/delete`
+
+Function: `(editing/delete)`.
+
+Delete the character at the cursor.
+
+#### `editing/delete-blank-lines`
+
+Function: `(editing/delete-blank-lines)`.
+
+On a blank line, delete the blank lines around it but one (or that one, if it's alone); on a line with text, delete the blank lines after it.
+
+#### `editing/delete-indentation`
+
+Function: `(editing/delete-indentation)`.
+
+Join this line to the one before, leaving one space where they meet (none after an opening bracket or before a closing one). With a numeric argument, join the next line to this one.
+
+#### `editing/indent-line`
+
+Function: `(editing/indent-line)`.
+
+Indent this line as its mode says it should be.
 
 #### `editing/indent-line-to`
 
@@ -3826,11 +4352,17 @@ Function: `(editing/indent-line-to buf l col)`.
 
 Make line `l` start in column `col`, keeping the cursor on its text.
 
+#### `editing/insert-parentheses`
+
+Function: `(editing/insert-parentheses)`.
+
+Put ( and ) around the cursor, with the cursor between them. With a numeric argument, put them around that many expressions after the cursor (words, where the mode has no expressions). A space is added before or after if they would otherwise run into a word.
+
 #### `editing/join-line`
 
 Function: `(editing/join-line buf l)`.
 
-Join line `l` to the one before it, as delete-indentation does: the line break and the blanks around it become one space - or none at the start or end of a line, after an opening bracket or before a closing one. Leaves the cursor at the join.
+Join line `l` to the one before it, as editing/delete-indentation does: the line break and the blanks around it become one space - or none at the start or end of a line, after an opening bracket or before a closing one. Leaves the cursor at the join.
 
 #### `editing/line-indentation`
 
@@ -3838,17 +4370,53 @@ Function: `(editing/line-indentation buf l)`.
 
 The column line `l` should start in: what its mode says, else the same as the nearest line above with text.
 
+#### `editing/move-past-close-and-reindent`
+
+Function: `(editing/move-past-close-and-reindent)`.
+
+Move past the next closing bracket, bringing it up to the text before it if it was on a line of its own, then start a new, indented line.
+
+#### `editing/newline`
+
+Function: `(editing/newline)`.
+
+Start a new line.
+
 #### `editing/open-brackets`
 
 Table or value.
 
 Opening brackets and what closes each, as code points.
 
+#### `editing/paste`
+
+Function: `(editing/paste)`.
+
+Paste the copy ring entry at the pointer. Braille copied from a braille buffer is read as print when pasted into a print buffer, with that buffer's input table; spc+u first pastes the characters as they are.
+
+#### `editing/paste-newer`
+
+Function: `(editing/paste-newer)`.
+
+Move the ring pointer to a newer entry and paste it.
+
+#### `editing/paste-older`
+
+Function: `(editing/paste-older)`.
+
+Move the ring pointer to an older entry and paste it.
+
 #### `editing/read-braille`
 
 Function: `(editing/read-braille buf cps)`.
 
 Code points `cps` with each run of braille read as print with `buf`'s input table. Blanks at a run's ends are kept as spaces, whatever the table does with them; line breaks are kept.
+
+#### `editing/redo`
+
+Function: `(editing/redo)`.
+
+Redo the last change undone.
 
 #### `editing/ring-push`
 
@@ -3862,13 +4430,121 @@ Function: `(editing/route-pos)`.
 
 The position of the text under the routing key just pressed, or nil.
 
+#### `editing/undo`
+
+Function: `(editing/undo)`.
+
+Undo the last change.
+
+#### `position/column`
+
+Function: `(position/column)`.
+
+Say which column the cursor is in, and how long the line is.
+
+#### `position/line`
+
+Function: `(position/line)`.
+
+Say which line the cursor is on, and how many there are.
+
+#### `position/percent`
+
+Function: `(position/percent)`.
+
+Say how far into the buffer the cursor is, in characters: into the narrowed part, if it's narrowed.
+
+#### `position/whole-percent`
+
+Function: `(position/whole-percent)`.
+
+Say how far into the buffer the cursor is, in characters, counting the whole of it, whatever it's narrowed to.
+
+#### `region/narrow`
+
+Function: `(region/narrow)`.
+
+Show only the region, until widen: every command then works within it, and saving still writes the whole. Narrowed already, narrow further.
+
+#### `region/set-mark`
+
+Function: `(region/set-mark)`.
+
+Set the mark at the cursor. If there was a mark already, pressing again straight away swaps the cursor and that mark instead: the region is as it was, with the cursor at its other end. Each further press swaps them back and forth.
+
+#### `region/set-mark-at-route`
+
+Function: `(region/set-mark-at-route)`.
+
+Set the mark at the routed cell.
+
+#### `region/whole-buffer`
+
+Function: `(region/whole-buffer)`.
+
+Make the whole buffer the region: the cursor at its start, the mark at its end.
+
+#### `region/widen`
+
+Function: `(region/widen)`.
+
+Show the whole buffer again, after narrow-to-region.
+
+#### `search/incremental`
+
+Function: `(search/incremental)`.
+
+Search forward incrementally.
+
+#### `search/incremental-backward`
+
+Function: `(search/incremental-backward)`.
+
+Search backward incrementally.
+
+#### `search/regexp-backward`
+
+Function: `(search/regexp-backward pattern)`.
+
+Go to the start of the previous match of a regexp, typed in computer braille. Nothing typed uses the last one again.
+
+#### `search/regexp-forward`
+
+Function: `(search/regexp-forward pattern)`.
+
+Go to the start of the next match of a regexp, typed in computer braille. Nothing typed uses the last one again.
+
+#### `search/replace`
+
+Function: `(search/replace from to)`.
+
+Replace every occurrence of a plain string in the buffer (spc+u first: in the region). It is one change to undo.
+
+#### `search/replace-regexp`
+
+Function: `(search/replace-regexp pattern to)`.
+
+Replace every match of a regexp in the buffer (spc+u first: in the region), both typed in computer braille. In the replacement, \0 is the match and \1 to \9 its groups. It is one change to undo.
+
+#### `view/pan-backward`
+
+Function: `(view/pan-backward)`.
+
+Show the previous display line.
+
+#### `view/pan-forward`
+
+Function: `(view/pan-forward)`.
+
+Show the next display line.
+
 ## `dot/editor.janet`
 
 #### `call-command`
 
 Function: `(call-command name & given)`.
 
-Run command `name` with the given arguments; any not given are read as when the command is run from a key.
+Run command `name` as a command, with the given arguments; any not given are read as when the command is run from a key. Returns what the command returns.
 
 #### `command/arg-readers`
 
@@ -3968,11 +4644,35 @@ The key that, after a prefix, lists what the prefix offers - unless the prefix b
 
 ## `dot/evaluation.janet`
 
+#### `cursor/next-word`
+
+Function: `(cursor/next-word)`.
+
+Move to the next word.
+
+#### `cursor/previous-word`
+
+Function: `(cursor/previous-word)`.
+
+Move to the previous word.
+
+#### `eval/buffer`
+
+Function: `(eval/buffer)`.
+
+Evaluate the whole buffer as Janet: a module you're changing, say, so that what it defines takes effect now.
+
 #### `eval/complete-source?`
 
 Function: `(eval/complete-source? src)`.
 
 Whether Janet source `src` is whole: every bracket and string closed.
+
+#### `eval/complete-symbol`
+
+Function: `(eval/complete-symbol)`.
+
+Complete the Janet name before the cursor; again to cycle. Straight after, spc+48 and spc+17 step forward and back through the candidates.
 
 #### `eval/completer`
 
@@ -3998,17 +4698,53 @@ Function: `(eval/expose-modules)`.
 
 Give evaluated code and init.janet every public name of every Dot module that is loaded, as module/name: buffer/goto, files/open-folder, mail/account. Run again whenever a module loads.
 
+#### `eval/expression`
+
+Function: `(eval/expression)`.
+
+Type a Janet form, from any buffer, and see its result.
+
+#### `eval/last-form`
+
+Function: `(eval/last-form)`.
+
+Evaluate the Janet form before the cursor and show the result, after anything it printed.
+
 #### `eval/last-form-start`
 
 Function: `(eval/last-form-start src)`.
 
 Byte index where the last complete top-level form in `src` starts, or nil.
 
+#### `eval/next-completion`
+
+Function: `(eval/next-completion)`.
+
+Show the next completion of the name before the cursor.
+
+#### `eval/previous-completion`
+
+Function: `(eval/previous-completion)`.
+
+Show the previous completion of the name before the cursor.
+
+#### `eval/print-last-form`
+
+Function: `(eval/print-last-form)`.
+
+Evaluate the form before the cursor and insert what it printed, then the result.
+
 #### `eval/read-forms`
 
 Function: `(eval/read-forms src)`.
 
 The forms in Janet source `src`, in order; an error if it's not complete or can't be read.
+
+#### `eval/region`
+
+Function: `(eval/region)`.
+
+Evaluate the Janet forms in the region, and show the last one's result.
 
 #### `eval/report`
 
@@ -4047,6 +4783,96 @@ Whether path `p` is a folder.
 Function: `(files/entry-here)`.
 
 The entry on the cursor's line in the file manager.
+
+#### `files/copy`
+
+Function: `(files/copy)`.
+
+Copy the marked entries, or this one, to a folder or a new name.
+
+#### `files/delete`
+
+Function: `(files/delete)`.
+
+Move the marked entries, or this one, to the trash.
+
+#### `files/empty-trash`
+
+Function: `(files/empty-trash)`.
+
+Delete everything in the trash, for good.
+
+#### `files/mark`
+
+Function: `(files/mark)`.
+
+Mark or unmark the entry under the cursor, and move on.
+
+#### `files/move`
+
+Function: `(files/move)`.
+
+Move the marked entries, or this one, to a folder or a new name.
+
+#### `files/new-folder`
+
+Function: `(files/new-folder)`.
+
+Make a new folder here.
+
+#### `files/open`
+
+Function: `(files/open)`.
+
+List the files in the current buffer's folder.
+
+#### `files/refresh`
+
+Function: `(files/refresh)`.
+
+List the folder again.
+
+#### `files/rename`
+
+Function: `(files/rename)`.
+
+Rename the entry under the cursor.
+
+#### `files/restore-from-trash`
+
+Function: `(files/restore-from-trash)`.
+
+List the trash; return puts an entry back where it was.
+
+#### `files/set-sort`
+
+Function: `(files/set-sort)`.
+
+Sort by name, size or date, in turn.
+
+#### `files/toggle-hidden`
+
+Function: `(files/toggle-hidden)`.
+
+Show or hide hidden files.
+
+#### `files/unmark-all`
+
+Function: `(files/unmark-all)`.
+
+Unmark every entry.
+
+#### `files/up`
+
+Function: `(files/up)`.
+
+Go up to the parent folder, the cursor on the one you were in.
+
+#### `files/visit`
+
+Function: `(files/visit)`.
+
+Open the file, or go into the folder, under the cursor.
 
 #### `files/list-folder`
 
@@ -4196,6 +5022,12 @@ Function: `(fourfall/fall g rows-a-level)`.
 
 One step towards the floor, or land if it can go no further.
 
+#### `fourfall/play`
+
+Function: `(fourfall/play)`.
+
+Play fourfall: pieces come in from the right and slide to the floor at the left of the line. Dots 1 and 3 move a piece up and down, dots 2 and 5 turn it, dot 4 steps it towards the floor and space drops it. Dot 8 pauses, spc+123456 stops.
+
 #### `fourfall/interval`
 
 Function: `(fourfall/interval speed level)`.
@@ -4288,6 +5120,18 @@ Function: `(gutenberg/fold text)`.
 
 Text without capitals or accents, for comparing.
 
+#### `gutenberg/find`
+
+Function: `(gutenberg/find)`.
+
+Find books at Project Gutenberg, by author (a) or title (t); return in the list saves one.
+
+#### `gutenberg/refresh`
+
+Function: `(gutenberg/refresh)`.
+
+Fetch Gutenberg's catalogue again now.
+
 #### `gutenberg/search`
 
 Function: `(gutenberg/search by words)`.
@@ -4296,11 +5140,29 @@ Books with every one of `words` in their author or title (`by`), in order of tit
 
 ## `dot/help.janet`
 
+#### `buffer/info`
+
+Function: `(buffer/info)`.
+
+Say where you are and what the buffer is: its name, position, state, modes, and whatever the modes add (like Emacs's mode line).
+
 #### `command/complete`
 
 Function: `(command/complete name)`.
 
-The commands a typed `name` could mean: the command of that name; or, for the name of a module, its open command (mail is mail/open); or every command starting with it.
+The commands a typed `name` could mean: the command of that name, or that used to have it; for the name of a module, its open command (mail is mail/open); every command starting with it; or, failing those, the command whose name after its prefix is `name`, or every command whose name after its prefix starts with it.
+
+#### `command/execute`
+
+Function: `(command/execute)`.
+
+Run a command by name.
+
+#### `editing/insert-date`
+
+Function: `(editing/insert-date)`.
+
+Put today's date at the cursor; with spc+u first, the time too. In a braille buffer it goes in as braille, in your output table.
 
 #### `editor/date-text`
 
@@ -4314,6 +5176,90 @@ Function: `(editor/time-text &opt at)`.
 
 The time and date as Dot says them, the time first: 16:31, Sunday 22 November 2026. `at` is seconds since 1970 (default: now).
 
+#### `eval/backtrace`
+
+Function: `(eval/backtrace)`.
+
+Show where the last Janet error came from: its stack trace.
+
+#### `help/apropos`
+
+Function: `(help/apropos word)`.
+
+List commands whose name or description contains a word.
+
+#### `help/describe-char`
+
+Function: `(help/describe-char)`.
+
+Say what the character at the cursor is: its Unicode name and code point (in a document shown as braille, of the print the cell under the cursor begins); an emoji by its name, the whole emoji however many characters it takes (a skin tone, a flag's two letters, people joined into a family). Names come from Unicode's own lists, as the system has them (the package unicode-data) or where unicode-data-path says, read only when asked for; without them, the code points alone. Read in your message table like any message.
+
+#### `help/describe-command`
+
+Function: `(help/describe-command cmd)`.
+
+Show what a command does, and its keys, in the help buffer.
+
+#### `help/describe-function`
+
+Function: `(help/describe-function name)`.
+
+Show the documentation of a Janet function, variable or special form.
+
+#### `help/describe-key`
+
+Function: `(help/describe-key)`.
+
+Say what the next key does.
+
+#### `help/describe-mode`
+
+Function: `(help/describe-mode)`.
+
+Describe this buffer's modes, its tables, and the keys its modes add.
+
+#### `help/describe-prefix`
+
+Function: `(help/describe-prefix)`.
+
+List the keys that follow the prefix just pressed. Pressing spc+h after any prefix runs this.
+
+#### `help/describe-setting`
+
+Function: `(help/describe-setting name)`.
+
+Show a setting: its value here, where that comes from, and what it does.
+
+#### `help/messages`
+
+Function: `(help/messages)`.
+
+Show recent messages in a buffer.
+
+#### `help/time`
+
+Function: `(help/time)`.
+
+Say the time and the date.
+
+#### `help/where-is`
+
+Function: `(help/where-is cmd)`.
+
+Say which keys run a command.
+
+#### `keymap/bind-globally`
+
+Function: `(keymap/bind-globally)`.
+
+Change what a key does everywhere: press the key, then name the command. An empty answer takes the binding away.
+
+#### `keymap/bind-locally`
+
+Function: `(keymap/bind-locally)`.
+
+Change what a key does in this buffer's mode: press the key, then name the command. An empty answer gives the key back what it does everywhere.
+
 #### `keymap/bind-sequence`
 
 Function: `(keymap/bind-sequence keymap ks binding)`.
@@ -4326,6 +5272,12 @@ Function: `(keymap/keys-for command)`.
 
 Readable names of the keys that run `command` in the current buffer.
 
+#### `keymap/list-local`
+
+Function: `(keymap/list-local)`.
+
+List the keys that work in this buffer.
+
 #### `prompts/read-key-sequence`
 
 Function: `(prompts/read-key-sequence top lbl)`.
@@ -4336,7 +5288,25 @@ Read a key from the display, following prefix keymaps from `top` until a press t
 
 Function: `(settings/change name value)`.
 
-Set a setting from a command: for this buffer, or for every buffer if a numeric argument (spc+u) was given. Returns the value.
+Change a setting for this buffer, or for every buffer if a numeric argument (spc+u) was given. Typed, the value is Janet data, e.g. :expand, 5, \[:modified :time]. Returns the value.
+
+#### `settings/list`
+
+Function: `(settings/list)`.
+
+List every setting with its value here; return describes one.
+
+#### `settings/reload-file-settings`
+
+Function: `(settings/reload-file-settings)`.
+
+Read this buffer's folder and file settings again.
+
+#### `settings/unset-local`
+
+Function: `(settings/unset-local name)`.
+
+Drop this buffer's own value of a setting, so it inherits again.
 
 ## `dot/hooks.janet`
 
@@ -4383,6 +5353,78 @@ Not for apps. Dot's lower modules reach its higher ones through this table, whic
 Function: `(janet/indent-for buf l)`.
 
 The column line `l` of Janet source should start in, or nil if it starts inside a string.
+
+#### `janet-repl/next`
+
+Function: `(janet-repl/next)`.
+
+Bring back what you typed after this.
+
+#### `janet-repl/previous`
+
+Function: `(janet-repl/previous)`.
+
+Bring back what you typed before this.
+
+#### `janet-repl/return`
+
+Function: `(janet-repl/return)`.
+
+Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
+
+#### `janet/backward-form`
+
+Function: `(janet/backward-form)`.
+
+Move back to the start of the form before the cursor.
+
+#### `janet/describe-this-function`
+
+Function: `(janet/describe-this-function)`.
+
+Show the documentation of the Janet function, variable or special form named at the cursor, in any buffer, without asking. On a keyword that names a command (:open-file), that command's.
+
+#### `janet/forward-form`
+
+Function: `(janet/forward-form)`.
+
+Move past the next form.
+
+#### `janet/next-definition`
+
+Function: `(janet/next-definition)`.
+
+Move to the start of the next top-level form.
+
+#### `janet/previous-definition`
+
+Function: `(janet/previous-definition)`.
+
+Move to the start of this top-level form, or the one before.
+
+#### `janet/repl`
+
+Function: `(janet/repl)`.
+
+Show the Janet REPL, starting it if need be.
+
+#### `janet/repl-eval-buffer`
+
+Function: `(janet/repl-eval-buffer)`.
+
+Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+
+#### `janet/repl-eval-region`
+
+Function: `(janet/repl-eval-region)`.
+
+Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
+
+#### `janet/up-form`
+
+Function: `(janet/up-form)`.
+
+Move to the start of the form holding the cursor.
 
 #### `janet/scan`
 
@@ -4572,6 +5614,36 @@ Function: `(languages/indent-of text)`.
 
 How far a line of text is indented, in columns: a tab goes to the next multiple of 8.
 
+#### `language/next-definition`
+
+Function: `(language/next-definition)`.
+
+Move to the next definition (in YAML, the next key at this level or above).
+
+#### `language/previous-definition`
+
+Function: `(language/previous-definition)`.
+
+Move to the definition before this one (in YAML, the key).
+
+#### `language/return`
+
+Function: `(language/return)`.
+
+Start a new line, indented as the language has it.
+
+#### `language/run`
+
+Function: `(language/run)`.
+
+Run this buffer's file, in its folder, its output in \*Async Shell Output\*: by language-run-command, else the language's own way.
+
+#### `language/up`
+
+Function: `(language/up)`.
+
+Move to the line this one is inside: the nearest line above with text that is indented less.
+
 #### `languages/languages`
 
 Table or value.
@@ -4597,6 +5669,150 @@ The account Dot uses: the mail-account setting, else the first \[accounts.NAME] 
 Function: `(mail/header-line? buf l)`.
 
 Whether line `l` of a message is one of its headers: a line before the first blank one. Headers each keep a line of their own, so that it's plain which field you're in, while the words below reflow.
+
+#### `mail/attach`
+
+Function: `(mail/attach file)`.
+
+Attach a file to the message you're writing.
+
+#### `mail/close`
+
+Function: `(mail/close)`.
+
+Close this message and go back to the mailbox (or, if that has been closed, to the buffer before).
+
+#### `mail/compose`
+
+Function: `(mail/compose)`.
+
+Write a new message.
+
+#### `mail/delete`
+
+Function: `(mail/delete)`.
+
+Mark messages for deletion (x then moves them to the trash) and move on to the next, or, if they all are, unmark them and stay: the marked messages, the region's, or this one. The - at the start of a line shows it.
+
+#### `mail/expunge`
+
+Function: `(mail/expunge)`.
+
+Move the messages marked for deletion to the trash.
+
+#### `mail/forward`
+
+Function: `(mail/forward)`.
+
+Forward this message.
+
+#### `mail/mailboxes`
+
+Function: `(mail/mailboxes)`. Not reachable from `init.janet`.
+
+Show another mailbox.
+
+#### `mail/mark-all`
+
+Function: `(mail/mark-all)`.
+
+Mark every message shown, the whole list or what a search found.
+
+#### `mail/move`
+
+Function: `(mail/move)`.
+
+Move messages to another mailbox: the marked ones, the region's, or this one.
+
+#### `mail/next`
+
+Function: `(mail/next)`.
+
+Read the next message in the list.
+
+#### `mail/open`
+
+Function: `(mail/open)`.
+
+Read and write mail.
+
+#### `mail/previous`
+
+Function: `(mail/previous)`.
+
+Read the previous message in the list.
+
+#### `mail/read`
+
+Function: `(mail/read)`.
+
+Read the message under the cursor.
+
+#### `mail/refresh`
+
+Function: `(mail/refresh)`.
+
+List the mailbox again, leaving any search.
+
+#### `mail/reply`
+
+Function: `(mail/reply)`.
+
+Reply to the sender of this message.
+
+#### `mail/reply-all`
+
+Function: `(mail/reply-all)`.
+
+Reply to everyone on this message.
+
+#### `mail/save-attachments`
+
+Function: `(mail/save-attachments)`.
+
+Save this message's attachments.
+
+#### `mail/search`
+
+Function: `(mail/search)`.
+
+Find messages in this mailbox: it asks what to search by (from, to, cc, bcc, subject, body, all text, before, after, date, minimum size, maximum size, size; spc+45 completes) until the answer is empty, and for each what to look for. The messages found meet them all.
+
+#### `mail/send`
+
+Function: `(mail/send)`.
+
+Send the message you're writing.
+
+#### `mail/sync`
+
+Function: `(mail/sync)`.
+
+Sync mail with the server now.
+
+#### `mail/toggle-flag`
+
+Function: `(mail/toggle-flag)`.
+
+Flag messages, or take their flags off: the marked ones, the region's, or this one.
+
+#### `mail/toggle-mark`
+
+Function: `(mail/toggle-mark)`.
+
+Mark the message under the cursor, or unmark it: commands then act on the marked messages. The + at the start of its line shows it.
+
+#### `mail/toggle-unread`
+
+Function: `(mail/toggle-unread)`.
+
+Mark messages unread, or read: the marked ones, the region's, or this one.
+
+#### `mail/unmark-all`
+
+Function: `(mail/unmark-all)`.
+
+Unmark every message.
 
 #### `mail/mailboxes`
 
@@ -4640,9 +5856,9 @@ Table or value.
 
 Where mail stands: :last-sync (a time), :waiting (messages queued to send or changes to pass on), :syncing, :last-error.
 
-#### `mail/sync`
+#### `sync`
 
-Variable.
+Variable. Not reachable from `init.janet`.
 
 (sync) starts a sync with the server in the background.
 
@@ -4651,6 +5867,98 @@ Variable.
 Function: `(mail/sync-summary report-line)`.
 
 What a sync's last line of output says, in words.
+
+## `dot/manuals.janet`
+
+#### `help/info`
+
+Function: `(help/info)`.
+
+Read an info manual: its name (coreutils), or a topic in the directory of manuals; nothing for the directory itself.
+
+#### `help/man`
+
+Function: `(help/man)`.
+
+Show a manual page: a name (ls), or a section then a name (3 printf). spc+45 completes the name.
+
+#### `info/back`
+
+Function: `(info/back)`.
+
+Go back to the node you were reading before.
+
+#### `info/directory`
+
+Function: `(info/directory)`.
+
+Go to the directory of every manual.
+
+#### `info/follow`
+
+Function: `(info/follow)`.
+
+Go where the reference under the cursor leads.
+
+#### `info/next-node`
+
+Function: `(info/next-node)`.
+
+Go to the next node.
+
+#### `info/next-reference`
+
+Function: `(info/next-reference)`.
+
+Go to the next reference.
+
+#### `info/previous-node`
+
+Function: `(info/previous-node)`.
+
+Go to the previous node.
+
+#### `info/previous-reference`
+
+Function: `(info/previous-reference)`.
+
+Go to the previous reference.
+
+#### `info/top`
+
+Function: `(info/top)`.
+
+Go to this manual's first node.
+
+#### `info/up`
+
+Function: `(info/up)`.
+
+Go up to the node this one is part of.
+
+#### `info/where`
+
+Function: `(info/where)`.
+
+Say which manual and node this is.
+
+#### `man/follow`
+
+Function: `(man/follow)`.
+
+Show the page named under the cursor (ls(1)).
+
+#### `man/next-reference`
+
+Function: `(man/next-reference)`.
+
+Go to the next reference to another page.
+
+#### `man/previous-reference`
+
+Function: `(man/previous-reference)`.
+
+Go to the previous reference to another page.
 
 ## `dot/modes.janet`
 
@@ -4936,6 +6244,24 @@ Function: `(places/known)`.
 
 Every remembered place: path -> @{:line :col :total :time :bookmarks}.
 
+#### `places/add-bookmark`
+
+Function: `(places/add-bookmark)`.
+
+Bookmark this place in the file.
+
+#### `places/bookmarks`
+
+Function: `(places/bookmarks)`.
+
+List this file's bookmarks; return goes to one, d removes it.
+
+#### `places/recent-files`
+
+Function: `(places/recent-files)`.
+
+List the files you've had open lately, newest first, with how far through each you were; return opens one where you left it.
+
 #### `places/remember`
 
 Function: `(places/remember buf)`.
@@ -4960,7 +6286,7 @@ What keys do in a menu: key -> :next, :previous, :accept, :finish (accept, or in
 
 Table or value.
 
-What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (keymap/completion), pan, or run their usual command. (bind (chord "13") :cancel keymap/prompt) changes one.
+What keys do at a prompt: key -> :cancel, :delete, :accept, :complete, :previous-history or :next-history. Other keys type, step through completions (keymap/completion), pan, or run their usual command. (keymap/bind (key/chord "13") :cancel keymap/prompt) changes one.
 
 #### `prompts/cancel?`
 
@@ -4972,7 +6298,7 @@ Whether `ev` is the key that cancels, as keymap/prompt has it.
 
 Function: `(prompts/choose lbl choices &named initial at keys)`.
 
-Ask for one of `choices` with a menu: values shown as their words, or {:text :value :selectable} tables. The first line is `lbl`. Starts on :initial (a value) if given, or on line :at (0 is the first choice, selectable or not). :keys gives the menu keys of its own, key -> value: pressing one chooses that value at once, as {(letter "234") :skip}; typed letters then don't jump to lines. Returns the chosen value.
+Ask for one of `choices` with a menu: values shown as their words, or {:text :value :selectable} tables. The first line is `lbl`. Starts on :initial (a value) if given, or on line :at (0 is the first choice, selectable or not). :keys gives the menu keys of its own, key -> value: pressing one chooses that value at once, as {(key/letter "234") :skip}; typed letters then don't jump to lines. Returns the chosen value.
 
 #### `prompts/choose-many`
 
@@ -5202,12 +6528,6 @@ Function: `(buffer/add buf)`.
 
 Add `buf` to the editor and show it.
 
-#### `buffer/bury`
-
-Function: `(buffer/bury buf)`.
-
-Leave a buffer without closing it: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
-
 #### `buffer/current`
 
 Function: `(buffer/current)`.
@@ -5238,6 +6558,12 @@ Function: `(buffer/show buf)`.
 
 Make `buf` the buffer that is showing, and return it. The one that was showing is left as leaving a buffer always is (its place remembered).
 
+#### `called-as-command?`
+
+Function: `(called-as-command?)`.
+
+Whether the command whose body this is was run as a command, from a key, by name or with call-command, rather than called from Janet.
+
 #### `command/all`
 
 Table or value.
@@ -5256,11 +6582,35 @@ Function: `(command/entry name)`.
 
 The command called `name`, its module loaded first if it is one that loads when first used. Nil if there's no such command.
 
+#### `command/mark-call`
+
+Function: `(command/mark-call name)`.
+
+Not for apps: call-command notes that it runs command `name`.
+
+#### `command/name`
+
+Function: `(command/name name)`.
+
+The name command `name` goes by now: itself, unless it's an old name.
+
+#### `command/renamed`
+
+Table or value.
+
+Commands' old names, before they had prefixes: old name -> name. The old names still work wherever a command is named.
+
+#### `command/run-body`
+
+Function: `(command/run-body name f)`.
+
+Not for apps: run a command's body, `f`, with called-as-command? true if call-command ran command `name`.
+
 #### `defcommand`
 
 Macro: `(defcommand name docstring & more)`.
 
-Define a command: (defcommand name "doc" \[] body...) (defcommand name "doc" \[(line :number "line") (path :file "file")] body...) Arguments are (name kind prompt). Run from a key or by name, each is read with its kind's reader in command/arg-readers (prompting where needed); called from code with call-command, given values are used instead. A plain symbol is an argument that is nil unless given. Put :repeat before the argument list to have a numeric argument run the command that many times. The body finds the editor, if it needs it, with (editor).
+Define a command, and a function of the same name: (defcommand name "doc" \[] body...) (defcommand name "doc" \[(line :number "line") (path :file "file")] body...) Arguments are (name kind prompt). Run from a key, by name or with call-command, each argument not given is read with its kind's reader in command/arg-readers (prompting where needed). Called as a function, it takes them in order like any other. A plain symbol is an argument that is nil unless given; those at the end may be left out. Put :repeat before the argument list to have a numeric argument run the command that many times. (called-as-command?) tells the body which way it was run. The body finds the editor, if it needs it, with (editor).
 
 #### `editor`
 
@@ -5344,13 +6694,13 @@ Say what went wrong: the display flashes every dot for error-flash seconds, then
 
 Function: `(key/chord s)`.
 
-Key for space + dots: (chord "14").
+Key for space + dots: (key/chord "14").
 
 #### `key/letter`
 
 Function: `(key/letter s)`.
 
-Key for a typed cell: (letter "14").
+Key for a typed cell: (key/letter "14").
 
 #### `key/of-event`
 
@@ -5374,7 +6724,7 @@ What `ev` is bound to in the current state, or nil.
 
 Table or value.
 
-Keys while choosing among completions: at a prompt that completes, and in a buffer straight after completing a name. Bind others with (bind key :next-completion keymap/completion).
+Keys while choosing among completions: at a prompt that completes, and in a buffer straight after completing a name. Bind others with (keymap/bind key :eval/next-completion keymap/completion).
 
 #### `keymap/global`
 
@@ -5638,6 +6988,48 @@ Function: `(shell/run-and-wait command dir)`.
 
 Run a shell command in `dir` and wait: {:out :status}. From the event loop, spc+123456 stops it (an error, as cancelling is).
 
+#### `shell/async-command`
+
+Function: `(shell/async-command)`.
+
+Run a shell command in the background. Its output goes to \*Async Shell Output\*; a message says when it's done.
+
+#### `shell/command`
+
+Function: `(shell/command)`.
+
+Run a shell command and wait for it. Its output is shown: one line as a message, more in \*Shell Output\*. With a numeric argument, the output is inserted at the cursor.
+
+#### `shell/goto-console`
+
+Function: `(shell/goto-console k)`.
+
+Show a Linux console by number.
+
+#### `shell/next-console`
+
+Function: `(shell/next-console)`.
+
+Show the next Linux console.
+
+#### `shell/previous-console`
+
+Function: `(shell/previous-console)`.
+
+Show the previous Linux console.
+
+#### `shell/show-async-output`
+
+Function: `(shell/show-async-output)`.
+
+Show \*Async Shell Output\*, if there is one.
+
+#### `shell/stop`
+
+Function: `(shell/stop)`.
+
+Stop the background commands still running.
+
 #### `shell/start-async`
 
 Function: `(shell/start-async command dir)`.
@@ -5657,6 +7049,12 @@ Function: `(shell/tidy text)`.
 Output without colour codes and carriage returns.
 
 ## `dot/stopwatch.janet`
+
+#### `stopwatch/start`
+
+Function: `(stopwatch/start)`.
+
+Get the stopwatch ready: any key starts it (spc+123456 instead cancels), and any key then stops it, saying the time to a thousandth of a second and putting it in the copy ring.
 
 #### `stopwatch/time-text`
 
@@ -5764,6 +7162,42 @@ Function: `(tags/read-tags file)`.
 
 Tags file `file` as a table: name -> array of places.
 
+#### `tags/build-file`
+
+Function: `(tags/build-file p)`.
+
+Make a tags table, a file named tags, of the definitions in a file or folder. For a folder it asks whether to take in the folders inside; the table goes in that folder and covers just what was read. For a file, only that file's definitions are replaced: in the table in use if the file is in its folder or one inside it, else in a table in the file's own folder. It becomes the global table if there isn't one yet.
+
+#### `tags/goto-definition`
+
+Function: `(tags/goto-definition)`.
+
+Ask for a name, completing from the tags table, and go to where it is defined. If it's defined in several places, a menu asks which.
+
+#### `tags/goto-this-definition`
+
+Function: `(tags/goto-this-definition)`.
+
+Go to where the name at the cursor is defined, as the tags table says. A Janet name with a module prefix, buffer/goto, finds goto if buffer/goto itself isn't there, and a keyword, :open-file, finds the command open-file.
+
+#### `tags/return`
+
+Function: `(tags/return)`.
+
+Go back to where you were before the last tags/goto-definition or tags/goto-this-definition; again, to where you were before that.
+
+#### `tags/set-global-table`
+
+Function: `(tags/set-global-table p)`.
+
+Choose the tags table every buffer uses unless it has its own: a tags file, or a folder with one.
+
+#### `tags/set-local-table`
+
+Function: `(tags/set-local-table p)`.
+
+Choose the tags table this buffer uses: a tags file, or a folder with one. Other buffers keep the global one.
+
 #### `tags/write-tags`
 
 Function: `(tags/write-tags prog out files deep keep-others)`.
@@ -5804,17 +7238,47 @@ Variable.
 
 Registered applications for the menu (spc+13478): {:name :doc :command}.
 
+#### `apps/menu`
+
+Function: `(apps/menu)`.
+
+Choose an application to run.
+
 #### `apps/register`
 
 Function: `(apps/register name command &opt docstring)`.
 
 Add an application to the menu, run by command `command`.
 
+#### `buffer/bury`
+
+Function: `(buffer/bury &opt buf)`.
+
+Leave a buffer without closing it, this one if none is given: show the one you were looking at before, and put this one at the back of the queue. Returns the buffer now showing, or nil if there is no other.
+
+#### `buffer/cd`
+
+Function: `(buffer/cd)`.
+
+Change the folder this buffer works in: where shell commands run, and where spc+f o and the like start. In the file manager, show that folder.
+
 #### `buffer/completer`
 
 Function: `(buffer/completer)`.
 
 A completer for the buffers by name.
+
+#### `buffer/copy-file-name`
+
+Function: `(buffer/copy-file-name)`.
+
+Put the whole path of this buffer's file (or the folder it shows) in the copy ring, for spc+p.
+
+#### `buffer/create`
+
+Function: `(buffer/create name)`.
+
+Make a new empty buffer.
 
 #### `buffer/folder`
 
@@ -5828,11 +7292,89 @@ Function: `(buffer/for-file file)`.
 
 Show the buffer of `file`, opening the file if no buffer has it, and return the buffer.
 
+#### `buffer/insert-file`
+
+Function: `(buffer/insert-file path)`.
+
+Insert a file's contents at the cursor.
+
+#### `buffer/kill`
+
+Function: `(buffer/kill)`.
+
+Close this buffer.
+
+#### `buffer/manager`
+
+Function: `(buffer/manager)`.
+
+List buffers; return shows one.
+
+#### `buffer/next`
+
+Function: `(buffer/next)`.
+
+Show the buffer at the back of the queue: the one spc+23 last left, or the one not looked at for longest.
+
+#### `buffer/open-file`
+
+Function: `(buffer/open-file path)`.
+
+Open a file.
+
+#### `buffer/open-file-at-cursor`
+
+Function: `(buffer/open-file-at-cursor)`.
+
+Open the file named at the cursor, its path from this buffer's folder if it doesn't start / or ~. Written file:line or file:line:column, as compilers, tests and grep give it, it goes to that line. A file already open is shown, not opened again.
+
+#### `buffer/previous`
+
+Function: `(buffer/previous)`.
+
+Show the buffer you were looking at before this one; again goes further back.
+
+#### `buffer/pwd`
+
+Function: `(buffer/pwd)`.
+
+Say the folder this buffer works in: where shell commands run, and where spc+f o and the like start.
+
+#### `buffer/rename`
+
+Function: `(buffer/rename)`.
+
+Give this buffer another name. Its file keeps its own.
+
+#### `buffer/revert`
+
+Function: `(buffer/revert)`.
+
+Read this buffer's file again, as it is now, after asking if you've changes that would be lost. The cursor stays where it was, as near as it can.
+
+#### `buffer/save`
+
+Function: `(buffer/save)`.
+
+Save the buffer to its file.
+
+#### `buffer/save-as`
+
+Function: `(buffer/save-as path)`.
+
+Save the buffer to a new file.
+
 #### `buffer/show-text`
 
 Function: `(buffer/show-text name text &opt mode)`.
 
 Show read-only text in a buffer called `name`, replacing any old one.
+
+#### `buffer/switch`
+
+Function: `(buffer/switch buf)`.
+
+Show a buffer by name.
 
 #### `buffer/visit`
 
@@ -5850,13 +7392,49 @@ Show a file as text in a new buffer, reporting any folder or file settings that 
 
 Function: `(command/completer _)`.
 
-Completer: every command's name.
+Completer: every command's name, and each name after its prefix.
+
+#### `help/janet`
+
+Function: `(help/janet)`.
+
+Show the Janet interaction buffer.
+
+#### `help/janet-reference`
+
+Function: `(help/janet-reference)`.
+
+Read the Janet reference: the language guide from janet-lang.org, then every function, macro and value Janet has, from its own documentation.
+
+#### `help/licence`
+
+Function: `(help/licence)`.
+
+Read Dot's licence, the GNU General Public License.
+
+#### `help/manual`
+
+Function: `(help/manual)`.
+
+Read Dot's manual: its keys, its settings, and each thing it does.
+
+#### `help/reference`
+
+Function: `(help/reference)`.
+
+Read Dot's reference: every command, setting, mode and function, from the descriptions in its source.
+
+#### `list/activate`
+
+Function: `(list/activate)`.
+
+Act on the list item under the cursor.
 
 #### `list/open`
 
 Function: `(list/open name items line-of activate &named braille keys at)`.
 
-Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[item index]), as {(letter "145") (fn \[item i] ...)} :at the item to start on (its index)
+Show `items` in a read-only buffer called `name`, replacing any old one. `line-of` makes an item's line; `activate` is called with ed and the item when the reader presses return on it. Options: :braille (fn \[item]) making an item's line as braille cells (code points), to show as it is, in place of `line-of` :keys more keys for this list: key -> (fn \[item index]), as {(key/letter "145") (fn \[item i] ...)} :at the item to start on (its index)
 
 #### `list/remove-item`
 
@@ -5980,11 +7558,107 @@ Function: `(web/call method params &opt session secret)`.
 
 Send Chromium a command and wait for its answer (in a fiber of its own: it waits). With `secret`, what's sent isn't logged.
 
+#### `open`
+
+Function: `(open text)`. Not reachable from `init.janet`.
+
+Open `text` (an address, or words to search for) in a new page.
+
+#### `web/activate`
+
+Function: `(web/activate)`.
+
+Follow the link, or use the field or button, at the cursor; elsewhere, fold or unfold the section.
+
+#### `web/address`
+
+Function: `(web/address)`.
+
+Say this page's address.
+
+#### `web/back`
+
+Function: `(web/back)`.
+
+Back to the page before this one.
+
+#### `web/controls`
+
+Function: `(web/controls)`.
+
+List the page's fields and buttons; return goes to one.
+
+#### `web/download`
+
+Function: `(web/download)`.
+
+Download what the link at the cursor leads to, to a file: you're asked where, the name it has offered. It comes in the background, with any cookies the page has for it (as if you'd followed it signed in).
+
+#### `web/downloads`
+
+Function: `(web/downloads)`.
+
+List the downloads under way: each file, how much of it has come and of how much, and the percentage, kept up to date as you read. Return says where one is going.
+
+#### `web/main`
+
+Function: `(web/main)`.
+
+Move to the page's main content.
+
+#### `web/next-control`
+
+Function: `(web/next-control)`.
+
+Move to the page's next field or button.
+
 #### `web/open`
 
 Function: `(web/open text)`.
 
-Open `text` (an address, or words to search for) in a new page.
+Open a web address, or search for words.
+
+#### `web/previous-control`
+
+Function: `(web/previous-control)`.
+
+Move to the field or button before this.
+
+#### `web/put-field`
+
+Function: `(web/put-field)`.
+
+Put this in the page's field, and go back to the page.
+
+#### `web/reload`
+
+Function: `(web/reload)`.
+
+Fetch this page again.
+
+#### `web/save-source`
+
+Function: `(web/save-source)`.
+
+Save the page's source, its HTML as it stands now (with what its scripts have added), to a file. spc+f s saves what you read, the braille.
+
+#### `web/search`
+
+Function: `(web/search text)`.
+
+Search the web.
+
+#### `web/search-key`
+
+Function: `(web/search-key)`.
+
+Put in your key for Brave's search service, so that searches go there; with nothing put in, forget it. It's kept in ~/.dot.d/web/brave-key, which only you can read.
+
+#### `web/submit`
+
+Function: `(web/submit)`.
+
+Press Enter in the field at the cursor, which sends most forms.
 
 ## `dot/wifi.janet`
 
@@ -6000,6 +7674,12 @@ Function: `(wifi/split-fields line)`.
 
 The fields of a line of nmcli's terse output: colons between, and a backslash before a colon or backslash within one.
 
+#### `wifi/networks`
+
+Function: `(wifi/networks)`. Not reachable from `init.janet`.
+
+List WiFi networks. Return joins one, or leaves the one joined (a \* marks it); d marks a saved one to be forgotten and x forgets those marked; g looks again; h joins one that hides its name; o turns WiFi off or on.
+
 ## `dot/writing.janet`
 
 #### `writing/count-text`
@@ -6008,9 +7688,9 @@ Function: `(writing/count-text cps)`.
 
 Words, characters and lines in code points: {:words :characters :lines}. A word is a run of anything but spaces (blank cells, in braille).
 
-#### `writing/export`
+#### `writing/export-to`
 
-Function: `(writing/export buf path)`.
+Function: `(writing/export-to buf path)`.
 
 Write buffer `buf` to `path` in the format its name ends in.
 
@@ -6043,6 +7723,30 @@ Start the spelling checker for a buffer's settings. Returns a table to pass to m
 Function: `(writing/stop-speller sp)`.
 
 Stop a spelling program started by start-speller.
+
+#### `writing/check-spelling`
+
+Function: `(writing/check-spelling)`.
+
+Check spelling from the cursor to the end of the buffer. At each word the checker doesn't know you are shown it where it stands, with the suggestions on the lines after: return on one replaces the word. From any line, s skips it, the full cell skips it everywhere, a adds it to your dictionary and n asks for a correction.
+
+#### `writing/count-words`
+
+Function: `(writing/count-words)`.
+
+Count the words, characters and lines in the region, or in the whole buffer if there is no mark.
+
+#### `writing/export`
+
+Function: `(writing/export)`.
+
+Export this buffer to another format: the name you give decides which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...).
+
+#### `writing/search-files`
+
+Function: `(writing/search-files text)`.
+
+Find text in the files of this buffer's folder and the folders inside it; return on a line opens the file there.
 
 ## `native/dotnative.c`
 
@@ -6177,7 +7881,6 @@ Names code can reach that have no description in the source yet.
 - `chess/king-square (dot/chess.janet)`
 - `chess/legal-moves (dot/chess.janet)`
 - `chess/moves-text (dot/chess.janet)`
-- `chess/new-game (dot/chess.janet)`
 - `chess/position (dot/chess.janet)`
 - `chess/rank-of (dot/chess.janet)`
 - `chess/ranks-per-view (dot/chess.janet)`
@@ -6197,3 +7900,4 @@ Names code can reach that have no description in the source yet.
 - `languages/rust-lang (dot/languages.janet)`
 - `languages/sh-lang (dot/languages.janet)`
 - `languages/yaml-lang (dot/languages.janet)`
+- `new-game (dot/chess.janet)`

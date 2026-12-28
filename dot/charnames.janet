@@ -1,4 +1,4 @@
-# dot/charnames.janet - what a character is called, for describe-char
+# dot/charnames.janet - what a character is called, for help/describe-char
 #
 # This file is part of Dot.
 #
@@ -16,7 +16,7 @@
 # sequences (Debian and Raspberry Pi OS: the package unicode-data, in
 # /usr/share/unicode), or where the setting unicode-data-path says. They
 # are read only when a name is first asked for. Without them
-# describe-char gives code points alone. Each function takes that
+# help/describe-char gives code points alone. Each function takes that
 # folder, nil for the usual places.
 
 (import ./native)

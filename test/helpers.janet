@@ -101,7 +101,7 @@
 (defn line-shown [] (def ed (editor)) (braille-of (map |(band $ 0x3F) ((ed :frame) :dots))))
 
 
-(defn words-forward [n] (repeat n (call-command :next-word)) (editor/redraw) (editor))
+(defn words-forward [n] (repeat n (call-command :cursor/next-word)) (editor/redraw) (editor))
 
 (defn prompt-text
   "The last frame, without trailing blank cells (dots 7-8 kept)."

@@ -173,21 +173,6 @@
       (put ed :buffer (or (find |(index-of $ (editor/buffers)) recent) (last (editor/buffers)))))
     (buffer/note-viewed)))
 
-(defn buffer/bury
-  "Leave a buffer without closing it: show the one you were looking at
-  before, and put this one at the back of the queue. Returns the buffer
-  now showing, or nil if there is no other."
-  [buf]
-  (def ed (editor))
-  (def recent (buffer/note-viewed))
-  (when-let [other (find |(and (not= $ buf) (index-of $ (editor/buffers))) recent)]
-    (when-let [i (index-of buf recent)] (array/remove recent i))
-    (array/push recent buf)
-    (when (= buf (buffer/current))
-      (put ed :buffer other)
-      (buffer/note-viewed))
-    other))
-
 (def- message-log-limit 500)
 
 (defn message
@@ -238,10 +223,114 @@
   [name entry]
   (put command/all name (if-let [f (dyn :current-file)] (merge entry {:file f}) entry)))
 
+(def command/renamed
+  "Commands' old names, before they had prefixes: old name -> name. The
+  old names still work wherever a command is named."
+  {:activate-item :list/activate :add-translation-rule :translation/add-rule
+   :application-menu :apps/menu :apropos :help/apropos
+   :backspace :editing/backspace :backward-form :janet/backward-form
+   :beginning-of-buffer :cursor/beginning-of-buffer
+   :beginning-of-line :cursor/beginning-of-line
+   :bind-key-globally :keymap/bind-globally
+   :bind-key-locally :keymap/bind-locally :buffer-info :buffer/info
+   :buffer-manager :buffer/manager :build-tags-file :tags/build-file
+   :bury-buffer :buffer/bury :cancel :command/cancel :cd :buffer/cd
+   :change-setting :settings/change :chord-7 :editing/chord-7
+   :chord-8 :editing/chord-8 :complete-symbol :eval/complete-symbol
+   :copy :editing/copy :copy-file-name :buffer/copy-file-name
+   :create-buffer :buffer/create :cut :editing/cut
+   :cut-line-down :editing/cut-line-down :cut-line-up :editing/cut-line-up
+   :delete :editing/delete :delete-blank-lines :editing/delete-blank-lines
+   :delete-indentation :editing/delete-indentation
+   :describe-char :help/describe-char
+   :describe-command :help/describe-command
+   :describe-function :help/describe-function
+   :describe-key :help/describe-key :describe-mode :help/describe-mode
+   :describe-prefix-bindings :help/describe-prefix
+   :describe-setting :help/describe-setting
+   :describe-this-function :janet/describe-this-function
+   :discard-translation-rules :translation/discard-rules
+   :dot-licence :help/licence :dot-manual :help/manual
+   :dot-reference :help/reference :end-of-buffer :cursor/end-of-buffer
+   :end-of-line :cursor/end-of-line :eval-buffer :eval/buffer
+   :eval-buffer-in-repl :janet/repl-eval-buffer
+   :eval-expression :eval/expression :eval-last-form :eval/last-form
+   :eval-print-last-form :eval/print-last-form :eval-region :eval/region
+   :eval-region-in-repl :janet/repl-eval-region
+   :execute-command :command/execute :forward-form :janet/forward-form
+   :goto-definition :tags/goto-definition
+   :goto-this-definition :tags/goto-this-definition
+   :indent-line :editing/indent-line :info :help/info
+   :info-column :position/column :info-line :position/line
+   :info-position :position/percent
+   :info-whole-position :position/whole-percent
+   :insert-date :editing/insert-date :insert-file :buffer/insert-file
+   :insert-parentheses :editing/insert-parentheses
+   :isearch :search/incremental :janet :help/janet
+   :janet-backtrace :eval/backtrace :janet-reference :help/janet-reference
+   :janet-repl :janet/repl :jump-to-line :cursor/to-line
+   :jump-to-mark :cursor/to-mark :jump-to-position :cursor/to-position
+   :kill-buffer :buffer/kill :kill-local-setting :settings/unset-local
+   :list-local-key-bindings :keymap/list-local
+   :list-settings :settings/list :man :help/man
+   :mark-whole-buffer :region/whole-buffer
+   :merge-translation-rules :translation/merge-rules
+   :move-past-close-and-reindent :editing/move-past-close-and-reindent
+   :narrow-to-region :region/narrow :newline :editing/newline
+   :next-buffer :buffer/next :next-character :cursor/next-character
+   :next-completion :eval/next-completion
+   :next-heading :cursor/next-heading :next-line :cursor/next-line
+   :next-paragraph :cursor/next-paragraph :next-word :cursor/next-word
+   :open-file :buffer/open-file :open-this-file :buffer/open-file-at-cursor
+   :pan-backward :view/pan-backward :pan-forward :view/pan-forward
+   :paste :editing/paste :paste-newer :editing/paste-newer
+   :paste-older :editing/paste-older :previous-buffer :buffer/previous
+   :previous-character :cursor/previous-character
+   :previous-completion :eval/previous-completion
+   :previous-heading :cursor/previous-heading
+   :previous-line :cursor/previous-line
+   :previous-paragraph :cursor/previous-paragraph
+   :previous-word :cursor/previous-word :pwd :buffer/pwd
+   :query-then-quit :editor/quit
+   :re-search-backward :search/regexp-backward
+   :re-search-forward :search/regexp-forward :redo :editing/redo
+   :reload-file-settings :settings/reload-file-settings
+   :reload-tables :translation/reload-tables :rename-buffer :buffer/rename
+   :replace-regexp :search/replace-regexp :replace-string :search/replace
+   :return-from-definition :tags/return
+   :reverse-isearch :search/incremental-backward
+   :revert-buffer :buffer/revert :route-cursor :cursor/to-route
+   :save :buffer/save :save-as :buffer/save-as
+   :save-some-buffers :buffer/save-some
+   :save-translation-rules :translation/save-rules
+   :set-global-tags-table :tags/set-global-table
+   :set-input-table :translation/set-input-table
+   :set-isearch-table :translation/set-isearch-table
+   :set-local-tags-table :tags/set-local-table :set-mark :region/set-mark
+   :set-mark-at-route :region/set-mark-at-route
+   :set-message-table :translation/set-message-table
+   :set-output-table :translation/set-output-table :show-time :help/time
+   :silently-quit :editor/quit-silently :switch-to-buffer :buffer/switch
+   :toggle-keyboard-mode :keyboard/toggle-mode
+   :toggle-region-style :view/toggle-region-style
+   :toggle-route-style :view/toggle-route-style
+   :toggle-status-cells :view/toggle-status-cells :toggle-view :view/toggle
+   :toggle-wrap :view/toggle-wrap
+   :translate-buffer :translation/translate-buffer :undo :editing/undo
+   :universal-argument :command/universal-argument
+   :view-messages :help/messages :where-is :help/where-is
+   :widen :region/widen})
+
+(defn command/name
+  "The name command `name` goes by now: itself, unless it's an old name."
+  [name]
+  (get command/renamed name name))
+
 (defn command/entry
   "The command called `name`, its module loaded first if it is one
   that loads when first used. Nil if there's no such command."
   [name]
+  (def name (command/name name))
   (var c (get command/all name))
   # Not known, but named for a lazy module: loading it may define it.
   (when (nil? c)
@@ -256,38 +345,71 @@
         now)
     c))
 
+# called-as-command? tells a command's body whether it was run as a
+# command (from a key, by name, or by call-command) rather than called
+# from Janet. call-command notes which command it is about to run; the
+# command's function takes that note as it starts, so that the commands
+# and other functions it calls don't see it.
+
+(defn command/mark-call "Not for apps: call-command notes that it runs command `name`." [name]
+  (setdyn :dot/command-call name))
+
+(defn command/run-body
+  "Not for apps: run a command's body, `f`, with called-as-command? true
+  if call-command ran command `name`."
+  [name f]
+  (def as (= (dyn :dot/command-call) name))
+  (setdyn :dot/command-call nil)
+  (def old (dyn :dot/as-command))
+  (setdyn :dot/as-command as)
+  (defer (setdyn :dot/as-command old) (f)))
+
+(defn called-as-command?
+  "Whether the command whose body this is was run as a command, from a
+  key, by name or with call-command, rather than called from Janet."
+  []
+  (truthy? (dyn :dot/as-command)))
+
 (defmacro defcommand
-  "Define a command:
+  "Define a command, and a function of the same name:
 
     (defcommand name \"doc\" [] body...)
     (defcommand name \"doc\" [(line :number \"line\") (path :file \"file\")] body...)
 
-  Arguments are (name kind prompt). Run from a key or by name, each is
-  read with its kind's reader in command/arg-readers (prompting where needed);
-  called from code with call-command, given values are used instead. A
-  plain symbol is an argument that is nil unless given. Put :repeat
-  before the argument list to have a numeric argument run the command
-  that many times.
+  Arguments are (name kind prompt). Run from a key, by name or with
+  call-command, each argument not given is read with its kind's reader
+  in command/arg-readers (prompting where needed). Called as a function,
+  it takes them in order like any other. A plain symbol is an argument
+  that is nil unless given; those at the end may be left out. Put
+  :repeat before the argument list to have a numeric argument run the
+  command that many times. (called-as-command?) tells the body which
+  way it was run.
 
   The body finds the editor, if it needs it, with (editor)."
   [name docstring & more]
   (def rep (= (first more) :repeat))
   (def [params & body] (if rep (slice more 1) more))
-  (def specs params)
-  (def names (map |(if (tuple? $) (first $) $) specs))
-  (def arg-specs (map |(if (tuple? $) [(get $ 1) (get $ 2)] [nil nil]) specs))
-  (def args (gensym))
-  # command/define and squash-spaces are embedded as values, so the
-  # macro works from any module or evaluated buffer.
-  ~(do (,command/define ,(keyword name)
-            {:doc (,squash-spaces ,docstring)
-             :repeat ,rep
-             :args ,(tuple/brackets ;(map |(tuple/brackets ;$) arg-specs))
-             :arg-names ,(tuple/brackets ;(map string names))
-             :fn (fn [& ,args]
-                   ,;(if (empty? names) [] [~(def ,(tuple/brackets ;names) ,args)])
-                   ,;body)})
-       ,(keyword name)))
+  (def names (map |(if (tuple? $) (first $) $) params))
+  (def arg-specs (map |(if (tuple? $) [(get $ 1) (get $ 2)] [nil nil]) params))
+  # Plain symbols at the end are optional.
+  (var first-opt (length params))
+  (while (and (> first-opt 0) (symbol? (get params (dec first-opt)))) (-- first-opt))
+  (def fn-params (if (< first-opt (length params))
+                   [;(slice names 0 first-opt) '&opt ;(slice names first-opt)]
+                   names))
+  (def kw (keyword name))
+  # The functions are embedded as values, so the macro works from any
+  # module or evaluated buffer.
+  ~(upscope
+     (defn ,name ,docstring ,(tuple/brackets ;fn-params)
+       (,command/run-body ,kw (fn [] ,;body)))
+     (,command/define ,kw
+       {:doc (,squash-spaces ,docstring)
+        :repeat ,rep
+        :args ,(tuple/brackets ;(map |(tuple/brackets ;$) arg-specs))
+        :arg-names ,(tuple/brackets ;(map string names))
+        :fn ,name})
+     ,kw))
 
 # ------------------------------------------------------------------
 # Keymaps
@@ -302,8 +424,8 @@
 # Lookup order: prefix keymap, then the buffer's minor modes in order,
 # then its major mode keymap, which inherits from keymap/global.
 
-(defn key/chord "Key for space + dots: (chord \"14\")." [s] [:chord (cells/dots s)])
-(defn key/letter "Key for a typed cell: (letter \"14\")." [s] [:dots (cells/dots s)])
+(defn key/chord "Key for space + dots: (key/chord \"14\")." [s] [:chord (cells/dots s)])
+(defn key/letter "Key for a typed cell: (key/letter \"14\")." [s] [:dots (cells/dots s)])
 
 (defn keymap/prefix
   "A prefix keymap called `name`. Pairs are dot strings (typed letters)
@@ -364,9 +486,9 @@
 (def keymap/completion
   "Keys while choosing among completions: at a prompt that completes,
   and in a buffer straight after completing a name. Bind others with
-  (bind key :next-completion keymap/completion)."
-  @{[:chord (cells/dots "48")] :next-completion
-    [:chord (cells/dots "17")] :previous-completion})
+  (keymap/bind key :eval/next-completion keymap/completion)."
+  @{[:chord (cells/dots "48")] :eval/next-completion
+    [:chord (cells/dots "17")] :eval/previous-completion})
 
 (defn- transient-binding [ev]
   (some (fn [[active? km]] (and (active?) (keymap/lookup km ev))) keymap/transient))

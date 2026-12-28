@@ -382,7 +382,7 @@
                        (not= 0x2800 (in out c)) (not= 0x2800 (in out (dec c))))
               (array/push spans {:from (+ base c) :to (+ base c) :break true
                                  :split (split-at p c)}))))
-        # What print the cells came from, for describe-char: translated
+        # What print the cells came from, for help/describe-char: translated
         # again when asked, not kept cell by cell.
         (array/push spans {:from base :to (+ base (length out)) :source text
                            :forms (when (some |(not= 0 $) forms) forms)
@@ -1256,25 +1256,21 @@
   (hooks/run-hooks :after-visit buf)
   buf)
 
-(defn view
-  "Show the document in file `path` as braille, in a new read-only
-  buffer. A long document appears at once and fills in behind you.
-  `table`, if given, is the table for this showing of it."
-  [path &opt table]
+(defcommand document/view
+  "Show the document in file `path` (Word, EPUB, HTML, Markdown...) as
+  braille, in a new read-only buffer. A long document appears at once
+  and fills in behind you. `table`, if given, is the table for this
+  showing of it."
+  [(path :file "view file") table]
   (def path (paths/expand-home path))
   (unless (os/stat path) (error (string "no file " path)))
   (view-tree (path/basename path) (fn [buf] (read buf path)) :source path :table table))
 
 
-(defcommand document/view
-  "Show a document (Word, EPUB, HTML, Markdown...) as braille to read." [(path :file "view file")]
-  (view path))
-
-
 # ------------------------------------------------------------------
 # Getting about
 
-# next-heading and previous-heading (in commands.janet) ask the mode:
+# cursor/next-heading and cursor/previous-heading (in commands.janet) ask the mode:
 # here, among the headings on show.
 (def- document-syntax
      {:move-heading
@@ -1382,7 +1378,7 @@
   [buf table]
   (if-let [f (buf :reshow)]
     (f buf table)
-    (view (get-in buf [:document :source]) table)))
+    (document/view (get-in buf [:document :source]) table)))
 
 (defcommand document/redisplay
   "Show this document again from its file, as the settings are now:
@@ -1402,12 +1398,12 @@
 (defmode document "A document shown as braille to read."
   :parent :text :title "Document"
   :files [".docx" ".odt" ".epub" ".rtf" ".fb2" ".pdf"]
-  :open view
+  :open document/view
   :info where
   :syntax document-syntax
   :settings {:wrap :lines}
-  :bindings {(key/chord "35") :next-heading
-             (key/chord "26") :previous-heading
+  :bindings {(key/chord "35") :cursor/next-heading
+             (key/chord "26") :cursor/previous-heading
              [:dots (cells/dots "8")] :document/fold-section    # return
              (key/chord "8") :document/fold-section
              (key/letter "124") :document/fold-section          # f

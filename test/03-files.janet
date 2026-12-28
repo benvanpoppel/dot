@@ -347,14 +347,14 @@
   # Typed after the folder offered: a second / starts again from the top.
   (defn cd [where]
     (put ed :message nil)
-    (command/start (fn [] (call-command :cd)))
+    (command/start (fn [] (call-command :buffer/cd)))
     (send ;(comp where) (typed "8")))
   (cd (string "/" dir))
   (check "cd sets the folder a buffer works in" (= (os/realpath dir) (buffer/folder buf)))
   (check "and says where" (string/has-suffix? "/dot-cd" (editor/message-text)))
   (cd "inner")
   (check "a folder within it is taken from there" (= (os/realpath (string dir "/inner")) (buffer/folder buf)))
-  (call-command :pwd)
+  (call-command :buffer/pwd)
   (check "pwd says which" (string/has-suffix? "/dot-cd/inner" (editor/message-text)))
   (cd "nowhere")
   (check "one that isn't there is refused" (and (string/find "no folder" (editor/message-text))
@@ -365,10 +365,10 @@
 (let [ed (editor-with "one")
       first-name ((buffer/current) :name)]
   (buffer/add (buffer/make :name "two" :text "two"))
-  (call-command :kill-buffer)
+  (call-command :buffer/kill)
   (check "closing a buffer names the one you're in now" (= first-name (editor/message-text)))
   (buffer/add (buffer/make :name "three" :text "three"))
-  (call-command :bury-buffer)
+  (call-command :buffer/bury)
   (check "and so does leaving one" (= first-name (editor/message-text))))
 
 (finish)

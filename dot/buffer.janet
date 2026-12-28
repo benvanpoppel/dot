@@ -111,7 +111,7 @@
 #   :file-settings :folder-settings :settings-problems   from its file
 #                                and folders (settings.janet)
 #   :completion :completion-point   a name being completed
-#   :mark-before :swapping       for set-mark pressed twice
+#   :mark-before :swapping       for region/set-mark pressed twice
 #
 # For a mode or app to set, and Dot to act on:
 #   :on-close (fn [])            called once when the buffer is closed

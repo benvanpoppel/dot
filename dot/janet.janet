@@ -182,8 +182,8 @@
        (goto-offset buf o)
        (error ,none))))
 
-(defmove forward-form "Move past the next form." form-forward "no more forms here")
-(defmove backward-form "Move back to the start of the form before the cursor." form-backward
+(defmove janet/forward-form "Move past the next form." form-forward "no more forms here")
+(defmove janet/backward-form "Move back to the start of the form before the cursor." form-backward
          "no forms before this one here")
 
 (defcommand janet/up-form "Move to the start of the form holding the cursor." :repeat []
@@ -247,7 +247,7 @@
   (while (and (< z (length line)) (name-char? (in line z))) (++ z))
   (when (< a z) (native/utf8-encode (array/slice line a z))))
 
-(defcommand describe-this-function
+(defcommand janet/describe-this-function
   "Show the documentation of the Janet function, variable or special
   form named at the cursor, in any buffer, without asking. On a keyword
   that names a command (:open-file), that command's." []
@@ -255,8 +255,8 @@
   (def name (or (symbol-at (buffer/current)) (error "no name at the cursor")))
   (def command (when (string/has-prefix? ":" name) (keyword (string/slice name 1))))
   (if (and command (command/entry command))
-    (call-command :describe-command command)
-    (call-command :describe-function name)))
+    (call-command :help/describe-command command)
+    (call-command :help/describe-function name)))
 
 # spc+h f (and any :symbol argument) starts from the name under the
 # cursor in Janet buffers.
@@ -353,18 +353,18 @@
   :title "Janet"
   :info where
   :syntax janet-syntax
-  :bindings {(key/chord "45") :complete-symbol        # complete the name
-             (key/chord "15") :eval-print-last-form    # spc+e: evaluate, insert
+  :bindings {(key/chord "45") :eval/complete-symbol        # complete the name
+             (key/chord "15") :eval/print-last-form    # spc+e: evaluate, insert
              (key/chord "17") :janet/previous-definition
              (key/chord "48") :janet/next-definition
-             (key/chord "26") :backward-form
-             (key/chord "35") :forward-form
+             (key/chord "26") :janet/backward-form
+             (key/chord "35") :janet/forward-form
              (key/chord "236") :janet/up-form})
 
 # ------------------------------------------------------------------
 # The REPL
 #
-# janet-repl (the spc+13478 menu's janet repl) is a buffer where what
+# janet/repl (the spc+13478 menu's janet repl) is a buffer where what
 # you type at the end is evaluated when you press return, if it's a
 # whole form (else return starts a new line of it), and what it printed
 # and its value come after it. What's above can be read and copied from,
@@ -437,7 +437,7 @@
   (set-input repl typed)
   (eval/report r))
 
-(defcommand eval-region-in-repl
+(defcommand janet/repl-eval-region
   "Evaluate the region's Janet in the REPL, where what it printed and
   its value are kept; its value is said here too." []
   (editor/commit-composition)
@@ -447,7 +447,7 @@
   (send-to-repl (native/utf8-encode (buffer/slice-range buf a z)) (string "region of " (buf :name))
                 (when (buf :file) (paths/absolute (buf :file)))))
 
-(defcommand eval-buffer-in-repl
+(defcommand janet/repl-eval-buffer
   "Evaluate this buffer's Janet in the REPL, where what it printed and
   its value are kept; its value is said here too." []
   (editor/commit-composition)
@@ -463,13 +463,13 @@
   (cond
     (empty? (string/trim text)) (error "type a form first")
     # Not finished: a new line of it, indented.
-    (not (eval/complete-source? text)) (call-command :newline)
+    (not (eval/complete-source? text)) (call-command :editing/newline)
     (do
       (def history (buf :history))
       (unless (= text (last history)) (array/push history text))
       (put buf :history-at nil)
       (def r (repl-evaluate buf text))
-      (when (r :error) (message "janet-backtrace says where")))))
+      (when (r :error) (message "eval/backtrace says where")))))
 
 (defn- step-history [dir]
   (def buf (buffer/current))
@@ -492,10 +492,10 @@
   :mode-keys {"1234" :janet-repl/previous     # p
               "1345" :janet-repl/next})       # n
 
-(defcommand janet-repl "Show the Janet REPL, starting it if need be." []
+(defcommand janet/repl "Show the Janet REPL, starting it if need be." []
   (editor/commit-composition)
   (def new (nil? (repl-buffer)))
   (buffer/show (open-repl))
   (when new (message "type a form, then return")))
 
-(apps/register "janet repl" :janet-repl)
+(apps/register "janet repl" :janet/repl)

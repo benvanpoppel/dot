@@ -59,15 +59,15 @@
   (send (chord "245") (chord "125"))
   (check "spc+h after a prefix lists the keys under it"
          (and (= "keys" ((buffer/current) :name))
-              (= "spc+j 14578 goto-this-definition\nspc+j 7 return-from-definition\nspc+j a places/add-bookmark\nspc+j b places/bookmarks\nspc+j d goto-definition\nspc+j l jump-to-line\nspc+j m jump-to-mark\nspc+j p jump-to-position"
+              (= "spc+j 14578 tags/goto-this-definition\nspc+j 7 tags/return\nspc+j a places/add-bookmark\nspc+j b places/bookmarks\nspc+j d tags/goto-definition\nspc+j l cursor/to-line\nspc+j m cursor/to-mark\nspc+j p cursor/to-position"
                  (text-of))))
   (send (typed "12345") (chord "124") (typed "134") (chord "125"))
   (check "after several prefixes, those under the last"
-         (= "spc+f m b buffer-manager\nspc+f m f files/open\nspc+f m m mail/open" (text-of)))
+         (= "spc+f m b buffer/manager\nspc+f m f files/open\nspc+f m m mail/open" (text-of)))
   (send (typed "12345") (chord "124") (chord "125"))
   (check "a prefix inside a prefix is listed with its own keys"
-         (and (string/find "\nspc+f m manager prefix\nspc+f m b buffer-manager\n" (text-of))
-              (string/find "\nspc+f s save\n" (text-of))))
+         (and (string/find "\nspc+f m manager prefix\nspc+f m b buffer/manager\n" (text-of))
+              (string/find "\nspc+f s buffer/save\n" (text-of))))
   (send (typed "12345"))
   (send (chord "156"))
   (check "so does a key on its own" (= "spc+156 is not bound" (editor/message-text)))
@@ -101,18 +101,18 @@
 
 (let [ed (editor-with "abc")]
   (send (chord "125") (typed "13") (chord "14"))
-  (check "spc+h k describes a key" (string/has-prefix? "copy:" (editor/message-text)))
+  (check "spc+h k describes a key" (string/has-prefix? "editing/copy:" (editor/message-text)))
   (send (chord "125") (typed "13") (chord "124") (typed "234"))
-  (check "including keys under a prefix" (string/has-prefix? "save:" (editor/message-text)))
+  (check "including keys under a prefix" (string/has-prefix? "buffer/save:" (editor/message-text)))
   (send (chord "125") (typed "13") (chord "12") (typed "2345") (typed "134"))
-  (check "and under nested prefixes" (string/has-prefix? "set-message-table (table-name):" (editor/message-text)))
+  (check "and under nested prefixes" (string/has-prefix? "translation/set-message-table (table-name):" (editor/message-text)))
   (send (chord "24") (chord "24"))
   (check "spc+i gives buffer info" (string/has-prefix? "untitled, line 1 of 1" (editor/message-text)))
   (send (chord "125") (typed "12"))
   (check "spc+h b lists bindings in a buffer"
          (and (= "keys" ((buffer/current) :name))
-              (string/find "spc+c copy" (text-of))
-              (string/find "spc+f s save" (text-of))))
+              (string/find "spc+c editing/copy" (text-of))
+              (string/find "spc+f s buffer/save" (text-of))))
   (check "the bindings buffer is read-only"
          (do (send (typed "1")) (string/find "read-only" (editor/message-text))))
   (send (chord "134"))
@@ -125,7 +125,7 @@
          (and (= "messages" ((buffer/current) :name)) (string/find "untitled, line" (text-of))))
   (send (chord "125") (typed "1") ;(type-braille "⠏⠁⠎⠞⠑") (typed "8"))
   (check "spc+h a lists matching commands" (and (= "apropos" ((buffer/current) :name))
-                                                (string/find "paste-older" (text-of))))
+                                                (string/find "editing/paste-older" (text-of))))
   (send (chord "125") (typed "134"))
   (check "spc+h m describes the mode" (string/find "output table: en-us-comp8" (text-of)))
   (send (chord "125") (typed "124") ;(comp "prompts/read-number") (typed "8"))
@@ -135,7 +135,7 @@
 (let [ed (editor-with "abc")]
   (def km @{})
   (put keymap/minor-modes :test km)
-  (keymap/bind (key/chord "1256") :end-of-buffer km)
+  (keymap/bind (key/chord "1256") :cursor/end-of-buffer km)
   (array/push ((buffer/current) :minor-modes) :test)
   (send (chord "1256"))
   (check "minor mode keymaps are searched first" (= 3 ((buffer/current) :col)))
@@ -144,7 +144,7 @@
 (let [ed (editor-with "abc")]
   (send (chord "125") (typed "2456") ;(type-braille "⠚⠥⠍⠏⠤⠞⠕⠤⠇⠊⠝⠑") (typed "8"))
   (check "spc+h w says where a command is: the braille keyboard's key first, then typing mode's"
-         (= "jump-to-line is on spc+j l, alt+j l" (editor/message-text)))
+         (= "cursor/to-line is on spc+j l, alt+j l" (editor/message-text)))
   (send (chord "125") (typed "2456") ;(type-braille "⠊⠝⠎⠑⠗⠞⠤⠋⠊⠇⠑") (typed "8"))
   (check "including prefixes" (string/find "spc+f i" (editor/message-text)))
   (send (chord "125") (typed "2456") ;(type-braille "⠁⠉⠞⠊⠧⠁⠞⠑⠤⠊⠞⠑⠍") (typed "8"))
@@ -153,7 +153,7 @@
   (send (chord "1346") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥⠋⠋⠑⠗") (typed "8"))
   (check "running a bound command by name mentions its key, show-tips? being on"
          (and (= 3 ((buffer/current) :col))
-              (= "end-of-buffer is on spc+456" (editor/message-text))))
+              (= "cursor/end-of-buffer is on spc+456" (editor/message-text))))
   (settings/set-global :show-tips? false)
   (put ed :message nil)
   (buffer/goto (buffer/current) [0 0])
@@ -167,9 +167,9 @@
 
 
 (let [ed (editor-with "abc")]
-  (send (chord "1346") ;(type-braille "⠚⠥⠍⠏⠤⠞⠕⠤⠇") (chord "45"))
+  (send (chord "1346") ;(type-braille "⠞⠕⠤⠇") (chord "45"))
   (check "spc+45 completes a command name at the prompt"
-         (string/has-suffix? "⠚⠥⠍⠏⠤⠞⠕⠤⠇⠊⠝⠑⣀" (prompt-text)))
+         (string/has-suffix? "⠞⠕⠤⠇⠊⠝⠑⣀" (prompt-text)))
   (send (typed "8"))
   (check "and the completed command runs" (not (nil? (editor/waiting))))
   (send (chord "123456"))
@@ -180,7 +180,7 @@
   (check "then spc+45 cycles through the others"
          (string/has-suffix? "⠎⠁⠧⠑⠤⠁⠎⣀" (prompt-text)))
   (send (chord "45"))
-  (check "to the next one" (string/has-suffix? "⠎⠁⠧⠑⠤⠎⠕⠍⠑⠤⠃⠥⠋⠋⠑⠗⠎⣀" (prompt-text)))
+  (check "to the next one" (string/has-suffix? "⠎⠁⠧⠑⠤⠁⠞⠞⠁⠉⠓⠍⠑⠝⠞⠎⣀" (prompt-text)))
   (send (chord "123456") (chord "1346") ;(type-braille "⠟⠟⠟") (chord "45"))
   (check "no match says so" (= "no completions" (editor/message-text)))
   (send (typed "7") (chord "123456")))
@@ -193,10 +193,10 @@
   (send (chord "17"))
   (check "spc+17 goes back" (string/has-suffix? "⠎⠁⠧⠑⣀" (prompt-text)))
   (send (chord "17"))
-  (check "and round to the last" (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text)))
+  (check "and round to the last" (string/has-suffix? "⠎⠁⠧⠑⠤⠎⠕⠍⠑⣀" (prompt-text)))
   (send (typed "7") (typed "7") (chord "45") (chord "48"))
   (check "after spc+45, spc+48 steps from what's there"
-         (string/has-suffix? "⠎⠁⠧⠑⠤⠞⠗⠁⠝⠎⠇⠁⠞⠊⠕⠝⠤⠗⠥⠇⠑⠎⣀" (prompt-text)))
+         (string/has-suffix? "⠎⠁⠧⠑⠤⠎⠕⠍⠑⣀" (prompt-text)))
   (send (chord "123456"))
   (send (chord "1346") ;(type-braille "⠵⠵⠵") (chord "48"))
   (check "with nothing to offer it says so" (= "no completions" (editor/message-text)))

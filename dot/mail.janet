@@ -122,7 +122,7 @@
 (defn- config-file [name]
   (def p (path/join (mail-dir) name))
   (unless (os/stat p)
-    (error (string "mail isn't set up: there's no " p " (see Mail in the manual: dot-manual)")))
+    (error (string "mail isn't set up: there's no " p " (see Mail in the manual: help/manual)")))
   p)
 
 (defn account
@@ -139,7 +139,7 @@
 (defn- program [which]
   (def name (settings/setting nil which))
   (or (program/find name)
-      (error (string "can't find " name "; see Mail in the manual (dot-manual)"))))
+      (error (string "can't find " name "; see Mail in the manual (help/manual)"))))
 
 (defn- run
   "Run a program with nothing to read from (Himalaya reads a message's

@@ -105,14 +105,14 @@
 
 (let [ed (editor-with "abc")]
   (def code |(get (native/louis-translate "en-us-comp8-ext.utb" $) :braille))
-  (send (chord "1346") ;(type-braille (code "change-setting")) (typed "8")
+  (send (chord "1346") ;(type-braille (code "change")) (typed "8")
         ;(type-braille (code "status-cells")) (typed "8") ;(type-braille (code "[:modified]")) (typed "8"))
-  (check "change-setting sets a value for this buffer"
+  (check "settings/change sets a value for this buffer"
          (and (deep= [:modified] (settings/setting (buffer/current) :status-cells))
               (= "buffer" (settings/setting-source (buffer/current) :status-cells))))
-  (send (chord "1346") ;(type-braille "⠅⠊⠇⠇⠤⠇") (chord "45") (typed "8")
+  (send (chord "1346") ;(type-braille "⠥⠝⠎⠑⠞⠤⠇") (chord "45") (typed "8")
         ;(type-braille (code "status-cells")) (typed "8"))
-  (check "kill-local-setting drops it" (= "default" (settings/setting-source (buffer/current) :status-cells)))
+  (check "settings/unset-local drops it" (= "default" (settings/setting-source (buffer/current) :status-cells)))
   (send (chord "136") (chord "12") (typed "1235"))
   (check "spc+u before a toggle sets it for every buffer"
          (and (= :expand (settings/setting (buffer/make) :route-style))
@@ -122,7 +122,7 @@
   (check "without it, just this buffer" (and (= "buffer" (settings/setting-source (buffer/current) :route-style))
                                             (= :park (settings/setting (buffer/make) :route-style))))
   (send (chord "1346") ;(type-braille "⠇⠊⠎⠞⠤⠎⠑⠞⠞⠊⠝⠛⠎") (typed "8"))
-  (check "list-settings lists them with where each comes from"
+  (check "settings/list lists them with where each comes from"
          (string/find "route-style :expand, buffer" (text-of))))
 
 (print "-- source formats and views")

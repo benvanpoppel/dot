@@ -85,9 +85,9 @@
     (check "as HTML, as the page stands"
            (let [t (slurp saved)] (and (string/has-prefix? "<!DOCTYPE html>" t) (string/find "Lettuce" t))))
     (check "spc+f s in a web page is save, as everywhere"
-           (= :save (get (get-in keymap/modes [:web (key/chord "124")]) (key/letter "234"))))
+           (= :buffer/save (get (get-in keymap/modes [:web (key/chord "124")]) (key/letter "234"))))
     (check "and the rest of spc+f is there too"
-           (= :save-as (get (get-in keymap/modes [:web (key/chord "124")]) (key/letter "1"))))
+           (= :buffer/save-as (get (get-in keymap/modes [:web (key/chord "124")]) (key/letter "1"))))
     # d downloads what the link at the cursor leads to.
     (def second-link (find |(= "the second page" (get-in $ [:link :text])) (get-in sample-page [:document :spans])))
     (buffer/goto sample-page [(second-link :line) (inc (second-link :from))])

@@ -163,7 +163,7 @@
   (def buf (show-page (string "man " topic) :man text {:headings heads}))
   (message (string "man " topic)))
 
-(defcommand man
+(defcommand help/man
   "Show a manual page: a name (ls), or a section then a name (3 printf).
   spc+45 completes the name." []
   (editor/commit-composition)
@@ -198,9 +198,9 @@
              (key/chord "8") :man/follow
              (key/letter "1345") :man/next-reference         # n
              (key/letter "1234") :man/previous-reference     # p
-             (key/letter "7") :previous-buffer               # backspace
-             (key/chord "35") :next-heading
-             (key/chord "26") :previous-heading})
+             (key/letter "7") :buffer/previous               # backspace
+             (key/chord "35") :cursor/next-heading
+             (key/chord "26") :cursor/previous-heading})
 
 # ------------------------------------------------------------------
 # Info manuals
@@ -432,7 +432,7 @@
           (put names base true)))))
   (sort (filter |(string/has-prefix? text $) (keys names))))
 
-(defcommand info
+(defcommand help/info
   "Read an info manual: its name (coreutils), or a topic in the
   directory of manuals; nothing for the directory itself." []
   (editor/commit-composition)
@@ -498,8 +498,8 @@
              (key/letter "145") :info/directory               # d
              (key/letter "7") :info/back                      # backspace
              (key/letter "123") :info/back                    # l, as in Emacs
-             (key/chord "35") :next-heading
-             (key/chord "26") :previous-heading})
+             (key/chord "35") :cursor/next-heading
+             (key/chord "26") :cursor/previous-heading})
 
-(apps/register "man" :man)
-(apps/register "info" :info)
+(apps/register "man" :help/man)
+(apps/register "info" :help/info)

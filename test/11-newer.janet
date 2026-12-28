@@ -54,14 +54,14 @@
 (let [made (sh/exec-slurp "janet" "tools/reference.janet")
       ed (editor-with "")]
   (check "the reference covers commands, settings, modes and functions"
-         (and (string/find "\n## `open-file`\n\nOpen a file.\n\nKeys: " made)
+         (and (string/find "\n## `buffer/open-file`\n\nOpen a file.\n\nKeys: " made)
               (string/find "\n#### `wrap`\n" made)
               (string/find "\n### `document`\n" made)
               (string/find "Function: `(keymap/bind key binding &opt keymap)`." made)
               (string/find "\n#### `modules/autoload`\n" made)))
   (check "doc/reference.md is up to date (make reference)"
          (= (string/trim made) (string/trim (slurp "doc/reference.md"))))
-  (call-command :dot-reference)
+  (call-command :help/reference)
   (settle)
   (def buf (buffer/current))
   (send (typed "14"))
@@ -152,7 +152,7 @@
   (when there
     (spit file (string "# Watson\n\n" watson "\n"))
     (settings/set-global :document/table "en-g3m.ctb")
-    (def buf (document/view file))
+    (def buf (call-command :document/view file))
     (def l (find-index |(> (length $) 30) (buf :lines)))
     (check "in a document too, IS never begins or ends a display line"
            (= 0 (sum (seq [width :range [10 41]] (is-at-edges (render/layout-block buf [l l] width))))))
@@ -169,7 +169,7 @@
       file (string (os/getenv "TMPDIR" "/tmp") "/dot-sequence.md")]
   (spit file "# Joined\n\nWe came and the man and the boy of the house and the dog with the cat for the day.\n")
   (settings/set-global :document/table "en-us-g2.ctb")
-  (def buf (document/view file))
+  (def buf (call-command :document/view file))
   (def l (find-index |(> (length $) 30) (buf :lines)))
   (def split (render/layout-block buf [l l] 20))
   (settings/set-local buf :split-sequences? false)
@@ -233,12 +233,12 @@
   (check "and without the binding it doesn't" (truthy? (editor/waiting)))
   (send (chord "123456"))
   # A display's own key, bound to panning, steps through a menu.
-  (keymap/bind [:key :left-scroll-down] :pan-forward)
+  (keymap/bind [:key :left-scroll-down] :view/pan-forward)
   (command/start (fn [] (message (string (prompts/choose "pick" ["apple" "banana" "cherry"])))))
   (editor/redraw)
   (send {:kind :key :name :left-scroll-down :space false :dots 0} (typed "8"))
   (check "a key bound to panning moves through a menu" (= "banana" (editor/message-text)))
-  (keymap/bind [:key :left-scroll-down] :pan-forward)
+  (keymap/bind [:key :left-scroll-down] :view/pan-forward)
   (keymap/bind (key/chord "13") :next keymap/menu)
   (command/start (fn [] (message (string (prompts/choose "pick" ["apple" "banana" "cherry"])))))
   (editor/redraw)
@@ -261,7 +261,7 @@
 
 # Folding a document.
 (let [ed (editor-with "")]
-  (def buf (document/view sample))
+  (def buf (call-command :document/view sample))
   (def shown (buf :document))
   (def total (length (shown :lines)))
   (defn hs [] (map first (sort (seq [[l m] :pairs (shown :meta) :when (= (m :kind) :heading)] [l m]))))
@@ -339,11 +339,11 @@
 
 # The manual opens in the viewer and folds to its sections.
 (let [ed (editor-with "")]
-  (call-command :dot-manual)
+  (call-command :help/manual)
   (settle)
   (def buf (buffer/current))
   (send (typed "14"))
-  (check "dot-manual opens the manual, which folds to its sections"
+  (check "help/manual opens the manual, which folds to its sections"
          (and (= :document (buf :mode)) (< (buffer/line-count buf) 40)
               (some |(string/has-prefix? "⠠⠙⠑⠋⠁⠥⠇⠞⠀⠅⠑⠽⠎" (native/utf8-encode $)) (buf :lines)))))
 

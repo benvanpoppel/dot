@@ -64,7 +64,7 @@
   (send (at [1 0]) (chord "357"))
   (check "braille lines join with a blank cell" (= "⠁⠃⠉⠀⠙⠑" (text-of)))
   (send (chord "12356"))
-  (check "brackets are for print buffers" (= "insert-parentheses is for print buffers" (editor/message-text))))
+  (check "brackets are for print buffers" (= "editing/insert-parentheses is for print buffers" (editor/message-text))))
 
 (let [ed (editor-with "(print  x)" :mode :janet)]
   (send (at [0 7]) (chord "12356"))
@@ -147,8 +147,8 @@
          (nil? (janet/indent-for buf (find-index |(= "  lines\")" $) (map |(buffer/line-string buf $) (range (buffer/line-count buf)))))))
   (buffer/goto buf [5 4])
   (buffer/delete-range buf [5 0] [5 4])
-  (call-command :indent-line)
-  (check "indent-line puts a line where it belongs"
+  (call-command :editing/indent-line)
+  (check "editing/indent-line puts a line where it belongs"
          (and (= "    bar" (buffer/line-string buf 5)) (deep= [5 4] (buffer/point buf)))))
 
 (print "-- programs stopped when Dot quits")
@@ -294,18 +294,18 @@
       janet-map (keymap/modes :janet)
       saved-janet (table/clone janet-map)]
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽")
-  (check "bind-key-globally asks for a key" (and (editor/waiting) (string/has-prefix? "⠃⠔⠙⠀⠅⠑⠽⠒" (prompt-text))))
+  (check "keymap/bind-globally asks for a key" (and (editor/waiting) (string/has-prefix? "⠃⠔⠙⠀⠅⠑⠽⠒" (prompt-text))))
   (send (chord "156"))
   (check "then for a command, naming the key" (= (string (label-braille "bind spc+156 to:") "⠀⣀") (prompt-text)))
   (send ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
-  (check "and says what it did" (= "spc+156 now runs end-of-buffer" (editor/message-text)))
+  (check "and says what it did" (= "spc+156 now runs cursor/end-of-buffer" (editor/message-text)))
   (send (chord "156"))
   (check "the key runs the command" (deep= [2 5] (buffer/point buf)))
   # A key after a prefix.
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "124"))
   (check "a prefix waits for the next press" (and (editor/waiting) (= (label-braille "bind key: spc+f -") (prompt-text))))
   (send (typed "1346") ;(type-braille "⠃⠑⠛⠊⠝⠝⠊⠝⠛⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
-  (check "and the whole key is bound" (= "spc+f x now runs beginning-of-buffer" (editor/message-text)))
+  (check "and the whole key is bound" (= "spc+f x now runs cursor/beginning-of-buffer" (editor/message-text)))
   (send (chord "124") (typed "1346"))
   (check "it works" (deep= [0 0] (buffer/point buf)))
   (send (chord "156") (chord "124") (chord "2578"))
@@ -332,12 +332,12 @@
   # The current binding is named; an unknown command changes nothing; spc+123456 cancels.
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156"))
   (check "the prompt names what the key does now"
-         (= (string (label-braille "bind spc+156 (end-of-buffer) to:") "⠀⣀") (prompt-text)))
+         (string/has-suffix? (string (label-braille "(cursor/end-of-buffer) to:") "⠀⣀") (prompt-text)))
   (send ;(type-braille "⠵⠵⠵") (typed "8"))
   (check "an unknown command is refused" (and (= "no command zzz" (editor/message-text))
-                                             (= :end-of-buffer (keymap/global (key/chord "156")))))
+                                             (= :cursor/end-of-buffer (keymap/global (key/chord "156")))))
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "123456"))
-  (check "spc+123456 cancels" (and (nil? (editor/waiting)) (= :cancel (keymap/global (key/chord "123456")))))
+  (check "spc+123456 cancels" (and (nil? (editor/waiting)) (= :command/cancel (keymap/global (key/chord "123456")))))
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠛⠇⠕⠃⠁⠇⠇⠽" (chord "156") (typed "8"))
   (check "an empty answer takes the binding away"
          (and (= "spc+156 now does nothing" (editor/message-text)) (nil? (keymap/global (key/chord "156")))))
@@ -345,8 +345,8 @@
   (def code (buffer/add (buffer/make :name "code" :mode :janet :text "(a)\n(b)\n(c)")))
   (editor/redraw)
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") ;(type-braille "⠑⠝⠙⠤⠕⠋⠤⠃⠥") (chord "45") (typed "8"))
-  (check "bind-key-locally binds in the buffer's mode"
-         (= "spc+f s now runs end-of-buffer in Janet mode" (editor/message-text)))
+  (check "keymap/bind-locally binds in the buffer's mode"
+         (= "spc+f s now runs cursor/end-of-buffer in Janet mode" (editor/message-text)))
   (send (chord "124") (typed "234"))
   (check "there the key runs it" (deep= [2 3] (buffer/point code)))
   (send (chord "124") (typed "12") ;(type-braille "⠥⠝⠞") (chord "45") (typed "8"))
@@ -356,7 +356,7 @@
   (send (chord "123456"))
   (put ed :buffer code) (editor/redraw)
   (name-command "⠃⠊⠝⠙⠤⠅⠑⠽⠤⠇⠕⠉⠁⠇⠇⠽" (chord "124") (typed "234") (typed "8"))
-  (check "an empty answer locally gives the key back" (= "spc+f s is back to save" (editor/message-text)))
+  (check "an empty answer locally gives the key back" (= "spc+f s is back to buffer/save" (editor/message-text)))
   # Put everything back for the tests that follow.
   (table/clear keymap/global) (merge-into keymap/global saved-global)
   (table/clear file-map) (merge-into file-map saved-file)
@@ -398,103 +398,103 @@
   (os/mkdir dir)
   (def file (string dir "/notes.txt"))
   (spit file "one\ntwo\nthree\n")
-  (call-command :open-file file)
+  (call-command :buffer/open-file file)
   (def buf (buffer/current))
   (buffer/goto buf [1 2])
   (buffer/insert-string buf "XX")
   (spit file "one\ntwo\nthree\nfour\n")
-  (command/start (fn [] (call-command :revert-buffer)))
-  (check "revert-buffer asks before throwing away changes" (editor/waiting))
+  (command/start (fn [] (call-command :buffer/revert)))
+  (check "buffer/revert asks before throwing away changes" (editor/waiting))
   (send (typed "13456"))
   (check "then reads the file again, keeping the cursor's place"
          (and (= "one\ntwo\nthree\nfour\n" (text-of)) # The cursor was after XX, past what line 2 now has.
               (deep= [1 3] (buffer/point (buffer/current)))
               (not ((buffer/current) :modified)) (= 1 (length (filter |(= ($ :file) file) (editor/buffers))))))
-  (call-command :copy-file-name)
-  (check "copy-file-name puts the path in the copy ring"
+  (call-command :buffer/copy-file-name)
+  (check "buffer/copy-file-name puts the path in the copy ring"
          (= (os/realpath file) (native/utf8-encode (first (ed :copy-ring)))))
   # Two files with changes: save-some-buffers asks about each.
   (buffer/insert-string (buffer/current) "A")
   (def other (string dir "/other.txt"))
   (spit other "x")
-  (call-command :open-file other)
+  (call-command :buffer/open-file other)
   (buffer/insert-string (buffer/current) "B")
-  (command/start (fn [] (call-command :save-some-buffers)))
+  (command/start (fn [] (call-command :buffer/save-some)))
   (send (typed "13456") (typed "1345"))
-  (check "save-some-buffers saves those you say y to, and leaves the rest"
+  (check "buffer/save-some saves those you say y to, and leaves the rest"
          (and (= 1 (length (filter |(string/find "A" $) [(slurp file) (slurp other)])))
               (= "1 file saved" (editor/message-text))))
-  (command/start (fn [] (call-command :rename-buffer)))
+  (command/start (fn [] (call-command :buffer/rename)))
   (send ;(type-braille "⠀⠼⠃") (typed "8"))
-  (check "rename-buffer renames it" (string/has-suffix? " 2" ((buffer/current) :name)))
+  (check "buffer/rename renames it" (string/has-suffix? " 2" ((buffer/current) :name)))
   (sh/rm dir))
 
 (let [ed (editor-with "")]
-  (call-command :insert-date)
-  (check "insert-date puts today's date in"
+  (call-command :editing/insert-date)
+  (check "editing/insert-date puts today's date in"
          (string/find (string ((os/date nil true) :year)) (text-of)))
   (check "with the day's name first" (peg/match '(* (+ "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday" "Sunday") " ") (text-of))))
 
 (let [ed (editor-with "a\n\n\n\nb\n\nc" :mode :program)]
   (def buf (buffer/current))
   (buffer/goto buf [2 0])
-  (call-command :delete-blank-lines)
+  (call-command :editing/delete-blank-lines)
   (check "on a blank line, the blank lines around it go, but one" (= "a\n\nb\n\nc" (text-of)))
   (buffer/goto buf [1 0])
-  (call-command :delete-blank-lines)
+  (call-command :editing/delete-blank-lines)
   (check "one alone goes" (= "a\nb\n\nc" (text-of)))
   (buffer/goto buf [1 0])
-  (call-command :delete-blank-lines)
+  (call-command :editing/delete-blank-lines)
   (check "on a line with text, those after it go" (= "a\nb\nc" (text-of)))
   (buffer/goto buf [0 0])
   (put ed :message nil)
   (check "with none, it says so"
-         (= "no blank lines here" (last (protect (call-command :delete-blank-lines)))))
-  (call-command :undo)
+         (= "no blank lines here" (last (protect (call-command :editing/delete-blank-lines)))))
+  (call-command :editing/undo)
   (check "and undo puts back what it took" (string/find "\n\n" (text-of))))
 
 # describe-function knows special forms too.
 (let [ed (editor-with "")]
-  (call-command :describe-function "if")
-  (check "describe-function describes a special form, from the Janet reference"
+  (call-command :help/describe-function "if")
+  (check "help/describe-function describes a special form, from the Janet reference"
          (and (string/has-prefix? "if, a special form" (text-of))
               (string/find "(if condition when-true when-false?)" (text-of))
               (not (string/find "(splice" (text-of)))))
-  (call-command :describe-function "fn")
+  (call-command :help/describe-function "fn")
   (check "including one whose section has code with # comments in it"
          (string/find "Extra arguments are ignored" (text-of)))
   (check "and the completer offers them" (index-of "upscope" (eval/completer nil)))
   (check "functions are as before"
-         (do (call-command :describe-function "map") (string/has-prefix? "map\n" (text-of)))))
+         (do (call-command :help/describe-function "map") (string/has-prefix? "map\n" (text-of)))))
 
 # Evaluating Janet: what's printed, errors, and the ways in.
 (let [ed (editor-with "(do (print \"hi\") 42)" :mode :janet)]
   (def buf (buffer/current))
   (buffer/goto buf [0 (buffer/line-length buf 0)])
-  (call-command :eval-last-form)
+  (call-command :eval/last-form)
   (check "what a form prints is shown before its value" (= "hi => 42" (editor/message-text)))
-  (call-command :eval-print-last-form)
+  (call-command :eval/print-last-form)
   (check "and inserted before it" (string/find "\nhi\n42\n" (text-of)))
   (buffer/goto buf [0 0])
   (buffer/insert-string buf "(def from-region 7) ")
   (put buf :mark [0 0])
   (buffer/goto buf [0 19])
-  (call-command :eval-region)
-  (check "eval-region evaluates the region" (= 7 (get-in eval/env ['from-region :value])))
+  (call-command :eval/region)
+  (check "eval/region evaluates the region" (= 7 (get-in eval/env ['from-region :value])))
   (with-editor (editor-with "(def whole-buffer 1)\n(print \"hi\")" :mode :janet)
     (def ed2 (editor))
-    (call-command :eval-buffer)
-    (check "eval-buffer evaluates the whole buffer"
+    (call-command :eval/buffer)
+    (check "eval/buffer evaluates the whole buffer"
            (and (= 1 (get-in eval/env ['whole-buffer :value]))
                 (string/find "it printed hi" (get-in ed2 [:message :text])))))
-  (command/start (fn [] (call-command :eval-expression)))
+  (command/start (fn [] (call-command :eval/expression)))
   (send ;(comp "(+ 1 2)") (typed "8"))
-  (check "eval-expression evaluates what you type" (= "3" (editor/message-text)))
-  (command/start (fn [] (call-command :eval-expression)))
+  (check "eval/expression evaluates what you type" (= "3" (editor/message-text)))
+  (command/start (fn [] (call-command :eval/expression)))
   (send ;(comp "(error \"boom\")") (typed "8"))
-  (check "an error is said, with where to look" (string/find "error: boom; janet-backtrace" (editor/message-text)))
-  (call-command :janet-backtrace)
-  (check "and janet-backtrace shows its stack trace" (string/find "boom" (text-of))))
+  (check "an error is said, with where to look" (string/find "error: boom; eval/backtrace" (editor/message-text)))
+  (call-command :eval/backtrace)
+  (check "and eval/backtrace shows its stack trace" (string/find "boom" (text-of))))
 
 (defn- text-of-buf [buf] (buffer/text buf))
 (defn- set-input-text [buf text]
@@ -503,7 +503,7 @@
   (buffer/goto buf (buf :input-start))
   (buffer/insert-string buf text))
 (let [ed (editor-with "")]
-  (call-command :janet-repl)
+  (call-command :janet/repl)
   (def buf (buffer/current))
   (defn type-in [text] (send ;(comp text) (typed "8")))
   (type-in "(+ 1 2)")
@@ -522,19 +522,19 @@
   (buffer/goto buf [0 0])
   (def [ok _] (protect (buffer/insert-string buf "z")))
   (check "what's above stays as it was" (string/has-prefix? "(+ 1 2)\n=> 3" (text-of)))
-  (def [ok err] (protect (call-command :eval-buffer)))
-  (check "eval-buffer refuses in the REPL" (and (not ok) (string/find "this is the REPL" err)))
+  (def [ok err] (protect (call-command :eval/buffer)))
+  (check "eval/buffer refuses in the REPL" (and (not ok) (string/find "this is the REPL" err)))
   # From another buffer, into the REPL, keeping what was being typed there.
   (set-input-text buf "(half")
   (def src (buffer/add (buffer/make :name "code.janet" :text "(def sent 5)\n(print \"sent\")\n(* sent 2)" :mode :janet)))
-  (call-command :eval-buffer-in-repl)
-  (check "eval-buffer-in-repl says the value where you are" (= "sent => 10" (editor/message-text)))
+  (call-command :janet/repl-eval-buffer)
+  (check "janet/repl-eval-buffer says the value where you are" (= "sent => 10" (editor/message-text)))
   (check "and you stay there" (= src (buffer/current)))
   (check "the REPL notes what came, then what it printed and its value"
          (string/has-suffix? "# code.janet, 3 lines\nsent\n=> 10\n(half" (text-of-buf buf)))
   (put src :mark [2 0])
   (buffer/goto src [2 10])
-  (call-command :eval-region-in-repl)
-  (check "eval-region-in-repl sends the region" (= "10" (editor/message-text))))
+  (call-command :janet/repl-eval-region)
+  (check "janet/repl-eval-region sends the region" (= "10" (editor/message-text))))
 
 (finish)

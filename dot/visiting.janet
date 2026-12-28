@@ -32,7 +32,11 @@
 # ------------------------------------------------------------------
 # Completers (spc+45 at a prompt)
 
-(defn command/completer "Completer: every command's name." [_] (map string (keys command/all)))
+(defn command/completer
+  "Completer: every command's name, and each name after its prefix."
+  [_]
+  (def names (map string (keys command/all)))
+  (distinct [;names ;(keep |(when-let [i (string/find "/" $)] (string/slice $ (inc i))) names)]))
 
 (defn buffer/completer
   "A completer for the buffers by name."
@@ -88,7 +92,7 @@
   :braille  (fn [item]) making an item's line as braille cells (code
             points), to show as it is, in place of `line-of`
   :keys     more keys for this list: key -> (fn [item index]), as
-            {(letter \"145\") (fn [item i] ...)}
+            {(key/letter \"145\") (fn [item i] ...)}
   :at       the item to start on (its index)"
   [name items line-of activate &named braille keys at]
   (def old (find |(= ($ :name) name) (editor/buffers)))
@@ -120,7 +124,28 @@
   (when (empty? (buf :lines)) (array/push (buf :lines) @[]))
   (buffer/goto buf [(max 0 (min index (dec (length (buf :items))))) 0]))
 
-(defcommand activate-item "Act on the list item under the cursor." []
+(defcommand buffer/bury
+  "Leave a buffer without closing it, this one if none is given: show
+  the one you were looking at before, and put this one at the back of
+  the queue. Returns the buffer now showing, or nil if there is no
+  other." [buf]
+  (when (called-as-command?) (editor/commit-composition))
+  (def buf (or buf (buffer/current)))
+  (def ed (editor))
+  (def recent (buffer/note-viewed))
+  (def other (find |(and (not= $ buf) (index-of $ (editor/buffers))) recent))
+  (when other
+    (when-let [i (index-of buf recent)] (array/remove recent i))
+    (array/push recent buf)
+    (when (= buf (buffer/current))
+      (put ed :buffer other)
+      (buffer/note-viewed)))
+  (when (called-as-command?)
+    (unless other (error "no other buffer"))
+    (message ((buffer/current) :name)))
+  other)
+
+(defcommand list/activate "Act on the list item under the cursor." []
   (def buf (buffer/current))
   (def item (get-in buf [:items (buf :line)]))
   (when (and item (buf :activate))
@@ -146,14 +171,14 @@
 # them. Going back sends this buffer to the back of the queue, so
 # pressing again goes further back; going forward brings the one at the
 # back to the front, undoing it.
-(defcommand previous-buffer
+(defcommand buffer/previous
   "Show the buffer you were looking at before this one; again goes
   further back." :repeat []
   (editor/commit-composition)
   (unless (buffer/bury (buffer/current)) (error "no other buffer"))
   (message ((buffer/current) :name)))
 
-(defcommand next-buffer
+(defcommand buffer/next
   "Show the buffer at the back of the queue: the one spc+23 last left,
   or the one not looked at for longest." :repeat []
   (editor/commit-composition)
@@ -164,14 +189,14 @@
   (buffer/note-viewed)
   (message (buf :name)))
 
-(defcommand switch-to-buffer "Show a buffer by name." [(buf :buffer "buffer")]
+(defcommand buffer/switch "Show a buffer by name." [(buf :buffer "buffer")]
   (buffer/show buf))
 
-(defcommand create-buffer "Make a new empty buffer." [(name :string "name")]
+(defcommand buffer/create "Make a new empty buffer." [(name :string "name")]
   (def name (string/trim name))
   (buffer/add (buffer/make :name (if (empty? name) "untitled" name))))
 
-(defcommand kill-buffer "Close this buffer." []
+(defcommand buffer/kill "Close this buffer." []
   (def buf (buffer/current))
   (when (and (buf :modified) (buf :file)
              (not (prompts/y-or-n? (string (buf :name) " is modified; close anyway?"))))
@@ -180,13 +205,6 @@
   # Where you are now, as when switching.
   (message ((buffer/current) :name)))
 
-(defcommand bury-buffer
-  "Leave this buffer without closing it, and go back to the one you
-  were looking at before." []
-  (editor/commit-composition)
-  (def buf (buffer/current))
-  (unless (buffer/bury buf) (error "no other buffer"))
-  (message ((buffer/current) :name)))
 
 (defn buffer/folder
   "The folder a buffer is about: the one it shows, or its file's, or
@@ -216,7 +234,7 @@
                           :initial (if (string/has-suffix? "/" here) here (string here "/"))
                           :history :file)))
 
-(defcommand cd
+(defcommand buffer/cd
   "Change the folder this buffer works in: where shell commands run,
   and where spc+f o and the like start. In the file manager, show that
   folder." []
@@ -235,7 +253,7 @@
     (do (put buf :directory dir)
         (message (paths/short-home dir)))))
 
-(defcommand pwd
+(defcommand buffer/pwd
   "Say the folder this buffer works in: where shell commands run, and
   where spc+f o and the like start." []
   (message (paths/short-home (buffer/folder (buffer/current)))))
@@ -437,27 +455,27 @@
   ((get-in modes/all [:document :open]) file)
   (message "c folds it to sections, return opens one, o lists every heading"))
 
-(defcommand dot-manual
+(defcommand help/manual
   "Read Dot's manual: its keys, its settings, and each thing it does." []
   (read-doc "manual.md" "the manual isn't here"))
 
-(defcommand dot-reference
+(defcommand help/reference
   "Read Dot's reference: every command, setting, mode and function,
   from the descriptions in its source." []
   (read-doc "reference.md" "no reference here; make reference writes it"))
 
-(defcommand janet-reference
+(defcommand help/janet-reference
   "Read the Janet reference: the language guide from janet-lang.org, then
   every function, macro and value Janet has, from its own documentation." []
   (read-doc "janet-reference.md" "no Janet reference here; make janet-reference writes it"))
 
-(defcommand dot-licence "Read Dot's licence, the GNU General Public License." []
+(defcommand help/licence "Read Dot's licence, the GNU General Public License." []
   (def file (or (paths/doc-file "COPYING") (find os/stat [(string paths/dot-root "/COPYING")])))
   (unless file (error "the licence isn't here"))
   (buffer/visit-text file)
   (put (buffer/current) :read-only true))
 
-(defcommand open-file "Open a file." [(path :file "file")]
+(defcommand buffer/open-file "Open a file." [(path :file "file")]
   (buffer/visit path))
 
 (defn buffer/for-file
@@ -504,7 +522,7 @@
       (set found [p line (when line (number-at (inc k)))])))
   found)
 
-(defcommand open-this-file
+(defcommand buffer/open-file-at-cursor
   "Open the file named at the cursor, its path from this buffer's folder
   if it doesn't start / or ~. Written file:line or file:line:column, as
   compilers, tests and grep give it, it goes to that line. A file
@@ -521,7 +539,7 @@
         (def l (min line (dec (buffer/line-count there))))
         (buffer/goto there [l (min (or col 0) (buffer/line-length there l))])))))
 
-(defcommand revert-buffer
+(defcommand buffer/revert
   "Read this buffer's file again, as it is now, after asking if you've
   changes that would be lost. The cursor stays where it was, as near as
   it can." []
@@ -544,7 +562,7 @@
       (buffer/goto new at)
       (message (string "read " (new :name) " again")))))
 
-(defcommand copy-file-name
+(defcommand buffer/copy-file-name
   "Put the whole path of this buffer's file (or the folder it shows) in
   the copy ring, for spc+p." []
   (def buf (buffer/current))
@@ -554,7 +572,7 @@
   (editing/ring-push (native/utf8-decode p))
   (message (string "copied " (paths/short-home p))))
 
-(defcommand rename-buffer "Give this buffer another name. Its file keeps its own." []
+(defcommand buffer/rename "Give this buffer another name. Its file keeps its own." []
   (def buf (buffer/current))
   (def name (string/trim (prompts/read-field "new name:" :initial (buf :name))))
   (when (empty? name) (command/abandon))
@@ -563,7 +581,7 @@
   (put buf :name name)
   (message name))
 
-(defcommand insert-file "Insert a file's contents at the cursor." [(path :file "insert file")]
+(defcommand buffer/insert-file "Insert a file's contents at the cursor." [(path :file "insert file")]
   (unless (os/stat path) (error (string "no file " path)))
   (def other (buffer/load-file path))
   (def buf (buffer/current))
@@ -572,14 +590,14 @@
     (buffer/insert-string buf text)
     (error "can't mix braille and print files yet; translate first")))
 
-(defcommand save-as "Save the buffer to a new file." [(path :file "save as")]
+(defcommand buffer/save-as "Save the buffer to a new file." [(path :file "save as")]
   (def buf (buffer/current))
   (hooks/run-hooks :before-save buf)
   (def p (buffer/save-file buf path))
   (message (string "saved " p))
   (hooks/run-hooks :after-save buf))
 
-(defcommand save "Save the buffer to its file." []
+(defcommand buffer/save "Save the buffer to its file." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (if (buf :file)
@@ -587,9 +605,9 @@
         (def p (buffer/save-file buf))
         (message (string "saved " p))
         (hooks/run-hooks :after-save buf))
-    (call-command :save-as)))
+    (call-command :buffer/save-as)))
 
-(defcommand buffer-manager "List buffers; return shows one." []
+(defcommand buffer/manager "List buffers; return shows one." []
   (editor/commit-composition)
   (def bufs (filter |(not= ($ :name) "buffers") (editor/buffers)))
   (list/open "buffers" bufs
@@ -599,7 +617,7 @@
                                       ", "))
                (fn [buf] (buffer/show buf))))
 
-(defcommand janet "Show the Janet interaction buffer." []
+(defcommand help/janet "Show the Janet interaction buffer." []
   (editor/commit-composition)
   (if-let [buf (find |(= ($ :name) "janet") (editor/buffers))]
     (buffer/show buf)
@@ -623,7 +641,7 @@
 
 (put hooks/wiring :add-application (fn [title command] (apps/register title command)))
 
-(defcommand application-menu "Choose an application to run." []
+(defcommand apps/menu "Choose an application to run." []
   (editor/commit-composition)
   (list/open "applications" apps/all
             |($ :name)
@@ -632,9 +650,9 @@
               (call-command (app :command)))))
 
 (apps/register "file manager" :files/open)
-(apps/register "buffer manager" :buffer-manager)
-(apps/register "janet" :janet)
-(apps/register "messages" :view-messages)
-(apps/register "manual" :dot-manual)
-(apps/register "reference" :dot-reference)
+(apps/register "buffer manager" :buffer/manager)
+(apps/register "janet" :help/janet)
+(apps/register "messages" :help/messages)
+(apps/register "manual" :help/manual)
+(apps/register "reference" :help/reference)
 

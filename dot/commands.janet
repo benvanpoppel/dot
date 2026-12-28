@@ -41,34 +41,34 @@
 # ------------------------------------------------------------------
 # Braille and translation
 
-(defcommand toggle-route-style
+(defcommand view/toggle-route-style
   "Switch between parking on a contraction and expanding the word under
   the cursor (spc+u first: for every buffer)." []
   (def v (settings/change :route-style
                          (if (= (settings/current :route-style) :park) :expand :park)))
   (message (string "routing " v)))
 
-(defcommand toggle-wrap
+(defcommand view/toggle-wrap
   "Reflow paragraphs to fill the display, or keep every line of text on
   lines of its own (spc+u first: for every buffer)." []
   (def v (settings/change :wrap (if (= (render/wrap-mode (buffer/current)) :reflow) :lines :reflow)))
   (message (string "wrap " v)))
 
-(defcommand toggle-region-style
+(defcommand view/toggle-region-style
   "Show the region as a block of dots 7-8, or only the mark's cell
   (spc+u first: for every buffer)." []
   (def v (settings/change :region-style
                          (if (= (settings/current :region-style) :block) :mark :block)))
   (message (string "region " v)))
 
-(defcommand toggle-status-cells
+(defcommand view/toggle-status-cells
   "Show or hide the status cells, everywhere. Which ones is the
   status-fields setting." []
   (def on (empty? (settings/current :status-cells)))
   (settings/set-global :status-cells (if on (settings/current :status-fields) []))
   (message (if on "status cells on" "status cells off")))
 
-(defcommand toggle-view
+(defcommand view/toggle
   "Show this buffer the other way: its braille, or its print in computer
   braille. Print derived from braille can be read and searched but not
   typed into." []
@@ -82,7 +82,7 @@
   (put buf :view next)
   (message (string next " view")))
 
-(defcommand translate-buffer
+(defcommand translation/translate-buffer
   "Make a braille copy of a print buffer, or a print copy of a braille
   buffer, using this buffer's tables." []
   (editor/commit-composition)
@@ -111,18 +111,18 @@
      (settings/change ,({:in :input-table :out :output-table :isearch :isearch-table} dir) table-name)
      (message (string ,lbl " table " (buffer/table-for (buffer/current) ,dir)))))
 
-(deftable-setter set-input-table :in "input")
-(deftable-setter set-output-table :out "output")
-(deftable-setter set-isearch-table :isearch "search")
+(deftable-setter translation/set-input-table :in "input")
+(deftable-setter translation/set-output-table :out "output")
+(deftable-setter translation/set-isearch-table :isearch "search")
 
-(defcommand set-message-table "Set the table used for messages." [(table-name :table "message")]
+(defcommand translation/set-message-table "Set the table used for messages." [(table-name :table "message")]
   (if table-name (settings/set-global :message-table table-name) (put settings/global :message-table nil))
   (message (string "message table " (settings/current :message-table))))
 
 (defn- rule-direction []
   (if (prompts/y-or-n? "output table? (n for input)") :out :in))
 
-(defcommand add-translation-rule
+(defcommand translation/add-rule
   "Add a liblouis rule to this mode's output or input table. It takes
   effect at once and is kept until saved or discarded."
   [(output :y-or-n "output table? (n for input)") (rule :code "rule")]
@@ -141,13 +141,13 @@
   (def counts (map |(f mode $) [:out :in]))
   (message (string verb " " (+ ;counts) " rules for " mode " mode")))
 
-(defcommand save-translation-rules "Keep this mode's added rules for later sessions." []
+(defcommand translation/save-rules "Keep this mode's added rules for later sessions." []
   (each-direction tables/save-rules "saved"))
 
-(defcommand discard-translation-rules "Drop this mode's rules added since the last save." []
+(defcommand translation/discard-rules "Drop this mode's rules added since the last save." []
   (each-direction tables/discard-rules "discarded"))
 
-(defcommand merge-translation-rules
+(defcommand translation/merge-rules
   "Fold this mode's saved rules into a table of its own that includes
   the base table." []
   (def mode ((buffer/current) :mode))
@@ -155,7 +155,7 @@
   (when (prompts/yes-or-no? (string "merge " mode " " dir " rules into one table?"))
     (message (string "merged into " (tables/merge-rules mode dir)))))
 
-(defcommand reload-tables
+(defcommand translation/reload-tables
   "Read every braille table again from its file, so changes to a table
   take effect without restarting Dot." []
   (tables/reload)
@@ -170,7 +170,7 @@
 # ------------------------------------------------------------------
 # Control
 
-(defcommand cancel
+(defcommand command/cancel
   "Back out one level: pending input, then the mark." []
   (def buf (buffer/current))
   (cond
@@ -180,7 +180,7 @@
 
 (defn- unsaved [] (filter |(and ($ :modified) ($ :file)) (editor/buffers)))
 
-(defcommand save-some-buffers
+(defcommand buffer/save-some
   "Save the files with unsaved changes: each, y saves it and n leaves it." []
   (editor/commit-composition)
   (def bufs (unsaved))
@@ -194,7 +194,7 @@
       (++ saved)))
   (message (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
 
-(defcommand query-then-quit
+(defcommand editor/quit
   "Leave Dot. For each file with unsaved changes, y saves it and n
   leaves it; if any are still unsaved, asks yes or no before leaving." []
   (def ed (editor))
@@ -210,7 +210,7 @@
                                    "; really quit?")))
     (put ed :quit true)))
 
-(defcommand silently-quit "Leave Dot at once, saving nothing and asking nothing." []
+(defcommand editor/quit-silently "Leave Dot at once, saving nothing and asking nothing." []
   (def ed (editor))
   (put ed :quit true))
 
@@ -221,176 +221,176 @@
   (table/clear keymap/global)
   (merge-into keymap/global
     @{# Motion
-      (key/chord "1") :previous-line
-      (key/chord "4") :next-line
+      (key/chord "1") :cursor/previous-line
+      (key/chord "4") :cursor/next-line
       # On every display with a braille keyboard, whatever else it has.
-      (key/chord "2") :pan-backward
-      (key/chord "5") :pan-forward
-      (key/chord "3") :previous-character
-      (key/chord "6") :next-character
-      (key/chord "13") :beginning-of-line          # k
-      (key/chord "46") :end-of-line
+      (key/chord "2") :view/pan-backward
+      (key/chord "5") :view/pan-forward
+      (key/chord "3") :cursor/previous-character
+      (key/chord "6") :cursor/next-character
+      (key/chord "13") :cursor/beginning-of-line          # k
+      (key/chord "46") :cursor/end-of-line
       # At a prompt, and straight after completing a name, these step
       # through completions (keymap/completion).
-      (key/chord "17") :previous-paragraph
-      (key/chord "48") :next-paragraph
-      (key/chord "123") :beginning-of-buffer       # l
-      (key/chord "456") :end-of-buffer
+      (key/chord "17") :cursor/previous-paragraph
+      (key/chord "48") :cursor/next-paragraph
+      (key/chord "123") :cursor/beginning-of-buffer       # l
+      (key/chord "456") :cursor/end-of-buffer
       # Editing
-      [:dots (cells/dots "7")] :backspace
-      [:dots (cells/dots "8")] :newline
+      [:dots (cells/dots "7")] :editing/backspace
+      [:dots (cells/dots "8")] :editing/newline
       # q leaves a read-only buffer (typed letters only reach keys there).
-      [:dots (cells/dots "12345")] :bury-buffer
-      (key/chord "7") :chord-7
-      (key/chord "8") :chord-8
-      (key/chord "15") :newline                    # e
-      (key/chord "145") :delete                    # d
-      (key/chord "357") :delete-indentation
-      (key/chord "12356") :insert-parentheses      # ( in computer braille
-      (key/chord "23456") :move-past-close-and-reindent   # )
-      (key/chord "1356") :undo                     # z
-      (key/chord "2346") :redo                     # the
+      [:dots (cells/dots "12345")] :buffer/bury
+      (key/chord "7") :editing/chord-7
+      (key/chord "8") :editing/chord-8
+      (key/chord "15") :editing/newline                    # e
+      (key/chord "145") :editing/delete                    # d
+      (key/chord "357") :editing/delete-indentation
+      (key/chord "12356") :editing/insert-parentheses      # ( in computer braille
+      (key/chord "23456") :editing/move-past-close-and-reindent   # )
+      (key/chord "1356") :editing/undo                     # z
+      (key/chord "2346") :editing/redo                     # the
       # Mark, region and copy ring
-      [:route-space] :set-mark-at-route
-      (key/chord "36") :set-mark
-      (key/chord "3678") :mark-whole-buffer
-      (key/chord "1457") :cut-line-up
-      (key/chord "1458") :cut-line-down
-      (key/chord "14") :copy                       # c
-      (key/chord "2578") :cut
-      (key/chord "1234") :paste                    # p
-      (key/chord "12347") :paste-older
-      (key/chord "12348") :paste-newer
+      [:route-space] :region/set-mark-at-route
+      (key/chord "36") :region/set-mark
+      (key/chord "3678") :region/whole-buffer
+      (key/chord "1457") :editing/cut-line-up
+      (key/chord "1458") :editing/cut-line-down
+      (key/chord "14") :editing/copy                       # c
+      (key/chord "2578") :editing/cut
+      (key/chord "1234") :editing/paste                    # p
+      (key/chord "12347") :editing/paste-older
+      (key/chord "12348") :editing/paste-newer
       # Search
-      (key/chord "234") :isearch                   # s
-      (key/chord "1235") :reverse-isearch          # r
+      (key/chord "234") :search/incremental                   # s
+      (key/chord "1235") :search/incremental-backward          # r
       # Control
-      (key/chord "123456") :cancel
-      (key/chord "1346") :execute-command          # x
-      (key/chord "136") :universal-argument        # u
+      (key/chord "123456") :command/cancel
+      (key/chord "1346") :command/execute          # x
+      (key/chord "136") :command/universal-argument        # u
       (key/chord "12345")                          # q
       (keymap/prefix "quit"
-        "12345" :query-then-quit               #   q
-        "1234578" :silently-quit)
-      (key/chord "2356") :eval-last-form
-      (key/chord "23568") :eval-print-last-form
+        "12345" :editor/quit               #   q
+        "1234578" :editor/quit-silently)
+      (key/chord "2356") :eval/last-form
+      (key/chord "23568") :eval/print-last-form
       (key/chord "24")                             # i
       (let [km (keymap/prefix "info"
-                 "24" :buffer-info               #   i: the summary
-                 "123" :info-line                #   l
-                 "14" :info-column               #   c
-                 "1" :info-position              #   a: within any narrowing
-                 "17" :info-whole-position       #   17: of the whole buffer
+                 "24" :buffer/info               #   i: the summary
+                 "123" :position/line                #   l
+                 "14" :position/column               #   c
+                 "1" :position/percent              #   a: within any narrowing
+                 "17" :position/whole-percent       #   17: of the whole buffer
                  "2456" :writing/count-words)]   #   w: buffer, or region
         # spc+i twice: the summary.
-        (put km (key/chord "24") :buffer-info)
+        (put km (key/chord "24") :buffer/info)
         km)
-      (key/chord "134578") :narrow-to-region
-      (key/chord "245678") :widen
-      (key/chord "2345") :show-time                # t
-      (key/chord "23") :previous-buffer
-      (key/chord "56") :next-buffer
-      (key/chord "25") :toggle-route-style
+      (key/chord "134578") :region/narrow
+      (key/chord "245678") :region/widen
+      (key/chord "2345") :help/time                # t
+      (key/chord "23") :buffer/previous
+      (key/chord "56") :buffer/next
+      (key/chord "25") :view/toggle-route-style
       # spc+m is kept for each mode's own commands (modes/prefix-key).
-      (key/chord "13478") :application-menu
+      (key/chord "13478") :apps/menu
       # Prefixes
       (key/chord "12")                             # b
       (keymap/prefix "braille"
-        "1235" :toggle-route-style             #   r
-        "134" :toggle-region-style             #   m (mark)
-        "1236" :toggle-view                    #   v
-        "2456" :toggle-wrap                    #   w
-        "234" :toggle-status-cells             #   s
+        "1235" :view/toggle-route-style             #   r
+        "134" :view/toggle-region-style             #   m (mark)
+        "1236" :view/toggle                    #   v
+        "2456" :view/toggle-wrap                    #   w
+        "234" :view/toggle-status-cells             #   s
         "2345" (keymap/prefix "translation"    #   t
-                 "12" :translate-buffer        #     b
-                 "134" :set-message-table      #     m
-                 "24" :set-input-table         #     i
-                 "135" :set-output-table       #     o
-                 "234" :set-isearch-table      #     s
-                 "1" :add-translation-rule     #     a
-                 "1235" :save-translation-rules     # r (record)
-                 "145" :discard-translation-rules   # d
-                 "245" :merge-translation-rules))   # j (join)
+                 "12" :translation/translate-buffer        #     b
+                 "134" :translation/set-message-table      #     m
+                 "24" :translation/set-input-table         #     i
+                 "135" :translation/set-output-table       #     o
+                 "234" :translation/set-isearch-table      #     s
+                 "1" :translation/add-rule     #     a
+                 "1235" :translation/save-rules     # r (record)
+                 "145" :translation/discard-rules   # d
+                 "245" :translation/merge-rules))   # j (join)
       (key/chord "124")                            # f
       (keymap/prefix "file"
-        "135" :open-file                       #   o
-        "13578" :open-this-file                #   ⣕: the file named at the cursor
-        "24" :insert-file                      #   i
-        "14" :create-buffer                    #   c
-        "234" :save                            #   s
-        "1" :save-as                           #   a
-        "12" :switch-to-buffer                 #   b
-        "13" :kill-buffer                      #   k
-        "12345" :bury-buffer                   #   q
+        "135" :buffer/open-file                       #   o
+        "13578" :buffer/open-file-at-cursor                #   ⣕: the file named at the cursor
+        "24" :buffer/insert-file                      #   i
+        "14" :buffer/create                    #   c
+        "234" :buffer/save                            #   s
+        "1" :buffer/save-as                           #   a
+        "12" :buffer/switch                 #   b
+        "13" :buffer/kill                      #   k
+        "12345" :buffer/bury                   #   q
         "134" (keymap/prefix "manager"         #   m
                 "124" :files/open            #     f
                 "134" :mail/open             #     m
-                "12" :buffer-manager))         #     b
+                "12" :buffer/manager))         #     b
       (key/chord "245")                            # j
       (keymap/prefix "jump"
-        "1234" :jump-to-position               #   p
-        "123" :jump-to-line                    #   l
-        "134" :jump-to-mark                    #   m
-        "145" :goto-definition                 #   d: asks for a name
-        "14578" :goto-this-definition          #   ⣙: the name at the cursor
-        "7" :return-from-definition)           #   backspace: back again
+        "1234" :cursor/to-position               #   p
+        "123" :cursor/to-line                    #   l
+        "134" :cursor/to-mark                    #   m
+        "145" :tags/goto-definition                 #   d: asks for a name
+        "14578" :tags/goto-this-definition          #   ⣙: the name at the cursor
+        "7" :tags/return)           #   backspace: back again
       (key/chord "125")                            # h
       (keymap/prefix "help"
-        "1" :apropos                           #   a
-        "12" :list-local-key-bindings          #   b
-        "14" :describe-command                 #   c
-        "16" :describe-char                    #   ⠡ (ch): the character at the cursor
-        "124" :describe-function               #   f
-        "12478" :describe-this-function        #   ⣋: the one named at the cursor
-        "13" :describe-key                     #   k
-        "134" :describe-mode                   #   m
-        "1236" :describe-setting               #   v
-        "2456" :where-is                       #   w
+        "1" :help/apropos                           #   a
+        "12" :keymap/list-local          #   b
+        "14" :help/describe-command                 #   c
+        "16" :help/describe-char                    #   ⠡ (ch): the character at the cursor
+        "124" :help/describe-function               #   f
+        "12478" :janet/describe-this-function        #   ⣋: the one named at the cursor
+        "13" :help/describe-key                     #   k
+        "134" :help/describe-mode                   #   m
+        "1236" :help/describe-setting               #   v
+        "2456" :help/where-is                       #   w
         "145" (keymap/prefix "documents"       #   d
-                "145" :dot-manual              #     d
-                "123" :dot-licence             #     l
-                "245" :janet-reference))       #     j
+                "145" :help/manual              #     d
+                "123" :help/licence             #     l
+                "245" :help/janet-reference))       #     j
       # Display controls: outer thumb keys pan, inner ones move by line.
-      [:route] :route-cursor
-      [:key :thumb-previous] :pan-backward
-      [:key :thumb-next] :pan-forward
-      [:key :thumb-left] :previous-line
-      [:key :thumb-right] :next-line
+      [:route] :cursor/to-route
+      [:key :thumb-previous] :view/pan-backward
+      [:key :thumb-next] :view/pan-forward
+      [:key :thumb-left] :cursor/previous-line
+      [:key :thumb-right] :cursor/next-line
       # Displays with a scroll pair at each end (HIMS): the left one
       # pans, the right one moves by line.
-      [:key :left-scroll-up] :pan-backward
-      [:key :left-scroll-down] :pan-forward
-      [:key :right-scroll-up] :previous-line
-      [:key :right-scroll-down] :next-line
+      [:key :left-scroll-up] :view/pan-backward
+      [:key :left-scroll-down] :view/pan-forward
+      [:key :right-scroll-up] :cursor/previous-line
+      [:key :right-scroll-down] :cursor/next-line
       # The Focus: its pan buttons, and the 80's bumpers, pan; the rockers
       # move by line.
-      [:key :pan-left] :pan-backward
-      [:key :pan-right] :pan-forward
-      [:key :left-bumper-up] :pan-backward
-      [:key :left-bumper-down] :pan-forward
-      [:key :right-bumper-up] :pan-backward
-      [:key :right-bumper-down] :pan-forward
-      [:key :left-rocker-up] :previous-line
-      [:key :left-rocker-down] :next-line
-      [:key :right-rocker-up] :previous-line
-      [:key :right-rocker-down] :next-line
+      [:key :pan-left] :view/pan-backward
+      [:key :pan-right] :view/pan-forward
+      [:key :left-bumper-up] :view/pan-backward
+      [:key :left-bumper-down] :view/pan-forward
+      [:key :right-bumper-up] :view/pan-backward
+      [:key :right-bumper-down] :view/pan-forward
+      [:key :left-rocker-up] :cursor/previous-line
+      [:key :left-rocker-down] :cursor/next-line
+      [:key :right-rocker-up] :cursor/previous-line
+      [:key :right-rocker-down] :cursor/next-line
       # A computer keyboard's own keys (the keyboard setting)
-      [:key :up] :previous-line
-      [:key :down] :next-line
-      [:key :left] :previous-character
-      [:key :right] :next-character
-      [:key :home] :beginning-of-line
-      [:key :end] :end-of-line
-      [:key :page-up] :pan-backward
-      [:key :page-down] :pan-forward
-      [:key :backspace] :backspace
-      [:key :enter] :newline
-      [:key :escape] :cancel
-      [:key :delete] :delete
+      [:key :up] :cursor/previous-line
+      [:key :down] :cursor/next-line
+      [:key :left] :cursor/previous-character
+      [:key :right] :cursor/next-character
+      [:key :home] :cursor/beginning-of-line
+      [:key :end] :cursor/end-of-line
+      [:key :page-up] :view/pan-backward
+      [:key :page-down] :view/pan-forward
+      [:key :backspace] :editing/backspace
+      [:key :enter] :editing/newline
+      [:key :escape] :command/cancel
+      [:key :delete] :editing/delete
       # F3 with a letter is a mode's own command (defmode's :mode-keys);
       # F4 with one is left for you.
-      [:key :f3] :previous-heading
-      [:key :f4] :next-heading}))
+      [:key :f3] :cursor/previous-heading
+      [:key :f4] :cursor/next-heading}))
 
 # ------------------------------------------------------------------
 # Typing mode's keys: a computer keyboard's Alt layers
@@ -440,15 +440,15 @@
         (when (= l (string/ascii-lower l))
           (put keymap/global [:alt (keyword l)] (typing-copy v))))))
   (merge-into keymap/global
-    @{[:alt :x] :cut
-      [:alt :a] :mark-whole-buffer
-      [:key :menu] :execute-command
-      [:key :capslock] :toggle-keyboard-mode}))
+    @{[:alt :x] :editing/cut
+      [:alt :a] :region/whole-buffer
+      [:key :menu] :command/execute
+      [:key :capslock] :keyboard/toggle-mode}))
 
 (install-global-keymap)
 (install-typing-keys)
 
-(defcommand toggle-keyboard-mode
+(defcommand keyboard/toggle-mode
   "Switch a computer keyboard between typing mode, where keys type their
   characters, and Perkins mode, where f d s j k l a ; are dots 1 to 8
   (Caps Lock does this). Switching to typing mode in a braille buffer
@@ -583,8 +583,8 @@
   :files [".md" ".markdown" ".mdown" ".mkd"]
   :settings {:wrap :lines}
   :syntax markdown-syntax
-  :bindings {(key/chord "35") :next-heading
-             (key/chord "26") :previous-heading})
+  :bindings {(key/chord "35") :cursor/next-heading
+             (key/chord "26") :cursor/previous-heading})
 
 (defmode list
   "A read-only list, one item a line: menus, file and buffer lists, help.
@@ -592,9 +592,9 @@
   :parent :text :title "List"
   :settings {:wrap :lines}
   :tables {:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}
-  :bindings {[:dots (cells/dots "8")] :activate-item
-             (key/chord "8") :activate-item
-             (key/chord "15") :activate-item})
+  :bindings {[:dots (cells/dots "8")] :list/activate
+             (key/chord "8") :list/activate
+             (key/chord "15") :list/activate})
 
 # Readers for the argument kinds that complete.
 (merge-into command/arg-readers

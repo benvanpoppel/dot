@@ -311,7 +311,7 @@
   (end-para)
   blocks)
 
-(defn export
+(defn export-to
   "Write buffer `buf` to `path` in the format its name ends in."
   [buf path]
   (when (= :braille (buffer/source-format buf))
@@ -345,7 +345,7 @@
   (when (= path (buf :file)) (error "that's this file; choose another name"))
   (when (and (os/stat path) (not (prompts/y-or-n? (string (path/basename path) " is there; replace it?"))))
     (command/abandon))
-  (export buf path)
+  (export-to buf path)
   (message (string "exported to " path)))
 
 (keymap/bind (key/letter "2456") :writing/count-words (keymap/global (key/chord "124")))      # spc+f w

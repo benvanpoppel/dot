@@ -190,7 +190,7 @@
   (if (r :error)
     (do (put ed :janet-trace (r :trace))
         (error (string (if (empty? printed) "" (string printed " | "))
-                       "error: " (r :error) (if (r :trace) "; janet-backtrace says where" ""))))
+                       "error: " (r :error) (if (r :trace) "; eval/backtrace says where" ""))))
     (message (string (if (empty? printed) "" (string printed " => ")) (string/format "%q" (r :value)))
              (settings/current :code-table))))
 
@@ -212,7 +212,7 @@
   (def ed (editor))
   (def buf (buffer/current))
   (and (buf :completion)
-       (index-of (ed :last-command) [:complete-symbol :next-completion :previous-completion])
+       (index-of (ed :last-command) [:eval/complete-symbol :eval/next-completion :eval/previous-completion])
        (deep= (buf :completion-point) (buffer/point buf))))
 
 (defn- complete-here
@@ -233,7 +233,7 @@
   (buffer/insert-string buf new)
   (put buf :completion-point (buffer/point buf)))
 
-(defcommand complete-symbol
+(defcommand eval/complete-symbol
   "Complete the Janet name before the cursor; again to cycle. Straight
   after, spc+48 and spc+17 step forward and back through the candidates."
   []
@@ -244,54 +244,54 @@
 # those keys are whatever else they are bound to.
 (array/push keymap/transient [completing-here? keymap/completion])
 
-(defcommand next-completion
+(defcommand eval/next-completion
   "Show the next completion of the name before the cursor." []
   (complete-here 1))
 
-(defcommand previous-completion
+(defcommand eval/previous-completion
   "Show the previous completion of the name before the cursor." []
   (complete-here -1))
 
-(defcommand next-word "Move to the next word." :repeat []
+(defcommand cursor/next-word "Move to the next word." :repeat []
   (editor/commit-composition)
   (buffer/word-forward (buffer/current)))
 
-(defcommand previous-word "Move to the previous word." :repeat []
+(defcommand cursor/previous-word "Move to the previous word." :repeat []
   (editor/commit-composition)
   (buffer/word-backward (buffer/current)))
 
-(defcommand eval-last-form
+(defcommand eval/last-form
   "Evaluate the Janet form before the cursor and show the result, after
   anything it printed." []
   (eval/report (eval-before-cursor)))
 
-(defcommand eval-print-last-form
+(defcommand eval/print-last-form
   "Evaluate the form before the cursor and insert what it printed, then
   the result." []
   (def r (eval-before-cursor))
   (when (r :error) (eval/report r))
   (buffer/insert-string (buffer/current) (string "\n" (r :out) (string/format "%q" (r :value)) "\n")))
 
-(defcommand eval-expression
+(defcommand eval/expression
   "Type a Janet form, from any buffer, and see its result." []
   (def src (prompts/read-field "eval:" :tables (settings/current :code-table) :history :janet-expression))
   (when (empty? (string/trim src)) (command/abandon))
   (eval/report (eval/evaluate src)))
 
-(defcommand eval-region "Evaluate the Janet forms in the region, and show the last one's result." []
+(defcommand eval/region "Evaluate the Janet forms in the region, and show the last one's result." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (unless (buf :mark) (error "no region"))
   (def [a z] (buffer/ordered (buf :mark) (buffer/point buf)))
   (eval/report (eval/evaluate (native/utf8-encode (buffer/slice-range buf a z)) (buf :file))))
 
-(defcommand eval-buffer
+(defcommand eval/buffer
   "Evaluate the whole buffer as Janet: a module you're changing, say, so
   that what it defines takes effect now." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (when (= :janet-repl (buf :mode))
-    (error "this is the REPL: type a form and press return; eval-buffer-in-repl sends another buffer here"))
+    (error "this is the REPL: type a form and press return; janet/repl-eval-buffer sends another buffer here"))
   (def r (eval/evaluate (buffer/text buf) (when (buf :file) (paths/absolute (buf :file)))))
   (if (r :error)
     (eval/report r)

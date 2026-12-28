@@ -329,7 +329,7 @@
          (def kind (ev :kind))
          (def dots (get ev :dots 0))
          (def letter (letter-of ev))
-         (def panning ({:pan-forward 1 :pan-backward -1} (keymap/lookup keymap/global ev)))
+         (def panning ({:view/pan-forward 1 :view/pan-backward -1} (keymap/lookup keymap/global ev)))
          (cond
            (not (input-kinds kind)) nil
            (prompts/cancel? ev) (do (put ed :modal nil)

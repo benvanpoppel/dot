@@ -207,7 +207,7 @@
 #
 # In both, the arrows, Home, End, Page Up and Down, Backspace, Enter,
 # Escape, Delete and Tab are named keys, [:key :up] and so on, and
-# Caps Lock is [:key :capslock] (toggle-keyboard-mode switches modes).
+# Caps Lock is [:key :capslock] (keyboard/toggle-mode switches modes).
 
 (def keyboard-dots
   "Perkins mode: the key that is each dot."

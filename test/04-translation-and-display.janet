@@ -103,7 +103,7 @@
   (send {:kind :key :name :thumb-right :space false :dots 0})
   (check "inner thumb keys move by line" (= 1 ((buffer/current) :line)))
   (check "scroll keys pan and move by line, unless bound to something else"
-         (deep= [:pan-backward :pan-forward :previous-line :next-line]
+         (deep= [:view/pan-backward :view/pan-forward :cursor/previous-line :cursor/next-line]
                 (tuple ;(map |(get keymap/global [:key $])
                              [:left-scroll-up :left-scroll-down :right-scroll-up :right-scroll-down]))))
   # From BRLTTY's names for the Focus 80's keys, all the way to commands.
@@ -113,10 +113,10 @@
                                 [;(seq [i :range [0 (length names)]] [0 (+ 40 i) (in names i)])
                                  [0 0 "Dot1"] [0 15 "Space"] [1 255 "RoutingKey"] [2 255 "NavrowKey"]])]
     (check "the Focus's pan buttons, bumpers and rockers pan and move by line"
-           (deep= @[:pan-backward :pan-forward :pan-backward :pan-forward :pan-backward :pan-forward
-                    :previous-line :next-line :previous-line :next-line]
+           (deep= @[:view/pan-backward :view/pan-forward :view/pan-backward :view/pan-forward :view/pan-backward :view/pan-forward
+                    :cursor/previous-line :cursor/next-line :cursor/previous-line :cursor/next-line]
                   (seq [i :range [0 (length names)]] (get keymap/global (tuple ;(get-in km [:groups 0 (+ 40 i)])))))))
-  (keymap/bind [:key :thumb-left (d "14")] :end-of-buffer)
+  (keymap/bind [:key :thumb-left (d "14")] :cursor/end-of-buffer)
   (send {:kind :key :name :thumb-left :space false :dots (d "14")})
   (check "a thumb key with dots is a key of its own" (deep= [2 3] (buffer/point (buffer/current))))
   (put keymap/global [:key :thumb-left (d "14")] nil))
@@ -160,13 +160,13 @@
   (put ed :message nil) (editor/redraw)
   (check "a table of one's own shows" (string/has-prefix? "⠁⠃" (line-shown)))
   (spit path "space \\s 0\nlowercase a 1\nlowercase b 123\n")
-  (call-command :reload-tables)
-  (check "reload-tables says so" (= "tables reloaded" (editor/message-text)))
+  (call-command :translation/reload-tables)
+  (check "translation/reload-tables says so" (= "tables reloaded" (editor/message-text)))
   (put ed :message nil) (editor/redraw)
   (check "and the changed table shows at once" (string/has-prefix? "⠁⠇" (line-shown)))
   (spit path "lowercase a 1\nnonsense b 12\n")
   (check "a table that no longer loads is reported, with liblouis's reason"
-         (let [err (try (do (call-command :reload-tables) "") ([err] (string err)))]
+         (let [err (try (do (call-command :translation/reload-tables) "") ([err] (string err)))]
            (and (string/has-prefix? (string "bad table " path) err)
                 (string/find "nonsense" err))))
   (os/rm path)
@@ -258,7 +258,7 @@
 (print "-- argument specs and nested prompts")
 
 (let [ed (editor-with "one\ntwo\nthree")]
-  (call-command :jump-to-line 3)
+  (call-command :cursor/to-line 3)
   (check "call-command passes arguments without prompting"
          (and (= 2 ((buffer/current) :line)) (nil? (editor/waiting))))
   (put command/arg-readers :colour (fn [p] (prompts/read-string p nil (fn [_] ["red" "green"]))))
@@ -435,8 +435,8 @@
   (send {:kind :key :name :menu :space false :dots 0} (ch "e") (ch "x") (ch "e")
         {:kind :key :name :tab :space false :dots 0})
   (editor/redraw)
-  (check "typing: Tab completes at a prompt (exe: execute-command)"
-         (string/find "⠑⠭⠑⠉⠥⠞⠑⠤⠉⠕⠍⠍⠁⠝⠙" (braille-of (last ((editor/display) :frames)))))
+  (check "typing: Tab completes at a prompt (exe: execute)"
+         (string/find "⠑⠭⠑⠉⠥⠞⠑⣀" (braille-of (last ((editor/display) :frames)))))
   (send (chord "123456")))
 
 (let [ed (editor-with "")

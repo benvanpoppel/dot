@@ -13,19 +13,19 @@
 
 # Tags tables: where each top-level definition in some source is.
 #
-#   build-tags-file          make one for a file or a folder
-#   goto-definition          ask for a name and go to its definition
-#   goto-this-definition     go to the definition of the name at the cursor
-#   set-local-tags-table     the table this buffer uses
-#   set-global-tags-table    the table every other buffer uses
-#   return-from-definition   back to where you were before going to one
+#   tags/build-file          make one for a file or a folder
+#   tags/goto-definition          ask for a name and go to its definition
+#   tags/goto-this-definition     go to the definition of the name at the cursor
+#   tags/set-local-table     the table this buffer uses
+#   tags/set-global-table    the table every other buffer uses
+#   tags/return   back to where you were before going to one
 #
-# spc+j d is goto-definition, spc+j ⣙ (d with 78, the thing at the
-# cursor) goto-this-definition, spc+j backspace
-# (dot 7) return-from-definition, as backspace goes back elsewhere.
+# spc+j d is tags/goto-definition, spc+j ⣙ (d with 78, the thing at the
+# cursor) tags/goto-this-definition, spc+j backspace
+# (dot 7) tags/return, as backspace goes back elsewhere.
 #
 # A tags table is a file named tags, in the format ctags writes.
-# build-tags-file has Universal Ctags make it (the setting
+# tags/build-file has Universal Ctags make it (the setting
 # ctags-program; Debian's and Raspberry Pi OS's package universal-ctags),
 # so every language ctags knows has tags; Janet, which it doesn't, it is
 # taught here: def, defn, defmacro, var, defcommand and every other
@@ -46,13 +46,13 @@
 (defgroup tags "Tags tables: where things are defined." :parent :dot)
 
 (defsetting tags-table nil
-  "The tags file goto-definition and goto-this-definition use. A
-  buffer's own value (set-local-tags-table) comes before the global one
-  (set-global-tags-table)."
+  "The tags file tags/goto-definition and tags/goto-this-definition use. A
+  buffer's own value (tags/set-local-table) comes before the global one
+  (tags/set-global-table)."
   :type :string :nullable true :permanent true :safe true :group :tags)
 
 (defsetting ctags-program "ctags"
-  "The program build-tags-file runs: Universal Ctags (sudo apt install
+  "The program tags/build-file runs: Universal Ctags (sudo apt install
   universal-ctags), a name on your PATH or a full path."
   :type :string :group :tags)
 
@@ -81,7 +81,7 @@
              ;(if deep ["-R"] names)])
   (def [ok proc] (protect (os/spawn args :p {:cd base :out :pipe :err :pipe})))
   (unless ok
-    (error (string "build-tags-file needs " prog ": sudo apt install universal-ctags,"
+    (error (string "tags/build-file needs " prog ": sudo apt install universal-ctags,"
                    " or set ctags-program")))
   (def out (:read (proc :out) :all))
   (def err (:read (proc :err) :all))
@@ -186,7 +186,7 @@
 
 (defn- current-table []
   (or (settings/setting (buffer/current) :tags-table)
-      (error "no tags table: build-tags-file makes one, set-global-tags-table chooses one")))
+      (error "no tags table: tags/build-file makes one, tags/set-global-table chooses one")))
 
 # ------------------------------------------------------------------
 # Going to a definition
@@ -213,7 +213,7 @@
         (error (string (place :name) " is past the end of " (buf :name) "; build the tags table again")))
       (place :line))))
 
-(def- trail-limit "How many places return-from-definition can go back through." 100)
+(def- trail-limit "How many places tags/return can go back through." 100)
 
 (defn- go-to [place]
   (def ed (editor))
@@ -236,9 +236,9 @@
   # No message: the display shows the jump.
   (buffer/goto buf [l col]))
 
-(defcommand return-from-definition
-  "Go back to where you were before the last goto-definition or
-  goto-this-definition; again, to where you were before that." []
+(defcommand tags/return
+  "Go back to where you were before the last tags/goto-definition or
+  tags/goto-this-definition; again, to where you were before that." []
   (def ed (editor))
   (editor/commit-composition)
   (def trail (get ed :definition-trail @[]))
@@ -273,7 +273,7 @@
       (when-let [k (last (string/find-all "/" bare))]
         (names (string/slice bare (inc k))))))
 
-(defcommand goto-definition
+(defcommand tags/goto-definition
   "Ask for a name, completing from the tags table, and go to where it is
   defined. If it's defined in several places, a menu asks which." []
   (def names (read-tags (current-table)))
@@ -298,7 +298,7 @@
   (while (and (< z (length line)) (ok? (in line z))) (++ z))
   (when (< a z) (native/utf8-encode (array/slice line a z))))
 
-(defcommand goto-this-definition
+(defcommand tags/goto-this-definition
   "Go to where the name at the cursor is defined, as the tags table
   says. A Janet name with a module prefix, buffer/goto, finds goto if
   buffer/goto itself isn't there, and a keyword, :open-file, finds the
@@ -311,7 +311,7 @@
 # ------------------------------------------------------------------
 # Making and choosing tables
 
-(defcommand build-tags-file
+(defcommand tags/build-file
   "Make a tags table, a file named tags, of the definitions in a file or
   folder. For a folder it asks whether to take in the folders inside;
   the table goes in that folder and covers just what was read. For a
@@ -354,14 +354,14 @@
   (read-tags file)
   file)
 
-(defcommand set-local-tags-table
+(defcommand tags/set-local-table
   "Choose the tags table this buffer uses: a tags file, or a folder
   with one. Other buffers keep the global one." [(p :file "tags table")]
   (def file (check-table p))
   (settings/set-local (buffer/current) :tags-table file)
   (message (string "this buffer uses " (paths/short-home file))))
 
-(defcommand set-global-tags-table
+(defcommand tags/set-global-table
   "Choose the tags table every buffer uses unless it has its own: a tags
   file, or a folder with one." [(p :file "tags table")]
   (def file (check-table p))

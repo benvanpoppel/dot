@@ -106,7 +106,7 @@
 
 (let [ed (editor-with "one two three four five six seven eight nine ten eleven twelve")]
   (send (chord "5"))
-  (check "spc+5 pans forward" (and (= :pan-forward (ed :last-command)) (> ((buffer/current) :col) 0)))
+  (check "spc+5 pans forward" (and (= :view/pan-forward (ed :last-command)) (> ((buffer/current) :col) 0)))
   (send (chord "2"))
   (check "spc+2 pans back" (deep= [0 0] (buffer/point (buffer/current))))
   (message "one two three four five six seven eight nine ten eleven twelve thirteen")
@@ -228,7 +228,7 @@
 
 (let [ed (editor-with "")]
   (send (chord "1346") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗⠁⠏") (typed "8"))
-  (check "spc+x runs a command by name (toggle-wrap)"
+  (check "spc+x runs a command by name (view/toggle-wrap)"
          (= "wrap lines" (editor/message-text)))
   # The start of a unique name runs it, and the history has the name.
   (send (chord "1346") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗") (typed "8"))
@@ -236,7 +236,7 @@
   (send (chord "1346") (chord "1") (typed "8"))
   (check "spc+1 at spc+x brings back the last command, by its full name"
          (and (= "wrap lines" (editor/message-text))
-              (deep= @["toggle-wrap"] (get-in ed [:histories :command])))))
+              (deep= @["view/toggle-wrap"] (get-in ed [:histories :command])))))
 
 # ------------------------------------------------------------------
 (print "-- region, copy ring, cancel")
@@ -339,7 +339,7 @@
 
 (let [ed (editor-with "(+ 1 2)\n(* 6 7)" :mode :janet)]
   (send (chord "456") (chord "23568"))
-  (check "eval-print-last-form inserts the result" (string/has-suffix? "(* 6 7)\n42\n" (text-of))))
+  (check "eval/print-last-form inserts the result" (string/has-suffix? "(* 6 7)\n42\n" (text-of))))
 
 (let [ed (editor-with "(defcommand hello \"Say hi.\" [] (message \"hi\"))" :mode :janet)]
   (send (chord "456") (chord "2356"))
@@ -449,6 +449,28 @@
     (check "a command uses the editor in force" (= "one" ((ed1 :message) :text)))
     (call-command :test/add 41)
     (check "and reads its arguments" (= "42" ((ed1 :message) :text)))))
+
+# A command is a function too.
+(let [ed (editor-with "")]
+  (defcommand test/double "Double a number, saying so when run as a command."
+    [(n :number "n")]
+    (when (called-as-command?) (message (string (* 2 n))))
+    (* 2 n))
+  (check "defcommand defines a function, called with its arguments" (= 10 (test/double 5)))
+  (check "called from Janet, it isn't run as a command" (nil? (editor/message-text)))
+  (check "call-command runs it as one, and returns its value"
+         (and (= 14 (call-command :test/double 7)) (= "14" (editor/message-text))))
+  (defcommand test/outer "Call test/double from inside a command." [] (test/double 1))
+  (put ed :message nil)
+  (call-command :test/outer)
+  (check "a command another calls isn't run as a command" (nil? (editor/message-text)))
+  (defcommand test/optional "Plain arguments at the end may be left out." [(a :string "a") b] [a b])
+  (check "plain arguments at the end may be left out" (deep= ["x" nil] (test/optional "x")))
+  (check "a command's old name finds it" (= :buffer/save (command/name :save)))
+  (check "and runs it" (= (command/entry :save) (command/entry :buffer/save)))
+  (check "spc+x finds a command by the part after its prefix"
+         (deep= @[:cursor/to-line] (command/complete "to-line")))
+  (check "or by its old name" (deep= @[:buffer/save] (command/complete "save"))))
 
 (check "with none in force, asking for it is an error"
        (with-editor nil (not (first (protect (editor))))))

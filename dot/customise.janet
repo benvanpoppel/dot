@@ -131,7 +131,7 @@
 (defcommand customise/describe "Describe the setting on this line of Customise." []
   (def item (get-in (buffer/current) [:items ((buffer/current) :line)]))
   (if (= :setting (get item :kind))
-    (call-command :describe-setting (item :name))
+    (call-command :help/describe-setting (item :name))
     (message (if item (get-in settings/groups [(item :name) :doc] "") ""))))
 
 (defcommand customise/save "Save Customise's changes for future sessions." []

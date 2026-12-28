@@ -41,7 +41,7 @@
 
 (let [log @[]]
   (defmode salad "Salad notes." :parent :text :files [".salad"] :title "Salad"
-    :bindings {(key/chord "1256") :end-of-buffer}
+    :bindings {(key/chord "1256") :cursor/end-of-buffer}
     :settings {:route-style :expand}
     :info (fn [buf] "fresh"))
   (defmode caesar "Caesar salad notes." :parent :salad :files [".caesar.salad"]
@@ -90,7 +90,7 @@
   (def f2 (fn [buf] (array/push log :before)))
   (def f3 (fn [buf] (array/push log :after)))
   (hooks/add-hook :after-visit f1) (hooks/add-hook :before-save f2) (hooks/add-hook :after-save f3)
-  (call-command :open-file path)
+  (call-command :buffer/open-file path)
   (send (chord "124") (typed "234"))
   (check "hooks run on visiting and saving" (deep= @[[:visit "dot-hooks.txt"] :before :after] log))
   (hooks/remove-hook :after-visit f1) (hooks/remove-hook :before-save f2) (hooks/remove-hook :after-save f3)
@@ -135,18 +135,18 @@
   (at [0 6])
   (send (chord "125") (typed "12478"))
   (check "spc+h ⣋ works in any buffer, and on a command's keyword describes the command"
-         (string/find "open-file" (text-of)))
+         (string/find "buffer/open-file" (text-of)))
   (buffer/show (first (editor/buffers)))
   (at [0 22])
-  (call-command :describe-this-function)
+  (call-command :janet/describe-this-function)
   (check "a module/name function" (string/has-prefix? "string/trim\n" (text-of)))
   (buffer/show (first (editor/buffers)))
   (at [0 40])
   (check "a name that isn't defined says so"
-         (= "no function nothing-defined-here" (get-in (protect (call-command :describe-this-function)) [1])))
+         (= "no function nothing-defined-here" (get-in (protect (call-command :janet/describe-this-function)) [1])))
   (at [0 64])
   (check "no name at the cursor says so"
-         (= "no name at the cursor" (get-in (protect (call-command :describe-this-function)) [1]))))
+         (= "no name at the cursor" (get-in (protect (call-command :janet/describe-this-function)) [1]))))
 
 # With Unicode's lists on the system (unicode-data), names; without, code points.
 (import ../dot/charnames)
@@ -159,17 +159,17 @@
               "U+0041 (no Unicode names here: install unicode-data, or set unicode-data-path)")
             (editor/message-text)))
   (at [0 3])
-  (call-command :describe-char)
+  (call-command :help/describe-char)
   (def thumbs (if names? "thumbs up: medium skin tone, U+1F44D U+1F3FD"
                 "U+1F44D (no Unicode names here: install unicode-data, or set unicode-data-path)"))
   (check "on an emoji, its name and every code point" (= thumbs (editor/message-text)))
   (at [0 4])
-  (call-command :describe-char)
+  (call-command :help/describe-char)
   (check "on its skin tone, the whole emoji"
          (= (if names? thumbs "U+1F3FD (no Unicode names here: install unicode-data, or set unicode-data-path)")
             (editor/message-text)))
   (at [0 6])
-  (call-command :describe-char)
+  (call-command :help/describe-char)
   (check "at the end of the line, says so" (= "end of line" (editor/message-text))))
 
 # show-unhandled-characters with a liblouis table: Dot does it itself
@@ -201,7 +201,7 @@
     (settings/set-global :output-table nil)))
 
 (let [ed (editor-with "")]
-  (call-command :open-file "dot/render.janet")
+  (call-command :buffer/open-file "dot/render.janet")
   (send (chord "48") (chord "48") (chord "48"))
   (send (chord "24") (chord "24"))
   (check "Dot's own source opens in Janet mode and reads by definition"
@@ -246,8 +246,8 @@
 # A mode's own commands go after spc+m.
 (let [ed (editor-with "abc")]
   (modes/define :soup "Soup notes." :parent :text :title "Soup"
-                 :mode-keys {"234" :end-of-buffer "15" :beginning-of-buffer})
-  (modes/define :broth "Broth notes." :parent :soup :mode-keys {"12" :next-character})
+                 :mode-keys {"234" :cursor/end-of-buffer "15" :cursor/beginning-of-buffer})
+  (modes/define :broth "Broth notes." :parent :soup :mode-keys {"12" :cursor/next-character})
   (modes/set-major (buffer/current) :broth)
   (send (chord "134") (typed "234"))
   (check "a key after spc+m runs the mode's command, its parent's included"
@@ -257,8 +257,8 @@
   (send (chord "134") (chord "125"))
   (check "spc+m spc+h lists them"
          (and (= "keys" ((buffer/current) :name))
-              (string/find "spc+m b next-character" (text-of))
-              (string/find "spc+m s end-of-buffer" (text-of))))
+              (string/find "spc+m b cursor/next-character" (text-of))
+              (string/find "spc+m s cursor/end-of-buffer" (text-of))))
   (each m [:soup :broth] (put modes/all m nil) (put keymap/modes m nil) (put command/all (keyword m "-mode") nil)))
 
 # F3 with a letter is what's after spc+m, each a binding of its own.
@@ -283,7 +283,7 @@
   (check "a mode built on it has its own, and the rest of its parent's"
          (= ["two" "two"] [(say (f3 "135")) (say (f3 "2345"))]))
   (check "F3 and F4 alone are the headings either way"
-         (= [:previous-heading :next-heading] [(keymap/global [:key :f3]) (keymap/global [:key :f4])]))
+         (= [:cursor/previous-heading :cursor/next-heading] [(keymap/global [:key :f3]) (keymap/global [:key :f4])]))
   (check "F4 with a letter is free" (= "f4+o is not bound" (say {:kind :key :name :f4 :space false :dots (d "135")}))))
 
 (finish)

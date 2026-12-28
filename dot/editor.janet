@@ -116,8 +116,9 @@
     (reader (or lbl (string kind)))))
 
 (defn call-command
-  "Run command `name` with the given arguments; any not given are read
-  as when the command is run from a key."
+  "Run command `name` as a command, with the given arguments; any not
+  given are read as when the command is run from a key. Returns what
+  the command returns."
   [name & given]
   (def ed (editor))
   (def c (command/entry name))
@@ -130,11 +131,15 @@
                 (in given i)
                 (command/read-arg ;(in specs i)))))
   (def times (if (c :repeat) (or (editor/argument) 1) 1))
-  (repeat times ((c :fn) ;args))
-  # universal-argument sets :keep-arg so its count reaches the next command.
+  (var result nil)
+  (repeat times
+    (command/mark-call name)
+    (set result (defer (command/mark-call nil) ((c :fn) ;args))))
+  # command/universal-argument sets :keep-arg so its count reaches the next command.
   (if (ed :keep-arg) (put ed :keep-arg nil) (put ed :arg nil))
-  # A command run by name (execute-command) counts as itself.
-  (put ed :last-command (ed :this-command)))
+  # A command run by name (command/execute) counts as itself.
+  (put ed :last-command (ed :this-command))
+  result)
 
 (def key/dot-names
   "Letters and contractions for chords, used when describing keys."
@@ -171,7 +176,7 @@
   [km names]
   (def ed (editor))
   (put ed :help-prefix {:keymap km :names (array/slice names)})
-  (call-command :describe-prefix-bindings))
+  (call-command :help/describe-prefix))
 
 (defn- say-unbound
   "Tell the reader that the key just pressed (the last of `names`, after
@@ -288,7 +293,7 @@
                 (put ed :message nil))))
     (if-let [m (ed :message)
              step (and (not (ed :prefix))
-                       ({:pan-forward 1 :pan-backward -1} (keymap/lookup keymap/global ev)))
+                       ({:view/pan-forward 1 :view/pan-backward -1} (keymap/lookup keymap/global ev)))
              n (length (render/text-segments (m :text) ((editor/display) :width) (m :tables)))
              seg (+ (get m :segment 0) step)
              _ (< -1 seg n)]

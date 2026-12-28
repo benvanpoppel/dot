@@ -127,7 +127,7 @@ int main(void) {
   (send (typed "8"))
   (check "return after { indents a level more" (= "        " (native/utf8-encode (buffer/line-at (buffer/current) 13))))
   (buffer/insert-string (buffer/current) "}")
-  (call-command :indent-line)
+  (call-command :editing/indent-line)
   (check "and a closing brace comes back out" (= "    }" (native/utf8-encode (buffer/line-at (buffer/current) 13)))))
 
 # Rust
@@ -173,7 +173,7 @@ function clean {
       ed (editor-with "")]
   (os/mkdir dir)
   (spit (string dir "/hi.sh") "echo ran it\n")
-  (call-command :open-file (string dir "/hi.sh"))
+  (call-command :buffer/open-file (string dir "/hi.sh"))
   (check "a .sh file opens in Shell mode" (= :sh ((buffer/current) :mode)))
   (send (chord "134") (typed "1235"))
   (check "spc+m r runs it" (string/has-prefix? "running sh " (editor/message-text)))
