@@ -22,11 +22,14 @@
 # it once for each thing you say, without its own screen, and reads
 # what it does as a stream of events:
 #
-#   claude -p --output-format stream-json --verbose
+#   claude -p --input-format stream-json --output-format stream-json --verbose
 #          --permission-mode <mode> [--resume <conversation>]
 #          --mcp-config <claude-permit.janet> --permission-prompt-tool mcp__dot__permit
 #
-# with your words on its input. Claude Code keeps each conversation
+# with your words on its input, as a message. Its input stays open until
+# it answers, so that what you send while it works, starting /btw, goes
+# to it then and is taken into what it's doing; one sent after it has
+# answered, as it finishes, starts the next turn. Claude Code keeps each conversation
 # itself, so the next turn carries on with --resume and its id.
 #
 # The buffer is like a story's: the conversation so far, which can only
@@ -36,7 +39,9 @@
 # you type is braille, read with your input table when you send it.
 #
 #   return (dot 8 or spc+8)   send what you've typed; on a line naming a
-#                             file, open it
+#                             file, open it; while Claude is
+#                             answering, start with /btw to add
+#                             something as it works
 #   spc+e                     a new line in what you're typing
 #   spc+35 / spc+26           the next / previous answer
 #   spc+m a                   attach a file to what you send next
@@ -699,6 +704,21 @@
     (put (state buf) :turn nil))
   (when (empty? turns) (stop-listening)))
 
+(defn- say-to
+  "Write `text` to Claude as a message, while its input is open."
+  [buf text]
+  (when-let [in (get (state buf) :input)]
+    (def line (string (json/encode {:type "user" :message {:role "user" :content text}}) "\n"))
+    (ev/spawn (protect (:write in line)))))
+
+(defn- close-input
+  "Claude has answered: nothing more goes to it this turn, so it ends."
+  [buf]
+  (def st (state buf))
+  (when-let [in (st :input)]
+    (put st :input nil)
+    (ev/spawn (protect (:close in)))))
+
 (defn- handle
   "Act on one event from Claude Code."
   [buf ev]
@@ -724,6 +744,7 @@
     (do
       (when (ev :session_id) (put st :id (ev :session_id)))
       (put st :answered true)
+      (close-input buf)
       # What you refused is noted already.
       (def refused (get st :refused @[]))
       (each d (get ev :permission_denials [])
@@ -828,11 +849,15 @@
     (show-entry buf {:who :note :text (string "for you: " (paths/short-home (string (outbox) "/" name)))}))
   names)
 
+# Set below: finish starts the next turn for what you said too late.
+(var- next-turn nil)
+
 (defn- finish
   "The program has ended: the turn is over."
   [buf status err]
   (def st (state buf))
   (put st :busy nil)
+  (close-input buf)
   (end-asking buf)
   (cond
     (st :stopped) (show-entry buf {:who :note :text "stopped"})
@@ -847,7 +872,11 @@
   (if (= buf (buffer/current))
     (message (if (st :stopped) "stopped" "claude has answered"))
     (message "claude has answered; it's in the claude buffer"))
-  (offer-files buf given))
+  (offer-files buf given)
+  # What you said by the way after it had answered goes now.
+  (when-let [later (st :later)]
+    (put st :later nil)
+    (next-turn buf later)))
 
 (defn- start-turn
   "Send `text` to Claude and follow what it does."
@@ -857,7 +886,7 @@
                 (error (string "can't find " (settings/setting buf :claude/program)
                                "; Claude Code needs installing (see Claude in the manual)"))))
   (def allowed (string/trim (settings/setting buf :claude/allowed-tools)))
-  (def args @[prog "-p" "--output-format" "stream-json" "--verbose"
+  (def args @[prog "-p" "--input-format" "stream-json" "--output-format" "stream-json" "--verbose"
               "--permission-mode" (settings/setting buf :claude/permission-mode)])
   (when (st :id) (array/concat args ["--resume" (st :id)]))
   (unless (empty? allowed) (array/concat args ["--allowedTools" allowed]))
@@ -876,10 +905,10 @@
   (put st :stopped false)
   (put st :turn-open true)
   (put st :follow true)
-  # Its input is what you said, and nothing more.
-  (ev/spawn
-    (protect (:write (proc :in) text))
-    (protect (:close (proc :in))))
+  # Its input stays open until it answers, for anything you add by the
+  # way (/btw) while it works.
+  (put st :input (proc :in))
+  (say-to buf text)
   (def err @"")
   (ev/spawn
     (while true
@@ -913,6 +942,8 @@
                  (when (and (st :incognito) (st :id)) (erase-record (st :id)))
                  (finish buf status (string err)))))))
 
+(set next-turn start-turn)
+
 (defn- fenced
   "A file's text in a Markdown code block, fenced with more backticks
   than any run in it."
@@ -932,10 +963,16 @@
                   (map |(string "Attached file: " ($ :path) "\n\n" (fenced ($ :text))) attached))
     "\n\n"))
 
-(defcommand send "Send Claude what you've typed, with any files attached." []
+# Something said by the way: /btw, or /btward, as G3M reads it without
+# a letter sign. What follows is the message.
+(def- by-the-way (peg/compile ~(* "/btw" (? "ard") (+ (set " \t\n") -1) (any (set " \t\n")) (<- (any 1)))))
+
+(defcommand send
+  "Send Claude what you've typed, with any files attached. While it's
+  answering, start with /btw to say something it takes in as it works."
+  []
   (def buf (chat-buffer))
   (def st (state buf))
-  (when (st :busy) (error "claude is still answering; spc+m s stops it"))
   (def start (buf :input-start))
   (def end [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])
   # What was typed is braille; Claude gets the print it stands for.
@@ -945,12 +982,21 @@
               (string/join (map |(native/utf8-encode (editing/read-braille buf $)) typed) "\n")))
   (def attached (get st :attachments @[]))
   (when (and (empty? text) (empty? attached)) (error "type something to send first"))
+  (def aside (when-let [m (peg/match by-the-way text)] (first m)))
+  (when (st :busy)
+    (unless aside (error "claude is still answering; start with /btw to add something, or spc+m s stops it"))
+    (when (and (empty? aside) (empty? attached)) (error "type something after /btw")))
   (buffer/delete-range buf start end)
   # The conversation shows what you typed, and a note for each file.
   (show-entry buf {:who :you :text (if (empty? text) "(files attached)" text)})
   (each a attached (show-entry buf {:who :note :text (string "attached: " (paths/short-home (a :path)))}))
   (buffer/goto buf (buf :input-start))
-  (start-turn buf (with-attachments text attached))
+  (def message-text (with-attachments (or aside text) attached))
+  (cond
+    (not (st :busy)) (start-turn buf message-text)
+    (st :input) (say-to buf message-text)
+    # It has answered and is finishing: this starts the next turn.
+    (put st :later (if (st :later) (string (st :later) "\n\n" message-text) message-text)))
   # Kept if Claude couldn't be started, to go with the next try.
   (put st :attachments @[]))
 

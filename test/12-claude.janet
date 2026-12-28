@@ -159,6 +159,36 @@
   (check "spc+m s stops it"
          (and (nil? (get-in buf [:claude :busy])) (some |(string/find "⠌⠕⠏⠏⠫" $) (lines-of buf))))
   (check "what you were typing is kept" (= "⠍⠕⠗⠑" (last (lines-of buf))))
+  # Saying something by the way while it works.
+  (buffer/delete-range buf (buf :input-start) [(dec (buffer/line-count buf)) 4])
+  (send ;(type-braille "⠺⠁⠊⠞") (typed "8"))
+  (settle)
+  (send ;(type-braille "⠸⠌⠃⠞⠺⠀⠍⠊⠇⠅") (typed "8"))
+  (settle)
+  (check "/btw while it answers is sent, and shown as yours"
+         (and (some |(string/has-prefix? "⠶⠀⠸⠌⠃⠞⠺" $) (lines-of buf))
+              (= "" (last (lines-of buf)))))
+  (until-idle buf)
+  (check "it goes to Claude as it works, without /btw, in the same turn"
+         (and (= "milk" ((last (logged)) :aside))
+              (= "wait" ((last (filter |($ :said) (logged))) :said))
+              (some |(string/find "⠝⠕⠞⠫⠒⠀⠍⠊⠇⠅" $) (lines-of buf))))
+  (send ;(type-braille "⠸⠌⠃⠞⠺⠀⠞⠑⠁") (typed "8"))
+  (until-idle buf)
+  (check "/btw when it isn't answering sends what follows as usual"
+         (= "tea" ((last (logged)) :said)))
+  (settings/set-local buf :input-table "g3m.janet")
+  (send ;(type-braille "⣌⠃⠞⠺⠀⠍⠊⠇⠅") (typed "8"))
+  (until-idle buf)
+  (settings/set-local buf :input-table nil)
+  (check "in G3M, /btw without a letter sign reads as /btward, which does as well"
+         (= "milk" ((last (logged)) :said)))
+  (check "the message from send mentions /btw while it's busy"
+         (do (send ;(type-braille "⠎⠇⠪") (typed "8")) (settle)
+             (send ;(type-braille "⠍⠕⠗⠑") (typed "8"))
+             (def said (editor/message-text))
+             (send (chord "134") (typed "234")) (until-idle buf)
+             (string/find "/btw" said)))
   # Another table shows the conversation again.
   (buffer/goto buf [(get-in buf [:claude :replies 1]) 0])
   (check "answers are contracted" (and (some |(string/find "⠐⠮" $) (lines-of buf))

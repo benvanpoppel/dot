@@ -965,6 +965,14 @@ can only be read; at the end is what you are typing.
 What you type is braille, read with your input table when you send it.
 Print pasted in, such as a shell command's output, shows in computer
 braille and goes to Claude exactly as it is.
+
+To say something while Claude is still answering, start what you type
+with /btw and press return: what follows goes to it straight away, and
+it takes it into what it's doing, without stopping. In G3M, /btw typed
+without a letter sign reads as /btward, which works as well. Return
+without /btw while it's answering says that it is still busy. A /btw
+sent just as it finishes goes as the next thing you say, and one sent
+when it isn't answering is sent as usual, without the /btw.
 Claude answers in Markdown, and each answer is shown as a document is,
 in your table for documents: headings, lists, emphasis, and code
 uncontracted so that names can be read exactly. What you said starts

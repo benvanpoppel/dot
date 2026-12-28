@@ -13,13 +13,24 @@
 # details.
 
 """Stands in for Claude Code in the tests: reads what was said on its
-input and prints the events `claude -p --output-format stream-json`
-would, a line each. What it does depends on what was said."""
+input, a message a line as `--input-format stream-json` has it, and
+prints the events `claude -p --output-format stream-json` would, a line
+each. What it does depends on what was said. Like Claude Code, it ends
+only when its input is closed."""
 import json, os, sys, time
 
-said = sys.stdin.read().strip()
 args = sys.argv[1:]
 log = os.environ.get("FAKE_CLAUDE_LOG")
+
+def hear():
+    """The next message on its input, or None when it's closed."""
+    line = sys.stdin.readline()
+    if not line:
+        return None
+    content = json.loads(line)["message"]["content"]
+    return (content if isinstance(content, str) else json.dumps(content)).strip()
+
+said = hear() or ""
 if log:
     with open(log, "a") as f:
         f.write(json.dumps({"args": args, "said": said, "cwd": os.getcwd()}) + "\n")
@@ -108,6 +119,15 @@ elif said == "name":
 elif said == "slow":
     text("Thinking about it.")
     time.sleep(60)
+elif said == "wait":
+    # Works until told something by the way, and takes it in.
+    text("Working on it.")
+    aside = hear()
+    if log:
+        with open(log, "a") as f:
+            f.write(json.dumps({"aside": aside}) + "\n")
+    text("Noted: " + str(aside))
+    out({"type": "result", "subtype": "success", "is_error": False, "result": "x", "session_id": session})
 elif said == "deny":
     text("I tried to push.")
     out({"type": "result", "subtype": "success", "is_error": False, "result": "I tried to push.",
@@ -120,3 +140,7 @@ else:
     text("Done.")
     out({"type": "result", "subtype": "success", "is_error": False, "result": "Done.",
          "session_id": session, "num_turns": 2, "total_cost_usd": 0.01, "permission_denials": []})
+
+# Anything more that comes is ignored; it ends when its input closes.
+while hear() is not None:
+    pass

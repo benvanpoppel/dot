@@ -258,7 +258,7 @@ Asks for: id (code).
 
 ## `claude/send`
 
-Send Claude what you've typed, with any files attached.
+Send Claude what you've typed, with any files attached. While it's answering, start with /btw to say something it takes in as it works.
 
 ## `claude/set-table`
 
@@ -3534,7 +3534,7 @@ Carry on a Claude Code conversation by its id: one begun outside Dot, or brought
 
 Function: `(claude/send)`.
 
-Send Claude what you've typed, with any files attached.
+Send Claude what you've typed, with any files attached. While it's answering, start with /btw to say something it takes in as it works.
 
 #### `claude/set-table`
 
@@ -6810,7 +6810,7 @@ Declare a setting. Options: :type (see Types; :data if not given), :choices, :nu
 
 Macro: `(defsetting name dflt docstring & opts)`.
 
-(defsetting name default "doc" :type :choice :choices \[...] :group g :safe true) In a module's own file the setting's name is the module's name, a slash and `name`, as a command's is: in mail.janet, (defsetting signature ...) declares mail/signature. Dot's own settings, declared here in settings.janet, have no prefix, nor do those declared in init.janet or evaluated code. `name` itself has no slash.
+(defsetting name default "doc" :type :choice :choices \[...] :group g :safe true) In a module's own file the setting's name is the module's name, a slash and `name`, as a command's is: in mail.janet, (defsetting account ...) declares mail/account. Dot's own settings, declared here in settings.janet, have no prefix, nor do those declared in init.janet or evaluated code. `name` itself has no slash.
 
 #### `settings/glob-match?`
 
