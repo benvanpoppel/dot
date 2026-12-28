@@ -174,7 +174,7 @@
     :read-only (truthy? read-only)
     # This buffer's own setting values (see settings.janet).
     :locals (if format @{:source-format format} @{})
-    # Minor modes, in lookup order. Each is a keyword in minor-mode-keymaps.
+    # Minor modes, in lookup order. Each is a keyword in keymap/minor-modes.
     :minor-modes @[]
     # Undo: a list of change groups, newest last. See record-change.
     :undo @[]

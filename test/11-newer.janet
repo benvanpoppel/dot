@@ -20,7 +20,7 @@
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/tables)
 (import ../dot/formats)
 (import ../dot/customise)
@@ -42,8 +42,8 @@
 
 # Markdown mode: lines are kept, headings can be stepped through.
 (let [ed (editor-with "# One\n\n- a\n- b\n\n```\n# not a heading\n```\n\n## Two\ntext\n")]
-  (def buf (e/current))
-  (e/set-major-mode buf :markdown)
+  (def buf (buffer/current))
+  (modes/set-major buf :markdown)
   (check "markdown mode keeps lines" (= :lines (render/wrap-mode buf)))
   (send (chord "35"))
   (check "spc+35 goes to the next heading, not into fenced code" (= 9 (buf :line)))
@@ -57,13 +57,13 @@
          (and (string/find "\n## `open-file`\n\nOpen a file.\n\nKeys: " made)
               (string/find "\n#### `wrap`\n" made)
               (string/find "\n### `document`\n" made)
-              (string/find "Function: `(bind key binding &opt keymap)`." made)
-              (string/find "\n#### `autoload`\n" made)))
+              (string/find "Function: `(keymap/bind key binding &opt keymap)`." made)
+              (string/find "\n#### `modules/autoload`\n" made)))
   (check "doc/reference.md is up to date (make reference)"
          (= (string/trim made) (string/trim (slurp "doc/reference.md"))))
-  (e/call-command :dot-reference)
+  (call-command :dot-reference)
   (settle)
-  (def buf (e/current))
+  (def buf (buffer/current))
   (send (typed "14"))
   (check "it opens in the viewer and folds to its sections"
          (and (= :document (buf :mode)) (<= (buffer/line-count buf) 8))))
@@ -93,10 +93,10 @@
   (check "unless it may be split between its words, which fills the line"
          (deep= @[[0 13] [13 22]] (render/segments cs 14 breaks))))
 (let [ed (editor-with "we came and the man and the boy of the house and the dog with the cat for the day and the rest of the" :width 20)]
-  (def buf (e/current))
-  (e/set-local buf :output-table "en-us-g2.ctb")
+  (def buf (buffer/current))
+  (settings/set-local buf :output-table "en-us-g2.ctb")
   (def joined (render/layout-block buf [0 0] 20))
-  (e/set-local buf :split-sequences? false)
+  (settings/set-local buf :split-sequences? false)
   (def whole (render/layout-block buf [0 0] 20))
   (defn fill [dls] (map |(length ($ :cells)) dls))
   (when (os/getenv "DOT_SHOW") (pp (fill joined)) (pp (fill whole))
@@ -111,8 +111,8 @@
 # A joined word in the lower dots never ends a line: there it would read
 # as punctuation. (With the G3M table, if it is installed.)
 (let [ed (editor-with (string/join (seq [_ :range [0 12]] "want to go by him, at the end. To see the") " "))
-      buf (e/current)]
-  (e/set-local buf :output-table "en-g3m.ctb")
+      buf (buffer/current)]
+  (settings/set-local buf :output-table "en-g3m.ctb")
   (def [there] (protect (native/louis-translate "en-g3m.ctb" "to")))
   (when there
     (var bad 0)
@@ -135,8 +135,8 @@
   (count |(let [cs ($ :cells)] (and (> (length cs) 0) (or (= (d "25") (first cs)) (= (d "25") (last cs))))) dls))
 (defn shown [dl] (native/utf8-encode (map cells/cell->cp (dl :cells))))
 (let [ed (editor-with watson)
-      buf (e/current)]
-  (e/set-local buf :output-table "en-g3m.ctb")
+      buf (buffer/current)]
+  (settings/set-local buf :output-table "en-g3m.ctb")
   (def [there] (protect (native/louis-translate "en-g3m.ctb" "to")))
   (when there
     (check "IS never begins or ends a display line"
@@ -151,7 +151,7 @@
   (def [there] (protect (native/louis-translate "en-g3m.ctb" "to")))
   (when there
     (spit file (string "# Watson\n\n" watson "\n"))
-    (e/set-global :document/table "en-g3m.ctb")
+    (settings/set-global :document/table "en-g3m.ctb")
     (def buf (document/view file))
     (def l (find-index |(> (length $) 30) (buf :lines)))
     (check "in a document too, IS never begins or ends a display line"
@@ -161,29 +161,29 @@
            (some |(and (string/has-suffix? "⠔⠋⠇⠥⠰⠑" (in dls $))
                        (string/has-prefix? "⠊⠎⠀⠏⠓⠽⠎⠊⠉⠇⠸" (in dls (inc $))))
                  (range (dec (length dls)))))
-    (e/set-global :document/table nil)
+    (settings/set-global :document/table nil)
     (os/rm file)))
 
 # The same in a document being viewed, whose buffer is braille already.
 (let [ed (editor-with "" :width 20)
       file (string (os/getenv "TMPDIR" "/tmp") "/dot-sequence.md")]
   (spit file "# Joined\n\nWe came and the man and the boy of the house and the dog with the cat for the day.\n")
-  (e/set-global :document/table "en-us-g2.ctb")
+  (settings/set-global :document/table "en-us-g2.ctb")
   (def buf (document/view file))
   (def l (find-index |(> (length $) 30) (buf :lines)))
   (def split (render/layout-block buf [l l] 20))
-  (e/set-local buf :split-sequences? false)
+  (settings/set-local buf :split-sequences? false)
   (def whole (render/layout-block buf [l l] 20))
   (check "a document's paragraph knows where its joined words begin"
          (not (empty? (get-in buf [:document :breaks l] []))))
   (check "and its display lines split there"
          (not (deep= (map |(length ($ :cells)) split) (map |(length ($ :cells)) whole))))
-  (e/set-global :document/table nil)
+  (settings/set-global :document/table nil)
   (os/rm file))
 
 # Cutting lines, marking the buffer, swapping cursor and mark.
 (let [ed (editor-with "one\ntwo\nthree\nfour\nfive")]
-  (def buf (e/current))
+  (def buf (buffer/current))
   (buffer/goto buf [2 2])
   (send (chord "1458"))
   (check "spc+1458 cuts the line and stays where the next one now is"
@@ -225,39 +225,39 @@
 
 # Prompt and menu keys are keymaps; labels use the message table.
 (let [ed (editor-with "abc")]
-  (e/bind (e/chord "13") :cancel e/prompt-keymap)
+  (keymap/bind (key/chord "13") :cancel keymap/prompt)
   (send (chord "1346") ;(type-braille "⠎⠁⠧") (chord "13"))
-  (check "a key bound to cancel in prompt-keymap cancels a prompt" (nil? (ed :waiting)))
-  (put e/prompt-keymap (e/chord "13") nil)
+  (check "a key bound to cancel in prompt-keymap cancels a prompt" (nil? (editor/waiting)))
+  (put keymap/prompt (key/chord "13") nil)
   (send (chord "1346") ;(type-braille "⠎⠁⠧") (chord "13"))
-  (check "and without the binding it doesn't" (truthy? (ed :waiting)))
+  (check "and without the binding it doesn't" (truthy? (editor/waiting)))
   (send (chord "123456"))
   # A display's own key, bound to panning, steps through a menu.
-  (e/bind [:key :left-scroll-down] :pan-forward)
-  (e/start-command (fn [] (e/message (string (e/choose "pick" ["apple" "banana" "cherry"])))))
-  (e/redraw)
+  (keymap/bind [:key :left-scroll-down] :pan-forward)
+  (command/start (fn [] (message (string (prompts/choose "pick" ["apple" "banana" "cherry"])))))
+  (editor/redraw)
   (send {:kind :key :name :left-scroll-down :space false :dots 0} (typed "8"))
-  (check "a key bound to panning moves through a menu" (= "banana" (get-in ed [:message :text])))
-  (e/bind [:key :left-scroll-down] :pan-forward)
-  (e/bind (e/chord "13") :next e/menu-keymap)
-  (e/start-command (fn [] (e/message (string (e/choose "pick" ["apple" "banana" "cherry"])))))
-  (e/redraw)
+  (check "a key bound to panning moves through a menu" (= "banana" (editor/message-text)))
+  (keymap/bind [:key :left-scroll-down] :pan-forward)
+  (keymap/bind (key/chord "13") :next keymap/menu)
+  (command/start (fn [] (message (string (prompts/choose "pick" ["apple" "banana" "cherry"])))))
+  (editor/redraw)
   (send (chord "13") (chord "13") (chord "15"))
-  (check "menu-keymap binds its keys" (= "cherry" (get-in ed [:message :text])))
-  (put e/menu-keymap (e/chord "13") nil)
+  (check "menu-keymap binds its keys" (= "cherry" (editor/message-text)))
+  (put keymap/menu (key/chord "13") nil)
   # Labels in the table for messages, not always UEB grade 2.
   (put ed :message nil)
-  (e/start-command (fn [] (e/read-string "the people")))
-  (e/redraw)
+  (command/start (fn [] (prompts/read-string "the people")))
+  (editor/redraw)
   (def contracted (prompt-text))
   (send (chord "123456"))
-  (e/set-global :message-table "en-ueb-g1.ctb")
-  (e/start-command (fn [] (e/read-string "the people")))
-  (e/redraw)
+  (settings/set-global :message-table "en-ueb-g1.ctb")
+  (command/start (fn [] (prompts/read-string "the people")))
+  (editor/redraw)
   (check "a prompt's label is in the message table"
          (and (string/has-prefix? "⠮" contracted) (string/has-prefix? "⠞⠓⠑⠀⠏⠑⠕⠏⠇⠑" (prompt-text))))
   (send (chord "123456"))
-  (put e/global :message-table nil))
+  (put settings/global :message-table nil))
 
 # Folding a document.
 (let [ed (editor-with "")]
@@ -276,18 +276,18 @@
               (= (buffer/line-count buf) (- total (- dressing kinds 1)))))
   (check "a folded heading is marked" (string/has-suffix? "⠀⠲⠲⠲" (line-text (buf :line))))
   (when (first (protect (native/louis-translate "en-g3m.ctb" "…")))
-    (e/set-local buf :document/table "en-g3m.ctb")
-    (e/call-command :document/fold-section)
-    (e/call-command :document/fold-section)
-    (e/call-command :document/fold-section)
+    (settings/set-local buf :document/table "en-g3m.ctb")
+    (call-command :document/fold-section)
+    (call-command :document/fold-section)
+    (call-command :document/fold-section)
     (check "in the document's own table's ellipsis" (string/has-suffix? "⠀⠄⠄⠄" (line-text (buf :line))))
-    (e/set-local buf :document/table nil))
+    (settings/set-local buf :document/table nil))
   (check "the next line shown is the next heading at that level or above"
          (string/has-prefix? "⠠⠙⠗⠑⠎⠎" (line-text (inc (buf :line)))))
   (check "spc+i gives the line among all of them"
-         (string/find (string "line " (inc kinds) " of " total) (e/mode-line buf)))
+         (string/find (string "line " (inc kinds) " of " total) (modes/line buf)))
   (check "spc+i counts what's folded away"
-         (string/find (string (- dressing kinds 1) " lines folded away") (e/mode-line buf)))
+         (string/find (string (- dressing kinds 1) " lines folded away") (modes/line buf)))
   (send (typed "124"))
   (check "again: its sub-headings only"
          (and (= (buffer/line-count buf) (+ 2 (- total (- dressing kinds 1))))
@@ -320,28 +320,28 @@
   (send (typed "14"))
   (send (typed "135"))
   (check "the outline lists every heading whatever is folded"
-         (= (length (hs)) (buffer/line-count (e/current))))
-  (buffer/goto (e/current) [(index-of storage (hs)) 0])
+         (= (length (hs)) (buffer/line-count (buffer/current))))
+  (buffer/goto (buffer/current) [(index-of storage (hs)) 0])
   (send (typed "8"))
   (check "going to a folded heading reveals it and the headings above it"
-         (and (= buf (e/current)) (= (true-line-of buf) storage)
+         (and (= buf (buffer/current)) (= (true-line-of buf) storage)
               (index-of kinds (shown :visible)) (index-of leaves (shown :visible))))
   # Places are kept in the document's own lines.
-  (e/call-command :places/add-bookmark)
+  (call-command :places/add-bookmark)
   (send (typed "14") (typed "14"))
   (check "unfolding keeps the cursor on its line" (and (nil? (shown :visible)) (= storage (buf :line))))
   (buffer/goto buf [0 0])
   (send (typed "14"))
-  (e/call-command :places/bookmarks)
+  (call-command :places/bookmarks)
   (send (typed "8"))
   (check "a bookmark made while folded goes to the right line, revealing it"
-         (and (= buf (e/current)) (= (true-line-of buf) storage))))
+         (and (= buf (buffer/current)) (= (true-line-of buf) storage))))
 
 # The manual opens in the viewer and folds to its sections.
 (let [ed (editor-with "")]
-  (e/call-command :dot-manual)
+  (call-command :dot-manual)
   (settle)
-  (def buf (e/current))
+  (def buf (buffer/current))
   (send (typed "14"))
   (check "dot-manual opens the manual, which folds to its sections"
          (and (= :document (buf :mode)) (< (buffer/line-count buf) 40)
@@ -351,15 +351,15 @@
 (let [ed (editor-with "")]
   (send (chord "125") (typed "145") (typed "145"))
   (settle)
-  (check "spc+h d d opens the manual" (= :document ((e/current) :mode)))
+  (check "spc+h d d opens the manual" (= :document ((buffer/current) :mode)))
   (send (chord "125") (typed "145") (typed "245"))
   (settle)
-  (def buf (e/current))
+  (def buf (buffer/current))
   (send (chord "125") (typed "145") (typed "123"))
   (check "spc+h d l opens the licence, read-only"
-         (and ((e/current) :read-only)
-              (string/find "GNU GENERAL PUBLIC LICENSE" (buffer/text (e/current)))))
-  (e/show-buffer buf)
+         (and ((buffer/current) :read-only)
+              (string/find "GNU GENERAL PUBLIC LICENSE" (buffer/text (buffer/current)))))
+  (buffer/show buf)
   (send (typed "14"))
   (check "spc+h d j opens the Janet reference, folded to its sections"
          (and (= :document (buf :mode)) (< (buffer/line-count buf) 80)
@@ -368,8 +368,8 @@
 # The time.
 (let [ed (editor-with "abc")]
   (check "the time is said first, then the date"
-         (= "09:05, Tuesday 3 March 2026" (e/time-text (os/mktime {:year 2026 :month 2 :month-day 2 :hours 9 :minutes 5} true))))
+         (= "09:05, Tuesday 3 March 2026" (editor/time-text (os/mktime {:year 2026 :month 2 :month-day 2 :hours 9 :minutes 5} true))))
   (send (chord "2345"))
-  (check "spc+t says the time" (peg/match '(* :d :d ":" :d :d ", ") (get-in ed [:message :text]))))
+  (check "spc+t says the time" (peg/match '(* :d :d ":" :d :d ", ") (editor/message-text))))
 
 (finish)

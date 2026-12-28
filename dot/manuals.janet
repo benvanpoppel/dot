@@ -55,12 +55,11 @@
   "Show `text` in the read-only buffer `name` in `mode`, replacing what
   it had, and give it `fields`."
   [name mode text fields]
-  (def ed (editor))
-  (def old (find |(= ($ :name) name) (ed :buffers)))
+  (def old (find |(= ($ :name) name) (editor/buffers)))
   (def buf (buffer/make :name name :mode mode :read-only true :text text))
-  (when old (remove-buffer old))
+  (when old (buffer/remove old))
   (merge-into buf fields)
-  (add-buffer buf)
+  (buffer/add buf)
   buf)
 
 # ------------------------------------------------------------------
@@ -167,27 +166,27 @@
 (defcommand man
   "Show a manual page: a name (ls), or a section then a name (3 printf).
   spc+45 completes the name." []
-  (commit-composition)
-  (def here (let [w (word-here (current))] (when (not (empty? w)) w)))
-  (def topic (string/trim (read-field "man:" :tables (ed-setting :code-table) :initial here
+  (editor/commit-composition)
+  (def here (let [w (word-here (buffer/current))] (when (not (empty? w)) w)))
+  (def topic (string/trim (prompts/read-field "man:" :tables (settings/current :code-table) :initial here
                                       :completer man-completer :history :man)))
-  (when (empty? topic) (cancelled))
+  (when (empty? topic) (command/abandon))
   (man-page topic))
 
 (defcommand man/follow "Show the page named under the cursor (ls(1))." []
-  (def buf (current))
+  (def buf (buffer/current))
   (def r (ref-at man-refs buf))
   (unless r (error "no reference here"))
   (man-page (in r 2)))
 
 (defcommand man/next-reference "Go to the next reference to another page." []
-  (move-ref (current) man-refs 1))
+  (move-ref (buffer/current) man-refs 1))
 (defcommand man/previous-reference "Go to the previous reference to another page." []
-  (move-ref (current) man-refs -1))
+  (move-ref (buffer/current) man-refs -1))
 
 (def- man-syntax
   {:move-heading (fn [dir]
-                   (def buf (current))
+                   (def buf (buffer/current))
                    (def hs (or (buf :headings) []))
                    (move-to-line buf dir |(index-of $ hs)
                                  (if (> dir 0) "no more headings" "no heading before this")))})
@@ -196,12 +195,12 @@
   :settings {:wrap :lines}
   :syntax man-syntax
   :bindings {[:dots (cells/dots "8")] :man/follow
-             (chord "8") :man/follow
-             (letter "1345") :man/next-reference         # n
-             (letter "1234") :man/previous-reference     # p
-             (letter "7") :previous-buffer               # backspace
-             (chord "35") :next-heading
-             (chord "26") :previous-heading})
+             (key/chord "8") :man/follow
+             (key/letter "1345") :man/next-reference         # n
+             (key/letter "1234") :man/previous-reference     # p
+             (key/letter "7") :previous-buffer               # backspace
+             (key/chord "35") :next-heading
+             (key/chord "26") :previous-heading})
 
 # ------------------------------------------------------------------
 # Info manuals
@@ -363,7 +362,7 @@
   (when-let [m (find-index |(string/has-prefix? "* Menu:" $) out)] (array/push heads m))
   [(string/join out "\n") (sort heads)])
 
-(defn- info-buffer [] (def ed (editor)) (find |(= ($ :mode) :info) (ed :buffers)))
+(defn- info-buffer [] (find |(= ($ :mode) :info) (editor/buffers)))
 
 (defn- show-node
   "Show node `node-name` of manual `manual` in the info buffer,
@@ -436,12 +435,12 @@
 (defcommand info
   "Read an info manual: its name (coreutils), or a topic in the
   directory of manuals; nothing for the directory itself." []
-  (commit-composition)
-  (def topic (read-field "info:" :tables (ed-setting :code-table) :completer info-completer :history :info))
+  (editor/commit-composition)
+  (def topic (prompts/read-field "info:" :tables (settings/current :code-table) :completer info-completer :history :info))
   (info-topic topic))
 
 (defn- this-info []
-  (def buf (current))
+  (def buf (buffer/current))
   (unless (= :info (buf :mode)) (error "this isn't an info manual"))
   buf)
 
@@ -473,34 +472,34 @@
   (when (empty? h) (error "nothing before this"))
   (def [m nd pos] (array/pop h))
   (show-node m nd true)
-  (buffer/goto (current) pos))
+  (buffer/goto (buffer/current) pos))
 
 (defcommand info/where "Say which manual and node this is." []
   (def buf (this-info))
   (message (string "(" (buf :manual) ") " (buf :node))))
 
 (defcommand info/next-reference "Go to the next reference." []
-  (move-ref (current) info-refs 1))
+  (move-ref (buffer/current) info-refs 1))
 (defcommand info/previous-reference "Go to the previous reference." []
-  (move-ref (current) info-refs -1))
+  (move-ref (buffer/current) info-refs -1))
 
 (defmode info "A node of an info manual." :parent :text :title "Info"
   :settings {:wrap :lines}
   :syntax man-syntax
   :info (fn [buf] (string "(" (buf :manual) ") " (buf :node)))
   :bindings {[:dots (cells/dots "8")] :info/follow
-             (chord "8") :info/follow
-             (letter "1345") :info/next-reference         # n
-             (letter "1234") :info/previous-reference     # p
-             (letter "124") :info/next-node               # f, forward
-             (letter "12") :info/previous-node            # b, back a node
-             (letter "136") :info/up                      # u
-             (letter "2345") :info/top                    # t
-             (letter "145") :info/directory               # d
-             (letter "7") :info/back                      # backspace
-             (letter "123") :info/back                    # l, as in Emacs
-             (chord "35") :next-heading
-             (chord "26") :previous-heading})
+             (key/chord "8") :info/follow
+             (key/letter "1345") :info/next-reference         # n
+             (key/letter "1234") :info/previous-reference     # p
+             (key/letter "124") :info/next-node               # f, forward
+             (key/letter "12") :info/previous-node            # b, back a node
+             (key/letter "136") :info/up                      # u
+             (key/letter "2345") :info/top                    # t
+             (key/letter "145") :info/directory               # d
+             (key/letter "7") :info/back                      # backspace
+             (key/letter "123") :info/back                    # l, as in Emacs
+             (key/chord "35") :next-heading
+             (key/chord "26") :previous-heading})
 
-(register-application "man" :man)
-(register-application "info" :info)
+(apps/register "man" :man)
+(apps/register "info" :info)

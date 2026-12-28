@@ -16,7 +16,7 @@
 (import ../dot/buffer)
 
 (import ../dot/buffer)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/settings)
 (import ../dot/native)
 (import ../dot/render)
@@ -25,9 +25,9 @@
 
 (print "-- languages")
 
-(defn info [] (send (chord "24") (chord "24")) (get-in (e/editor) [:message :text]))
-(defn at-line [] ((e/current) :line))
-(defn go [l c] (buffer/goto (e/current) [l c]) (e/redraw))
+(defn info [] (send (chord "24") (chord "24")) (editor/message-text))
+(defn at-line [] ((buffer/current) :line))
+(defn go [l c] (buffer/goto (buffer/current) [l c]) (editor/redraw))
 
 (check "files open in their language's mode"
        (deep= @[:python :yaml :c :c :rust :sh] (map buffer/auto-mode ["a.py" "b.yaml" "c.c" "d.h" "e.rs" "f.sh"])))
@@ -69,7 +69,7 @@ def main():
   (go 9 16)
   (send (typed "8"))
   (check "return after a colon indents a level more"
-         (= "            " (native/utf8-encode (buffer/line-at (e/current) 10)))))
+         (= "            " (native/utf8-encode (buffer/line-at (buffer/current) 10)))))
 
 # YAML
 (def yml ``server:
@@ -84,9 +84,9 @@ db:
 ``)
 (let [ed (editor-with yml :mode :yaml)]
   (go 6 6)
-  (check "in YAML, the path to the key" (string/has-prefix? "server.ports[1].proto" (languages/yaml-path (e/current) 6)))
+  (check "in YAML, the path to the key" (string/has-prefix? "server.ports[1].proto" (languages/yaml-path (buffer/current) 6)))
   (check "and spc+i says it" (string/find "server.ports[1].proto, indent 6" (info)))
-  (check "an item's own key is in its path" (= "server.ports[0].port" (languages/yaml-path (e/current) 3)))
+  (check "an item's own key is in its path" (= "server.ports[0].port" (languages/yaml-path (buffer/current) 3)))
   (go 1 2)
   (send (chord "48"))
   (check "spc+48 goes to the next key at this level or above" (= 2 (at-line)))
@@ -94,7 +94,7 @@ db:
   (check "skipping deeper ones" (= 7 (at-line)))
   (go 2 8)
   (send (typed "8"))
-  (check "return after a key with nothing after it indents" (= "    " (native/utf8-encode (buffer/line-at (e/current) 3)))))
+  (check "return after a key with nothing after it indents" (= "    " (native/utf8-encode (buffer/line-at (buffer/current) 3)))))
 
 # C
 (def csrc ``#include <stdio.h>
@@ -116,7 +116,7 @@ int main(void) {
 }
 ``)
 (let [ed (editor-with csrc :mode :c)]
-  (def ds (languages/definitions (e/current)))
+  (def ds (languages/definitions (buffer/current)))
   (check "C's functions and structs are found, not its statements or #include"
          (deep= @[[2 :struct "point"] [6 :function "add"] [11 :function "main"]]
                 (map |[($ :line) ($ :kind) ($ :name)] ds)))
@@ -125,10 +125,10 @@ int main(void) {
   (check "spc+i in C" (string/find "in function main, indent 8" (info)))
   (go 12 20)
   (send (typed "8"))
-  (check "return after { indents a level more" (= "        " (native/utf8-encode (buffer/line-at (e/current) 13))))
-  (buffer/insert-string (e/current) "}")
-  (e/call-command :indent-line)
-  (check "and a closing brace comes back out" (= "    }" (native/utf8-encode (buffer/line-at (e/current) 13)))))
+  (check "return after { indents a level more" (= "        " (native/utf8-encode (buffer/line-at (buffer/current) 13))))
+  (buffer/insert-string (buffer/current) "}")
+  (call-command :indent-line)
+  (check "and a closing brace comes back out" (= "    }" (native/utf8-encode (buffer/line-at (buffer/current) 13)))))
 
 # Rust
 (def rs ``use std::fmt;
@@ -146,7 +146,7 @@ pub(crate) async fn run() {}
 (let [ed (editor-with rs :mode :rust)]
   (check "Rust's items, with an impl named by what it's for"
          (deep= @[[2 :struct "Point"] [4 :impl "fmt::Display for Point"] [5 :fn "fmt"] [10 :fn "run"]]
-                (map |[($ :line) ($ :kind) ($ :name)] (languages/definitions (e/current)))))
+                (map |[($ :line) ($ :kind) ($ :name)] (languages/definitions (buffer/current)))))
   (go 6 8)
   (check "spc+i in Rust" (string/find "in fn fmt, in impl fmt::Display for Point" (info))))
 
@@ -163,33 +163,33 @@ function clean {
 ``)
 (let [ed (editor-with shsrc :mode :sh)]
   (check "shell functions, both ways of writing them"
-         (deep= @[[1 "build"] [6 "clean"]] (map |[($ :line) ($ :name)] (languages/definitions (e/current)))))
+         (deep= @[[1 "build"] [6 "clean"]] (map |[($ :line) ($ :name)] (languages/definitions (buffer/current)))))
   (go 2 26)
   (send (typed "8"))
-  (check "return after then indents" (= "        " (native/utf8-encode (buffer/line-at (e/current) 3)))))
+  (check "return after then indents" (= "        " (native/utf8-encode (buffer/line-at (buffer/current) 3)))))
 
 # Running the file
 (let [dir (string (os/getenv "TMPDIR" "/tmp") "/dot-lang-run")
       ed (editor-with "")]
   (os/mkdir dir)
   (spit (string dir "/hi.sh") "echo ran it\n")
-  (e/call-command :open-file (string dir "/hi.sh"))
-  (check "a .sh file opens in Shell mode" (= :sh ((e/current) :mode)))
+  (call-command :open-file (string dir "/hi.sh"))
+  (check "a .sh file opens in Shell mode" (= :sh ((buffer/current) :mode)))
   (send (chord "134") (typed "1235"))
-  (check "spc+m r runs it" (string/has-prefix? "running sh " (get-in ed [:message :text])))
+  (check "spc+m r runs it" (string/has-prefix? "running sh " (editor/message-text)))
   (var t 0)
-  (while (and (< t 300) (not (find |(and (= ($ :name) "*Async Shell Output*") (string/find "ran it" (buffer/text $))) (ed :buffers))))
-    (ev/sleep 0.01) (e/run-posted) (++ t))
-  (check "and its output comes" (find |(string/find "ran it" (buffer/text $)) (ed :buffers)))
+  (while (and (< t 300) (not (find |(and (= ($ :name) "*Async Shell Output*") (string/find "ran it" (buffer/text $))) (editor/buffers))))
+    (ev/sleep 0.01) (editor/run-posted) (++ t))
+  (check "and its output comes" (find |(string/find "ran it" (buffer/text $)) (editor/buffers)))
   (os/rm (string dir "/hi.sh")) (os/rmdir dir))
 
 # Indentation as a number
-(defn whole-display [] (def ed (e/editor)) (braille-of (map |(band $ 0x3F) (last ((ed :display) :frames)))))
+(defn whole-display [] (braille-of (map |(band $ 0x3F) (last ((editor/display) :frames)))))
 (let [ed (editor-with "def f():\n        return 1" :mode :python)]
   (go 1 8)
   (def plain (whole-display))
   (settings/set-global :indent-display :number)
-  (e/redraw)
+  (editor/redraw)
   (def shown (whole-display))
   (check "with indent-display number, the indentation is a number at the left, then the text"
          (string/has-prefix? (string (label-braille "8") "⠀⠗⠑⠞⠥⠗⠝") shown))
@@ -197,9 +197,9 @@ function clean {
   (check "a line with none shows as it is" (string/has-prefix? "⠙⠑⠋" (whole-display)))
   (go 1 8)
   (route-at [1 9])
-  (check "routing keys still land where they should" (deep= [1 9] (buffer/point (e/current))))
+  (check "routing keys still land where they should" (deep= [1 9] (buffer/point (buffer/current))))
   (settings/set-global :indent-display :blanks)
-  (e/redraw)
+  (editor/redraw)
   (check "blanks again shows it as it is" (= plain (whole-display))))
 
 (finish)

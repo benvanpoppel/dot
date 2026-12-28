@@ -49,7 +49,7 @@
   "How many days old the catalogue may be before it's fetched again."
   :type :number :group :gutenberg)
 
-(defn- store [] (string (dot-home) "/gutenberg"))
+(defn- store [] (string (paths/dot-home) "/gutenberg"))
 (defn- catalogue-file [] (string (store) "/catalogue.tsv"))
 
 # ------------------------------------------------------------------
@@ -116,12 +116,12 @@
 (defn- curl
   "Fetch `url` to a file. Nothing of yours goes with it."
   [url file secs]
-  (def prog (or (find-program "curl") (error "can't find curl, to fetch books with; sudo apt install curl")))
-  (def r (program-result [prog "--silent" "--show-error" "--fail" "--location" "--proto" "=https,file"
+  (def prog (or (program/find "curl") (error "can't find curl, to fetch books with; sudo apt install curl")))
+  (def r (program/result [prog "--silent" "--show-error" "--fail" "--location" "--proto" "=https,file"
                           "--proto-redir" "=https" "--max-time" (string secs) "--output" file "--" url]))
   (= 0 (r :status)))
 
-(defn- mirror [] (string/trimr (setting nil :gutenberg/mirror) "/"))
+(defn- mirror [] (string/trimr (settings/setting nil :gutenberg/mirror) "/"))
 
 (defn- fetch-catalogue []
   (sh/create-dirs (store))
@@ -129,7 +129,7 @@
   (defer (protect (os/rm gz))
     (unless (curl (string (mirror) "/cache/epub/feeds/pg_catalog.csv.gz") gz 300)
       (error "couldn't fetch Gutenberg's catalogue"))
-    (def r (program-result ["gzip" "-dc" gz]))
+    (def r (program/result ["gzip" "-dc" gz]))
     (unless (= 0 (r :status)) (error "Gutenberg's catalogue came damaged"))
     (def lines (convert (r :out)))
     (when (empty? lines) (error "Gutenberg's catalogue came empty"))
@@ -145,7 +145,7 @@
   order of title: [{:id :authors :title}]."
   [by words]
   (def wanted (filter |(not (empty? $)) (string/split " " (fold (string/replace-all "," " " words)))))
-  (def langs (filter |(not (empty? $)) (string/split " " (string/replace-all "," " " (setting nil :gutenberg/languages)))))
+  (def langs (filter |(not (empty? $)) (string/split " " (string/replace-all "," " " (settings/setting nil :gutenberg/languages)))))
   (def found @[])
   (unless (empty? wanted)
     (each line (string/split "\n" (slurp (catalogue-file)))
@@ -215,24 +215,24 @@
     (error "Gutenberg has no epub of that, or it couldn't be fetched")))
 
 (defn- save-book [book]
-  (def folder (string/trimr (expand-home (setting nil :gutenberg/folder)) "/"))
-  (def start (short-home (free-path (string folder "/" (file-name (book :title))))))
-  (def typed (path-typed (read-field "save as:" :tables (ed-setting :code-table) :initial start
-                                     :completer file-completer :history :file)))
-  (when (empty? typed) (cancelled))
-  (def to (absolute (if (= :directory (os/stat typed :mode))
+  (def folder (string/trimr (paths/expand-home (settings/setting nil :gutenberg/folder)) "/"))
+  (def start (paths/short-home (free-path (string folder "/" (file-name (book :title))))))
+  (def typed (paths/typed (prompts/read-field "save as:" :tables (settings/current :code-table) :initial start
+                                     :completer paths/completer :history :file)))
+  (when (empty? typed) (command/abandon))
+  (def to (paths/absolute (if (= :directory (os/stat typed :mode))
                       (free-path (string (string/trimr typed "/") "/" (file-name (book :title))))
                       typed)))
   (unless (= :directory (os/stat (path/dirname to) :mode))
-    (error (string "no folder " (short-home (path/dirname to)))))
-  (when (= :directory (os/stat to :mode)) (error (string (short-home to) " is a folder")))
-  (when (and (os/lstat to) (not (y-or-n? (string (path/basename to) " is there; replace it?")))) (cancelled))
+    (error (string "no folder " (paths/short-home (path/dirname to)))))
+  (when (= :directory (os/stat to :mode)) (error (string (paths/short-home to) " is a folder")))
+  (when (and (os/lstat to) (not (prompts/y-or-n? (string (path/basename to) " is there; replace it?")))) (command/abandon))
   (message (string "fetching " (printable (book :title))))
   (def part (string to "." (os/getpid) ".part"))
   (ev/spawn
     (def [ok err] (protect (do (fetch-book (book :id) part) (os/rename part to))))
     (unless ok (protect (os/rm part)))
-    (post (fn [] (if ok (message (string "saved " (short-home to))) (error-message (string err)))))))
+    (editor/post (fn [] (if ok (message (string "saved " (paths/short-home to))) (error-message (string err)))))))
 
 # ------------------------------------------------------------------
 # Finding one
@@ -246,27 +246,27 @@
   (if (empty? found)
     (message (string "nothing at Gutenberg by that " (if (= by :author) "author" "title")))
     (do
-      (list-buffer "gutenberg" found line-for save-book)
+      (list/open "gutenberg" found line-for save-book)
       (message (string (length found) (if (= 1 (length found)) " book" " books"))))))
 
 (defcommand gutenberg/find
   "Find books at Project Gutenberg, by author (a) or title (t); return in
   the list saves one." []
-  (commit-composition)
-  (def by (choose "gutenberg: a author, t title" [{:text "a author" :value :author} {:text "t title" :value :title}]
-               :at -1 :keys {(letter "1") :author (letter "2345") :title}))
-  (def words (string/trim (read-field (string by ":") :history (keyword "gutenberg-" by))))
-  (when (empty? words) (cancelled))
+  (editor/commit-composition)
+  (def by (prompts/choose "gutenberg: a author, t title" [{:text "a author" :value :author} {:text "t title" :value :title}]
+               :at -1 :keys {(key/letter "1") :author (key/letter "2345") :title}))
+  (def words (string/trim (prompts/read-field (string by ":") :history (keyword "gutenberg-" by))))
+  (when (empty? words) (command/abandon))
   (def age (age-days))
   (defn refresh [then]
     (ev/spawn
       (def [ok err] (protect (fetch-catalogue)))
-      (post (fn [] (if ok (then) (error-message (string err)))))))
+      (editor/post (fn [] (if ok (then) (error-message (string err)))))))
   (if age
     (do
       (show by words)
       # Out of date is good enough for now; a newer one for next time.
-      (when (> age (setting nil :gutenberg/days))
+      (when (> age (settings/setting nil :gutenberg/days))
         (ev/spawn (protect (fetch-catalogue)))))
     (do
       (message "fetching Gutenberg's catalogue, this first time")
@@ -276,6 +276,6 @@
   (message "fetching Gutenberg's catalogue")
   (ev/spawn
     (def [ok err] (protect (fetch-catalogue)))
-    (post (fn [] (if ok (message "Gutenberg's catalogue is up to date") (error-message (string err)))))))
+    (editor/post (fn [] (if ok (message "Gutenberg's catalogue is up to date") (error-message (string err)))))))
 
-(register-application "gutenberg" :gutenberg/find)
+(apps/register "gutenberg" :gutenberg/find)

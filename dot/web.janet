@@ -75,7 +75,7 @@
 
 (var- browser nil)
 
-(defn- profile-dir [] (string (dot-home) "/web/profile"))
+(defn- profile-dir [] (string (paths/dot-home) "/web/profile"))
 
 (defn- stop-browser []
   (when-let [br browser]
@@ -87,12 +87,12 @@
   "Chromium, running, with the protocol on its standard input and
   output. It wants it on file descriptors 3 and 4; the shell joins them."
   []
-  (def prog (or (find-program (setting nil :web/program))
-                (error (string "can't find " (setting nil :web/program)
+  (def prog (or (program/find (settings/setting nil :web/program))
+                (error (string "can't find " (settings/setting nil :web/program)
                                "; sudo apt install chromium-headless-shell"))))
-  (os/mkdir (string (dot-home) "/web"))
+  (os/mkdir (string (paths/dot-home) "/web"))
   (def proc
-    (track-process
+    (program/track
       (os/spawn ["sh" "-c" (string "exec \"$0\" --remote-debugging-pipe --no-first-run "
                                    "--user-data-dir=\"$1\" 3<&0 4>&1 1>/dev/null 2>/dev/null")
                  prog (profile-dir)]
@@ -361,7 +361,7 @@
 (def- brave-scheme "brave-search:")
 (var- brave-address "https://api.search.brave.com/res/v1/web/search")
 
-(defn- key-file [] (string (dot-home) "/web/brave-key"))
+(defn- key-file [] (string (paths/dot-home) "/web/brave-key"))
 
 (defn- search-key
   "Your key for Brave's search service, or nil."
@@ -378,7 +378,7 @@
   (def words (percent-encode (string/trim text)))
   (if (search-key)
     (string brave-scheme "0:" words)
-    (string (setting nil :web/search) (string/replace-all "%20" "+" words))))
+    (string (settings/setting nil :web/search) (string/replace-all "%20" "+" words))))
 
 (defn- address
   "What you typed as an address: as it is with a scheme, https:// put
@@ -394,7 +394,7 @@
 (var- open-link nil)
 (var- load-page nil)
 
-(defn- page-buffer [page] (def ed (editor)) (find |(= page ($ :page)) (ed :buffers)))
+(defn- page-buffer [page] (find |(= page ($ :page)) (editor/buffers)))
 
 (defn- in-background
   "Run `work` where it can wait for Chromium, then `done` with the editor
@@ -403,7 +403,7 @@
   (def turn (get page :turn 0))
   (ev/spawn
     (def [ok res] (protect (work)))
-    (post (fn []
+    (editor/post (fn []
                (when (and (page-buffer page) (= turn (get page :turn 0)))
                  (if ok (done res) (error-message (string res))))))))
 
@@ -464,12 +464,12 @@
   a command of its own."
   [f]
   (def ed (editor))
-  (if (ed :waiting)
-    (ev/spawn (ev/sleep 0.3) (post (fn [] (ask f))))
+  (if (editor/waiting)
+    (ev/spawn (ev/sleep 0.3) (editor/post (fn [] (ask f))))
     (do
       # A message would hide the question.
       (put ed :message nil)
-      (start-command f))))
+      (command/start f))))
 
 (defn- dialog
   "A page's alert, or a question it asks, which it stops for."
@@ -484,8 +484,8 @@
     (ask (fn []
               (def [ok res]
                 (protect (if (= "confirm" (params :type))
-                           (y-or-n? said)
-                           (read-field (string said ":") :initial (get params :defaultPrompt "")))))
+                           (prompts/y-or-n? said)
+                           (prompts/read-field (string said ":") :initial (get params :defaultPrompt "")))))
               (if (= "confirm" (params :type))
                 (answer (and ok res))
                 (answer ok (when ok res)))))))
@@ -509,7 +509,7 @@
     (def params (get m :params {}))
     (cond
       (and (= (m :sessionId) (page :session)) (= (m :method) "Page.javascriptDialogOpening"))
-      (post (fn []
+      (editor/post (fn []
                  (if (page-buffer page)
                    (dialog page params)
                    (ev/spawn (protect (call "Page.handleJavaScriptDialog" {:accept false} (page :session)))))))
@@ -522,7 +522,7 @@
         (def [ok info] (protect (call "Target.getTargetInfo" {:targetId id})))
         (def url (if ok (get-in info [:targetInfo :url] "") ""))
         (protect (call "Target.closeTarget" {:targetId id}))
-        (post (fn []
+        (editor/post (fn []
                    (when-let [buf (page-buffer page)]
                      (if (may-lead? page url)
                        (do (array/push (page :back) (page :url))
@@ -583,11 +583,11 @@
   (def [at text] (or (peg/match ~(* ,brave-scheme (number :d+) ":" (<- (any 1))) url) (error "that isn't a search")))
   (def text (percent-decode text))
   (def key (or (search-key) (error "no Brave search key; web/search-key puts one in")))
-  (def prog (or (find-program "curl") (error "can't find curl, to search with; sudo apt install curl")))
+  (def prog (or (program/find "curl") (error "can't find curl, to search with; sudo apt install curl")))
   (def query (string "?q=" (percent-encode text) "&count=20&offset=" at "&text_decorations=false"
-                     "&country=" (percent-encode (setting nil :web/search-country))))
+                     "&country=" (percent-encode (settings/setting nil :web/search-country))))
   # Given on its standard input, where others can't see the key.
-  (def r (program-result [prog "--silent" "--show-error" "--compressed" "--max-time" (string wait)
+  (def r (program/result [prog "--silent" "--show-error" "--compressed" "--max-time" (string wait)
                           "--write-out" "\n%{http_code}" "--config" "-"]
                          (string "url = " (config-quote (string brave-address query)) "\n"
                                  "header = \"Accept: application/json\"\n"
@@ -605,7 +605,7 @@
   # Fetch `url` in `buf`'s tab, in the background, and show it there.
   (fn [buf url]
     (def page (buf :page))
-    (def wait (setting buf :web/timeout))
+    (def wait (settings/setting buf :web/timeout))
     (def search (brave-search? url))
     (message (if search "searching" (string "opening " url)))
     (new-turn page)
@@ -696,10 +696,9 @@
 (defn- display-page
   "Show `page` as last read, in place of its buffer. Returns the new one."
   [page]
-  (def ed (editor))
   (def old (page-buffer page))
-  (def shown (= old (current)))
-  (def was (current))
+  (def shown (= old (buffer/current)))
+  (def was (buffer/current))
   (def tree (page :tree))
   (def title (document/plain-text (get-in tree [:meta :title :c] [])))
   (def buf (document/view-tree (string "web: " (if (empty? title) (page :url) title)) tree
@@ -714,16 +713,16 @@
                      new))
   (put buf :on-close (fn []
                        (put buf :closed true)
-                       (def others (find |(and ($ :page) (not= $ buf)) (ed :buffers)))
+                       (def others (find |(and ($ :page) (not= $ buf)) (editor/buffers)))
                        (detach page others)
                        (unless others (stop-browser))))
   # The page this one replaced goes, its place taken.
   (when (and old (not= old buf))
     (put old :on-close nil)
     (put old :closed true)
-    (remove-buffer old))
+    (buffer/remove old))
   # Something else was being read: leave it showing.
-  (unless shown (show-buffer was))
+  (unless shown (buffer/show was))
   buf)
 
 (set show-page
@@ -785,7 +784,7 @@
   "Do something to the page, then show what came of it."
   [page f]
   (new-turn page)
-  (def wait (setting (page-buffer page) :web/timeout))
+  (def wait (settings/setting (page-buffer page) :web/timeout))
   (in-background page
     (fn []
       (f)
@@ -868,9 +867,9 @@
   [page control what]
   (def buf (buffer/make :name (string "field: " (control :name)) :mode :web-field
                   :text (string/replace-all "\r" "" (get what :value ""))))
-  (set-major-mode buf :web-field)
+  (modes/set-major buf :web-field)
   (put buf :field {:page page :node (control :node) :what what})
-  (add-buffer buf)
+  (buffer/add buf)
   (message "spc+m s puts this in the page; closing the buffer leaves it"))
 
 (defn- ask-field
@@ -881,7 +880,7 @@
   (def node (control :node))
   (cond
     (= "file" (what :type))
-    (let [path (expand-home (string/trim (read-arg :file "file to send")))]
+    (let [path (paths/expand-home (string/trim (command/read-arg :file "file to send")))]
       (unless (= :file (os/stat path :mode)) (error (string "no file " path)))
       (def full (os/realpath path))
       (act page (fn [] (call "DOM.setFileInputFiles" {:files [full] :backendNodeId node} (page :session)))))
@@ -891,22 +890,22 @@
                   {:text (o :text) :value i})
           on (filter |(get-in opts [$ :on]) (range (length opts)))]
       (when (empty? items) (error "nothing to choose from"))
-      # choose-many shows its choices as they are, so they're the words.
+      # prompts/choose-many shows its choices as they are, so they're the words.
       (def picked
         (if (what :multiple)
           (let [label-of (fn [i] (string (inc i) " " (get-in opts [i :text])))
                 labels (map |(label-of ($ :value)) items)
-                got (choose-many lbl labels :chosen (map label-of on))]
+                got (prompts/choose-many lbl labels :chosen (map label-of on))]
             (map |(in (map (fn [it] (it :value)) items) (index-of $ labels)) got))
-          [(choose lbl items :initial (first on))]))
+          [(prompts/choose lbl items :initial (first on))]))
       # Those that can't be chosen stay as they are.
       (def kept (if (what :multiple) (filter |(get-in opts [$ :off]) on) []))
       (act page (fn [] (tolerant |(on-node page node choose-js [;picked ;kept])))))
     (or (= "textarea" (what :tag)) (and (what :editable) (string/find "\n" (string/trimr (get what :value "")))))
     (edit-in-buffer page control what)
     (let [plain (index-of (what :type) ["text" "search" "textarea" "" "select-one"])
-          text (read-field lbl :initial (string/trimr (get what :value "") "\n")
-                           :tables (ed-setting (if plain :prompt-table :code-table)))]
+          text (prompts/read-field lbl :initial (string/trimr (get what :value "") "\n")
+                           :tables (settings/current (if plain :prompt-table :code-table)))]
       (fill page node what text))))
 
 (def- filled-roles
@@ -983,12 +982,12 @@
   [text]
   (def holder (buffer/make :name "web" :mode :web :read-only true))
   (put holder :page @{:back @[]})
-  (add-buffer holder)
+  (buffer/add holder)
   (load-page holder (address text))
   holder)
 
 (defn- web-buffer []
-  (def buf (current))
+  (def buf (buffer/current))
   (unless (buf :page) (error "this isn't a web page"))
   buf)
 
@@ -1031,13 +1030,13 @@
   (def page (buf :page))
   (def cs (control-spans buf))
   (when (empty? cs) (error "no fields or buttons"))
-  (list-buffer "fields" cs
+  (list/open "fields" cs
                (fn [s] (get-in page [:tree :controls (get-in s [:link :url]) :text] ""))
                (fn [s]
                  # The page may have been shown again since.
                  (def buf (or (page-buffer page) (error "that page is closed")))
                  (def now (find |(= (get-in s [:link :url]) (get-in $ [:link :url])) (spans buf)))
-                 (show-buffer buf)
+                 (buffer/show buf)
                  (if now (go buf (now :line) (now :from)) (error "that's gone from the page")))))
 
 (defcommand web/submit "Press Enter in the field at the cursor, which sends most forms." []
@@ -1051,8 +1050,8 @@
                  (tolerant |(key-press page "Enter" 13 "\r")))))
 
 (defcommand web/put-field "Put this in the page's field, and go back to the page." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def field (or (buf :field) (error "this isn't a page's field")))
   (def page (field :page))
   (def web (or (page-buffer page) (error "that page is closed")))
@@ -1061,8 +1060,8 @@
   (in-background page
     (fn [] (node-object page (field :node)))
     (fn [_]
-      (remove-buffer buf)
-      (show-buffer web)
+      (buffer/remove buf)
+      (buffer/show web)
       (fill page (field :node) (field :what) text))))
 
 (defmode web-field "A field of a web page, several lines long, being filled in."
@@ -1070,8 +1069,8 @@
   :mode-keys {"234" :web/put-field})       # s
 
 (defcommand web/open "Open a web address, or search for words." [(text :string "address or search")]
-  (if (and (= :web ((current) :mode)) ((current) :page))
-    (let [buf (current)]
+  (if (and (= :web ((buffer/current) :mode)) ((buffer/current) :page))
+    (let [buf (buffer/current)]
       (when-let [url (get-in buf [:page :url])] (array/push (get-in buf [:page :back]) url))
       (load-page buf (address text)))
     (open text)))
@@ -1083,7 +1082,7 @@
   "Put in your key for Brave's search service, so that searches go
   there; with nothing put in, forget it. It's kept in
   ~/.dot.d/web/brave-key, which only you can read." []
-  (def key (string/trim (read-field "Brave search key (empty for none):" :tables (ed-setting :code-table))))
+  (def key (string/trim (prompts/read-field "Brave search key (empty for none):" :tables (settings/current :code-table))))
   (def file (key-file))
   (if (empty? key)
     (do
@@ -1091,7 +1090,7 @@
       (message "no Brave key: searches go to web/search's address"))
     (do
       (unless (peg/match '(* (some (range "!~")) -1) key) (error "that doesn't look like a key"))
-      (os/mkdir (string (dot-home) "/web"))
+      (os/mkdir (string (paths/dot-home) "/web"))
       # Made private before the key goes in.
       (def f (os/open file :wct 8r600))
       (os/chmod file 8r600)
@@ -1131,27 +1130,27 @@
   "Save the page's source, its HTML as it stands now (with what its
   scripts have added), to a file. spc+f s saves what you read, the
   braille." []
-  (commit-composition)
+  (editor/commit-composition)
   (def buf (web-buffer))
   (def page (buf :page))
   (when (brave-search? (page :url)) (error "search results have no source to save"))
-  (def folder (string/trimr (expand-home (or (buf :directory) "~")) "/"))
-  (def typed (path-typed (read-field "save source as:" :tables (ed-setting :code-table)
-                                     :initial (short-home (string folder "/" (source-name buf)))
-                                     :completer file-completer :history :file)))
-  (when (empty? typed) (cancelled))
-  (def to (absolute (if (= :directory (os/stat typed :mode))
+  (def folder (string/trimr (paths/expand-home (or (buf :directory) "~")) "/"))
+  (def typed (paths/typed (prompts/read-field "save source as:" :tables (settings/current :code-table)
+                                     :initial (paths/short-home (string folder "/" (source-name buf)))
+                                     :completer paths/completer :history :file)))
+  (when (empty? typed) (command/abandon))
+  (def to (paths/absolute (if (= :directory (os/stat typed :mode))
                       (string (string/trimr typed "/") "/" (source-name buf))
                       typed)))
   (unless (= :directory (os/stat (path/dirname to) :mode))
-    (error (string "no folder " (short-home (path/dirname to)))))
-  (when (and (os/lstat to) (not (y-or-n? (string (path/basename to) " is there; replace it?")))) (cancelled))
+    (error (string "no folder " (paths/short-home (path/dirname to)))))
+  (when (and (os/lstat to) (not (prompts/y-or-n? (string (path/basename to) " is there; replace it?")))) (command/abandon))
   (in-background page
     (fn [] (evaluate page "(document.doctype ? new XMLSerializer().serializeToString(document.doctype) + '\\n' : '') + document.documentElement.outerHTML + '\\n'"))
     (fn [html]
       (unless (string? html) (error "the page gave no source"))
       (spit to html)
-      (message (string "saved " (short-home to))))))
+      (message (string "saved " (paths/short-home to))))))
 
 (defn- download-name
   "A file name for what `url` leads to: the last part of its path, else
@@ -1213,7 +1212,7 @@
   "Download what the link at the cursor leads to, to a file: you're asked
   where, the name it has offered. It comes in the background, with any
   cookies the page has for it (as if you'd followed it signed in)." []
-  (commit-composition)
+  (editor/commit-composition)
   (def buf (web-buffer))
   (def page (buf :page))
   (def s (or (link-here buf) (error "no link here")))
@@ -1221,18 +1220,18 @@
   (when (string/has-prefix? control-scheme url) (error "that's a field or button, not a link"))
   (when (brave-search? url) (error "that's more results, not a file"))
   (unless (may-lead? page url) (error (string "a page can't lead there: " url)))
-  (def folder (string/trimr (expand-home (or (buf :directory) "~")) "/"))
-  (def typed (path-typed (read-field "download to:" :tables (ed-setting :code-table)
-                                     :initial (short-home (string folder "/" (download-name url)))
-                                     :completer file-completer :history :file)))
-  (when (empty? typed) (cancelled))
-  (def to (absolute (if (= :directory (os/stat typed :mode))
+  (def folder (string/trimr (paths/expand-home (or (buf :directory) "~")) "/"))
+  (def typed (paths/typed (prompts/read-field "download to:" :tables (settings/current :code-table)
+                                     :initial (paths/short-home (string folder "/" (download-name url)))
+                                     :completer paths/completer :history :file)))
+  (when (empty? typed) (command/abandon))
+  (def to (paths/absolute (if (= :directory (os/stat typed :mode))
                       (string (string/trimr typed "/") "/" (download-name url))
                       typed)))
   (unless (= :directory (os/stat (path/dirname to) :mode))
-    (error (string "no folder " (short-home (path/dirname to)))))
-  (when (= :directory (os/stat to :mode)) (error (string (short-home to) " is a folder")))
-  (when (and (os/lstat to) (not (y-or-n? (string (path/basename to) " is there; replace it?")))) (cancelled))
+    (error (string "no folder " (paths/short-home (path/dirname to)))))
+  (when (= :directory (os/stat to :mode)) (error (string (paths/short-home to) " is a folder")))
+  (when (and (os/lstat to) (not (prompts/y-or-n? (string (path/basename to) " is there; replace it?")))) (command/abandon))
   (def name (path/basename to))
   (def part (string to "." (os/getpid) ".part"))
   (def headers (string part ".headers"))
@@ -1246,7 +1245,7 @@
       (protect
         (if (string/has-prefix? "file://" url)
           (spit part (slurp (percent-decode (string/slice url 7))))
-          (let [prog (or (find-program "curl") (error "can't find curl, to download with; sudo apt install curl"))
+          (let [prog (or (program/find "curl") (error "can't find curl, to download with; sudo apt install curl"))
                 cookie (cookie-header page url)
                 # Given on its standard input, where others can't see it.
                 config (string "url = " (config-quote url) "\n"
@@ -1254,7 +1253,7 @@
                                "dump-header = " (config-quote headers) "\n"
                                (if-let [r (unless (brave-search? (page :url)) (page :url))] (string "referer = " (config-quote r) "\n") "")
                                (if cookie (string "header = " (config-quote (string "Cookie: " cookie)) "\n") ""))
-                r (program-result [prog "--silent" "--show-error" "--fail" "--location"
+                r (program/result [prog "--silent" "--show-error" "--fail" "--location"
                                    "--proto" "=http,https" "--proto-redir" "=http,https" "--config" "-"]
                                   config)]
             (unless (= 0 (r :status))
@@ -1263,8 +1262,8 @@
     (unless ok (protect (os/rm part)))
     (protect (os/rm headers))
     (when-let [i (index-of d downloads)] (array/remove downloads i))
-    (post (fn [] (if ok
-                        (message (string "downloaded " (short-home to)))
+    (editor/post (fn [] (if ok
+                        (message (string "downloaded " (paths/short-home to)))
                         (error-message (string name ": " err)))))))
 
 (defn- show-downloads
@@ -1284,18 +1283,17 @@
   of how much, and the percentage, kept up to date as you read. Return
   says where one is going." []
   (def ed (editor))
-  (commit-composition)
+  (editor/commit-composition)
   (when (empty? downloads) (error "no downloads"))
-  (def buf (list-buffer "downloads" downloads download-line
-                        (fn [d] (message (short-home (d :to))))))
+  (def buf (list/open "downloads" downloads download-line
+                        (fn [d] (message (paths/short-home (d :to))))))
   # Once a second, while the list is open.
   (ev/spawn
     (forever
       (ev/sleep 1)
-      (unless (index-of buf (ed :buffers)) (break))
-      (post (fn []
-                 (def ed (editor))
-                 (when (index-of buf (ed :buffers))
+      (unless (index-of buf (editor/buffers)) (break))
+      (editor/post (fn []
+                 (when (index-of buf (editor/buffers))
                    (def before (length (buf :items)))
                    (show-downloads buf)
                    (when (and (> before 0) (empty? (buf :items)))
@@ -1304,21 +1302,21 @@
 # spc+f s saves the braille as usual; spc+f S (dots 2347) the page's
 # source. The rest of spc+f is as everywhere else.
 (def- web-file-keys
-  (table/setproto (prefix-keymap "file" "2347" :web/save-source)
-                  (get global-keymap (chord "124"))))
+  (table/setproto (keymap/prefix "file" "2347" :web/save-source)
+                  (get keymap/global (key/chord "124"))))
 
 (defmode web "A web page, read as a document."
   :parent :document :title "Web"
-  :bindings {(chord "124") web-file-keys      # spc+f, with S for the source
-             (letter "7") :web/back            # backspace
-             (chord "7") :web/back
+  :bindings {(key/chord "124") web-file-keys      # spc+f, with S for the source
+             (key/letter "7") :web/back            # backspace
+             (key/chord "7") :web/back
              [:dots (cells/dots "8")] :web/activate    # return
-             (chord "8") :web/activate
-             (letter "145") :web/download              # d
-             (letter "1345") :web/next-control         # n
-             (letter "1234") :web/previous-control     # p
-             (letter "134") :web/main                  # m
-             (letter "1245") :web/reload}              # g
+             (key/chord "8") :web/activate
+             (key/letter "145") :web/download              # d
+             (key/letter "1345") :web/next-control         # n
+             (key/letter "1234") :web/previous-control     # p
+             (key/letter "134") :web/main                  # m
+             (key/letter "1245") :web/reload}              # g
   :mode-keys {"135" :web/open                  # o
               "145" :web/downloads             # d
               "1245" :web/reload               # g
@@ -1327,4 +1325,4 @@
               "234" :web/submit                # s
               "123" :document/links})          # l
 
-(register-application "web" :web/open)
+(apps/register "web" :web/open)

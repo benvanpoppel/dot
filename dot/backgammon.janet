@@ -544,21 +544,21 @@
          (def kind (ev :kind))
          (def dots (get ev :dots 0))
          (def letter (letter-of ev))
-         (def panning ({:pan-forward 1 :pan-backward -1} (lookup-in global-keymap ev)))
+         (def panning ({:pan-forward 1 :pan-backward -1} (keymap/lookup keymap/global ev)))
          (defn enter? [] (or (and (= kind :dots) (= dots 0x80)) (key-is ev :enter)))
          (cond
            (not (input-kinds kind)) nil
-           (cancel? ev) (do (put ed :modal nil)
+           (prompts/cancel? ev) (do (put ed :modal nil)
                             (if (g :over)
                               (message "backgammon stopped")
                               (do (save-game g)
                                   (message "backgammon stopped; backgammon/play carries on"))))
-           panning (let [w ((ed :display) :width)
+           panning (let [w ((editor/display) :width)
                          [_ _ n] (line g w true)
                          p (+ (g :pan) (* panning w))]
                      (when (and (>= p 0) (< p n)) (put g :pan p)))
            (= kind :route)
-           (when-let [r (get (in (line g ((ed :display) :width) true) 1) (ev :cell))]
+           (when-let [r (get (in (line g ((editor/display) :width) true) 1) (ev :cell))]
              (if (ev :space) (say (describe g (in r 1))) (unless (g :over) (routed (in r 1)))))
            (g :over) (when (enter?) (put ed :modal nil) (start (new-game)))
            (or (and (index-of kind [:dots :chord]) (= dots 0x40)) (key-is ev :backspace))
@@ -576,7 +576,7 @@
   the left. Routing keys pick up a checker and put it down, dot 7 takes
   a move back, dot 8 ends your turn; p the pips, r Dot's last move, h a
   hint. spc+123456 stops; this carries on a game stopped." []
-  (commit-composition)
+  (editor/commit-composition)
   (if-let [g (saved-game)]
     (do (put g :dice-ready true)
         (start g)
@@ -586,14 +586,14 @@
 (defcommand backgammon/rules
   "Read how backgammon is played, explained from scratch on Dot's
   board." []
-  (def file (or (doc-file "backgammon.md") (error "the rules of backgammon aren't here")))
-  (ensure-mode :document)
-  ((get-in modes [:document :open]) file))
+  (def file (or (paths/doc-file "backgammon.md") (error "the rules of backgammon aren't here")))
+  (modes/ensure :document)
+  ((get-in modes/all [:document :open]) file))
 
 (defcommand backgammon/new-game
   "Start a new game of backgammon, leaving any game stopped." []
-  (commit-composition)
+  (editor/commit-composition)
   (forget-game)
   (start (new-game)))
 
-(register-application "backgammon" :backgammon/play)
+(apps/register "backgammon" :backgammon/play)

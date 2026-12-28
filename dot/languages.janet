@@ -179,7 +179,7 @@
   @{:python python-lang :yaml yaml-lang :c c-lang :rust rust-lang :sh sh-lang})
 
 (defn- lang-of [buf]
-  (some |(languages $) (mode-chain (buf :mode))))
+  (some |(languages $) (settings/mode-chain (buf :mode))))
 
 # ------------------------------------------------------------------
 # Definitions
@@ -297,8 +297,8 @@
   (not (quiet? lang (line-text buf k))))
 
 (defn- move-definition [dir]
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def lang (lang-of buf))
   (def l (buf :line))
   (def target
@@ -323,8 +323,8 @@
 (defcommand language/up
   "Move to the line this one is inside: the nearest line above with
   text that is indented less." :repeat []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def lang (lang-of buf))
   (def ind (indent-of (line-text buf (buf :line))))
   (def k (find |(and (code-line? lang buf $) (< (indent-of (line-text buf $)) ind))
@@ -365,8 +365,8 @@
                 (if (and (not (empty? here)) ((lang :closes) here)) (- step) 0))))))
 
 (defcommand language/return "Start a new line, indented as the language has it." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (buffer/insert buf [10])
   (call-command :indent-line))
 
@@ -378,14 +378,14 @@
 (defcommand language/run
   "Run this buffer's file, in its folder, its output in *Async Shell
   Output*: by language-run-command, else the language's own way." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def lang (lang-of buf))
   (def file (or (buf :file) (error "save this as a file first")))
   (when (buf :modified)
-    (unless (y-or-n? (string "save " (buf :name) " first?")) (cancelled))
+    (unless (prompts/y-or-n? (string "save " (buf :name) " first?")) (command/abandon))
     (call-command :save))
-  (def way (or (setting buf :language-run-command) (get lang :run)
+  (def way (or (settings/setting buf :language-run-command) (get lang :run)
                (error (string "nothing to run a " (lang :name) " file with: set language-run-command"))))
   (def base (let [f (last (string/split "/" file))] (first (string/split "." f))))
   (def command (if (function? way)
@@ -404,10 +404,10 @@
 
 (def- language-bindings
   {[:dots (cells/dots "8")] :language/return
-   (chord "8") :language/return
-   (chord "17") :language/previous-definition
-   (chord "48") :language/next-definition
-   (chord "236") :language/up})
+   (key/chord "8") :language/return
+   (key/chord "17") :language/previous-definition
+   (key/chord "48") :language/next-definition
+   (key/chord "236") :language/up})
 
 (defmode python "Python source." :parent :program :title "Python"
   :files [".py" ".pyw"] :interpreters ["python" "python3"]

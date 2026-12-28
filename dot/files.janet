@@ -71,7 +71,7 @@
 # ------------------------------------------------------------------
 # The trash
 
-(defn trash-dir "Where deleted files go: trash/ in your Dot folder." [] (string (dot-home) "/trash"))
+(defn trash-dir "Where deleted files go: trash/ in your Dot folder." [] (string (paths/dot-home) "/trash"))
 (defn- trash-index-file [] (string (trash-dir) "/index.jdn"))
 
 (defn trash-index
@@ -149,18 +149,18 @@
              :date |[(not ($ :dir)) (- ($ :time)) (string/ascii-lower ($ :name))]
              |[(not ($ :dir)) (string/ascii-lower ($ :name))]))
   (array/concat
-    (if (= dir "/") @[] @[{:name ".." :path (folder-of dir) :dir true :up true}])
+    (if (= dir "/") @[] @[{:name ".." :path (paths/folder-of dir) :dir true :up true}])
     (sort-by key all)))
 
 (defn- line-of [buf e]
-  (def fields (setting buf :files/fields))
+  (def fields (settings/setting buf :files/fields))
   (string
     (if (get-in buf [:marks (e :path)]) "* " "")
     (e :name)
     (if (e :dir) "/" "")
     (cond
       (e :up) ""
-      (e :dir) (let [n (length (or (try (filter |(or (setting buf :files/hidden?)
+      (e :dir) (let [n (length (or (try (filter |(or (settings/setting buf :files/hidden?)
                                                          (not (string/has-prefix? "." $)))
                                                    (os/dir (e :path)))
                                          ([_] nil))
@@ -173,7 +173,7 @@
   "Show folder `dir` in `buf`, with the cursor on `on` (a path) if it's
   there, else on line `line`."
   [buf dir &opt on line]
-  (def es (entries dir (setting buf :files/hidden?) (setting buf :files/sort)))
+  (def es (entries dir (settings/setting buf :files/hidden?) (settings/setting buf :files/sort)))
   (put buf :directory dir)
   # Named for its folder, so moving between buffers says where it is.
   (put buf :name (string "files: " (cond (= dir "/") "/"
@@ -186,15 +186,15 @@
   (buffer/goto buf [(max 0 (min i (dec (length es)))) 0]))
 
 (defn relist "List the folder again, keeping the cursor on entry `on` if given." [&opt on]
-  (def buf (current))
+  (def buf (buffer/current))
   (list-folder buf (buf :directory) on (buf :line)))
 
-(defn entry-here "The entry on the cursor's line in the file manager." [] (get-in (current) [:items ((current) :line)]))
+(defn entry-here "The entry on the cursor's line in the file manager." [] (get-in (buffer/current) [:items ((buffer/current) :line)]))
 
 (defn targets
   "The marked entries, or the one under the cursor."
   []
-  (def buf (current))
+  (def buf (buffer/current))
   (def marked (filter |(get-in buf [:marks ($ :path)]) (buf :items)))
   (cond
     (not (empty? marked)) marked
@@ -209,14 +209,13 @@
 (defn open-folder
   "Show the file manager on folder `dir`."
   [dir]
-  (def ed (editor))
-  (def dir (absolute dir))
+  (def dir (paths/absolute dir))
   (unless (dir? dir) (error (string dir " isn't a folder")))
-  (def old (find |(= ($ :mode) :files) (ed :buffers)))
-  (def buf (or old (add-buffer (buffer/make :name "files" :read-only true))))
-  (show-buffer buf)
+  (def old (find |(= ($ :mode) :files) (editor/buffers)))
+  (def buf (or old (buffer/add (buffer/make :name "files" :read-only true))))
+  (buffer/show buf)
   (unless (= (buf :mode) :files)
-    (set-major-mode buf :files)
+    (modes/set-major buf :files)
     (put buf :marks @{})
     (put buf :activate (fn [e] (call-command :files/visit))))
   (list-folder buf dir)
@@ -224,24 +223,24 @@
 
 
 (defcommand files/open "List the files in the current buffer's folder." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (open-folder (or (buf :directory)
-                   (when-let [f (buf :file)] (folder-of (absolute f)))
+                   (when-let [f (buf :file)] (paths/folder-of (paths/absolute f)))
                    (os/cwd))))
 
 (defcommand files/visit "Open the file, or go into the folder, under the cursor." []
   (def e (entry-here))
   (cond
     (nil? e) nil
-    (e :dir) (let [buf (current) from (buf :directory)]
+    (e :dir) (let [buf (buffer/current) from (buf :directory)]
                (list-folder buf (e :path) (when (e :up) from)))
-    (visit (e :path))))
+    (buffer/visit (e :path))))
 
 (defcommand files/up "Go up to the parent folder, the cursor on the one you were in." []
-  (def buf (current))
+  (def buf (buffer/current))
   (def from (buf :directory))
-  (def parent (folder-of from))
+  (def parent (paths/folder-of from))
   (if (or (= parent from) (empty? parent))
     (error "this is the top folder")
     (list-folder buf parent from)))
@@ -249,20 +248,20 @@
 (defcommand files/mark "Mark or unmark the entry under the cursor, and move on." []
   (def e (entry-here))
   (when (and e (not (e :up)))
-    (def marks ((current) :marks))
+    (def marks ((buffer/current) :marks))
     (put marks (e :path) (if (marks (e :path)) nil true))
     (relist)
-    (buffer/line-forward (current))))
+    (buffer/line-forward (buffer/current))))
 
 (defcommand files/unmark-all "Unmark every entry." []
-  (table/clear ((current) :marks))
+  (table/clear ((buffer/current) :marks))
   (relist))
 
 (defn- destination [verb es]
-  (def buf (current))
-  (def to (absolute (read-field (string verb " " (what es) " to:")
-                             :tables (ed-setting :code-table)
-                             :completer file-completer
+  (def buf (buffer/current))
+  (def to (paths/absolute (prompts/read-field (string verb " " (what es) " to:")
+                             :tables (settings/current :code-table)
+                             :completer paths/completer
                              :initial (string (buf :directory) "/")
                              :history :file-destination)))
   (cond
@@ -275,10 +274,10 @@
   (def pairs (destination verb es))
   (each [e to] pairs
     (when (os/stat to)
-      (unless (y-or-n? (string (path/basename to) " is there; replace it?")) (cancelled))
+      (unless (prompts/y-or-n? (string (path/basename to) " is there; replace it?")) (command/abandon))
       (sh/rm to))
     (f (e :path) to))
-  (table/clear ((current) :marks))
+  (table/clear ((buffer/current) :marks))
   (relist)
   (message (string (if (= f sh/copy) "copied " "moved ") (what es))))
 
@@ -291,42 +290,42 @@
 (defcommand files/rename "Rename the entry under the cursor." []
   (def e (entry-here))
   (when (or (nil? e) (e :up)) (error "nothing to rename"))
-  (def name (string/trim (read-field "rename to:" :tables (ed-setting :code-table)
+  (def name (string/trim (prompts/read-field "rename to:" :tables (settings/current :code-table)
                                   :initial (e :name))))
   (when (or (empty? name) (string/find "/" name)) (error "a name, without slashes"))
-  (def to (path/join ((current) :directory) name))
+  (def to (path/join ((buffer/current) :directory) name))
   (when (os/stat to) (error (string name " is there already")))
   (move-path (e :path) to)
   (relist to))
 
 (defcommand files/delete "Move the marked entries, or this one, to the trash." []
   (def es (targets))
-  (unless (y-or-n? (string "move " (what es) " to the trash?")) (cancelled))
+  (unless (prompts/y-or-n? (string "move " (what es) " to the trash?")) (command/abandon))
   (each e es (trash (e :path)))
-  (table/clear ((current) :marks))
+  (table/clear ((buffer/current) :marks))
   (relist)
   (message (string "trashed " (what es) "; restore-from-trash puts it back")))
 
 (defcommand files/new-folder "Make a new folder here." []
-  (def name (string/trim (read-field "new folder:" :tables (ed-setting :code-table))))
+  (def name (string/trim (prompts/read-field "new folder:" :tables (settings/current :code-table))))
   (when (or (empty? name) (string/find "/" name)) (error "a name, without slashes"))
-  (def path (path/join ((current) :directory) name))
+  (def path (path/join ((buffer/current) :directory) name))
   (os/mkdir path)
   (relist path))
 
 (defcommand files/set-sort "Sort by name, size or date, in turn." []
-  (def buf (current))
+  (def buf (buffer/current))
   (def order [:name :size :date])
-  (def next (in order (% (inc (or (index-of (setting buf :files/sort) order) 0)) 3)))
-  (set-local buf :files/sort next)
+  (def next (in order (% (inc (or (index-of (settings/setting buf :files/sort) order) 0)) 3)))
+  (settings/set-local buf :files/sort next)
   (relist (get (entry-here) :path))
   (message (string "sorted by " next)))
 
 (defcommand files/toggle-hidden "Show or hide hidden files." []
-  (def buf (current))
-  (set-local buf :files/hidden? (not (setting buf :files/hidden?)))
+  (def buf (buffer/current))
+  (settings/set-local buf :files/hidden? (not (settings/setting buf :files/hidden?)))
   (relist (get (entry-here) :path))
-  (message (if (setting buf :files/hidden?) "hidden files shown" "hidden files hidden")))
+  (message (if (settings/setting buf :files/hidden?) "hidden files shown" "hidden files hidden")))
 
 (defcommand files/refresh "List the folder again." []
   (relist (get (entry-here) :path)))
@@ -335,8 +334,8 @@
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
   (def names (sort-by |(- (get-in idx [$ :time] 0)) (keys idx)))
-  (list-buffer "trash" names
-            |(string (path/basename (get-in idx [$ :path])) ", from " (folder-of (get-in idx [$ :path]))
+  (list/open "trash" names
+            |(string (path/basename (get-in idx [$ :path])) ", from " (paths/folder-of (get-in idx [$ :path]))
                      ", " (date-text (get-in idx [$ :time])))
             (fn [name]
               (def path (untrash name))
@@ -346,7 +345,7 @@
 (defcommand files/empty-trash "Delete everything in the trash, for good." []
   (def idx (trash-index))
   (when (empty? idx) (error "the trash is empty"))
-  (when (yes-or-no? (string "delete " (length idx) " entries in the trash for good?"))
+  (when (prompts/yes-or-no? (string "delete " (length idx) " entries in the trash for good?"))
     (each name (keys idx) (protect (sh/rm (path/join (trash-dir) name))))
     (save-trash-index @{})
     (message "trash emptied")))
@@ -364,22 +363,22 @@
              (string folders (if (= folders 1) " folder, " " folders, ")
                      (- (length es) folders) (if (= 1 (- (length es) folders)) " file" " files"))
              (when (> marked 0) (string marked " marked"))
-             (string "sorted by " (setting buf :files/sort))])
+             (string "sorted by " (settings/setting buf :files/sort))])
     ", "))
 
 (defmode files "The file manager: a folder, one entry a line."
   :parent :list :title "Files"
   :open open-folder
   :info where
-  :bindings {(letter "7") :files/up              # backspace
-             (chord "7") :files/up
-             (letter "14") :files/copy           # c
-             (letter "134") :files/move          # m
-             (letter "1235") :files/rename       # r
-             (letter "145") :files/delete        # d
-             (letter "1345") :files/new-folder   # n
-             (letter "1346") :files/mark         # x
-             (letter "136") :files/unmark-all    # u
-             (letter "234") :files/set-sort          # s
-             (letter "125") :files/toggle-hidden        # h
-             (letter "1245") :files/refresh})    # g
+  :bindings {(key/letter "7") :files/up              # backspace
+             (key/chord "7") :files/up
+             (key/letter "14") :files/copy           # c
+             (key/letter "134") :files/move          # m
+             (key/letter "1235") :files/rename       # r
+             (key/letter "145") :files/delete        # d
+             (key/letter "1345") :files/new-folder   # n
+             (key/letter "1346") :files/mark         # x
+             (key/letter "136") :files/unmark-all    # u
+             (key/letter "234") :files/set-sort          # s
+             (key/letter "125") :files/toggle-hidden        # h
+             (key/letter "1245") :files/refresh})    # g

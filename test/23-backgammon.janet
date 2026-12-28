@@ -12,7 +12,7 @@
 # details.
 
 (use ./helpers)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/settings)
 (import ../dot/native)
 
@@ -218,13 +218,13 @@
             (= 0xB9 (bg/point-dots -5))))
 
 (let [ed (editor-with "notes")]
-  (e/call-command :backgammon/new-game)
-  (def game (ed :modal))
+  (call-command :backgammon/new-game)
+  (def game (editor/modal))
   (def g (game :game))
   (put g :pos (bg/start-position))
   (bg/start-turn g @[3 1])
   (put ed :message nil)
-  (e/redraw)
+  (editor/redraw)
   (def f (frame-dots))
   (check "the board along the line: your off cell; point 1, Dot's two; point 6, your five; marks and the bar, dots 7 8; 24, your two"
          (and (= 0 (in f 0)) (= 0x18 (in f 1)) (= 0x4F (in f 6)) (= 0xC0 (in f 7)) (= 0xC0 (in f 14))
@@ -240,28 +240,28 @@
   (send (route 9) (route 5) (route 6) (route 5))
   (check "8/5 6/5 by routing keys" (= 2 (get-in g [:pos 5])))
   (send (route 5 true))
-  (check "spc+routing says what's there" (= "backgammon: point 5: 2 yours" (get-in ed [:message :text])))
+  (check "spc+routing says what's there" (= "backgammon: point 5: 2 yours" (editor/message-text)))
   (send (typed "1234"))
-  (check "p, the pips" (= "backgammon: pips: you 163, Dot 167" (get-in ed [:message :text])))
+  (check "p, the pips" (= "backgammon: pips: you 163, Dot 167" (editor/message-text)))
   (send (typed "8"))
   (check "dot 8 ends the turn; Dot plays and you roll"
-         (and (string/has-prefix? "backgammon: Dot " (get-in ed [:message :text]))
-              (string/find "; you " (get-in ed [:message :text]))
+         (and (string/has-prefix? "backgammon: Dot " (editor/message-text))
+              (string/find "; you " (editor/message-text))
               (not (empty? (g :dice)))))
   (send (chord "123456"))
   (check "spc+123456 stops, keeping the game"
-         (and (nil? (ed :modal)) (string/find "carries on" (get-in ed [:message :text]))))
+         (and (nil? (editor/modal)) (string/find "carries on" (editor/message-text))))
   (def pos (array/slice (g :turn-pos)))
-  (e/call-command :backgammon/play)
+  (call-command :backgammon/play)
   (check "backgammon/play carries on where it stopped"
-         (and (ed :modal) (deep= pos (((ed :modal) :game) :pos))))
+         (and (editor/modal) (deep= pos (((editor/modal) :game) :pos))))
   (send (chord "123456"))
   (check "and the buffer is untouched" (= "notes" (text-of))))
 
 (let [ed (editor-with "notes")]
-  (e/call-command :backgammon/rules)
+  (call-command :backgammon/rules)
   (settle)
-  (def buf (e/current))
+  (def buf (buffer/current))
   (check "backgammon/rules opens the rules in the viewer"
          (and (= :document (buf :mode))
               (some |(string/find "⠁⠊⠍" (native/utf8-encode $)) (buf :lines)))))

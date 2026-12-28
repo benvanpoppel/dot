@@ -21,7 +21,7 @@
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/tables)
 (import ../dot/formats)
 (import ../dot/customise)
@@ -49,12 +49,12 @@
 (put-in settings/all-settings [:error-flash :default] 0)
 
 (defn import-lazy
-  "Load Dot's module `name`, one that loads when first used, and bind
+  "Load Dot's module `name`, one that loads when first used, and keymap/bind
   what it makes public in the file calling this as `prefix`/name:
   (import-lazy \"chess\" \"chess\") makes chess/san. The module is the
   one Dot loads, not a second copy."
   [name prefix]
-  (e/load-module name)
+  (modules/load name)
   (def m (module/cache (find |(and (string? $) (string/has-suffix? (string "dot/" name ".janet") $))
                              (keys module/cache))))
   (def env (curenv))
@@ -71,14 +71,14 @@
 (defn braille-of [dots] (native/utf8-encode (map cells/cell->cp dots)))
 
 (defn editor-with [text &named kind mode width]
-  (def ed (e/new-editor (display/test :width (or width 40))))
-  (e/add-buffer (buffer/make :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
-  (e/redraw)
+  (def ed (editor/new (display/test :width (or width 40))))
+  (buffer/add (buffer/make :text text :format (if (= kind :braille) :braille nil) :mode (or mode :text)))
+  (editor/redraw)
   ed)
 
 (defn send [& evs]
-  (def ed (e/editor))
-  (each ev evs (e/handle-event ev) (e/redraw))
+  (def ed (editor))
+  (each ev evs (editor/handle-event ev) (editor/redraw))
   ed)
 
 (defn typed [s] {:kind :dots :dots (d s)})
@@ -97,21 +97,20 @@
 # Key events for typing `text` in computer braille (replaces Janet's comp).
 (defn comp [text] (type-braille (get (native/louis-translate "en-us-comp8-ext.utb" text) :braille)))
 
-(defn text-of [] (buffer/text (e/current)))
-(defn line-shown [] (def ed (e/editor)) (braille-of (map |(band $ 0x3F) ((ed :frame) :dots))))
+(defn text-of [] (buffer/text (buffer/current)))
+(defn line-shown [] (def ed (editor)) (braille-of (map |(band $ 0x3F) ((ed :frame) :dots))))
 
 
-(defn words-forward [n] (repeat n (e/call-command :next-word)) (e/redraw) (e/editor))
+(defn words-forward [n] (repeat n (call-command :next-word)) (editor/redraw) (editor))
 
 (defn prompt-text
   "The last frame, without trailing blank cells (dots 7-8 kept)."
   []
-  (def ed (e/editor))
-  (def cs (seq [x :in (last ((ed :display) :frames))] x))
+  (def cs (seq [x :in (last ((editor/display) :frames))] x))
   (while (and (not (empty? cs)) (= 0 (last cs))) (array/pop cs))
   (braille-of cs))
 
-(defn frame-dots [] (def ed (e/editor)) (seq [x :in (last ((ed :display) :frames))] x))
+(defn frame-dots [] (seq [x :in (last ((editor/display) :frames))] x))
 
 (defn has78? [k] (= cells/dots-7-8 (band 0xC0 (in (frame-dots) k))))
 
@@ -143,7 +142,7 @@
   "Start `f` as a command and return a function giving its result."
   [f]
   (def box @{})
-  (e/start-command (fn [] (put box :v (f))))
+  (command/start (fn [] (put box :v (f))))
   (fn [] (box :v)))
 
 (def custom-home (string (os/getenv "TMPDIR" "/tmp") "/dot-custom"))
@@ -170,9 +169,9 @@
 (defn route-at
   "Press the routing key over buffer position `pos`."
   [pos]
-  (def ed (e/editor))
-  (buffer/goto (e/current) pos)
-  (e/redraw)
+  (def ed (editor))
+  (buffer/goto (buffer/current) pos)
+  (editor/redraw)
   (def cell (find-index |(deep= $ pos) ((ed :frame) :positions)))
   (send (route (+ cell (get ed :text-offset 0)))))
 
@@ -185,17 +184,17 @@
   (var t 0)
   (while (and (< quiet 15) (< t 800))
     (ev/sleep 0.01) (++ t)
-    (if (> (e/run-posted) 0) (set quiet 0) (++ quiet)))
-  (e/redraw))
+    (if (> (editor/run-posted) 0) (set quiet 0) (++ quiet)))
+  (editor/redraw))
 
 (defn line-at-cursor []
-  (def buf (e/current))
+  (def buf (buffer/current))
   (native/utf8-encode (buffer/line-at buf (buf :line))))
 
 (defn play-command [s] (send ;(type-braille s) (typed "8")) (settle))
 
 
-(defn at [pos] (buffer/goto (e/current) pos) (e/redraw) (e/editor))
+(defn at [pos] (buffer/goto (buffer/current) pos) (editor/redraw) (editor))
 
 (defn name-command [name & keys]
   (send (chord "1346") ;(type-braille name) (typed "8") ;keys))
@@ -206,7 +205,7 @@
   (var t 0)
   (while (and (mail/status :syncing) (< t 3000))
     (ev/sleep 0.01) (++ t)
-    (e/run-posted))
+    (editor/run-posted))
   (settle))
 
 (defn true-line-of [buf]

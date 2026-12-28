@@ -24,7 +24,7 @@
 (import ./native)
 (import spork/path)
 (import spork/sh)
-(import ./paths :prefix "" :export true)
+(import ./paths :export true)
 (import ./cells)
 (import ./keys)
 (import ./buffer)
@@ -44,37 +44,37 @@
 (defcommand toggle-route-style
   "Switch between parking on a contraction and expanding the word under
   the cursor (spc+u first: for every buffer)." []
-  (def v (change-setting :route-style
-                         (if (= (ed-setting :route-style) :park) :expand :park)))
+  (def v (settings/change :route-style
+                         (if (= (settings/current :route-style) :park) :expand :park)))
   (message (string "routing " v)))
 
 (defcommand toggle-wrap
   "Reflow paragraphs to fill the display, or keep every line of text on
   lines of its own (spc+u first: for every buffer)." []
-  (def v (change-setting :wrap (if (= (render/wrap-mode (current)) :reflow) :lines :reflow)))
+  (def v (settings/change :wrap (if (= (render/wrap-mode (buffer/current)) :reflow) :lines :reflow)))
   (message (string "wrap " v)))
 
 (defcommand toggle-region-style
   "Show the region as a block of dots 7-8, or only the mark's cell
   (spc+u first: for every buffer)." []
-  (def v (change-setting :region-style
-                         (if (= (ed-setting :region-style) :block) :mark :block)))
+  (def v (settings/change :region-style
+                         (if (= (settings/current :region-style) :block) :mark :block)))
   (message (string "region " v)))
 
 (defcommand toggle-status-cells
   "Show or hide the status cells, everywhere. Which ones is the
   status-fields setting." []
-  (def on (empty? (ed-setting :status-cells)))
-  (set-global :status-cells (if on (ed-setting :status-fields) []))
+  (def on (empty? (settings/current :status-cells)))
+  (settings/set-global :status-cells (if on (settings/current :status-fields) []))
   (message (if on "status cells on" "status cells off")))
 
 (defcommand toggle-view
   "Show this buffer the other way: its braille, or its print in computer
   braille. Print derived from braille can be read and searched but not
   typed into." []
-  (commit-composition)
-  (def buf (current))
-  (when (index-of :braille (mode-chain (buf :mode)))
+  (editor/commit-composition)
+  (def buf (buffer/current))
+  (when (index-of :braille (settings/mode-chain (buf :mode)))
     (error "braille mode is braille only; text-mode gives this buffer a print view"))
   (def views (sort (keys ((formats/format-of buf) :views))))
   (def now (formats/view-name buf))
@@ -85,21 +85,21 @@
 (defcommand translate-buffer
   "Make a braille copy of a print buffer, or a print copy of a braille
   buffer, using this buffer's tables." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (if (not (formats/braille-canonical? buf))
     (let [tl (buffer/table-for buf :out)
           lines (map |(get (native/louis-translate tl (native/utf8-encode $)) :braille) (buf :lines))]
-      (add-buffer (buffer/make :name (string (buf :name) " braille") :format :braille :mode :braille
+      (buffer/add (buffer/make :name (string (buf :name) " braille") :format :braille :mode :braille
                                 :text (string/join lines "\n"))))
     (let [tl (tables/table-list :text :in)
           lines (map |(get (native/louis-back-translate tl (native/utf8-encode $)) :text) (buf :lines))]
-      (add-buffer (buffer/make :name (string (buf :name) " print")
+      (buffer/add (buffer/make :name (string (buf :name) " print")
                                 :text (string/join lines "\n"))))))
 
 (defn- read-table [lbl]
-  (def name (expand-home (string/trim (read-field lbl :tables (ed-setting :code-table)
-                                                  :completer table-completer :history :table))))
+  (def name (paths/expand-home (string/trim (prompts/read-field lbl :tables (settings/current :code-table)
+                                                  :completer tables/completer :history :table))))
   (when (empty? name) (break nil))
   (unless (native/louis-check-table name)
     (error (string "bad table: " (first (string/split "\n" (native/louis-messages))))))
@@ -108,25 +108,25 @@
 (defmacro- deftable-setter [name dir lbl]
   ~(defcommand ,name ,(string "Set this buffer's " lbl " table (spc+u first: every buffer's); empty for the mode's own.")
      [(table-name :table ,lbl)]
-     (change-setting ,({:in :input-table :out :output-table :isearch :isearch-table} dir) table-name)
-     (message (string ,lbl " table " (buffer/table-for (current) ,dir)))))
+     (settings/change ,({:in :input-table :out :output-table :isearch :isearch-table} dir) table-name)
+     (message (string ,lbl " table " (buffer/table-for (buffer/current) ,dir)))))
 
 (deftable-setter set-input-table :in "input")
 (deftable-setter set-output-table :out "output")
 (deftable-setter set-isearch-table :isearch "search")
 
 (defcommand set-message-table "Set the table used for messages." [(table-name :table "message")]
-  (if table-name (set-global :message-table table-name) (put global :message-table nil))
-  (message (string "message table " (ed-setting :message-table))))
+  (if table-name (settings/set-global :message-table table-name) (put settings/global :message-table nil))
+  (message (string "message table " (settings/current :message-table))))
 
 (defn- rule-direction []
-  (if (y-or-n? "output table? (n for input)") :out :in))
+  (if (prompts/y-or-n? "output table? (n for input)") :out :in))
 
 (defcommand add-translation-rule
   "Add a liblouis rule to this mode's output or input table. It takes
   effect at once and is kept until saved or discarded."
   [(output :y-or-n "output table? (n for input)") (rule :code "rule")]
-  (def buf (current))
+  (def buf (buffer/current))
   (def dir (if output :out :in))
   (when (native/janet-table? (buffer/table-for buf dir))
     (error (string "this buffer uses " (buffer/table-for buf dir)
@@ -137,7 +137,7 @@
     (error msg)))
 
 (defn- each-direction [f verb]
-  (def mode ((current) :mode))
+  (def mode ((buffer/current) :mode))
   (def counts (map |(f mode $) [:out :in]))
   (message (string verb " " (+ ;counts) " rules for " mode " mode")))
 
@@ -150,16 +150,16 @@
 (defcommand merge-translation-rules
   "Fold this mode's saved rules into a table of its own that includes
   the base table." []
-  (def mode ((current) :mode))
+  (def mode ((buffer/current) :mode))
   (def dir (rule-direction))
-  (when (yes-or-no? (string "merge " mode " " dir " rules into one table?"))
+  (when (prompts/yes-or-no? (string "merge " mode " " dir " rules into one table?"))
     (message (string "merged into " (tables/merge-rules mode dir)))))
 
 (defcommand reload-tables
   "Read every braille table again from its file, so changes to a table
   take effect without restarting Dot." []
   (tables/reload)
-  (def buf (current))
+  (def buf (buffer/current))
   (def bad (find |(not (native/louis-check-table $))
                  (distinct (filter truthy? (map |(buffer/table-for buf $) [:out :in])))))
   (if bad
@@ -172,25 +172,25 @@
 
 (defcommand cancel
   "Back out one level: pending input, then the mark." []
-  (def buf (current))
+  (def buf (buffer/current))
   (cond
     (not (empty? (buf :composition))) (array/clear (buf :composition))
     (buf :mark) (do (put buf :mark nil) (message "mark cleared"))
     nil))
 
-(defn- unsaved [] (def ed (editor)) (filter |(and ($ :modified) ($ :file)) (ed :buffers)))
+(defn- unsaved [] (filter |(and ($ :modified) ($ :file)) (editor/buffers)))
 
 (defcommand save-some-buffers
   "Save the files with unsaved changes: each, y saves it and n leaves it." []
-  (commit-composition)
+  (editor/commit-composition)
   (def bufs (unsaved))
   (when (empty? bufs) (error "nothing to save"))
   (var saved 0)
   (each buf bufs
-    (when (y-or-n? (string "save " (buf :name) "?"))
-      (run-hooks :before-save buf)
+    (when (prompts/y-or-n? (string "save " (buf :name) "?"))
+      (hooks/run-hooks :before-save buf)
       (buffer/save-file buf)
-      (run-hooks :after-save buf)
+      (hooks/run-hooks :after-save buf)
       (++ saved)))
   (message (case saved 0 "nothing saved" 1 "1 file saved" (string saved " files saved"))))
 
@@ -198,15 +198,15 @@
   "Leave Dot. For each file with unsaved changes, y saves it and n
   leaves it; if any are still unsaved, asks yes or no before leaving." []
   (def ed (editor))
-  (commit-composition)
+  (editor/commit-composition)
   (each buf (unsaved)
-    (when (y-or-n? (string "save " (buf :name) "?"))
-      (run-hooks :before-save buf)
+    (when (prompts/y-or-n? (string "save " (buf :name) "?"))
+      (hooks/run-hooks :before-save buf)
       (buffer/save-file buf)
-      (run-hooks :after-save buf)))
+      (hooks/run-hooks :after-save buf)))
   (def left (unsaved))
   (when (or (empty? left)
-            (yes-or-no? (string "unsaved: " (string/join (map |($ :name) left) ", ")
+            (prompts/yes-or-no? (string "unsaved: " (string/join (map |($ :name) left) ", ")
                                    "; really quit?")))
     (put ed :quit true)))
 
@@ -218,64 +218,64 @@
 # Key bindings
 
 (defn- install-global-keymap []
-  (table/clear global-keymap)
-  (merge-into global-keymap
+  (table/clear keymap/global)
+  (merge-into keymap/global
     @{# Motion
-      (chord "1") :previous-line
-      (chord "4") :next-line
+      (key/chord "1") :previous-line
+      (key/chord "4") :next-line
       # On every display with a braille keyboard, whatever else it has.
-      (chord "2") :pan-backward
-      (chord "5") :pan-forward
-      (chord "3") :previous-character
-      (chord "6") :next-character
-      (chord "13") :beginning-of-line          # k
-      (chord "46") :end-of-line
+      (key/chord "2") :pan-backward
+      (key/chord "5") :pan-forward
+      (key/chord "3") :previous-character
+      (key/chord "6") :next-character
+      (key/chord "13") :beginning-of-line          # k
+      (key/chord "46") :end-of-line
       # At a prompt, and straight after completing a name, these step
-      # through completions (completion-keymap).
-      (chord "17") :previous-paragraph
-      (chord "48") :next-paragraph
-      (chord "123") :beginning-of-buffer       # l
-      (chord "456") :end-of-buffer
+      # through completions (keymap/completion).
+      (key/chord "17") :previous-paragraph
+      (key/chord "48") :next-paragraph
+      (key/chord "123") :beginning-of-buffer       # l
+      (key/chord "456") :end-of-buffer
       # Editing
       [:dots (cells/dots "7")] :backspace
       [:dots (cells/dots "8")] :newline
       # q leaves a read-only buffer (typed letters only reach keys there).
       [:dots (cells/dots "12345")] :bury-buffer
-      (chord "7") :chord-7
-      (chord "8") :chord-8
-      (chord "15") :newline                    # e
-      (chord "145") :delete                    # d
-      (chord "357") :delete-indentation
-      (chord "12356") :insert-parentheses      # ( in computer braille
-      (chord "23456") :move-past-close-and-reindent   # )
-      (chord "1356") :undo                     # z
-      (chord "2346") :redo                     # the
+      (key/chord "7") :chord-7
+      (key/chord "8") :chord-8
+      (key/chord "15") :newline                    # e
+      (key/chord "145") :delete                    # d
+      (key/chord "357") :delete-indentation
+      (key/chord "12356") :insert-parentheses      # ( in computer braille
+      (key/chord "23456") :move-past-close-and-reindent   # )
+      (key/chord "1356") :undo                     # z
+      (key/chord "2346") :redo                     # the
       # Mark, region and copy ring
       [:route-space] :set-mark-at-route
-      (chord "36") :set-mark
-      (chord "3678") :mark-whole-buffer
-      (chord "1457") :cut-line-up
-      (chord "1458") :cut-line-down
-      (chord "14") :copy                       # c
-      (chord "2578") :cut
-      (chord "1234") :paste                    # p
-      (chord "12347") :paste-older
-      (chord "12348") :paste-newer
+      (key/chord "36") :set-mark
+      (key/chord "3678") :mark-whole-buffer
+      (key/chord "1457") :cut-line-up
+      (key/chord "1458") :cut-line-down
+      (key/chord "14") :copy                       # c
+      (key/chord "2578") :cut
+      (key/chord "1234") :paste                    # p
+      (key/chord "12347") :paste-older
+      (key/chord "12348") :paste-newer
       # Search
-      (chord "234") :isearch                   # s
-      (chord "1235") :reverse-isearch          # r
+      (key/chord "234") :isearch                   # s
+      (key/chord "1235") :reverse-isearch          # r
       # Control
-      (chord "123456") :cancel
-      (chord "1346") :execute-command          # x
-      (chord "136") :universal-argument        # u
-      (chord "12345")                          # q
-      (prefix-keymap "quit"
+      (key/chord "123456") :cancel
+      (key/chord "1346") :execute-command          # x
+      (key/chord "136") :universal-argument        # u
+      (key/chord "12345")                          # q
+      (keymap/prefix "quit"
         "12345" :query-then-quit               #   q
         "1234578" :silently-quit)
-      (chord "2356") :eval-last-form
-      (chord "23568") :eval-print-last-form
-      (chord "24")                             # i
-      (let [km (prefix-keymap "info"
+      (key/chord "2356") :eval-last-form
+      (key/chord "23568") :eval-print-last-form
+      (key/chord "24")                             # i
+      (let [km (keymap/prefix "info"
                  "24" :buffer-info               #   i: the summary
                  "123" :info-line                #   l
                  "14" :info-column               #   c
@@ -283,25 +283,25 @@
                  "17" :info-whole-position       #   17: of the whole buffer
                  "2456" :writing/count-words)]   #   w: buffer, or region
         # spc+i twice: the summary.
-        (put km (chord "24") :buffer-info)
+        (put km (key/chord "24") :buffer-info)
         km)
-      (chord "134578") :narrow-to-region
-      (chord "245678") :widen
-      (chord "2345") :show-time                # t
-      (chord "23") :previous-buffer
-      (chord "56") :next-buffer
-      (chord "25") :toggle-route-style
-      # spc+m is kept for each mode's own commands (mode-prefix-key).
-      (chord "13478") :application-menu
+      (key/chord "134578") :narrow-to-region
+      (key/chord "245678") :widen
+      (key/chord "2345") :show-time                # t
+      (key/chord "23") :previous-buffer
+      (key/chord "56") :next-buffer
+      (key/chord "25") :toggle-route-style
+      # spc+m is kept for each mode's own commands (modes/prefix-key).
+      (key/chord "13478") :application-menu
       # Prefixes
-      (chord "12")                             # b
-      (prefix-keymap "braille"
+      (key/chord "12")                             # b
+      (keymap/prefix "braille"
         "1235" :toggle-route-style             #   r
         "134" :toggle-region-style             #   m (mark)
         "1236" :toggle-view                    #   v
         "2456" :toggle-wrap                    #   w
         "234" :toggle-status-cells             #   s
-        "2345" (prefix-keymap "translation"    #   t
+        "2345" (keymap/prefix "translation"    #   t
                  "12" :translate-buffer        #     b
                  "134" :set-message-table      #     m
                  "24" :set-input-table         #     i
@@ -311,8 +311,8 @@
                  "1235" :save-translation-rules     # r (record)
                  "145" :discard-translation-rules   # d
                  "245" :merge-translation-rules))   # j (join)
-      (chord "124")                            # f
-      (prefix-keymap "file"
+      (key/chord "124")                            # f
+      (keymap/prefix "file"
         "135" :open-file                       #   o
         "13578" :open-this-file                #   ⣕: the file named at the cursor
         "24" :insert-file                      #   i
@@ -322,20 +322,20 @@
         "12" :switch-to-buffer                 #   b
         "13" :kill-buffer                      #   k
         "12345" :bury-buffer                   #   q
-        "134" (prefix-keymap "manager"         #   m
+        "134" (keymap/prefix "manager"         #   m
                 "124" :files/open            #     f
                 "134" :mail/open             #     m
                 "12" :buffer-manager))         #     b
-      (chord "245")                            # j
-      (prefix-keymap "jump"
+      (key/chord "245")                            # j
+      (keymap/prefix "jump"
         "1234" :jump-to-position               #   p
         "123" :jump-to-line                    #   l
         "134" :jump-to-mark                    #   m
         "145" :goto-definition                 #   d: asks for a name
         "14578" :goto-this-definition          #   ⣙: the name at the cursor
         "7" :return-from-definition)           #   backspace: back again
-      (chord "125")                            # h
-      (prefix-keymap "help"
+      (key/chord "125")                            # h
+      (keymap/prefix "help"
         "1" :apropos                           #   a
         "12" :list-local-key-bindings          #   b
         "14" :describe-command                 #   c
@@ -346,7 +346,7 @@
         "134" :describe-mode                   #   m
         "1236" :describe-setting               #   v
         "2456" :where-is                       #   w
-        "145" (prefix-keymap "documents"       #   d
+        "145" (keymap/prefix "documents"       #   d
                 "145" :dot-manual              #     d
                 "123" :dot-licence             #     l
                 "245" :janet-reference))       #     j
@@ -434,12 +434,12 @@
     v))
 
 (defn- install-typing-keys []
-  (each [k v] (pairs global-keymap)
+  (each [k v] (pairs keymap/global)
     (when (and (indexed? k) (= :chord (first k)))
       (when-let [l (letter-of (in k 1))]
         (when (= l (string/ascii-lower l))
-          (put global-keymap [:alt (keyword l)] (typing-copy v))))))
-  (merge-into global-keymap
+          (put keymap/global [:alt (keyword l)] (typing-copy v))))))
+  (merge-into keymap/global
     @{[:alt :x] :cut
       [:alt :a] :mark-whole-buffer
       [:key :menu] :execute-command
@@ -455,9 +455,9 @@
   asks first, as typing there does." []
   (if (= (keys/keyboard-mode) :typing)
     (do (keys/set-keyboard-mode :perkins) (message "Perkins"))
-    (let [buf (current)]
+    (let [buf (buffer/current)]
       (if (and (= ((formats/view-of buf) :input) :cells) (not (buf :type-print)) (not (buf :input-start)))
-        (if (y-or-n? "type print into this braille buffer, in text mode?")
+        (if (prompts/y-or-n? "type print into this braille buffer, in text mode?")
           (do (call-command :text-mode)
               (put buf :type-print true)
               (keys/set-keyboard-mode :typing)
@@ -481,14 +481,14 @@
   An empty buffer that held braille becomes print; one with braille in
   it keeps its braille (spc+b v shows its print, spc+b t b makes a print
   copy)." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def was-braille (formats/braille-canonical? buf))
-  (set-major-mode buf :text)
+  (modes/set-major buf :text)
   (cond
     (not was-braille) (message "text mode")
     (empty-buffer? buf)
-    (do (kill-local buf :source-format)
+    (do (settings/kill-local buf :source-format)
         (put buf :view nil)
         (message "text mode"))
     (message "text mode; this buffer holds braille: spc+b v shows its print, spc+b t b makes a print copy")))
@@ -509,14 +509,14 @@
   "Switch this buffer to braille mode: braille cells in, braille cells
   out, no translation. For an empty buffer or one already in braille; a
   print buffer has spc+b t b to make a braille copy." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def print-here (some (fn [line] (some |(not (or (cells/braille-cp? $) (cells/blank? $))) line))
                         (buf :lines)))
   (when print-here
     (error "this buffer holds print; spc+b t b makes a braille copy of it"))
-  (set-major-mode buf :braille)
-  (set-local buf :source-format :braille)
+  (modes/set-major buf :braille)
+  (settings/set-local buf :source-format :braille)
   (put buf :view nil)
   (message "braille mode"))
 
@@ -566,8 +566,8 @@
 (def- markdown-syntax
      {:move-heading
       (fn [dir]
-        (commit-composition)
-        (def buf (current))
+        (editor/commit-composition)
+        (def buf (buffer/current))
         (def here (buffer/point buf))
         (if-let [l (if (> dir 0)
                      (find |(> $ (buf :line)) (md-headings buf))
@@ -583,8 +583,8 @@
   :files [".md" ".markdown" ".mdown" ".mkd"]
   :settings {:wrap :lines}
   :syntax markdown-syntax
-  :bindings {(chord "35") :next-heading
-             (chord "26") :previous-heading})
+  :bindings {(key/chord "35") :next-heading
+             (key/chord "26") :previous-heading})
 
 (defmode list
   "A read-only list, one item a line: menus, file and buffer lists, help.
@@ -593,36 +593,35 @@
   :settings {:wrap :lines}
   :tables {:in "en-us-comp8-ext.utb" :out "en-us-comp8-ext.utb" :isearch "en-us-comp8-ext.utb"}
   :bindings {[:dots (cells/dots "8")] :activate-item
-             (chord "8") :activate-item
-             (chord "15") :activate-item})
+             (key/chord "8") :activate-item
+             (key/chord "15") :activate-item})
 
 # Readers for the argument kinds that complete.
-(merge-into arg-readers
+(merge-into command/arg-readers
   @{:setting (fn [p]
-               (def name (string/trim (read-string p nil (fn [_] (map string (keys all-settings))))))
+               (def name (string/trim (prompts/read-string p nil (fn [_] (map string (keys settings/all-settings))))))
                (def k (keyword name))
-               (unless (all-settings k) (error (string "no setting " name)))
+               (unless (settings/all-settings k) (error (string "no setting " name)))
                k)
     :data (fn [p]
-            (def text (read-string p (ed-setting :code-table)))
+            (def text (prompts/read-string p (settings/current :code-table)))
             (def parsed (protect (parse text)))
             (unless (first parsed) (error (string "can't read " text)))
             (get parsed 1))
-    :file (fn [p] (read-path p))
-    :symbol (fn [p] (string/trim (read-string p (ed-setting :code-table) symbol-completer)))
+    :file (fn [p] (prompts/read-path p))
+    :symbol (fn [p] (string/trim (prompts/read-string p (settings/current :code-table) eval/completer)))
     :table (fn [p] (read-table p))
     :command (fn [p]
-               (def name (string/trim (string/ascii-lower (read-string p nil command-completer))))
-               (def matches (complete-command name))
+               (def name (string/trim (string/ascii-lower (prompts/read-string p nil command/completer))))
+               (def matches (command/complete name))
                (case (length matches)
                  0 (error (string "no command " name))
                  1 (first matches)
                  (error (string/join (map string (take 5 matches)) " "))))
     :buffer (fn [p]
-              (def ed (editor))
-              (def name (string/ascii-lower (string/trim (read-string p nil (buffer-completer)))))
-              (or (find |(string/has-prefix? name (string/ascii-lower ($ :name))) (ed :buffers))
+              (def name (string/ascii-lower (string/trim (prompts/read-string p nil (buffer/completer)))))
+              (or (find |(string/has-prefix? name (string/ascii-lower ($ :name))) (editor/buffers))
                   (error (string "no buffer " name))))})
 
 # Evaluated code and init.janet see everything gathered here.
-(table/setproto eval-env (curenv))
+(table/setproto eval/env (curenv))

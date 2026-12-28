@@ -52,8 +52,8 @@
 (defcommand writing/count-words
   "Count the words, characters and lines in the region, or in the whole
   buffer if there is no mark." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def [a z] (if (buf :mark)
                (buffer/ordered (buf :mark) (buffer/point buf))
                [[0 0] [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))]]))
@@ -103,10 +103,10 @@
   "Start the spelling checker for a buffer's settings. Returns a table
   to pass to misspellings, learn and stop-speller."
   [buf]
-  (def prog (setting buf :writing/spell-program))
-  (def lang (setting buf :writing/spell-language))
+  (def prog (settings/setting buf :writing/spell-program))
+  (def lang (settings/setting buf :writing/spell-language))
   (def hunspell (string/find "hunspell" (path/basename prog)))
-  (def [ok proc] (protect (spawn-program [prog "-a" (if hunspell "-d" "-l") lang] :in :pipe)))
+  (def [ok proc] (protect (program/spawn [prog "-a" (if hunspell "-d" "-l") lang] :in :pipe)))
   (unless ok (error (string "can't run " prog "; checking spelling needs aspell or hunspell")))
   (def banner (read-until (proc :out) "\n"))
   (unless (string/has-prefix? "@" banner)
@@ -160,8 +160,8 @@
   the suggestions on the lines after: return on one replaces the word.
   From any line, s skips it, the full cell skips it everywhere, a adds
   it to your dictionary and n asks for a correction." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (when (= :braille (buffer/source-format buf))
     (error "spelling is checked in print buffers; spc+b t b makes a print copy"))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
@@ -188,7 +188,7 @@
             # The word where it stands comes first; the suggestions
             # follow. s, the full cell, a and n act from any line.
             (def choice
-              (choose word
+              (prompts/choose word
                       [{:text (string word ", in: " around) :selectable false}
                        ;(map |{:text $ :value [:replace $]} (take 9 (miss :suggestions)))
                        {:text "s: skip" :value [:skip]}
@@ -196,14 +196,14 @@
                        {:text "a: add to dictionary" :value [:add]}
                        {:text "n: type a correction" :value [:type]}]
                       :at 0
-                      :keys {(letter "234") [:skip]
-                             (letter "123456") [:skip-all]
-                             (letter "1") [:add]
-                             (letter "1345") [:type]}))
+                      :keys {(key/letter "234") [:skip]
+                             (key/letter "123456") [:skip-all]
+                             (key/letter "1") [:add]
+                             (key/letter "1345") [:type]}))
             (def [what arg] (or choice [:skip]))
             (def fix (case what
                        :replace arg
-                       :type (string/trim (read-field "correction:" :initial word))
+                       :type (string/trim (prompts/read-field "correction:" :initial word))
                        nil))
             (case what
               :skip-all (put skipped word true)
@@ -262,20 +262,19 @@
   [(text :string "find in files")]
   (def text (string/trim text))
   (when (empty? text) (error "nothing to find"))
-  (def buf (current))
+  (def buf (buffer/current))
   (def dir (or (buf :directory)
                (when-let [f (or (buf :file) (get-in buf [:document :source]))]
-                 (folder-of (os/realpath f)))
+                 (paths/folder-of (os/realpath f)))
                (os/cwd)))
-  (def found (search-folder dir text (setting buf :writing/search-limit)))
+  (def found (search-folder dir text (settings/setting buf :writing/search-limit)))
   (when (empty? found) (error (string "no " text " in " dir)))
-  (list-buffer "found" found
+  (list/open "found" found
                (fn [m] (string (string/slice (m :path) (inc (length dir))) ", line " (inc (m :line)) ": " (m :text)))
                (fn [m]
-                 (def ed (editor))
                  (def open (find |(and ($ :file) (os/stat ($ :file)) (= (os/realpath ($ :file)) (os/realpath (m :path))))
-                                 (ed :buffers)))
-                 (def target (if open (do (show-buffer open) open) (visit (m :path))))
+                                 (editor/buffers)))
+                 (def target (if open (do (buffer/show open) open) (buffer/visit (m :path))))
                  (when (and target (not (target :document)))
                    (buffer/goto target [(min (m :line) (dec (buffer/line-count target))) 0]))))
   (message (string (length found) (if (= 1 (length found)) " line" " lines") " found")))
@@ -317,39 +316,39 @@
   [buf path]
   (when (= :braille (buffer/source-format buf))
     (error "exporting is for print buffers; a braille buffer saves as it is (.brf for braille ASCII)"))
-  (def pandoc (setting buf :pandoc-program))
-  (def from (get source-formats (extension (or (buf :file) ""))))
+  (def pandoc (settings/setting buf :pandoc-program))
+  (def from (get source-formats (paths/extension (or (buf :file) ""))))
   (def tmp (string path ".dot-export"))
   (defer (when (os/stat tmp) (os/rm tmp))
     (if from
       (do (spit tmp (buffer/text buf))
-          (run-program [pandoc "-f" from "-s" "-o" path tmp] "to export"))
+          (program/run [pandoc "-f" from "-s" "-o" path tmp] "to export"))
       (do
         # Pandoc wants its own version on a tree it's handed.
-        (def version (get (json/decode (run-program [pandoc "-f" "markdown" "-t" "json" "/dev/null"] "to export"))
+        (def version (get (json/decode (program/run [pandoc "-f" "markdown" "-t" "json" "/dev/null"] "to export"))
                           :pandoc-api-version))
         (spit tmp (json/encode {:pandoc-api-version version :meta {} :blocks (plain-tree buf)}))
-        (run-program [pandoc "-f" "json" "-s" "-o" path tmp] "to export"))))
+        (program/run [pandoc "-f" "json" "-s" "-o" path tmp] "to export"))))
   path)
 
 (defcommand writing/export
   "Export this buffer to another format: the name you give decides
   which (.docx Word, .odt OpenDocument, .html, .epub, .rtf...)." []
-  (commit-composition)
-  (def buf (current))
-  (def base (stem (or (buf :file) (path/join (os/cwd) (buf :name)))))
-  (def path (expand-home (string/trim (read-field "export to:"
-                                               :tables (ed-setting :code-table)
-                                               :completer file-completer
+  (editor/commit-composition)
+  (def buf (buffer/current))
+  (def base (paths/stem (or (buf :file) (path/join (os/cwd) (buf :name)))))
+  (def path (paths/expand-home (string/trim (prompts/read-field "export to:"
+                                               :tables (settings/current :code-table)
+                                               :completer paths/completer
                                                :initial (string base ".docx")
                                                :history :export))))
   (when (= path (buf :file)) (error "that's this file; choose another name"))
-  (when (and (os/stat path) (not (y-or-n? (string (path/basename path) " is there; replace it?"))))
-    (cancelled))
+  (when (and (os/stat path) (not (prompts/y-or-n? (string (path/basename path) " is there; replace it?"))))
+    (command/abandon))
   (export buf path)
   (message (string "exported to " path)))
 
-(bind (letter "2456") :writing/count-words (global-keymap (chord "124")))      # spc+f w
-(bind (letter "1245") :writing/search-files (global-keymap (chord "124")))     # spc+f g
-(bind (letter "15") :writing/export (global-keymap (chord "124")))        # spc+f e
-(bind (chord "16") :writing/check-spelling)                                    # spc+ch
+(keymap/bind (key/letter "2456") :writing/count-words (keymap/global (key/chord "124")))      # spc+f w
+(keymap/bind (key/letter "1245") :writing/search-files (keymap/global (key/chord "124")))     # spc+f g
+(keymap/bind (key/letter "15") :writing/export (keymap/global (key/chord "124")))        # spc+f e
+(keymap/bind (key/chord "16") :writing/check-spelling)                                    # spc+ch

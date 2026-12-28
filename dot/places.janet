@@ -48,7 +48,7 @@
 # ------------------------------------------------------------------
 # The store
 
-(defn file "The file remembered places are kept in." [] (string (dot-home) "/places.jdn"))
+(defn file "The file remembered places are kept in." [] (string (paths/dot-home) "/places.jdn"))
 
 (def- state @{:file nil :places nil})
 
@@ -69,12 +69,12 @@
 (defn- save-places []
   (def all (known))
   # Forget the oldest beyond the limit.
-  (def limit (setting nil :places/limit))
+  (def limit (settings/setting nil :places/limit))
   (when (> (length all) limit)
     (def old (sort-by |(get-in all [$ :time] 0)
                       (filter |(empty? (get-in all [$ :bookmarks] [])) (keys all))))
     (each k (take (- (length all) limit) old) (put all k nil)))
-  (def dir (dot-home))
+  (def dir (paths/dot-home))
   (unless (os/stat dir) (os/mkdir dir))
   (def out @"{\n")
   (each k (sort (keys all))
@@ -124,21 +124,21 @@
   [buf]
   (when-let [key (key-for buf)]
     # Not a document still on its way to the place it was left at.
-    (when (and (setting buf :places/remember?) (not (buf :place-pending)) (os/stat (key-path key)))
+    (when (and (settings/setting buf :places/remember?) (not (buf :place-pending)) (os/stat (key-path key)))
       (def all (known))
       (unless (all key) (put all key @{:bookmarks @[]}))
       (def p (all key))
       (merge-into p {:line (line-here buf) :col (buf :col) :total (length (all-lines buf)) :time (os/time)})
       (protect (save-places)))))
 
-(add-hook :leave-buffer remember)
+(hooks/add-hook :leave-buffer remember)
 
 (defn- go-back
   "Put the cursor where it was left in this file."
   [buf]
   (when-let [key (key-for buf)
              place (get (known) key)]
-    (when (setting buf :places/remember?)
+    (when (settings/setting buf :places/remember?)
       (defn there? [] (< (place :line) (length (all-lines buf))))
       (defn go [] (goto-place buf (resolve buf place)))
       (if (get-in buf [:document :loading])
@@ -161,7 +161,7 @@
           (when (there?) (go) (set mine (buffer/point buf))))
         (go)))))
 
-(add-hook :after-visit go-back)
+(hooks/add-hook :after-visit go-back)
 
 # ------------------------------------------------------------------
 # Bookmarks
@@ -169,22 +169,22 @@
 (defn- excerpt-list
   "A list buffer of lines from `buf`, in its own braille or print:
   `items` each have :line; return calls (activate ed item). `keys` are
-  more keys for the list, as list-buffer takes."
+  more keys for the list, as list/open takes."
   [name buf items activate &opt keys]
   (def lines (all-lines buf))
   (defn excerpt [it]
     (def l (max 0 (min (dec (length lines)) (it :line))))
     [l (array/slice (in lines l) 0 (min 80 (length (in lines l))))])
   (if (= :braille (buffer/source-format buf))
-    (list-buffer name items (fn [_] "") activate :keys keys
+    (list/open name items (fn [_] "") activate :keys keys
                  :braille (fn [it] (last (excerpt it))))
-    (list-buffer name items
+    (list/open name items
                  (fn [it] (let [[l cells] (excerpt it)] (string "line " (inc l) ": " (native/utf8-encode cells))))
                  activate :keys keys)))
 
 (defcommand places/add-bookmark "Bookmark this place in the file." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def key (key-for buf))
   (unless key (error "bookmarks are for files; save this first"))
   (remember buf)
@@ -198,25 +198,25 @@
         (message (string "bookmark " (length marks) " added")))))
 
 (defcommand places/bookmarks "List this file's bookmarks; return goes to one, d removes it." []
-  (commit-composition)
-  (def buf (current))
+  (editor/commit-composition)
+  (def buf (buffer/current))
   (def key (key-for buf))
   (def marks (and key (get-in (known) [key :bookmarks])))
   (when (or (nil? marks) (empty? marks)) (error "no bookmarks here; spc+j a adds one"))
   (def items (map |(merge $ {:line (first (resolve buf $))}) marks))
   (excerpt-list "bookmarks" buf items
                 (fn [it]
-                  (show-buffer buf)
+                  (buffer/show buf)
                   (goto-place buf [(it :line) (min (get it :col 0) (length (in (all-lines buf) (it :line))))]))
                 # d removes the bookmark under the cursor.
-                {(letter "145")
+                {(key/letter "145")
                  (fn [it i]
-                   (def list (current))
+                   (def list (buffer/current))
                    (array/remove marks i)
-                   (remove-list-item list i)
+                   (list/remove-item list i)
                    (save-places)
                    (if (empty? marks)
-                     (do (remove-buffer list) (message "no bookmarks left"))
+                     (do (buffer/remove list) (message "no bookmarks left"))
                      (message "bookmark removed")))}))
 
 # ------------------------------------------------------------------
@@ -225,12 +225,12 @@
 (defcommand places/recent-files
   "List the files you've had open lately, newest first, with how far
   through each you were; return opens one where you left it." []
-  (commit-composition)
-  (when-let [buf (current)] (remember buf))
+  (editor/commit-composition)
+  (when-let [buf (buffer/current)] (remember buf))
   (def all (known))
   (def paths (sort-by |(- (get-in all [$ :time] 0)) (filter |(os/stat (key-path $)) (keys all))))
   (when (empty? paths) (error "no files yet"))
-  (list-buffer "recent" paths
+  (list/open "recent" paths
                (fn [p]
                  (def place (all p))
                  (def total (get place :total 1))
@@ -240,17 +240,16 @@
                            "")
                          ", " (files/date-text (get place :time 0))))
                (fn [p]
-                 (def ed (editor))
                  # The buffer, if it's open; else open it.
                  (cond
-                   (find |(= (key-for $) p) (ed :buffers))
-                   (show-buffer (find |(= (key-for $) p) (ed :buffers)))
+                   (find |(= (key-for $) p) (editor/buffers))
+                   (buffer/show (find |(= (key-for $) p) (editor/buffers)))
                    # A document opens in the viewer again.
-                   (string/has-prefix? "view:" p) (do (ensure-mode :document) ((get-in modes [:document :open]) (key-path p)))
-                   (visit p)))))
+                   (string/has-prefix? "view:" p) (do (modes/ensure :document) ((get-in modes/all [:document :open]) (key-path p)))
+                   (buffer/visit p)))))
 
-(register-application "recent files" :places/recent-files)
+(apps/register "recent files" :places/recent-files)
 
-(bind (letter "1") :places/add-bookmark (global-keymap (chord "245")))        # spc+j a
-(bind (letter "12") :places/bookmarks (global-keymap (chord "245")))          # spc+j b
-(bind (letter "1235") :places/recent-files (global-keymap (chord "124")))     # spc+f r
+(keymap/bind (key/letter "1") :places/add-bookmark (keymap/global (key/chord "245")))        # spc+j a
+(keymap/bind (key/letter "12") :places/bookmarks (keymap/global (key/chord "245")))          # spc+j b
+(keymap/bind (key/letter "1235") :places/recent-files (keymap/global (key/chord "124")))     # spc+f r

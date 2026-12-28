@@ -24,7 +24,7 @@
 (import ./dot/startup)
 (import ./dot/display)
 (import ./dot/buffer)
-(import ./dot/commands :as e)
+(import ./dot/commands :prefix "")
 (import ./dot/config)
 
 (def- displays ["brlapi" "commands" "terminal"])
@@ -93,7 +93,7 @@
       :files (or (res :default) @[])}))
 
 (defn- start-repl [port]
-  (ev/spawn (netrepl/server "127.0.0.1" port e/eval-env)))
+  (ev/spawn (netrepl/server "127.0.0.1" port eval/env)))
 
 (defn main [_ & args]
   (def opts (parse-args args))
@@ -109,19 +109,19 @@
            "commands" (display/brlapi :host (opts :host) :tty (opts :tty) :raw false)
            "terminal" (display/terminal :width (opts :width))
            (error (string "unknown display " (opts :display)))))
-  (def ed (e/new-editor d))
+  (def ed (editor/new d))
   # Your custom.janet, apps and init.janet, in ~/.dot.d.
-  (e/expose-modules)
+  (eval/expose-modules)
   # What the modules that load when first used provide.
-  (def problems (array/concat @[] (e/index-modules)))
+  (def problems (array/concat @[] (modules/index)))
   (unless (opts :no-init) (array/concat problems (config/start)))
   (each f (opts :files)
-    (try (e/visit f) ([err] (array/push problems (string f ": " err)))))
-  (when (empty? (ed :buffers)) (e/add-buffer (e/notes-buffer)))
+    (try (buffer/visit f) ([err] (array/push problems (string f ": " err)))))
+  (when (empty? (ed :buffers)) (buffer/add (buffer/notes)))
   (put ed :buffer (first (ed :buffers)))
-  (unless (empty? problems) (e/message (string/join problems "; ")))
+  (unless (empty? problems) (message (string/join problems "; ")))
   (when (opts :repl) (start-repl (opts :repl)))
   # Whatever programs Dot started, none outlives it.
-  (defer (e/stop-processes)
-    (e/run))
+  (defer (program/stop-all)
+    (editor/run))
   (os/exit 0))

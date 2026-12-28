@@ -177,16 +177,16 @@
   (def base (get styles element {}))
   (def from-settings
     (case element
-      :paragraph (case (setting buf :document/paragraphs)
+      :paragraph (case (settings/setting buf :document/paragraphs)
                    :blank-line {:gap 1 :indent 0}
                    :indent {:gap 0 :indent 2}
                    {:gap 0 :indent 0})
-      :table {:layout (setting buf :document/tables)}
+      :table {:layout (settings/setting buf :document/tables)}
       (if (and (index-of element [:emphasis :strong :underline])
-               (not (setting buf :document/emphasis?)))
+               (not (settings/setting buf :document/emphasis?)))
         {:typeform 0}
         {})))
-  (merge base from-settings (get (setting buf :document/styles) element {})))
+  (merge base from-settings (get (settings/setting buf :document/styles) element {})))
 
 # ------------------------------------------------------------------
 # Braille
@@ -482,7 +482,7 @@
   (def spans (map |(merge $ {:from (+ ($ :from) shift) :to (+ ($ :to) shift)}) spans))
   (def meta {:kind :heading :level level :id id :title (plain-text inlines) :cells cells})
   (unless (empty? cells)
-    (if (and (>= level (setting (ctx :buf) :document/run-in-headings)) (not= el :title))
+    (if (and (>= level (settings/setting (ctx :buf) :document/run-in-headings)) (not= el :title))
       (put ctx :run-in {:cells cells :meta meta :spans spans :gap (st :gap)
                         :separator (get st :separator "⠀⠀")})
       (do (gap ctx (st :gap))
@@ -694,15 +694,15 @@
   setting, else your output table, else text mode's own (with your
   rules)."
   [buf]
-  (or (setting buf :document/table) (setting buf :output-table) (tables/table-list :text :out)))
+  (or (settings/setting buf :document/table) (settings/setting buf :output-table) (tables/table-list :text :out)))
 
 (defn- start-render [buf tree]
   (def ctx @{:buf buf
              :table (table-for buf)
-             :code-table (or (setting buf :document/code-table) (setting buf :code-table))
+             :code-table (or (settings/setting buf :document/code-table) (settings/setting buf :code-table))
              # Code within a line has a table of its own only if you set one.
-             :inline-code-table (setting buf :document/code-table)
-             :unhandled (setting buf :show-unhandled-characters)
+             :inline-code-table (settings/setting buf :document/code-table)
+             :unhandled (settings/setting buf :show-unhandled-characters)
              :lines @[] :meta @[] :spans @[] :breaks @{} :splits @{} :sources @{} :notes @[]
              :gap 0 :indent 0 :first-indent 0 :joined false})
   (when-let [title (get-in tree [:meta :title])]
@@ -945,15 +945,15 @@
 (defn- program-beside
   "The path of program `name` beside program `other`, or just its name."
   [name other]
-  (if (string/find "/" other) (path/join (folder-of other) name) name))
+  (if (string/find "/" other) (path/join (paths/folder-of other) name) name))
 
 (defn- read-pdf
   "The tree of a PDF: from its structure if it's tagged and the tags
   hold most of its text; otherwise its text as plain paragraphs."
   [buf path]
-  (def pdftotext (setting buf :document/pdftotext-program))
-  (def plain (run-program [pdftotext "-enc" "UTF-8" path "-"] "to view PDFs"))
-  (def [ok structure] (protect (run-program [(program-beside "pdfinfo" pdftotext) "-struct-text" path] "")))
+  (def pdftotext (settings/setting buf :document/pdftotext-program))
+  (def plain (program/run [pdftotext "-enc" "UTF-8" path "-"] "to view PDFs"))
+  (def [ok structure] (protect (program/run [(program-beside "pdfinfo" pdftotext) "-struct-text" path] "")))
   (def tagged (when ok (structure-tree structure)))
   (if (and tagged
            (> (tagged :characters)
@@ -967,7 +967,7 @@
   [buf path]
   (if (string/has-suffix? ".pdf" (string/ascii-lower path))
     (read-pdf buf path)
-    (json/decode (run-program [(setting buf :pandoc-program) "-t" "json" path] "to view documents"))))
+    (json/decode (program/run [(settings/setting buf :pandoc-program) "-t" "json" path] "to view documents"))))
 
 # ------------------------------------------------------------------
 # Lines shown and lines there
@@ -980,7 +980,7 @@
 # in terms of all the lines; these turn that into what's on show and back.
 
 (defn- doc-buffer []
-  (def buf (current))
+  (def buf (buffer/current))
   (unless (buf :document) (error "this isn't a document"))
   buf)
 
@@ -1187,8 +1187,8 @@
   (def ed (editor))
   (def path source)
   (def buf (buffer/make :name name :format :braille :mode (or mode :document) :read-only true))
-  (set-major-mode buf (or mode :document))
-  (when table (set-local buf :document/table table))
+  (modes/set-major buf (or mode :document))
+  (when table (settings/set-local buf :document/table table))
   # A book is a big tree; collecting garbage less often while it's
   # read and rendered makes that several times quicker.
   (def gc (gcinterval))
@@ -1225,9 +1225,9 @@
               (put shown :progress (/ at (length blocks)))
               (progress)
               (ev/sleep 0.002))
-            (unless (buf :closed) (finish) (post (fn [] nil))))
+            (unless (buf :closed) (finish) (editor/post (fn [] nil))))
           ([err] (put shown :loading nil)
-                 (post (fn [] (message (string "stopped part way through " name ": " err))))))
+                 (editor/post (fn [] (message (string "stopped part way through " name ": " err))))))
         (gcsetinterval gc)
         (gccollect)))
     (when (empty? (ctx :lines)) (array/push (ctx :lines) @[]) (array/push (ctx :meta) {:kind :blank}))
@@ -1250,10 +1250,10 @@
           # What a run of joined words becomes split at cell i of line l.
           :split (fn [buf l i]
                    (when-let [f (get-in buf [:document :splits (true-line buf l) i])] (f)))}))
-  (when-let [old (and path (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (ed :buffers)))]
-    (remove-buffer old))
-  (add-buffer buf)
-  (run-hooks :after-visit buf)
+  (when-let [old (and path (find |(and ($ :document) (= (get-in $ [:document :source]) path)) (editor/buffers)))]
+    (buffer/remove old))
+  (buffer/add buf)
+  (hooks/run-hooks :after-visit buf)
   buf)
 
 (defn view
@@ -1261,7 +1261,7 @@
   buffer. A long document appears at once and fills in behind you.
   `table`, if given, is the table for this showing of it."
   [path &opt table]
-  (def path (expand-home path))
+  (def path (paths/expand-home path))
   (unless (os/stat path) (error (string "no file " path)))
   (view-tree (path/basename path) (fn [buf] (read buf path)) :source path :table table))
 
@@ -1304,10 +1304,10 @@
   (when (empty? hs) (error "no headings"))
   (def here (cursor-line buf))
   (def at (last (filter |(<= (first $) here) hs)))
-  (list-buffer "outline" hs
+  (list/open "outline" hs
                (fn [_] "")
                (fn [[l _]]
-                 (show-buffer buf)
+                 (buffer/show buf)
                  (goto-line buf l))
                # The headings in the document's own braille, deeper ones
                # indented.
@@ -1321,17 +1321,17 @@
   (def buf (doc-buffer))
   (def links (filter |($ :link) (get-in buf [:document :spans])))
   (when (empty? links) (error "no links"))
-  (list-buffer "links" links
+  (list/open "links" links
                (fn [s] (string (get-in s [:link :text]) ": " (get-in s [:link :url])))
                (fn [s]
-                 (show-buffer buf)
+                 (buffer/show buf)
                  (goto-line buf (s :line) (s :from)))))
 
 (defcommand document/route
   "On a link, say where it goes (or go there, inside the document); on a
   note's number, read the note; elsewhere, move the cursor." []
-  (def buf (current))
-  (when-let [[vl c] (route-pos)]
+  (def buf (buffer/current))
+  (when-let [[vl c] (editing/route-pos)]
     (def l (true-line buf vl))
     (def s (find |(and (= ($ :line) l) (<= ($ :from) c) (< c ($ :to)))
                  (get-in buf [:document :spans] [])))
@@ -1394,9 +1394,8 @@
   "Show this document with another translation table (spc+u first: use
   it for every document from now on); empty for the usual one."
   [(table-name :table "document table")]
-  (def ed (editor))
   (def buf (doc-buffer))
-  (when (ed :arg) (set-global :document/table table-name))
+  (when (editor/argument) (settings/set-global :document/table table-name))
   (def shown (reshow buf table-name))
   (message (string "shown with " (table-for shown))))
 
@@ -1407,27 +1406,27 @@
   :info where
   :syntax document-syntax
   :settings {:wrap :lines}
-  :bindings {(chord "35") :next-heading
-             (chord "26") :previous-heading
+  :bindings {(key/chord "35") :next-heading
+             (key/chord "26") :previous-heading
              [:dots (cells/dots "8")] :document/fold-section    # return
-             (chord "8") :document/fold-section
-             (letter "124") :document/fold-section          # f
-             (letter "14") :document/fold-all          # c
-             (letter "136") :document/up-heading            # u
-             (letter "135") :document/outline      # o
-             (letter "123") :document/links        # l
-             (letter "2345") :document/set-table   # t
-             (letter "1245") :document/redisplay   # g
+             (key/chord "8") :document/fold-section
+             (key/letter "124") :document/fold-section          # f
+             (key/letter "14") :document/fold-all          # c
+             (key/letter "136") :document/up-heading            # u
+             (key/letter "135") :document/outline      # o
+             (key/letter "123") :document/links        # l
+             (key/letter "2345") :document/set-table   # t
+             (key/letter "1245") :document/redisplay   # g
              [:route] :document/route})
 
 # spc+b t o sets the output table everywhere else; in a document it
 # sets the document's table, and shows the document again with it.
-(bind-sequence (mode-keymaps :document)
-               [(chord "12") (letter "2345") (letter "135")]
+(keymap/bind-sequence (keymap/modes :document)
+               [(key/chord "12") (key/letter "2345") (key/letter "135")]
                :document/set-table)
 
 # What's saved is the whole document, whatever is folded away.
-(add-hook :before-save
+(hooks/add-hook :before-save
   (fn [buf]
     (when-let [shown (buf :document)]
       (when (shown :hidden)
@@ -1436,12 +1435,12 @@
         (refresh-view buf)))))
 
 # Saving the braille makes it an ordinary braille file to edit.
-(add-hook :after-save
+(hooks/add-hook :after-save
   (fn [buf]
     (when (buf :document)
       (put buf :document nil)
       (put buf :whole nil)
       (put buf :read-only false)
       (put buf :name (path/basename (buf :file)))
-      (set-major-mode buf :text)
+      (modes/set-major buf :text)
       (message (string "saved " (buf :file) "; it's now a braille file you can edit")))))

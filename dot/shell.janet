@@ -50,14 +50,14 @@
 # ------------------------------------------------------------------
 # Running
 
-(def folder-for "The folder a buffer's shell commands run in." buffer-folder)
+(def folder-for "The folder a buffer's shell commands run in." buffer/folder)
 
 (defn- spawn-shell
   "Start `command` with the shell in folder `dir`, its output and
   errors together on one pipe."
   [command dir]
   (def shell (let [s (os/getenv "SHELL")] (if (and s (os/stat s)) s "sh")))
-  (spawn-program [shell "-c" command] :err :out :dir dir))
+  (program/spawn [shell "-c" command] :err :out :dir dir))
 
 (def- escape-sequence
   (peg/compile ~(% (any (+ (* "\e[" (any (range "09" ";;" "??")) (range "@~"))
@@ -89,8 +89,8 @@
       # Keys still arrive while it runs; only cancel does anything.
       (match (ev/select done keys)
         [:take c v] (cond (= c done) (set result v)
-                          (cancel? v)
-                          (do (stop-program proc)
+                          (prompts/cancel? v)
+                          (do (program/stop proc)
                               # It should end now; don't wait for ever.
                               (protect (ev/with-deadline 3 (ev/take done)))
                               (protect (:close proc))
@@ -102,11 +102,10 @@
 (defn- output-buffer
   "The buffer called `name`, made (at the back of the queue) if need be."
   [name]
-  (def ed (editor))
-  (or (find |(= ($ :name) name) (ed :buffers))
+  (or (find |(= ($ :name) name) (editor/buffers))
       (let [buf (buffer/make :name name :mode :shell-output :read-only true)]
-        (array/push (ed :buffers) buf)
-        (array/push (note-viewed) buf)
+        (array/push (editor/buffers) buf)
+        (array/push (buffer/note-viewed) buf)
         buf)))
 
 (defn- status-text [command status]
@@ -117,16 +116,15 @@
   "Run a shell command and wait for it. Its output is shown: one line
   as a message, more in *Shell Output*. With a numeric argument, the
   output is inserted at the cursor." []
-  (def ed (editor))
-  (commit-composition)
-  (def insert (ed :arg))
-  (def buf (current))
-  (def command (string/trim (read-field "shell:" :tables (ed-setting :code-table)
-                                        :completer file-completer :history :shell)))
-  (when (empty? command) (cancelled))
+  (editor/commit-composition)
+  (def insert (editor/argument))
+  (def buf (buffer/current))
+  (def command (string/trim (prompts/read-field "shell:" :tables (settings/current :code-table)
+                                        :completer paths/completer :history :shell)))
+  (when (empty? command) (command/abandon))
   (when (and insert (buf :read-only)) (error (string (buf :name) " is read-only")))
   (message (string "running " command))
-  (redraw)
+  (editor/redraw)
   (def {:out out :status status} (run-and-wait command (folder-for buf)))
   (def text (string/trimr out))
   (cond
@@ -135,12 +133,12 @@
     (empty? text) (message (status-text command status))
     (and (not (string/find "\n" text)) (<= (length text) 200))
     (message (if (= status 0) text (string text "; exit code " status))
-             (ed-setting :code-table))
+             (settings/current :code-table))
     (let [o (output-buffer output-buffer-name)]
       (put o :lines (map native/utf8-decode (string/split "\n" text)))
       (put o :directory (folder-for buf))
       (buffer/goto o [0 0])
-      (show-buffer o)
+      (buffer/show o)
       (unless (= status 0) (message (status-text command status))))))
 
 # ------------------------------------------------------------------
@@ -166,7 +164,7 @@
   (unless (out :running) (put out :running @[]))
   (def proc (spawn-shell command dir))
   (array/push (out :running) proc)
-  (put out :on-close (fn [] (each p (out :running) (stop-program p))))
+  (put out :on-close (fn [] (each p (out :running) (program/stop p))))
   (unless (empty? (last (out :lines))) (append-output out "\n"))
   (append-output out (string "$ " command "\n"))
   (ev/spawn
@@ -174,10 +172,10 @@
       (def chunk (ev/read (proc :out) 4096))
       (unless chunk (break))
       (def text (tidy (string chunk)))
-      (post (fn [] (append-output out text))))
+      (editor/post (fn [] (append-output out text))))
     (def status (os/proc-wait proc))
     (:close proc)
-    (post (fn []
+    (editor/post (fn []
                (when-let [i (index-of proc (out :running))] (array/remove (out :running) i))
                (unless (empty? (last (out :lines))) (append-output out "\n"))
                (message (cond (out :stopping) (string "stopped: " command)
@@ -188,29 +186,27 @@
 (defcommand shell/async-command
   "Run a shell command in the background. Its output goes to *Async
   Shell Output*; a message says when it's done." []
-  (commit-composition)
-  (def command (string/trim (read-field "shell, in background:" :tables (ed-setting :code-table)
-                                        :completer file-completer :history :shell)))
-  (when (empty? command) (cancelled))
-  (start-async command (folder-for (current)))
+  (editor/commit-composition)
+  (def command (string/trim (prompts/read-field "shell, in background:" :tables (settings/current :code-table)
+                                        :completer paths/completer :history :shell)))
+  (when (empty? command) (command/abandon))
+  (start-async command (folder-for (buffer/current)))
   (message (string "started " command)))
 
 (defcommand shell/show-async-output "Show *Async Shell Output*, if there is one." []
-  (def ed (editor))
-  (commit-composition)
-  (def out (find |(= ($ :name) async-buffer-name) (ed :buffers)))
+  (editor/commit-composition)
+  (def out (find |(= ($ :name) async-buffer-name) (editor/buffers)))
   (unless out (error "no background commands have run"))
-  (show-buffer out)
+  (buffer/show out)
   (message (let [k (length (get out :running []))]
              (if (= k 0) "nothing running" (string k " running")))))
 
 (defcommand shell/stop "Stop the background commands still running." []
-  (def ed (editor))
-  (def out (find |(= ($ :name) async-buffer-name) (ed :buffers)))
+  (def out (find |(= ($ :name) async-buffer-name) (editor/buffers)))
   (def running (if out (get out :running []) []))
   (when (empty? running) (error "nothing is running"))
   (put out :stopping true)
-  (each p (array/slice running) (stop-program p)))
+  (each p (array/slice running) (program/stop p)))
 
 # ------------------------------------------------------------------
 # Linux consoles
@@ -245,7 +241,7 @@
   k)
 
 (defn- step-console [step]
-  (commit-composition)
+  (editor/commit-composition)
   (def now (or (current-console) (error "there are no consoles to change here")))
   (def to (+ now step))
   (when (< to 1) (error "this is the first console"))
@@ -255,13 +251,13 @@
 (defcommand shell/previous-console "Show the previous Linux console." [] (step-console -1))
 
 (defcommand shell/goto-console "Show a Linux console by number." [(k :number "console")]
-  (commit-composition)
+  (editor/commit-composition)
   (switch-console k))
 
-(bind (chord "12367") :shell/previous-console)
-(bind (chord "12368") :shell/next-console)
+(keymap/bind (key/chord "12367") :shell/previous-console)
+(keymap/bind (key/chord "12368") :shell/next-console)
 
-(bind (chord "146") :shell/command)                     # sh
-(bind (chord "12346") :shell/async-command)             # and
-(bind (chord "123467") :shell/show-async-output)
-(bind (letter "13") :shell/stop (mode-keymaps :shell-output))   # k
+(keymap/bind (key/chord "146") :shell/command)                     # sh
+(keymap/bind (key/chord "12346") :shell/async-command)             # and
+(keymap/bind (key/chord "123467") :shell/show-async-output)
+(keymap/bind (key/letter "13") :shell/stop (keymap/modes :shell-output))   # k

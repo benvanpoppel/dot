@@ -32,9 +32,9 @@
 (import ./commands :prefix "")
 
 
-(defn custom-file "The file Customise saves to." [] (string (dot-home) "/custom.janet"))
-(defn init-file "Your init.janet." [] (string (dot-home) "/init.janet"))
-(defn apps-dir "Where your apps are: apps/ in your Dot folder." [] (string (dot-home) "/apps"))
+(defn custom-file "The file Customise saves to." [] (string (paths/dot-home) "/custom.janet"))
+(defn init-file "Your init.janet." [] (string (paths/dot-home) "/init.janet"))
+(defn apps-dir "Where your apps are: apps/ in your Dot folder." [] (string (paths/dot-home) "/apps"))
 
 # ------------------------------------------------------------------
 # Customised values
@@ -50,13 +50,13 @@
   is declared, and saved again meanwhile."
   @{})
 
-(add-hook :setting-declared
+(hooks/add-hook :setting-declared
   (fn [name]
     (def v (waiting name))
     (unless (nil? v)
       (put waiting name nil)
-      (when (type-ok? (all-settings name) v)
-        (set-global name v)
+      (when (settings/type-ok? (settings/all-settings name) v)
+        (settings/set-global name v)
         (put customised name v)))))
 
 (def state "Customise's state: {:unsaved how-many-changes}." @{:unsaved 0})
@@ -65,7 +65,7 @@
   "Set a setting for every buffer, as Customise does: for this session,
   and to be saved."
   [name value]
-  (set-global name value)
+  (settings/set-global name value)
   (put customised name value)
   (put state :unsaved (inc (state :unsaved)))
   value)
@@ -82,10 +82,10 @@
     (def data (when (and (not= (parser/status p) :error) (parser/has-more p)) (parser/produce p)))
     (if (dictionary? data)
       (eachp [k v] data
-        (def k (setting-name k))
+        (def k (settings/setting-name k))
         (cond
-          (nil? (all-settings k)) (put waiting k v)
-          (type-ok? (all-settings k) v) (do (set-global k v) (put customised k v))
+          (nil? (settings/all-settings k)) (put waiting k v)
+          (settings/type-ok? (settings/all-settings k) v) (do (settings/set-global k v) (put customised k v))
           (array/push problems (string "custom.janet: ignored " k))))
       (array/push problems "custom.janet isn't a {...} table of settings")))
   problems)
@@ -94,7 +94,7 @@
   "Write the customised values to custom.janet. Returns its path."
   []
   (def path (custom-file))
-  (def dir (dot-home))
+  (def dir (paths/dot-home))
   (unless (os/stat dir) (os/mkdir dir))
   (def all (merge waiting customised))
   (def body (string/join (seq [k :in (sort (keys all))]
@@ -113,7 +113,7 @@
   "Run a Janet file in Dot's environment, so what it defines is there
   for evaluated code too. Returns nil, or a problem."
   [path]
-  (try (do (dofile path :env eval-env) nil)
+  (try (do (dofile path :env eval/env) nil)
     ([err] (string (path/basename path) ": " err))))
 
 (defn load-apps

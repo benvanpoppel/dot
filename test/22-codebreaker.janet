@@ -12,7 +12,7 @@
 # details.
 
 (use ./helpers)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/settings)
 
 (import-lazy "codebreaker" "cb")
@@ -76,10 +76,10 @@
   (check "running out of guesses loses" (= :lost (g :over))))
 
 (let [ed (editor-with "notes")]
-  (e/call-command :codebreaker/play)
-  (def game (ed :modal))
+  (call-command :codebreaker/play)
+  (def game (editor/modal))
   (put (game :game) :code @[0 1 2 3])
-  (e/redraw)
+  (editor/redraw)
   (check "codebreaker/play takes over the line: four letters to come, the cursor on the first"
          (deep= @[(bor 0x24 0xC0) 0x24 0x24 0x24 0] (array/slice (frame-dots) 0 5)))
   (send (typed "1") (typed "15") (typed "14"))
@@ -102,14 +102,14 @@
   (check "dot 7 takes out the letter before the cursor" (deep= @[0 nil 2 5] ((game :game) :entry)))
   (send (chord "123456"))
   (check "spc+123456 stops the game and gives the code"
-         (and (nil? (ed :modal))
-              (= "codebreaker stopped; the code was abcd" (get-in ed [:message :text]))))
+         (and (nil? (editor/modal))
+              (= "codebreaker stopped; the code was abcd" (editor/message-text))))
   (check "and the buffer is untouched" (= "notes" (text-of))))
 
 (let [ed (editor-with "notes")]
   (settings/set-global :codebreaker/clues :places)
-  (e/call-command :codebreaker/play)
-  (def game (ed :modal))
+  (call-command :codebreaker/play)
+  (def game (editor/modal))
   (put (game :game) :code @[0 1 2 3])
   (send (typed "1") (typed "14") (typed "15") (typed "15") (typed "8"))
   (check "with places clues, dot 8 on a letter in place, dot 7 on one elsewhere"
@@ -117,14 +117,14 @@
   (send (typed "1") (typed "12") (typed "14") (typed "145") (typed "8"))
   (check "breaking the code says so"
          (and (= :won ((game :game) :over))
-              (string/has-prefix? "codebreaker: broken in 2 guesses" (get-in ed [:message :text]))))
-  (e/handle-event {:kind :tick})
+              (string/has-prefix? "codebreaker: broken in 2 guesses" (editor/message-text))))
+  (editor/handle-event {:kind :tick})
   (put ed :message nil)
-  (e/redraw)
+  (editor/redraw)
   (check "and the code shows in place of the guess"
          (deep= @[0x01 0x03 0x09 0x19] (array/slice (frame-dots) 0 4)))
   (send (typed "8"))
-  (check "dot 8 starts another" (and (= (ed :modal) game) (nil? ((game :game) :over))
+  (check "dot 8 starts another" (and (= (editor/modal) game) (nil? ((game :game) :over))
                                     (empty? ((game :game) :guesses))))
   (send (chord "123456"))
   (settings/set-global :codebreaker/clues :counts))

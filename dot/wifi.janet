@@ -41,9 +41,9 @@
 (defn- nmcli
   "What nmcli prints; an error, in its words, if it fails."
   [args &opt input]
-  (def prog (or (find-program (setting nil :wifi/program))
+  (def prog (or (program/find (settings/setting nil :wifi/program))
                 (error "can't find nmcli; WiFi needs NetworkManager")))
-  (def r (program-result [prog ;args] input))
+  (def r (program/result [prog ;args] input))
   (unless (= 0 (r :status))
     (def said (string/trim (r :err)))
     (def line (first (string/split "\n" said)))
@@ -118,7 +118,7 @@
           (if (net :uuid) ", saved" "")))
 
 (defn- show [buf nets]
-  (set-list-items buf nets |(line-for buf $) |($ :ssid)))
+  (list/set-items buf nets |(line-for buf $) |($ :ssid)))
 
 (defn- in-background
   "Run `work` without holding anything up, then `done` with the editor
@@ -126,9 +126,9 @@
   [work done]
   (ev/spawn
     (def [ok res] (protect (work)))
-    (post (fn [] (if ok (done res) (error-message (string res)))))))
+    (editor/post (fn [] (if ok (done res) (error-message (string res)))))))
 
-(defn- open? [buf] (def ed (editor)) (index-of buf (ed :buffers)))
+(defn- open? [buf] (index-of buf (editor/buffers)))
 
 (defn- refresh
   "Look again, and show what's there if the list is still open; then
@@ -185,9 +185,9 @@
                      "; is the passphrase right?" (string ": " err))))))
 
 (defn- ask-passphrase [ssid security]
-  (def text (read-field (string "passphrase for " (printable ssid) ":") :tables (ed-setting :code-table)))
+  (def text (prompts/read-field (string "passphrase for " (printable ssid) ":") :tables (settings/current :code-table)))
   (cond
-    (empty? text) (cancelled)
+    (empty? text) (command/abandon)
     (some |(or (< $ 32) (= $ 127)) text) (error "a passphrase can't have those characters in it")
     (and (not (string/find "WPA3" security)) (not (<= 8 (length text) 64)))
     (error "a WiFi passphrase is 8 to 63 characters"))
@@ -199,7 +199,7 @@
   (def security (get net :security ""))
   (cond
     (net :joined)
-    (when (if (y-or-n? (string "leave " name "?")) true (cancelled))
+    (when (if (prompts/y-or-n? (string "leave " name "?")) true (command/abandon))
       (attempt buf (string "leaving " name) (string "left " name)
                (fn [] (nmcli ["connection" "down" "uuid" (or (net :uuid) (error "NetworkManager has no record of it"))]))))
     (nil? (net :signal)) (error (string name " isn't in range"))
@@ -211,17 +211,17 @@
     (do
       (def passphrase
         (if (empty? security)
-          (if (y-or-n? (string name " is open: anyone near can read what isn't encrypted; join?")) nil (cancelled))
+          (if (prompts/y-or-n? (string name " is open: anyone near can read what isn't encrypted; join?")) nil (command/abandon))
           (ask-passphrase (net :ssid) security)))
       (attempt buf (string "joining " name) (string "joined " name)
                (fn [] (join-new (net :ssid) security passphrase false))))))
 
 (defn- join-hidden [buf]
   (busy buf)
-  (def ssid (read-field "network's name:" :tables (ed-setting :code-table)))
-  (when (empty? ssid) (cancelled))
+  (def ssid (prompts/read-field "network's name:" :tables (settings/current :code-table)))
+  (when (empty? ssid) (command/abandon))
   (def passphrase
-    (read-field "passphrase (empty for none):" :tables (ed-setting :code-table)))
+    (prompts/read-field "passphrase (empty for none):" :tables (settings/current :code-table)))
   (unless (or (empty? passphrase) (and (<= 8 (length passphrase) 64) (all |(<= 32 $ 126) passphrase)))
     (error "a WiFi passphrase is 8 to 63 characters"))
   (attempt buf (string "joining " (printable ssid)) (string "joined " (printable ssid))
@@ -250,7 +250,7 @@
 (defn- toggle-radio [buf]
   (busy buf)
   (def on (= "enabled" (string/trim (nmcli ["radio" "wifi"]))))
-  (when (and on (not (y-or-n? "turn WiFi off?"))) (cancelled))
+  (when (and on (not (prompts/y-or-n? "turn WiFi off?"))) (command/abandon))
   (put buf :joining true)
   (in-background
     (fn []
@@ -268,25 +268,25 @@
   marks it); d marks a saved one to be forgotten and x forgets those
   marked; g looks again; h joins one that hides its name; o turns WiFi
   off or on." []
-  (commit-composition)
+  (editor/commit-composition)
   (def nets (networks false))
   (def buf
-    (list-buffer "wifi" nets |(line-for nil $)
-                 (fn [net] (join (current) net))
-                 :keys {(letter "145") (fn [net i] (doom (current) net i))      # d
-                        (letter "1346") (fn [net i] (forget (current)))}))      # x
+    (list/open "wifi" nets |(line-for nil $)
+                 (fn [net] (join (buffer/current) net))
+                 :keys {(key/letter "145") (fn [net i] (doom (buffer/current) net i))      # d
+                        (key/letter "1346") (fn [net i] (forget (buffer/current)))}))      # x
   (put buf :doomed @{})
   # These work in an empty list too.
   (def for-items (buf :key-handler))
   (put buf :key-handler
        (fn [ev]
-         (def k (event-key ev))
+         (def k (key/of-event ev))
          (cond
-           (= k (letter "125")) (fn [] (join-hidden (current)))          # h
-           (= k (letter "135")) (fn [] (toggle-radio (current)))         # o
-           (= k (letter "1245")) (fn [] (message "looking") (refresh (current) true "looked again"))
+           (= k (key/letter "125")) (fn [] (join-hidden (buffer/current)))          # h
+           (= k (key/letter "135")) (fn [] (toggle-radio (buffer/current)))         # o
+           (= k (key/letter "1245")) (fn [] (message "looking") (refresh (buffer/current) true "looked again"))
            (for-items ev))))
   (when (empty? nets) (message "no networks; o turns WiFi off or on"))
   (refresh buf true))
 
-(register-application "wifi" :wifi/networks)
+(apps/register "wifi" :wifi/networks)

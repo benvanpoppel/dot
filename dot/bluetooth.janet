@@ -45,14 +45,14 @@
 # bluetoothctl
 
 (defn- program []
-  (or (find-program (setting nil :bluetooth/program))
+  (or (program/find (settings/setting nil :bluetooth/program))
       (error "can't find bluetoothctl; Bluetooth needs BlueZ")))
 
 (defn- bounded
   "Run bluetoothctl, not for ever: with no Bluetooth service it waits
   for one."
   [args &opt secs]
-  (program-result ["timeout" (string (or secs 40)) (program) ;args]))
+  (program/result ["timeout" (string (or secs 40)) (program) ;args]))
 
 (defn plain
   "bluetoothctl's output without its colours and prompt redrawing."
@@ -157,8 +157,8 @@
   (when (display? dev)
     (error (string (dev :name) " is the braille display; Dot won't " what " it")))
   (unless (harmless? dev)
-    (unless (yes-or-no? (string "if " (dev :name) " is your braille display, you'll lose it; " what " it?"))
-      (cancelled))))
+    (unless (prompts/yes-or-no? (string "if " (dev :name) " is your braille display, you'll lose it; " what " it?"))
+      (command/abandon))))
 
 # ------------------------------------------------------------------
 # Pairing
@@ -167,18 +167,18 @@
   "Ask something of the reader once no other prompt is open."
   [f]
   (def ed (editor))
-  (if (ed :waiting)
-    (ev/spawn (ev/sleep 0.3) (post (fn [] (ask f))))
+  (if (editor/waiting)
+    (ev/spawn (ev/sleep 0.3) (editor/post (fn [] (ask f))))
     (do
       # A message would hide the question.
       (put ed :message nil)
-      (start-command f))))
+      (command/start f))))
 
 (defn- pair
   "Pair with a device, asking and telling the reader what it wants asked
   and told. Waits; an error if it can't be paired."
   [dev]
-  (def proc (spawn-program [(program) "--agent" "KeyboardDisplay"] :in :pipe :err :out))
+  (def proc (program/spawn [(program) "--agent" "KeyboardDisplay"] :in :pipe :err :out))
   (defn put-in-line [text] (protect (:write (proc :in) (string text "\n"))))
   # What it has printed since it was last made sense of.
   (def got @"")
@@ -191,7 +191,7 @@
     (set ended true))
   (defn question [f]
     (def ch (ev/chan 1))
-    (post (fn [] (ask (fn []
+    (editor/post (fn [] (ask (fn []
                                 (def [ok v] (protect (f)))
                                 (ev/give ch (if ok v nil))))))
     # Not answering is answering no.
@@ -233,14 +233,14 @@
       (has "(yes/no)")
       (let [code (number-after "Confirm passkey")]
         (buffer/clear got)
-        (def yes (question |(y-or-n? (if code
+        (def yes (question |(prompts/y-or-n? (if code
                                           (string "does " name " show " code "?")
                                           (string "let " name " pair?")))))
         (put-in-line (if yes "yes" "no")))
       (or (has "Enter PIN code:") (has "Enter passkey"))
       (do (buffer/clear got)
-          (def code (question |(string/trim (read-field (string "code for " name ":")
-                                                        :tables (ed-setting :code-table)))))
+          (def code (question |(string/trim (prompts/read-field (string "code for " name ":")
+                                                        :tables (settings/current :code-table)))))
           (if (and code (not (empty? code)) (peg/match '(* (some (range "09" "az" "AZ")) -1) code))
             (put-in-line code)
             (finish "pairing cancelled")))
@@ -248,7 +248,7 @@
       (let [code (or (number-after "Passkey") (number-after "PIN code"))]
         (when (and code (not= code told))
           (set told code)
-          (post (fn [] (message (string "type " code " on " name ", then its return key")))))))
+          (editor/post (fn [] (message (string "type " code " on " name ", then its return key")))))))
     (when (and (nil? result) ended) (finish "Bluetooth stopped answering"))
     (when (and (nil? result) (> (os/clock) until)) (finish (string "pairing with " name " took too long"))))
   (unless (= result :ok) (put-in-line (string "cancel-pairing " (dev :address))))
@@ -272,13 +272,12 @@
 (defn- in-background [work done]
   (ev/spawn
     (def [ok res] (protect (work)))
-    (post (fn [] (if ok (done res) (error-message (string res)))))))
+    (editor/post (fn [] (if ok (done res) (error-message (string res)))))))
 
 (defn- refresh [buf &opt said]
   (in-background devices
     (fn [devs]
-      (def ed (editor))
-      (when (index-of buf (ed :buffers)) (set-list-items buf devs |(line-for buf $) |($ :address)))
+      (when (index-of buf (editor/buffers)) (list/set-items buf devs |(line-for buf $) |($ :address)))
       (when said (message said)))))
 
 (defn- busy [buf] (when (buf :working) (error (string "still " (buf :working)))))
@@ -298,7 +297,7 @@
         (do (refresh buf) (error-message (string res)))))))
 
 (defn- look [buf]
-  (def secs (setting buf :bluetooth/scan-seconds))
+  (def secs (settings/setting buf :bluetooth/scan-seconds))
   (attempt buf "looking for devices" "looked"
            (fn [] (bounded ["--timeout" (string secs) "scan" "on"] (+ 10 secs)))))
 
@@ -353,11 +352,11 @@
       (error (string (dev :name) " is the braille display; Dot won't turn Bluetooth off")))
     (if-let [dev (find |(not (harmless? $)) joined)]
       (guard dev "disconnect")
-      (unless (y-or-n? "turn Bluetooth off?") (cancelled))))
+      (unless (prompts/y-or-n? "turn Bluetooth off?") (command/abandon))))
   (attempt buf (if on "turning Bluetooth off" "turning Bluetooth on") (if on "Bluetooth off" "Bluetooth on")
            (fn []
              (unless on
-               (when-let [rf (find-program "rfkill")] (program-result [rf "unblock" "bluetooth"])))
+               (when-let [rf (program/find "rfkill")] (program/result [rf "unblock" "bluetooth"])))
              (ctl "power" (if on "off" "on")))))
 
 (defcommand bluetooth/devices
@@ -365,25 +364,25 @@
   new, or disconnects one connected (a * marks it); d marks a paired one
   to be forgotten and x forgets those marked; g looks for devices; o
   turns Bluetooth off or on. Your braille display is never disconnected." []
-  (commit-composition)
+  (editor/commit-composition)
   (def devs (devices))
   (def buf
-    (list-buffer "bluetooth" devs |(line-for nil $)
-                 (fn [dev] (use-device (current) dev))
-                 :keys {(letter "145") (fn [dev i] (doom (current) dev i))      # d
-                        (letter "1346") (fn [dev i] (forget (current)))}))      # x
+    (list/open "bluetooth" devs |(line-for nil $)
+                 (fn [dev] (use-device (buffer/current) dev))
+                 :keys {(key/letter "145") (fn [dev i] (doom (buffer/current) dev i))      # d
+                        (key/letter "1346") (fn [dev i] (forget (buffer/current)))}))      # x
   (put buf :doomed @{})
   # These work in an empty list too.
   (def for-items (buf :key-handler))
   (put buf :key-handler
        (fn [ev]
-         (def k (event-key ev))
+         (def k (key/of-event ev))
          (cond
-           (= k (letter "1245")) (fn [] (look (current)))                # g
-           (= k (letter "135")) (fn [] (toggle-power (current)))         # o
+           (= k (key/letter "1245")) (fn [] (look (buffer/current)))                # g
+           (= k (key/letter "135")) (fn [] (toggle-power (buffer/current)))         # o
            (for-items ev))))
   (message (if (powered?)
              (if (empty? devs) "no devices; g looks for some" "g looks for more devices")
              "Bluetooth is off; o turns it on")))
 
-(register-application "bluetooth" :bluetooth/devices)
+(apps/register "bluetooth" :bluetooth/devices)

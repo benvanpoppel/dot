@@ -484,19 +484,19 @@
   "Start the engine for `g`; `on-best` is called with the editor and
   each move it gives, as its UCI text."
   [g on-best]
-  (def p (track-process
-           (os/spawn (string/split " " (string/trim (ed-setting :chess/engine)))
+  (def p (program/track
+           (os/spawn (string/split " " (string/trim (settings/current :chess/engine)))
                      :p {:in :pipe :out :pipe :err :pipe})))
   (put g :engine p)
   (engine-send g "uci"
-               (string "setoption name Skill Level value " (ed-setting :chess/skill))
+               (string "setoption name Skill Level value " (settings/current :chess/skill))
                "isready" "ucinewgame")
   (ev/spawn
     (def pending @"")
     (forever
       (def chunk (protect (ev/read (p :out) 4096)))
       (unless (and (in chunk 0) (in chunk 1))
-        (post (fn [] (when (= p (g :engine)) (put g :engine nil) (put g :engine-died true))))
+        (editor/post (fn [] (when (= p (g :engine)) (put g :engine nil) (put g :engine-died true))))
         (break))
       (buffer/push pending (in chunk 1))
       (var nl (string/find "\n" pending))
@@ -508,7 +508,7 @@
         (set nl (string/find "\n" pending))
         (when (string/has-prefix? "bestmove " text)
           (def best (in (string/split " " text) 1))
-          (post (fn [] (when (= p (g :engine)) (on-best best)))))))
+          (editor/post (fn [] (when (= p (g :engine)) (on-best best)))))))
     (protect (:close (p :err)))))
 
 (defn engine-think
@@ -583,7 +583,7 @@
 (defn- key-is [ev name] (and (= (ev :kind) :key) (= (ev :name) name) (empty? (get ev :mods []))))
 
 (defn- choose-colour []
-  (case (ed-setting :chess/colour)
+  (case (settings/current :chess/colour)
     :white :w
     :black :b
     (if (= 0 (math/rng-int (math/rng (os/cryptorand 8)) 2)) :w :b)))
@@ -610,8 +610,8 @@
                 (string/format "; won %d, lost %d, drawn %d; dot 8 again" (r :won) (r :lost) (r :drawn)))))
     (defn engine-moves []
       (if (g :engine)
-        (engine-think g (ed-setting :chess/think-time))
-        (say (string "no engine: is " (ed-setting :chess/engine) " installed?"))))
+        (engine-think g (settings/current :chess/think-time))
+        (say (string "no engine: is " (settings/current :chess/engine) " installed?"))))
     (defn on-best [best]
       (def hinting (g :hinting))
       (put g :thinking false)
@@ -669,20 +669,20 @@
                              (= (g :you) ((position g) :turn))))
     (put game :render
          (fn [width blink]
-           (def [cells] (line g width blink (ed-setting :chess/dark-squares?)))
+           (def [cells] (line g width blink (settings/current :chess/dark-squares?)))
            cells))
     (put game :handle
          (fn [ev]
            (def ed (editor))
            (def kind (ev :kind))
            (def dots (get ev :dots 0))
-           (def panning ({:pan-forward 1 :pan-backward -1} (lookup-in global-keymap ev)))
+           (def panning ({:pan-forward 1 :pan-backward -1} (keymap/lookup keymap/global ev)))
            (def cmd (command-of ev))
            (defn enter? [] (or (and (= kind :dots) (= dots 0x80)) (key-is ev :enter)))
            (defn delete? [] (or (and (= kind :dots) (= dots 0x40)) (key-is ev :backspace)))
            (cond
              (not (input-kinds kind)) nil
-             (cancel? ev)
+             (prompts/cancel? ev)
              (do (put ed :modal nil)
                  (stop-engine g)
                  (if (g :over)
@@ -690,9 +690,9 @@
                    (do (save-game g) (message "chess stopped; chess/play carries on"))))
              panning
              (let [v (+ (g :view) panning)]
-               (when (< -1 v (view-count ((ed :display) :width))) (put g :view v)))
+               (when (< -1 v (view-count ((editor/display) :width))) (put g :view v)))
              (= kind :route)
-             (when-let [s (get (in (line g ((ed :display) :width) true false) 1) (ev :cell))]
+             (when-let [s (get (in (line g ((editor/display) :width) true false) 1) (ev :cell))]
                (cond (ev :space) (say (describe-square g s))
                      (your-turn?) (routed s)
                      (g :thinking) (say "the engine is thinking")))
@@ -714,7 +714,7 @@
                        (= c 61) (buffer/push-byte (g :typed) 0x36)))))))
     (put ed :modal game)
     (def [ok err] (protect (start-engine g on-best)))
-    (unless ok (say (string "can't start " (ed-setting :chess/engine))))
+    (unless ok (say (string "can't start " (settings/current :chess/engine))))
     (cond
       (g :over) nil
       (not= (g :you) ((position g) :turn)) (engine-moves)
@@ -727,20 +727,19 @@
   and press dot 8. spc+p the pieces, spc+m the moves, spc+h a hint,
   spc+t take back; spc+123456 stops, and this carries on a game
   stopped." []
-  (commit-composition)
+  (editor/commit-composition)
   (start (or (saved-game) (new-game (choose-colour)))))
 
 (defcommand chess/new-game
   "Start a new game of chess, leaving any game stopped." []
-  (commit-composition)
+  (editor/commit-composition)
   (forget-game)
   (start (new-game (choose-colour))))
 
 (defcommand chess/save-pgn
   "Save the game going on, or the one stopped, as a PGN file in the
   chess folder in Dot's home." []
-  (def ed (editor))
-  (def g (if-let [m (ed :modal)] (get m :game) (saved-game)))
+  (def g (if-let [m (editor/modal)] (get m :game) (saved-game)))
   (if (and g (get g :positions))
     (let [dir (string (paths/dot-home) "/chess")
           d (os/date)
@@ -752,4 +751,4 @@
       (message (string "saved " file)))
     (message "no chess game to save")))
 
-(register-application "chess" :chess/play)
+(apps/register "chess" :chess/play)

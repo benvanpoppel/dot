@@ -25,13 +25,13 @@
 (os/setenv "DOT_HOME" (string (os/getenv "TMPDIR" "/tmp") "/dot-reference-home"))
 
 (import ../dot/startup)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/buffer)
 (import ../dot/config)
 
 # Apps that load when first used are part of Dot too.
-(each problem (e/index-modules) (eprint problem))
-(each problem (e/load-all-modules) (eprint problem))
+(each problem (modules/index) (eprint problem))
+(each problem (modules/load-all) (eprint problem))
 
 (def out @"")
 (defn line [& parts] (buffer/push out ;(map string parts) "\n"))
@@ -54,7 +54,7 @@
   (def found @[])
   (eachp [k v] km
     (unless (= k :name)
-      (def name (string (if prefix (string prefix " ") "") (e/describe-key-name k)))
+      (def name (string (if prefix (string prefix " ") "") (key/describe k)))
       (if (table? v)
         (array/concat found (own-bindings v name))
         (array/push found [name v]))))
@@ -62,11 +62,11 @@
 
 (def keymaps
   (array/concat
-    @[["everywhere" (own-bindings e/global-keymap)]]
-    (seq [m :in (sort (keys e/mode-keymaps))]
-      [(string (e/mode-title m) " mode") (own-bindings (e/mode-keymaps m))])
-    (seq [m :in (sort (keys e/minor-mode-keymaps))]
-      [(string (words m) " (minor mode)") (own-bindings (e/minor-mode-keymaps m))])))
+    @[["everywhere" (own-bindings keymap/global)]]
+    (seq [m :in (sort (keys keymap/modes))]
+      [(string (modes/title m) " mode") (own-bindings (keymap/modes m))])
+    (seq [m :in (sort (keys keymap/minor-modes))]
+      [(string (words m) " (minor mode)") (own-bindings (keymap/minor-modes m))])))
 
 (defn keys-of [command]
   (def found @[])
@@ -92,8 +92,8 @@
 (line)
 (para "Run any command by name with spc+123456. Keys are the ones Dot binds itself; "
       "a mode's keys work in buffers of that mode.")
-(each name (sort (keys e/commands))
-  (def c (e/commands name))
+(each name (sort (keys command/all))
+  (def c (command/all name))
   (line "## " (code name))
   (line)
   (para (prose (c :doc)))
@@ -110,17 +110,17 @@
 (para "Change them in Customise, or from code with `(set-global :name value)`. "
       "Those marked safe may also be set in a file's `dot:` line or a folder's `.dot`.")
 (defn group-out [g depth]
-  (def [subgroups settings] (e/group-members g))
+  (def [subgroups settings] (settings/group-members g))
   # The top group is the section itself; what's directly in it is General.
   (cond
     (> depth 0)
     (do (line (if (= depth 1) "##" "###") " " (string/ascii-upper (string/slice (words g) 0 1)) (string/slice (words g) 1))
         (line)
-        (para (prose (get-in e/groups [g :doc] ""))))
+        (para (prose (get-in settings/groups [g :doc] ""))))
     (not (empty? settings))
     (do (line "## General") (line)))
   (each name settings
-    (def s (e/all-settings name))
+    (def s (settings/all-settings name))
     (line "#### " (code name))
     (line)
     (para (prose (s :doc)))
@@ -138,8 +138,8 @@
 (line)
 (line "## Major modes")
 (line)
-(each name (sort (keys e/modes))
-  (def m (e/modes name))
+(each name (sort (keys modes/all))
+  (def m (modes/all name))
   (line "### " (code name))
   (line)
   (para (prose (m :doc)))
@@ -148,23 +148,23 @@
   (def globs (sort (seq [[g mode] :pairs buffer/auto-modes :when (= mode name)] g)))
   (unless (empty? globs) (array/push facts (string "Files: " (string/join (map code globs) " "))))
   (when (m :open) (array/push facts "Shows its files its own way"))
-  (when (e/mode-autoloads name) (array/push facts (string "Loaded when first used, from " (code (e/mode-autoloads name)))))
-  (def own (get e/mode-settings name))
+  (when (modes/autoloads name) (array/push facts (string "Loaded when first used, from " (code (modes/autoloads name)))))
+  (def own (get settings/mode-settings name))
   (when (and own (not (empty? own)))
     (array/push facts (string "Settings: " (string/join (seq [k :in (sort (keys own))] (code (string/format "%j %j" k (own k)))) ", "))))
   (unless (empty? facts) (para (string/join facts ". ") "."))
-  (def pairs (filter |(keyword? (last $)) (own-bindings (e/mode-keymaps name))))
+  (def pairs (filter |(keyword? (last $)) (own-bindings (keymap/modes name))))
   (unless (empty? pairs)
     (line "Keys:")
     (line)
     (each [k c] pairs (line "- " k ": " (code c)))
     (line)))
-(unless (empty? e/minor-modes) (line "## Minor modes") (line))
-(each name (sort (keys e/minor-modes))
+(unless (empty? modes/minor) (line "## Minor modes") (line))
+(each name (sort (keys modes/minor))
   (line "### " (code name))
   (line)
-  (para (prose (get-in e/minor-modes [name :doc] "")))
-  (def pairs (filter |(keyword? (last $)) (own-bindings (get e/minor-mode-keymaps name @{}))))
+  (para (prose (get-in modes/minor [name :doc] "")))
+  (def pairs (filter |(keyword? (last $)) (own-bindings (get keymap/minor-modes name @{}))))
   (unless (empty? pairs)
     (line "Keys:")
     (line)
@@ -181,7 +181,7 @@
       "Mail and Claude load when first used, so their names are there once they have, "
       "or after `(use-module \"mail\")`.")
 
-(e/expose-modules)
+(eval/expose-modules)
 
 # The name evaluated code has for each value: bare if it has one, else
 # under its module's name.
@@ -189,7 +189,7 @@
   (def i (string/find "/" sym))
   (cond (nil? i) 0 (> i 2) 1 2))
 (def visible @{})
-(var env e/eval-env)
+(var env eval/env)
 (while (and env (not= env root-env))
   (eachp [sym binding] env
     (when (and (symbol? sym) (table? binding))

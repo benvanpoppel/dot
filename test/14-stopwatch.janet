@@ -14,14 +14,14 @@
 # Tests: the stopwatch.
 
 (import ../dot/buffer)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/settings)
 (import ../dot/native)
 (use ./helpers)
 
 (print "-- stopwatch")
 
-(e/load-module "stopwatch")
+(modules/load "stopwatch")
 (def sw (module/cache (first (filter |(and (string? $) (string/has-suffix? "dot/stopwatch.janet" $))
                                      (keys module/cache)))))
 (def time-text (get-in sw ['time-text :value]))
@@ -34,37 +34,37 @@
        (= 1 (settings/setting nil :stopwatch/refresh-interval)))
 
 (let [ed (editor-with "notes")]
-  (e/call-command :stopwatch/start)
-  (e/redraw)
+  (call-command :stopwatch/start)
+  (editor/redraw)
   (check "stopwatch/start runs from the command line, and waits for a key"
-         (and (ed :modal) (nil? ((ed :modal) :start))
+         (and (editor/modal) (nil? ((editor/modal) :start))
               (= (label-braille "stopwatch: press any key to start") (prompt-text))))
   (send (typed "14"))
   (check "a key starts it, and does nothing else"
-         (and ((ed :modal) :start) (= "notes" (text-of))
+         (and ((editor/modal) :start) (= "notes" (text-of))
               (= (label-braille "0:00") (prompt-text))))
   # Pretend it has run a while.
-  (put-in ed [:modal :start] (- ((ed :modal) :start) 65.4321))
-  (e/redraw)
+  (put-in ed [:modal :start] (- ((editor/modal) :start) 65.4321))
+  (editor/redraw)
   (check "the display follows the time" (= (label-braille "1:05") (prompt-text)))
   (settings/set-global :stopwatch/refresh-interval 0.1)
   (send (typed "1"))
   (check "any key stops it, saying the time to three places"
-         (and (nil? (ed :modal))
-              (string/has-prefix? "stopwatch: 1:05.43" (get-in ed [:message :text]))))
+         (and (nil? (editor/modal))
+              (string/has-prefix? "stopwatch: 1:05.43" (editor/message-text))))
   (check "and puts it in the copy ring"
          (string/has-prefix? "1:05.43" (native/utf8-encode (first (ed :copy-ring)))))
   (check "the key that stopped it does nothing else" (= "notes" (text-of)))
-  (e/call-command :stopwatch/start)
+  (call-command :stopwatch/start)
   (send (typed "1"))
   (check "a finer refresh interval shows finer times" (= (label-braille "0:00.0") (prompt-text)))
   (send (chord "123456"))
   (settings/set-global :stopwatch/refresh-interval 1)
   (def ring (length (ed :copy-ring)))
-  (e/call-command :stopwatch/start)
+  (call-command :stopwatch/start)
   (send (chord "123456"))
   (check "spc+123456 before it starts cancels it, copying nothing"
-         (and (nil? (ed :modal)) (= "stopwatch cancelled" (get-in ed [:message :text]))
+         (and (nil? (editor/modal)) (= "stopwatch cancelled" (editor/message-text))
               (= ring (length (ed :copy-ring))))))
 
 (finish)

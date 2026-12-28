@@ -112,7 +112,7 @@
   `keep-others`, what it already says about other files stays. Returns
   [definitions files], how many of each were written."
   [prog out files deep keep-others]
-  (def base (folder-of (path/abspath out)))
+  (def base (paths/folder-of (path/abspath out)))
   (def rels (map |(path/relpath base (path/abspath $)) files))
   (def mine (tabseq [f :in rels] f true))
   (def lines @[])
@@ -162,13 +162,13 @@
   "Tags file `file` as a table: name -> array of places."
   [file]
   (def st (os/stat file))
-  (unless st (error (string "no tags file " (short-home file))))
+  (unless st (error (string "no tags file " (paths/short-home file))))
   (def stamp [(st :modified) (st :size)])
   (def known (loaded file))
   (if (and known (deep= stamp (known :stamp)))
     (known :names)
     (do
-      (def base (folder-of file))
+      (def base (paths/folder-of file))
       (def names @{})
       (each line (string/split "\n" (slurp file))
         (unless (or (empty? line) (string/has-prefix? "!_" line))
@@ -181,11 +181,11 @@
 (defn- tags-file-of
   "The tags file meant by `p`: itself, or tags in it if it's a folder."
   [p]
-  (def a (absolute p))
+  (def a (paths/absolute p))
   (if (= :directory (os/stat a :mode)) (path/join a "tags") a))
 
 (defn- current-table []
-  (or (setting (current) :tags-table)
+  (or (settings/setting (buffer/current) :tags-table)
       (error "no tags table: build-tags-file makes one, set-global-tags-table chooses one")))
 
 # ------------------------------------------------------------------
@@ -217,17 +217,17 @@
 
 (defn- go-to [place]
   (def ed (editor))
-  (def file (absolute (place :file)))
-  (unless (os/stat file) (error (string (short-home file) " isn't there any more")))
-  (def from (current))
-  (def buf (buffer-for-file file))
+  (def file (paths/absolute (place :file)))
+  (unless (os/stat file) (error (string (paths/short-home file) " isn't there any more")))
+  (def from (buffer/current))
+  (def buf (buffer/for-file file))
   (def l (line-index buf place))
   # Where you were, for return-from-definition.
   (unless (ed :definition-trail) (put ed :definition-trail @[]))
   (def trail (ed :definition-trail))
-  (array/push trail {:buffer from :file (when-let [f (from :file)] (absolute f)) :point (buffer/point from)})
+  (array/push trail {:buffer from :file (when-let [f (from :file)] (paths/absolute f)) :point (buffer/point from)})
   (when (> (length trail) trail-limit) (array/remove trail 0))
-  (show-buffer buf)
+  (buffer/show buf)
   (def text (native/utf8-encode (buffer/line-at buf l)))
   # On the name itself, if the line has it.
   (def col (if-let [k (string/find (place :name) text)]
@@ -240,16 +240,16 @@
   "Go back to where you were before the last goto-definition or
   goto-this-definition; again, to where you were before that." []
   (def ed (editor))
-  (commit-composition)
+  (editor/commit-composition)
   (def trail (get ed :definition-trail @[]))
   (when (empty? trail) (error "no definition to come back from"))
   (def {:buffer buf :file file :point at} (array/pop trail))
   (def back (cond
-              (index-of buf (ed :buffers)) buf
+              (index-of buf (editor/buffers)) buf
               # Its buffer was closed: open the file again.
-              (and file (os/stat file)) (buffer-for-file file)
+              (and file (os/stat file)) (buffer/for-file file)
               (error "the buffer you came from is gone")))
-  (show-buffer back)
+  (buffer/show back)
   (buffer/goto back [(min (in at 0) (dec (length (back :lines)))) (in at 1)])
   (buffer/clamp-point back))
 
@@ -260,7 +260,7 @@
 (defn- go-to-one [name places]
   (go-to (if (= 1 (length places))
               (first places)
-              (choose (string name ", which?")
+              (prompts/choose (string name ", which?")
                       (map |{:text (place-text $) :value $ :selectable true}
                            (sort-by |[($ :file) (get $ :line 0)] (array ;places)))))))
 
@@ -277,13 +277,13 @@
   "Ask for a name, completing from the tags table, and go to where it is
   defined. If it's defined in several places, a menu asks which." []
   (def names (read-tags (current-table)))
-  (def name (string/trim (read-string "definition:" (ed-setting :code-table)
+  (def name (string/trim (prompts/read-string "definition:" (settings/current :code-table)
                                       (fn [_] (keys names)))))
-  (when (empty? name) (cancelled))
+  (when (empty? name) (command/abandon))
   (go-to-one name (or (lookup names name) (error (string "no definition of " name " in the tags table")))))
 
 (defn- name-char-for [buf]
-  (if (index-of :janet (mode-chain (buf :mode)))
+  (if (index-of :janet (settings/mode-chain (buf :mode)))
     (fn [c] (not (or (<= c 32) (index-of c (string/bytes "()[]{}\"'`@~,;|")))))
     (fn [c] (or (<= 97 c 122) (<= 65 c 90) (<= 48 c 57) (= c 95)))))
 
@@ -303,8 +303,8 @@
   says. A Janet name with a module prefix, buffer/goto, finds goto if
   buffer/goto itself isn't there, and a keyword, :open-file, finds the
   command open-file." []
-  (commit-composition)
-  (def name (or (name-at (current)) (error "no name at the cursor")))
+  (editor/commit-composition)
+  (def name (or (name-at (buffer/current)) (error "no name at the cursor")))
   (def names (read-tags (current-table)))
   (go-to-one name (or (lookup names name) (error (string "no definition of " name " in the tags table")))))
 
@@ -320,19 +320,19 @@
   the file's own folder. It becomes the global table
   if there isn't one yet."
   [(p :file "tags for")]
-  (def target (absolute p))
+  (def target (paths/absolute p))
   (def mode (os/stat target :mode))
-  (unless mode (error (string (short-home target) " isn't there")))
+  (unless mode (error (string (paths/short-home target) " isn't there")))
   (def folder? (= mode :directory))
-  (def deep (and folder? (y-or-n? "the folders inside too?")))
+  (def deep (and folder? (prompts/y-or-n? "the folders inside too?")))
   # A file goes into the table in use if it's in that table's folder
   # or one inside it, else into a table in its own folder.
-  (def in-use (setting (current) :tags-table))
+  (def in-use (settings/setting (buffer/current) :tags-table))
   (def out (cond
              folder? (path/join target "tags")
-             (and in-use (string/has-prefix? (string (folder-of (absolute in-use)) "/") target))
-             (absolute in-use)
-             (path/join (folder-of target) "tags")))
+             (and in-use (string/has-prefix? (string (paths/folder-of (paths/absolute in-use)) "/") target))
+             (paths/absolute in-use)
+             (path/join (paths/folder-of target) "tags")))
   # A folder alone: its own files, not hidden ones (ctags skips what
   # it can't read); with the folders inside, ctags walks them itself
   (def files (cond
@@ -342,15 +342,15 @@
                              :when (and (not (string/has-prefix? "." name)) (= :file (os/stat f :mode)))]
                          f)
                [target]))
-  (def [count nfiles] (write-tags (setting (current) :ctags-program) out files deep (not folder?)))
-  (def global? (nil? (setting nil :tags-table)))
-  (when global? (set-global :tags-table out))
+  (def [count nfiles] (write-tags (settings/setting (buffer/current) :ctags-program) out files deep (not folder?)))
+  (def global? (nil? (settings/setting nil :tags-table)))
+  (when global? (settings/set-global :tags-table out))
   (message (string count " definitions from " nfiles (if (= 1 nfiles) " file" " files")
-                      " in " (short-home out) (if global? ", now the global tags table" ""))))
+                      " in " (paths/short-home out) (if global? ", now the global tags table" ""))))
 
 (defn- check-table [p]
   (def file (tags-file-of p))
-  (unless (os/stat file) (error (string "no tags file " (short-home file))))
+  (unless (os/stat file) (error (string "no tags file " (paths/short-home file))))
   (read-tags file)
   file)
 
@@ -358,12 +358,12 @@
   "Choose the tags table this buffer uses: a tags file, or a folder
   with one. Other buffers keep the global one." [(p :file "tags table")]
   (def file (check-table p))
-  (set-local (current) :tags-table file)
-  (message (string "this buffer uses " (short-home file))))
+  (settings/set-local (buffer/current) :tags-table file)
+  (message (string "this buffer uses " (paths/short-home file))))
 
 (defcommand set-global-tags-table
   "Choose the tags table every buffer uses unless it has its own: a tags
   file, or a folder with one." [(p :file "tags table")]
   (def file (check-table p))
-  (set-global :tags-table file)
-  (message (string "tags table " (short-home file))))
+  (settings/set-global :tags-table file)
+  (message (string "tags table " (paths/short-home file))))

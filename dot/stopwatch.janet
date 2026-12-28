@@ -59,8 +59,8 @@
   and any key then stops it, saying the time to a thousandth of a
   second and putting it in the copy ring." []
   (def ed (editor))
-  (commit-composition)
-  (def interval (ed-setting :stopwatch/refresh-interval))
+  (editor/commit-composition)
+  (def interval (settings/current :stopwatch/refresh-interval))
   # :start is nil until a key starts it.
   (def watch @{:start nil})
   (defn elapsed [] (- (now) (watch :start)))
@@ -69,13 +69,13 @@
     # every interval while this stopwatch runs.
     (when (ed :channel)
       (ev/spawn
-        (while (= (ed :modal) watch)
+        (while (= (editor/modal) watch)
           (ev/sleep interval)
-          (when (= (ed :modal) watch) (post (fn [] nil)))))))
+          (when (= (editor/modal) watch) (editor/post (fn [] nil)))))))
   (put ed :message nil)
   (put watch :render
        (fn [width blink]
-         (show-text (if (watch :start)
+         (prompts/show-text (if (watch :start)
                          (time-text (elapsed) (places-for interval))
                          "stopwatch: press any key to start")
                     width)))
@@ -87,9 +87,9 @@
            (let [t (elapsed)
                  text (time-text t 3)]
              (put ed :modal nil)
-             (ring-push (native/utf8-decode text))
+             (editing/ring-push (native/utf8-decode text))
              (message (string "stopwatch: " text ", copied")))
-           (cancel? ev)
+           (prompts/cancel? ev)
            (do (put ed :modal nil) (message "stopwatch cancelled"))
            (do (put watch :start (now)) (run-display)))))
   (put ed :modal watch))

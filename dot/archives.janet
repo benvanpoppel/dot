@@ -83,8 +83,8 @@
   them."
   [archive]
   (def out (case (kind-of (path/basename archive))
-             :tar (run-program ["tar" "-tf" archive] "to read tar archives")
-             :zip (run-program ["unzip" "-Z1" archive] "to read zip files")
+             :tar (program/run ["tar" "-tf" archive] "to read tar archives")
+             :zip (program/run ["unzip" "-Z1" archive] "to read zip files")
              (error (string (path/basename archive) " isn't an archive"))))
   (filter |(not (empty? $)) (string/split "\n" out)))
 
@@ -151,8 +151,8 @@
       (when (os/stat result) (error (string (path/basename result) " is there already")))
       (sh/create-dirs dest)
       (if (= :zip (kind-of name))
-        (run-program ["unzip" "-q" archive "-d" dest] "to unpack zip files")
-        (run-program ["tar" "-xf" archive "-C" dest] "to unpack tar archives"))
+        (program/run ["unzip" "-q" archive "-d" dest] "to unpack zip files")
+        (program/run ["tar" "-xf" archive "-C" dest] "to unpack tar archives"))
       result)))
 
 # ------------------------------------------------------------------
@@ -166,7 +166,7 @@
   (def one (when (= 1 (length names)) (first names)))
   (def one-file (and one (= :file (os/stat (path/join dir one) :mode))))
   (def base (or out-name
-                (cond one-file (if (= fmt :zip) (stem one) one)
+                (cond one-file (if (= fmt :zip) (paths/stem one) one)
                       one one
                       (path/basename dir))))
   (def ending (cond (= fmt :zip) ".zip"
@@ -180,26 +180,26 @@
     (let [was (os/cwd)]
       (os/cd dir)
       (defer (os/cd was)
-        (run-program ["zip" "-r" "-q" out "--" ;names] "to make zip files")))
+        (program/run ["zip" "-r" "-q" out "--" ;names] "to make zip files")))
     one-file
     (to-file [({:gz "gzip" :bz2 "bzip2" :xz "xz"} fmt) "-c" "--" (path/join dir one)] out)
-    (run-program ["tar" ({:gz "-czf" :bz2 "-cjf" :xz "-cJf"} fmt) out "-C" dir "--" ;names]
+    (program/run ["tar" ({:gz "-czf" :bz2 "-cjf" :xz "-cJf"} fmt) out "-C" dir "--" ;names]
                  "to make tar archives"))
   out)
 
 (defcommand archives/compress
   "Compress or decompress: unpack the packed file under the cursor
   here, or pack the marked entries (or this one)." []
-  (def buf (current))
+  (def buf (buffer/current))
   (def dir (buf :directory))
   (def es (files/targets))
   (def result
     (if (and (= 1 (length es)) (not ((first es) :dir)) (kind-of ((first es) :name)))
       (unpack ((first es) :path) dir)
-      (let [fmt (setting buf :archives/format)
+      (let [fmt (settings/setting buf :archives/format)
             names (map |($ :name) es)
             name (when (> (length es) 1)
-                   (string/trim (read-field "archive name:" :tables (ed-setting :code-table)
+                   (string/trim (prompts/read-field "archive name:" :tables (settings/current :code-table)
                                          :initial (path/basename dir))))]
         (when (and name (or (empty? name) (string/find "/" name))) (error "a name, without slashes"))
         (pack dir names fmt name))))
@@ -207,7 +207,7 @@
   (files/relist result)
   (message (string "made " (path/basename result))))
 
-(bind (letter "1356") :archives/compress (mode-keymaps :files))           # z
+(keymap/bind (key/letter "1356") :archives/compress (keymap/modes :files))           # z
 
 # ------------------------------------------------------------------
 # Browsing a tar archive
@@ -241,16 +241,15 @@
 (defn open
   "Show what's in a tar archive, to look through like a folder."
   [archive]
-  (def ed (editor))
-  (def archive (absolute archive))
+  (def archive (paths/absolute archive))
   (def names (members archive))
-  (def from (current))
-  (def old (find |(= ($ :name) "archive") (ed :buffers)))
-  (when old (remove-buffer old))
-  (def buf (add-buffer (buffer/make :name "archive" :read-only true)))
-  (set-major-mode buf :archive)
+  (def from (buffer/current))
+  (def old (find |(= ($ :name) "archive") (editor/buffers)))
+  (when old (buffer/remove old))
+  (def buf (buffer/add (buffer/make :name "archive" :read-only true)))
+  (modes/set-major buf :archive)
   (put buf :archive @{:path archive :names names :inside ""})
-  (put buf :directory (folder-of archive))
+  (put buf :directory (paths/folder-of archive))
   (put buf :activate (fn [e] (call-command :archives/open)))
   # Files opened from it are copies; they go when the archive is closed.
   (put buf :on-close (fn [] (when-let [tmp (get-in buf [:archive :tmp])] (protect (sh/rm tmp)))))
@@ -258,7 +257,7 @@
   buf)
 
 (defcommand archives/open "Go into the folder, or open the file, under the cursor." []
-  (def buf (current))
+  (def buf (buffer/current))
   (def a (buf :archive))
   (def e (get-in buf [:items (buf :line)]))
   (def inside (a :inside))
@@ -266,10 +265,10 @@
     (nil? e) nil
     (and (e :up) (empty? inside))
     # Out of the archive: back to the folder it's in, on it.
-    (do (remove-buffer buf)
-        (def files (files/open-folder (folder-of (a :path))))
+    (do (buffer/remove buf)
+        (def files (files/open-folder (paths/folder-of (a :path))))
         (files/list-folder files (files :directory) (a :path)))
-    (e :up) (show-level buf (let [d (folder-of inside)] (if (= d ".") "" d)) (path/basename inside))
+    (e :up) (show-level buf (let [d (paths/folder-of inside)] (if (= d ".") "" d)) (path/basename inside))
     (e :dir) (show-level buf (if (empty? inside) (e :name) (string inside "/" (e :name))))
     (do
       (check-safe [(e :member)])
@@ -278,19 +277,19 @@
         (sh/create-dirs (a :tmp)))
       (def target (path/join (a :tmp) (clean (e :member))))
       (unless (os/stat target)
-        (run-program ["tar" "-xf" (a :path) "-C" (a :tmp) "--" (e :member)] "to read tar archives"))
-      (def opened (visit target))
+        (program/run ["tar" "-xf" (a :path) "-C" (a :tmp) "--" (e :member)] "to read tar archives"))
+      (def opened (buffer/visit target))
       # A copy to read: not to be edited as if it were the real thing,
       # nor remembered as a place.
       (when (and opened (not= opened buf))
-        (set-local opened :places/remember? false)
+        (settings/set-local opened :places/remember? false)
         (unless (or (opened :document) (opened :game))
           (put opened :file nil)
           (put opened :read-only true))))))
 
 (defcommand archives/unpack "Unpack the whole archive into the folder it's in." []
-  (def a ((current) :archive))
-  (def result (unpack (a :path) (folder-of (a :path))))
+  (def a ((buffer/current) :archive))
+  (def result (unpack (a :path) (paths/folder-of (a :path))))
   (message (string "made " (path/basename result))))
 
 (defn- where [buf]
@@ -308,5 +307,5 @@
   :files tar-endings
   :open open
   :info where
-  :bindings {(letter "1356") :archives/unpack})                         # z
+  :bindings {(key/letter "1356") :archives/unpack})                         # z
 

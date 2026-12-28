@@ -20,7 +20,7 @@
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/tables)
 (import ../dot/formats)
 (import ../dot/customise)
@@ -40,14 +40,14 @@
 
 (print "-- prompts from code, thumb keys")
 
-(let [ed (editor-with "(if (y-or-n? \"sure?\") :yes :no)" :mode :janet)]
+(let [ed (editor-with "(if (prompts/y-or-n? \"sure?\") :yes :no)" :mode :janet)]
   (send (chord "456") (chord "2356"))
-  (check "evaluated code can prompt" (not (nil? (ed :waiting))))
+  (check "evaluated code can prompt" (not (nil? (editor/waiting))))
   (send (typed "13456"))
-  (check "and gets the answer" (= ":yes" (get-in ed [:message :text]))))
+  (check "and gets the answer" (= ":yes" (editor/message-text))))
 
 (let [q "send to someone.with.a.long.address@example.com, another.person@example.org, a.third@example.net?"
-      ed (editor-with (string "(if (y-or-n? \"" q "\") :yes :no)") :mode :janet)
+      ed (editor-with (string "(if (prompts/y-or-n? \"" q "\") :yes :no)") :mode :janet)
       pan-forward {:kind :key :name :thumb-next :space false :dots 0}
       pan-back {:kind :key :name :thumb-previous :space false :dots 0}]
   (send (chord "456") (chord "2356"))
@@ -64,26 +64,26 @@
   (repeat 10 (send pan-back))
   (check "and back to the start" (= first-part (prompt-text)))
   (send pan-forward (typed "1345"))
-  (check "it can be answered wherever it's panned to" (= ":no" (get-in ed [:message :text]))))
+  (check "it can be answered wherever it's panned to" (= ":no" (editor/message-text))))
 
 # Writing to a display slow to take each line.
 (let [ed (editor-with "abc")
-      frames ((ed :display) :frames)]
+      frames ((editor/display) :frames)]
   (def n (length frames))
-  (e/redraw)
-  (e/redraw)
+  (editor/redraw)
+  (editor/redraw)
   (check "a line the display shows already isn't written again" (= n (length frames)))
-  (e/set-global :cursor-blink? false)
+  (settings/set-global :cursor-blink? false)
   (send {:kind :tick} {:kind :tick} {:kind :tick})
   (check "with cursor-blink? off, the blink writes nothing" (= n (length frames)))
   (check "and the cursor stays shown" (has78? 0))
-  (e/set-global :cursor-blink? true)
+  (settings/set-global :cursor-blink? true)
   (send {:kind :tick} {:kind :tick})
   (check "with it on, the blink is written" (> (length frames) n))
   # Lines coming faster than display-write-interval: the newest, once it's time.
   (def ch (ev/chan 10))
   (put ed :channel ch)
-  (e/set-global :display-write-interval 0.2)
+  (settings/set-global :display-write-interval 0.2)
   (put ed :written-at 0)
   (def m (length frames))
   (send (typed "1"))
@@ -92,19 +92,19 @@
   (check "changes soon after wait" (= (inc m) (length frames)))
   (def due (ev/take ch))
   ((due :fn))
-  (e/redraw)
+  (editor/redraw)
   (check "then only the newest is written"
          (and (= (+ 2 m) (length frames))
-              (= (string (last frames)) (do (put ed :written nil) (put ed :written-at 0) (e/redraw) (string (last frames))))))
-  (e/set-global :display-write-interval 0)
+              (= (string (last frames)) (do (put ed :written nil) (put ed :written-at 0) (editor/redraw) (string (last frames))))))
+  (settings/set-global :display-write-interval 0)
   (put ed :channel nil))
 
 (let [ed (editor-with "one\n\ntwo")]
   (send {:kind :key :name :thumb-right :space false :dots 0})
-  (check "inner thumb keys move by line" (= 1 ((e/current) :line)))
+  (check "inner thumb keys move by line" (= 1 ((buffer/current) :line)))
   (check "scroll keys pan and move by line, unless bound to something else"
          (deep= [:pan-backward :pan-forward :previous-line :next-line]
-                (tuple ;(map |(get e/global-keymap [:key $])
+                (tuple ;(map |(get keymap/global [:key $])
                              [:left-scroll-up :left-scroll-down :right-scroll-up :right-scroll-down]))))
   # From BRLTTY's names for the Focus 80's keys, all the way to commands.
   (let [names ["PanLeft" "PanRight" "LeftBumperUp" "LeftBumperDown" "RightBumperUp" "RightBumperDown"
@@ -115,17 +115,17 @@
     (check "the Focus's pan buttons, bumpers and rockers pan and move by line"
            (deep= @[:pan-backward :pan-forward :pan-backward :pan-forward :pan-backward :pan-forward
                     :previous-line :next-line :previous-line :next-line]
-                  (seq [i :range [0 (length names)]] (get e/global-keymap (tuple ;(get-in km [:groups 0 (+ 40 i)])))))))
-  (e/bind [:key :thumb-left (d "14")] :end-of-buffer)
+                  (seq [i :range [0 (length names)]] (get keymap/global (tuple ;(get-in km [:groups 0 (+ 40 i)])))))))
+  (keymap/bind [:key :thumb-left (d "14")] :end-of-buffer)
   (send {:kind :key :name :thumb-left :space false :dots (d "14")})
-  (check "a thumb key with dots is a key of its own" (deep= [2 3] (buffer/point (e/current))))
-  (put e/global-keymap [:key :thumb-left (d "14")] nil))
+  (check "a thumb key with dots is a key of its own" (deep= [2 3] (buffer/point (buffer/current))))
+  (put keymap/global [:key :thumb-left (d "14")] nil))
 
 (print "-- translation")
 
 (let [ed (editor-with "the knowledge")]
   (send (chord "12") (typed "2345") (typed "12"))
-  (check "spc+b t b makes a braille copy" (and (= :braille (buffer/source-format (e/current)))
+  (check "spc+b t b makes a braille copy" (and (= :braille (buffer/source-format (buffer/current)))
                                                (= "⠮⠀⠅" (text-of))))
   (send (chord "12") (typed "2345") (typed "12"))
   (check "and back again" (= "the knowledge" (text-of))))
@@ -136,15 +136,15 @@
   (send (chord "12") (typed "2345") (typed "1") (typed "13456")
         ;(type-braille "⠺⠕⠗⠙⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑⠀⠂⠤⠆⠤⠒") (typed "8"))
   (put ed :message nil)
-  (e/redraw)
+  (editor/redraw)
   (check "spc+b t a adds a rule that overrides UEB at once"
          (string/has-prefix? "⠁⠂⠄" (line-shown)))
   (send (chord "12") (typed "2345") (typed "1") (typed "13456")
         ;(type-braille "⠝⠕⠝⠎⠑⠝⠎⠑") (typed "8"))
   (check "a bad rule is refused with liblouis's reason"
-         (string/find "not defined" (get-in ed [:message :text])))
+         (string/find "not defined" (editor/message-text)))
   (put ed :message nil)
-  (e/redraw)
+  (editor/redraw)
   (check "and the good one still works" (string/has-prefix? "⠁⠂⠄" (line-shown)))
   (send (chord "12") (typed "2345") (typed "1235"))
   (check "spc+b t r saves it" (deep= @["word knowledge 1-2-3"] (tables/saved-rules :text :out)))
@@ -156,17 +156,17 @@
 (let [path (string (os/getenv "TMPDIR" "/tmp") "/dot-reload.ctb")
       ed (editor-with "ab")]
   (spit path "space \\s 0\nlowercase a 1\nlowercase b 12\n")
-  (e/set-local (e/current) :output-table path)
-  (put ed :message nil) (e/redraw)
+  (settings/set-local (buffer/current) :output-table path)
+  (put ed :message nil) (editor/redraw)
   (check "a table of one's own shows" (string/has-prefix? "⠁⠃" (line-shown)))
   (spit path "space \\s 0\nlowercase a 1\nlowercase b 123\n")
-  (e/call-command :reload-tables)
-  (check "reload-tables says so" (= "tables reloaded" (get-in ed [:message :text])))
-  (put ed :message nil) (e/redraw)
+  (call-command :reload-tables)
+  (check "reload-tables says so" (= "tables reloaded" (editor/message-text)))
+  (put ed :message nil) (editor/redraw)
   (check "and the changed table shows at once" (string/has-prefix? "⠁⠇" (line-shown)))
   (spit path "lowercase a 1\nnonsense b 12\n")
   (check "a table that no longer loads is reported, with liblouis's reason"
-         (let [err (try (do (e/call-command :reload-tables) "") ([err] (string err)))]
+         (let [err (try (do (call-command :reload-tables) "") ([err] (string err)))]
            (and (string/has-prefix? (string "bad table " path) err)
                 (string/find "nonsense" err))))
   (os/rm path)
@@ -177,79 +177,79 @@
 
 (let [ed (editor-with "abcdef")]
   (send (chord "6") (chord "36") (chord "6") (chord "6") (chord "6"))
-  (check "spc+36 sets the mark at the cursor" (deep= [0 1] ((e/current) :mark)))
+  (check "spc+36 sets the mark at the cursor" (deep= [0 1] ((buffer/current) :mark)))
   (check "block style: the whole region has dots 7-8" (and (has78? 1) (has78? 2) (has78? 3)))
   (send (chord "12") (typed "134"))
-  (put ed :message nil) (e/redraw)
+  (put ed :message nil) (editor/redraw)
   (check "spc+b m: mark style marks only the mark's cell"
          (and (has78? 1) (not (has78? 2)) (not (has78? 3))))
-  (e/set-local (e/current) :mark-blink 2)
-  (put ed :ticks 2) (e/redraw)
+  (settings/set-local (buffer/current) :mark-blink 2)
+  (put ed :ticks 2) (editor/redraw)
   (check "the mark can blink at its own rate (off)" (not (has78? 1)))
-  (put ed :ticks 4) (e/redraw)
+  (put ed :ticks 4) (editor/redraw)
   (check "(and on)" (has78? 1)))
 
 (let [ed (editor-with "abc")]
   (send (chord "12") (typed "234"))
-  (put ed :message nil) (e/redraw)
+  (put ed :message nil) (editor/redraw)
   (def f (frame-dots))
   (check "spc+b s turns status cells on, at the right: m, r, time"
          (and (= 0 (in f 30)) (= 0 (in f 31)) (= 0 (in f 33)) (= (d "3456") (in f 35))))
   (send ;(type-braille "⠭⠀"))
   (def f2 (frame-dots))
   (check "the modified cell shows m" (= (d "134") (in f2 31)))
-  (e/set-local (e/current) :status-cells [:modified])
-  (e/set-local (e/current) :status-side :left)
-  (e/redraw)
+  (settings/set-local (buffer/current) :status-cells [:modified])
+  (settings/set-local (buffer/current) :status-side :left)
+  (editor/redraw)
   (def f3 (frame-dots))
   (check "status cells can go on the left"
          (and (= (d "134") (in f3 0)) (= 0 (in f3 1)) (= (d "1346") (band 0x3F (in f3 2)))))
   (send (route 2))
-  (check "routing keys allow for left status cells" (= 0 ((e/current) :col)))
+  (check "routing keys allow for left status cells" (= 0 ((buffer/current) :col)))
   (send (route 0))
-  (check "and do nothing over them" (= 0 ((e/current) :col)))
-  (put e/global :status-cells nil))
+  (check "and do nothing over them" (= 0 ((buffer/current) :col)))
+  (put settings/global :status-cells nil))
 
 (print "-- routing past the text")
 
 (let [ed (editor-with "hello the")
-      buf (e/current)]
-  (e/redraw)
+      buf (buffer/current)]
+  (editor/redraw)
   (send (route 7))
   (check "the cell just past the text goes to the end, past a contraction"
          (= [0 9] (buffer/point buf)))
   (buffer/goto buf [0 0])
-  (e/redraw)
+  (editor/redraw)
   (send (route 30))
   (check "and so does one further on" (= [0 9] (buffer/point buf)))
   (buffer/goto buf [0 0])
-  (e/redraw)
+  (editor/redraw)
   (send (route 30 true))
   (check "spc+routing sets the mark there" (deep= [0 9] (buf :mark))))
 
 (let [ed (editor-with "hello ")
-      buf (e/current)]
-  (e/redraw)
+      buf (buffer/current)]
+  (editor/redraw)
   (send (route 20))
   (check "it goes past a trailing space" (= [0 6] (buffer/point buf))))
 
 (let [ed (editor-with "one\ntwo")
-      buf (e/current)]
-  (e/redraw)
+      buf (buffer/current)]
+  (editor/redraw)
   (send (route 30))
   (check "in a paragraph, to the end of its last line" (= [1 3] (buffer/point buf))))
 
 (let [ed (editor-with "aaaa bbbb cccc" :width 8)
-      buf (e/current)]
-  (e/redraw)
+      buf (buffer/current)]
+  (editor/redraw)
   (send (route 7))
   (check "on a display line that wraps, to its last cell, staying on it"
          (= [0 4] (buffer/point buf))))
 
 (let [ed (editor-with "ab")
-      buf (e/current)]
+      buf (buffer/current)]
   (buffer/goto buf [0 2])
-  (e/redraw)
+  (editor/redraw)
   (send (typed "14"))
   (send (route 30))
   (check "with input pending, it's committed and the cursor stays after it"
@@ -258,40 +258,40 @@
 (print "-- argument specs and nested prompts")
 
 (let [ed (editor-with "one\ntwo\nthree")]
-  (e/call-command :jump-to-line 3)
+  (call-command :jump-to-line 3)
   (check "call-command passes arguments without prompting"
-         (and (= 2 ((e/current) :line)) (nil? (ed :waiting))))
-  (put e/arg-readers :colour (fn [p] (e/read-string p nil (fn [_] ["red" "green"]))))
-  (e/defcommand pick "Pick a colour." [(c :colour "colour")] (e/message c))
+         (and (= 2 ((buffer/current) :line)) (nil? (editor/waiting))))
+  (put command/arg-readers :colour (fn [p] (prompts/read-string p nil (fn [_] ["red" "green"]))))
+  (defcommand pick "Pick a colour." [(c :colour "colour")] (message c))
   (send (chord "1346") ;(type-braille "⠏⠊⠉⠅") (typed "8")
         (typed "1245") (chord "45") (typed "8"))
-  (check "new argument kinds can be added" (= "green" (get-in ed [:message :text])))
+  (check "new argument kinds can be added" (= "green" (editor/message-text)))
   (send (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
   (check "help shows argument names, in the help buffer, staying up"
-         (and (string/has-prefix? "pick (c): Pick" (text-of)) (= :help ((e/current) :mode))))
+         (and (string/has-prefix? "pick (c): Pick" (text-of)) (= :help ((buffer/current) :mode))))
   (send (typed "12345"))
-  (check "q in help closes it" (nil? (find |(= ($ :name) "help") (ed :buffers))))
+  (check "q in help closes it" (nil? (find |(= ($ :name) "help") (editor/buffers))))
   (send (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
   (send (typed "7"))
   (check "dot 7 in help puts it to the back, still there"
-         (and (not= "help" ((e/current) :name)) (find |(= ($ :name) "help") (ed :buffers))))
+         (and (not= "help" ((buffer/current) :name)) (find |(= ($ :name) "help") (editor/buffers))))
   (send (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
   (send {:kind :key :name :escape :space false :dots 0})
-  (check "a keyboard's Escape does too" (not= "help" ((e/current) :name)))
+  (check "a keyboard's Escape does too" (not= "help" ((buffer/current) :name)))
   (send (chord "125") (typed "14") ;(type-braille "⠏⠊⠉⠅") (typed "8"))
   (send {:kind :char :text "q"})
-  (check "and its q closes it" (nil? (find |(= ($ :name) "help") (ed :buffers)))))
+  (check "and its q closes it" (nil? (find |(= ($ :name) "help") (editor/buffers)))))
 
 (let [ed (editor-with "abc")]
   (send (chord "124") (typed "135") (chord "24") (chord "24"))
   (check "a command runs on top of a prompt"
-         (string/has-prefix? "untitled, line 1" (get-in ed [:message :text])))
-  (check "and the prompt carries on" (not (nil? (ed :waiting))))
+         (string/has-prefix? "untitled, line 1" (editor/message-text)))
+  (check "and the prompt carries on" (not (nil? (editor/waiting))))
   (send (chord "1346") ;(type-braille "⠃⠥⠋⠋⠑⠗⠤⠊⠝⠋⠕") (typed "8"))
   (check "even one that prompts itself (recursive prompt)"
-         (and (string/has-prefix? "untitled" (get-in ed [:message :text])) (not (nil? (ed :waiting)))))
+         (and (string/has-prefix? "untitled" (editor/message-text)) (not (nil? (editor/waiting)))))
   (send (chord "123456"))
-  (check "spc+123456 leaves the outer prompt" (nil? (ed :waiting))))
+  (check "spc+123456 leaves the outer prompt" (nil? (editor/waiting))))
 
 (print "-- Janet keys, braille files, merging")
 
@@ -319,7 +319,7 @@
   (check "spc+b t j merges into a standalone table"
          (and (os/stat merged)
               (not (string/find "\ninclude" (slurp merged)))))
-  (put ed :message nil) (e/redraw)
+  (put ed :message nil) (editor/redraw)
   (check "which keeps the rule" (string/has-prefix? "⠁⠂⠄" (line-shown)))
   (os/setenv "DOT_HOME" test-home)
   (tables/reload)
@@ -350,26 +350,26 @@
 
 # An error flashes every dot, then says what it was.
 (let [ed (editor-with "said> ")
-      buf (e/current)
-      frames ((ed :display) :frames)
+      buf (buffer/current)
+      frames ((editor/display) :frames)
       full (buffer/new-filled 40 0xFF)]
-  (e/set-global :error-flash 0.1)
+  (settings/set-global :error-flash 0.1)
   (put buf :input-start [0 6])
   (buffer/goto buf [0 6])
   (send (typed "7"))
   (check "an error flashes every dot of every cell" (deep= full (last frames)))
   (ev/sleep 0.15)
-  (e/redraw)
+  (editor/redraw)
   (check "then the message shows" (and (not (deep= full (last frames)))
-                                       (= "start of input" (get-in ed [:message :text]))))
+                                       (= "start of input" (editor/message-text))))
   (send (chord "12345678"))
   (check "a key that does nothing flashes too"
-         (and (deep= full (last frames)) (string/find "is not bound" (get-in ed [:message :text]))))
+         (and (deep= full (last frames)) (string/find "is not bound" (editor/message-text))))
   (ev/sleep 0.15)
-  (e/set-global :error-flash 0)
+  (settings/set-global :error-flash 0)
   (send (typed "7"))
   (check "with error-flash 0, no flash" (not (deep= full (last frames))))
-  (put e/global :error-flash nil))
+  (put settings/global :error-flash nil))
 
 (finish)
 
@@ -407,44 +407,44 @@
          (= 3 (length (feed [:a true] [:a true true] [:a true true] [:a false]))))
   (check "typing: with Alt, Ctrl or the Windows key, a key with modifiers"
          (deep= @[[:alt :f] [:ctrl :alt :x] [:meta :e]]
-                (map e/event-key (feed [:leftalt true] [:f true] [:f false] [:leftctrl true] [:x true] [:x false]
+                (map key/of-event (feed [:leftalt true] [:f true] [:f false] [:leftctrl true] [:x true] [:x false]
                                      [:leftctrl false] [:leftalt false] [:leftmeta true] [:e true] [:e false] [:leftmeta false]))))
   (check "typing: the Windows key alone, and the application key, are the menu key"
          (deep= @[[:key :menu] [:key :menu]]
-                (map e/event-key (feed [:leftmeta true] [:leftmeta false] [:compose true] [:compose false]))))
+                (map key/of-event (feed [:leftmeta true] [:leftmeta false] [:compose true] [:compose false]))))
   (check "typing: the arrows and the rest are named keys, as in Perkins mode"
-         (deep= @[[:key :up] [:key :capslock]] (map e/event-key (feed [:up true] [:up false] [:capslock true])))))
+         (deep= @[[:key :up] [:key :capslock]] (map key/of-event (feed [:up true] [:up false] [:capslock true])))))
 
 (let [ed (editor-with "")
-      buf (e/current)
+      buf (buffer/current)
       ch (fn [t] {:kind :char :text t})]
   (send (ch "h") (ch "i") (ch " ") (ch "x"))
   (check "typing: characters go into a print buffer as they are" (= "hi x" (text-of)))
   (send {:kind :key :name :f :mods [:alt]} (ch "s"))
   (check "typing: Alt+f then s is spc+f s, save (here, asking for a file name)"
-         (truthy? (or (ed :modal) (ed :waiting))))
+         (truthy? (or (editor/modal) (editor/waiting))))
   (send (chord "123456"))
   (send {:kind :key :name :a :mods [:alt]})
-  (check "typing: Alt+a marks the whole buffer" (truthy? ((e/current) :mark)))
+  (check "typing: Alt+a marks the whole buffer" (truthy? ((buffer/current) :mark)))
   (send {:kind :key :name :menu :space false :dots 0})
   (send (ch "c") (ch "u") (ch "t"))
   (check "typing: the menu key asks for a command by name, and characters type at the prompt"
-         (and (or (ed :modal) (ed :waiting))
-              (do (e/redraw) (string/find (label-braille "cut") (braille-of (last ((ed :display) :frames)))))))
+         (and (or (editor/modal) (editor/waiting))
+              (do (editor/redraw) (string/find (label-braille "cut") (braille-of (last ((editor/display) :frames)))))))
   (send (chord "123456"))
   (send {:kind :key :name :menu :space false :dots 0} (ch "e") (ch "x") (ch "e")
         {:kind :key :name :tab :space false :dots 0})
-  (e/redraw)
+  (editor/redraw)
   (check "typing: Tab completes at a prompt (exe: execute-command)"
-         (string/find "⠑⠭⠑⠉⠥⠞⠑⠤⠉⠕⠍⠍⠁⠝⠙" (braille-of (last ((ed :display) :frames)))))
+         (string/find "⠑⠭⠑⠉⠥⠞⠑⠤⠉⠕⠍⠍⠁⠝⠙" (braille-of (last ((editor/display) :frames)))))
   (send (chord "123456")))
 
 (let [ed (editor-with "")
       ch (fn [t] {:kind :char :text t})]
   (keys/set-keyboard-mode :typing)
-  (e/call-command :braille-mode)
+  (call-command :braille-mode)
   (send (ch "a"))
-  (check "typing into a braille buffer asks first" (truthy? (or (ed :modal) (ed :waiting))))
+  (check "typing into a braille buffer asks first" (truthy? (or (editor/modal) (editor/waiting))))
   (send (typed "1345"))
   (check "no: the keyboard goes to Perkins mode, nothing typed"
          (and (= :perkins (keys/keyboard-mode)) (= "" (text-of))))
@@ -452,21 +452,21 @@
   (send (ch "a"))
   (send (typed "13456"))
   (check "yes: text mode, and an empty braille buffer becomes print, typed into"
-         (and (= :text ((e/current) :mode)) (= "a" (text-of)))))
+         (and (= :text ((buffer/current) :mode)) (= "a" (text-of)))))
 
 # An input area (a conversation, a game): typed print is forward-
 # translated as you go, without asking; braille typed stays as typed
 (let [ed (editor-with "")
       ch (fn [t] {:kind :char :text t})]
   (keys/set-keyboard-mode :typing)
-  (e/call-command :braille-mode)
-  (def buf (e/current))
+  (call-command :braille-mode)
+  (def buf (buffer/current))
   (put buf :input-start [0 0])
   (def tl (buffer/table-for buf :out))
   (send (ch "t") (ch "h") (ch "e"))
   (check "input area: typed print is forward-translated, nothing asked"
          (and (= ((native/louis-translate tl "the") :braille) (text-of))
-              (nil? (ed :waiting)) (= :braille (buf :mode))))
+              (nil? (editor/waiting)) (= :braille (buf :mode))))
   (send (ch " ") (ch "c") (ch "a") (ch "t"))
   (check "input area: the word typed is translated as a whole, word by word"
          (= (string ((native/louis-translate tl "the") :braille) ((native/louis-translate tl " ") :braille)
@@ -477,15 +477,15 @@
   (keys/set-keyboard-mode :typing)
   (send {:kind :key :name :capslock :space false :dots 0})
   (check "Caps Lock: typing mode to Perkins, saying so"
-         (and (= :perkins (keys/keyboard-mode)) (= "Perkins" (get-in ed [:message :text]))))
+         (and (= :perkins (keys/keyboard-mode)) (= "Perkins" (editor/message-text))))
   (send {:kind :key :name :capslock :space false :dots 0})
-  (check "and back" (and (= :typing (keys/keyboard-mode)) (= "typing" (get-in ed [:message :text])))))
+  (check "and back" (and (= :typing (keys/keyboard-mode)) (= "typing" (editor/message-text)))))
 
 (let [ed (editor-with "one\ntwo")
-      buf (e/current)
+      buf (buffer/current)
       key (fn [name] {:kind :key :name name :space false :dots 0})]
   # lines that matter, so End is the end of the line of text
-  (e/set-local buf :wrap :lines)
+  (settings/set-local buf :wrap :lines)
   (at [0 0])
   (send (key :down) (key :end))
   (check "keyboard: the arrows and End move" (deep= [1 3] (buffer/point buf)))
@@ -494,9 +494,9 @@
          (deep= [0 0] (buffer/point buf)))
   (send (key :end) (key :backspace) (key :enter))
   (check "keyboard: Backspace deletes, Enter starts a new line" (= "on\n\ntwo" (text-of)))
-  (def r (run-in-command |(e/call-command :goto-line)))
+  (def r (run-in-command |(call-command :goto-line)))
   (send (key :escape))
-  (check "keyboard: Escape cancels a prompt" (nil? (ed :modal))))
+  (check "keyboard: Escape cancels a prompt" (nil? (editor/modal))))
 
 # Which console Dot is on, and which is showing: the keyboard is Dot's
 # only while its own console shows

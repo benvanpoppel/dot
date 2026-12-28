@@ -14,7 +14,7 @@
 
 # Prompts: asking the reader for something in the middle of a command.
 #
-# A prompt (read-key, read-string, choose, y-or-n? ...) suspends the
+# A prompt (prompts/read-key, prompts/read-string, choose, prompts/y-or-n? ...) suspends the
 # command's fiber until the reader answers, so commands can ask
 # questions in the middle of their work.
 
@@ -30,17 +30,17 @@
 #
 # These can only be called from a command (they suspend its fiber).
 
-(defn read-key
+(defn prompts/read-key
   "Wait for the next key event, showing `render` (a function of
   [width blink] returning dots) meanwhile."
   [render]
   (yield {:render render}))
 
-(def prompt-keymap
+(def keymap/prompt
   "What keys do at a prompt: key -> :cancel, :delete, :accept,
   :complete, :previous-history or :next-history. Other keys type, step
-  through completions (completion-keymap), pan, or run their usual
-  command. (bind (chord \"13\") :cancel prompt-keymap) changes one."
+  through completions (keymap/completion), pan, or run their usual
+  command. (bind (chord \"13\") :cancel keymap/prompt) changes one."
   @{[:chord (cells/dots "123456")] :cancel          # spc+123456
     [:dots (cells/dots "7")] :delete
     [:chord (cells/dots "7")] :delete
@@ -57,7 +57,7 @@
     [:key :up] :previous-history
     [:key :down] :next-history})
 
-(def menu-keymap
+(def keymap/menu
   "What keys do in a menu: key -> :next, :previous, :accept, :finish
   (accept, or in a menu of ticks, done) or :cancel. Keys bound to moving
   by line or panning step through a menu too, whatever they are on this
@@ -72,32 +72,32 @@
     [:key :enter] :accept
     [:key :escape] :cancel})
 
-(defn- keymap-action [km ev] (when (event-key ev) (get km (event-key ev))))
+(defn- keymap-action [km ev] (when (key/of-event ev) (get km (key/of-event ev))))
 
-(defn cancel?
-  "Whether `ev` is the key that cancels, as prompt-keymap has it."
+(defn prompts/cancel?
+  "Whether `ev` is the key that cancels, as keymap/prompt has it."
   [ev]
-  (= :cancel (keymap-action prompt-keymap ev)))
+  (= :cancel (keymap-action keymap/prompt ev)))
 
-(defn show-text
+(defn prompts/show-text
   "A print string as a display line, in the table for messages: for
   what a command shows while it waits for a key."
   [text width &opt segment]
-  (render/render-text text width (ed-setting :message-table) segment))
+  (render/render-text text width (settings/current :message-table) segment))
 
-(defn cancelled
+(defn command/abandon
   "Abandon the current command quietly."
   []
   (error :cancelled))
 
-(defn prompt-label
+(defn prompts/label
   "A prompt's label as shown: ending in a colon, unless it's a question."
   [lbl]
   (def l (string/trim lbl))
   (if (or (string/has-suffix? ":" l) (string/has-suffix? "?" l)) l (string l ":")))
 
 (defn- input-cells [lbl cells tables]
-  (def head (native/louis-translate tables (prompt-label lbl)))
+  (def head (native/louis-translate tables (prompts/label lbl)))
   (array/concat (seq [d :in (head :dots)] d) @[0] cells))
 
 (defn- show-input
@@ -122,7 +122,7 @@
 # and back through the candidates for what's there.
 
 
-(defn common-prefix "The longest string every one of `strs` starts with." [strs]
+(defn prompts/common-prefix "The longest string every one of `strs` starts with." [strs]
   (if (empty? strs) ""
     (do
       (var p (first strs))
@@ -132,12 +132,12 @@
         (set p (string/slice p 0 i)))
       p)))
 
-(defn completions
+(defn prompts/completions
   "Sorted candidates from `completer` that extend `text`."
   [completer text]
   (sort (distinct (filter |(string/has-prefix? text $) (completer text)))))
 
-(defn make-completion
+(defn prompts/make-completion
   "Completion state for a prompt or a buffer: call the result with the
   current text; it returns the new text, or nil if nothing completes.
   Call (reset) on it via :reset when the reader types anything else."
@@ -148,7 +148,7 @@
     # One candidate on (step 1) or back (step -1), round and round.
     :step (fn [text step]
             (unless cycle
-              (def cands (completions completer text))
+              (def cands (prompts/completions completer text))
               (unless (empty? cands)
                 (set cycle cands)
                 # Starting forward lands on the first that isn't the
@@ -162,8 +162,8 @@
     :next (fn [text]
             (if cycle
               (do (set index (% (inc index) (length cycle))) (in cycle index))
-              (let [cands (completions completer text)
-                    p (common-prefix cands)]
+              (let [cands (prompts/completions completer text)
+                    p (prompts/common-prefix cands)]
                 (cond
                   (empty? cands) nil
                   (> (length p) (length text)) p
@@ -177,7 +177,7 @@
   "Run a key pressed at a prompt that the prompt doesn't use: what the
   key does in the ordinary way (editor.janet supplies it)."
   [ev]
-  ((wiring :run-key) ev))
+  ((hooks/wiring :run-key) ev))
 
 (defn- text->cells [tables text]
   (seq [d :in (get (native/louis-translate tables text) :dots)] d))
@@ -185,7 +185,7 @@
 (defn- cells->text [tables cells]
   (get (native/louis-back-translate tables (native/cells->braille cells)) :text))
 
-(defn read-cells
+(defn prompts/read-cells
   "Read cells typed after a print label until return. Dot 7 deletes,
   spc+123456 cancels, and with a `completer`, spc+45 completes (`tables`
   translates between the cells and the completer's text). `initial`
@@ -195,9 +195,8 @@
   that pan show the earlier part of a line longer than the display.
   Returns the cells."
   [lbl &opt tables completer initial history]
-  (def ed (editor))
   (def cells (if (and initial tables) (text->cells tables initial) @[]))
-  (def comp (when completer (make-completion completer)))
+  (def comp (when completer (prompts/make-completion completer)))
   (var h-index (when history (length history)))
   (defn complete [&opt step]
     (def text (cells->text tables cells))
@@ -214,25 +213,25 @@
   # How far back from the end the line is panned, in cells.
   (var back 0)
   # The label is print, shown as messages are.
-  (def label-tables (ed-setting :message-table))
+  (def label-tables (settings/current :message-table))
   (while (not done)
-    (def ev (read-key (fn [width blink] (show-input lbl cells width blink label-tables back))))
+    (def ev (prompts/read-key (fn [width blink] (show-input lbl cells width blink label-tables back))))
     (def m (ev :dots))
-    (def action (keymap-action prompt-keymap ev))
+    (def action (keymap-action keymap/prompt ev))
     # The keys that pan (spc+2 and spc+5, unless they've been bound to
     # something else, and any others bound to panning) pan a prompt or
     # a completion longer than the display. Anything else shows its end.
-    (def pan (and (nil? action) ({:pan-backward -1 :pan-forward 1} (lookup-in global-keymap ev))))
-    (def width ((ed :display) :width))
+    (def pan (and (nil? action) ({:pan-backward -1 :pan-forward 1} (keymap/lookup keymap/global ev))))
+    (def width ((editor/display) :width))
     (def furthest (max 0 (- (inc (length (input-cells lbl cells label-tables))) width)))
     (set back (if pan (max 0 (min furthest (- back (* pan width)))) 0))
-    (def stepping (and comp (case (lookup-in completion-keymap ev)
+    (def stepping (and comp (case (keymap/lookup keymap/completion ev)
                               :next-completion 1 :previous-completion -1)))
     (def completing (and comp (or stepping (= action :complete))))
     (when (and comp (not completing) (not pan)) ((comp :reset)))
     (cond
       pan nil
-      (= action :cancel) (cancelled)
+      (= action :cancel) (command/abandon)
       (= action :delete) (array/pop cells)
       (= action :accept) (set done true)
       stepping (complete stepping)
@@ -248,35 +247,35 @@
         (let [t (string (cells->text tables cells) (ev :text))]
           (array/clear cells)
           (array/concat cells (text->cells tables t)))
-        (array/concat cells (text->cells (ed-setting :code-table) (ev :text))))
+        (array/concat cells (text->cells (settings/current :code-table) (ev :text))))
       # Any other command runs on top of the prompt, which then
       # carries on (a recursive prompt, if it asks too).
       (nested-runner ev)))
   cells)
 
-(defn read-field
+(defn prompts/read-field
   "An edit field: `lbl` (end it with a colon) and an answer typed after
   it, back-translated with :tables (default: the prompt table). Options:
   :initial, text to start from; :completer, for spc+45; :history, a name
   (keyword) whose earlier answers spc+1 and spc+4 step through."
   [lbl &named tables completer initial history]
   (def ed (editor))
-  (def t (or tables (ed-setting :prompt-table)))
+  (def t (or tables (settings/current :prompt-table)))
   (def hs (when history
             (unless (ed :histories) (put ed :histories @{}))
             (or (get-in ed [:histories history])
                 (let [h @[]] (put-in ed [:histories history] h) h))))
-  (def text (cells->text t (read-cells lbl t completer initial
+  (def text (cells->text t (prompts/read-cells lbl t completer initial
                                        (when hs (array/slice hs)))))
   (when (and hs (not (empty? text)) (not= text (last hs)))
     (array/push hs text))
   text)
 
-(defn read-string
+(defn prompts/read-string
   "Read braille at a prompt and back-translate it with `tables`
   (default: the prompt table). With a `completer`, spc+45 completes."
   [lbl &opt tables completer]
-  (read-field lbl :tables tables :completer completer))
+  (prompts/read-field lbl :tables tables :completer completer))
 
 # ------------------------------------------------------------------
 # Menus
@@ -289,16 +288,16 @@
 (defn- menu-item [x]
   (if (and (dictionary? x) (x :text))
     {:text (x :text) :value (get x :value (x :text)) :selectable (get x :selectable true)}
-    {:text (value-text x) :value x :selectable true}))
+    {:text (settings/value-text x) :value x :selectable true}))
 
 (defn- menu-step
-  "1 or -1 if `ev` moves through a menu: by menu-keymap, or by being a
+  "1 or -1 if `ev` moves through a menu: by keymap/menu, or by being a
   key that moves by line or pans."
   [ev action]
   (case action
     :next 1
     :previous -1
-    nil (case (lookup-in global-keymap ev)
+    nil (case (keymap/lookup keymap/global ev)
           :next-line 1 :pan-forward 1
           :previous-line -1 :pan-backward -1
           nil)
@@ -315,14 +314,14 @@
   (var done false)
   (def letter-of |(get (native/utf8-decode (string/ascii-lower ((in items $) :text))) 0))
   (while (not done)
-    (def ev (read-key (fn [width blink]
-                           (show-text (if (< i 0) lbl ((in items i) :text)) width))))
+    (def ev (prompts/read-key (fn [width blink]
+                           (prompts/show-text (if (< i 0) lbl ((in items i) :text)) width))))
     (def m (ev :dots))
-    (def action (keymap-action menu-keymap ev))
+    (def action (keymap-action keymap/menu ev))
     (def step (menu-step ev action))
     (cond
       step (set i (max -1 (min (dec (length items)) (+ i step))))
-      (= action :cancel) (cancelled)
+      (= action :cancel) (command/abandon)
       (and ticks (= action :finish)) (set done true)
       (or (= action :accept) (= action :finish))
       (when (and (>= i 0) ((in items i) :selectable))
@@ -332,7 +331,7 @@
       # A letter goes to the next line starting with it.
       (and (= (ev :kind) :dots) (not= m 0))
       (let [c (get (native/utf8-decode (string/ascii-lower
-                                    (get (native/louis-back-translate (ed-setting :prompt-table)
+                                    (get (native/louis-back-translate (settings/current :prompt-table)
                                                                  (native/utf8-encode [(cells/cell->cp m)]))
                                          :text "")))
                    0)
@@ -340,7 +339,7 @@
         (when-let [k (find |(= c (letter-of (% (+ i 1 $) n))) (range n))]
           (set i (% (+ i 1 k) n)))))))
 
-(defn choose
+(defn prompts/choose
   "Ask for one of `choices` with a menu: values shown as their words, or
   {:text :value :selectable} tables. The first line is `lbl`. Starts on
   :initial (a value) if given, or on line :at (0 is the first choice,
@@ -358,18 +357,18 @@
   (menu-loop lbl items start (fn [i] (set picked ((in items i) :value)) true) nil
              (when keys
                (fn [ev]
-                 (def v (get keys (event-key ev)))
+                 (def v (get keys (key/of-event ev)))
                  (unless (nil? v) (set picked v) true))))
   picked)
 
-(defn choose-many
+(defn prompts/choose-many
   "Ask for some of `choices` with a menu: dot 8 ticks or unticks a line,
   spc+8 or spc+e finishes. `chosen` are those ticked to start with.
   Returns the ticked values in the order of `choices`."
   [lbl choices &named chosen]
   (def on (tabseq [c :in (or chosen [])] c true))
   (def items (map (fn [c] @{:value c :text "" :selectable true}) choices))
-  (defn relabel [it] (put it :text (string (value-text (it :value)) ": "
+  (defn relabel [it] (put it :text (string (settings/value-text (it :value)) ": "
                                          (if (on (it :value)) "on" "off"))))
   (each it items (relabel it))
   (menu-loop lbl items (if (empty? items) -1 0)
@@ -381,7 +380,7 @@
              true)
   (tuple ;(filter on choices)))
 
-(defn y-or-n?
+(defn prompts/y-or-n?
   "Ask a question answered with a single y or n (typed or with space).
   The question shows from its start, broken at words; the keys that pan
   show the rest of a long one."
@@ -393,42 +392,42 @@
   (var segments 1)
   (var answer nil)
   (while (nil? answer)
-    (def ev (read-key (fn [width blink]
-                           (def tables (ed-setting :message-table))
+    (def ev (prompts/read-key (fn [width blink]
+                           (def tables (settings/current :message-table))
                            (set segments (length (render/text-segments text width tables)))
                            (set segment (min segment (dec segments)))
-                           (show-text text width segment))))
+                           (prompts/show-text text width segment))))
     (def m (ev :dots))
-    (def pan ({:pan-backward -1 :pan-forward 1} (lookup-in global-keymap ev)))
+    (def pan ({:pan-backward -1 :pan-forward 1} (keymap/lookup keymap/global ev)))
     (cond
-      (cancel? ev) (cancelled)
+      (prompts/cancel? ev) (command/abandon)
       pan (set segment (max 0 (min (dec segments) (+ segment pan))))
       (or (= m y) (= (ev :text) "y")) (set answer :yes)
       (or (= m no) (= (ev :text) "n")) (set answer :no)))
   (= answer :yes))
 
-(defn yes-or-no?
+(defn prompts/yes-or-no?
   "Ask a question answered with the whole word yes or no, then return."
   [question]
   (var answer nil)
   (while (nil? answer)
-    (def text (string/ascii-lower (string/trim (read-string (string question " (yes or no)")))))
+    (def text (string/ascii-lower (string/trim (prompts/read-string (string question " (yes or no)")))))
     (case text
       "yes" (set answer :yes)
       "no" (set answer :no)
       (message "please type yes or no")))
   (= answer :yes))
 
-(defn read-number
+(defn prompts/read-number
   "A number: the numeric argument if one was given, else typed at a
   prompt (UEB with the number sign, or computer braille)."
   [lbl]
   (def ed (editor))
-  (or (when-let [a (ed :arg)] (put ed :arg nil) a)
-      (let [cells (read-cells lbl)
+  (or (when-let [a (editor/argument)] (put ed :arg nil) a)
+      (let [cells (prompts/read-cells lbl)
             braille (native/cells->braille cells)
             try-table |(scan-number (string/trim (get (native/louis-back-translate $ braille) :text)))]
-        (or (try-table (ed-setting :prompt-table))
-            (try-table (ed-setting :code-table))
+        (or (try-table (settings/current :prompt-table))
+            (try-table (settings/current :code-table))
             (error "not a number")))))
 

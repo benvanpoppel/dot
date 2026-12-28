@@ -296,11 +296,11 @@
   came. Dot 7 takes a letter out, routing keys move the cursor or copy
   an earlier guess, spc+123456 stops." []
   (def ed (editor))
-  (commit-composition)
+  (editor/commit-composition)
   (put ed :message nil)
   (defn fresh []
-    (new-game (ed-setting :codebreaker/pegs) (ed-setting :codebreaker/letters)
-              (ed-setting :codebreaker/guesses) (ed-setting :codebreaker/repeats?)))
+    (new-game (settings/current :codebreaker/pegs) (settings/current :codebreaker/letters)
+              (settings/current :codebreaker/guesses) (settings/current :codebreaker/repeats?)))
   (def game @{:game (fresh)})
   (defn g [] (game :game))
   (defn finished [result]
@@ -321,24 +321,24 @@
       (finished ((g) :over))))
   (put game :render
        (fn [width blink]
-         (in (line (g) width blink (ed-setting :message-table)
-                   (ed-setting :codebreaker/clues)) 0)))
+         (in (line (g) width blink (settings/current :message-table)
+                   (settings/current :codebreaker/clues)) 0)))
   (put game :handle
        (fn [ev]
          (def ed (editor))
          (def kind (ev :kind))
          (def dots (get ev :dots 0))
          (def letter (letter-of ev))
-         (def panning ({:pan-forward 1 :pan-backward -1} (lookup-in global-keymap ev)))
+         (def panning ({:pan-forward 1 :pan-backward -1} (keymap/lookup keymap/global ev)))
          (cond
            (not (input-kinds kind)) nil
-           (cancel? ev) (do (put ed :modal nil)
+           (prompts/cancel? ev) (do (put ed :modal nil)
                             (message (string "codebreaker stopped; the code was "
                                                 (letter-text ((g) :code)))))
            panning (pan (g) panning)
            (= kind :route)
-           (match (get (in (line (g) ((ed :display) :width) true (ed-setting :message-table)
-                                   (ed-setting :codebreaker/clues)) 1)
+           (match (get (in (line (g) ((editor/display) :width) true (settings/current :message-table)
+                                   (settings/current :codebreaker/clues)) 1)
                        (ev :cell))
              [:slot i] (move-cursor (g) i)
              [:guess j] (copy-guess (g) j))
@@ -353,4 +353,4 @@
            (key-is ev :right) (move-cursor (g) (inc ((g) :at))))))
   (put ed :modal game))
 
-(register-application "codebreaker" :codebreaker/play)
+(apps/register "codebreaker" :codebreaker/play)

@@ -20,7 +20,7 @@
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/tables)
 (import ../dot/formats)
 (import ../dot/customise)
@@ -106,10 +106,10 @@
 
 (let [ed (editor-with "one two three four five six seven eight nine ten eleven twelve")]
   (send (chord "5"))
-  (check "spc+5 pans forward" (and (= :pan-forward (ed :last-command)) (> ((e/current) :col) 0)))
+  (check "spc+5 pans forward" (and (= :pan-forward (ed :last-command)) (> ((buffer/current) :col) 0)))
   (send (chord "2"))
-  (check "spc+2 pans back" (deep= [0 0] (buffer/point (e/current))))
-  (e/message "one two three four five six seven eight nine ten eleven twelve thirteen")
+  (check "spc+2 pans back" (deep= [0 0] (buffer/point (buffer/current))))
+  (message "one two three four five six seven eight nine ten eleven twelve thirteen")
   (send (chord "5"))
   (check "and they pan a long message" (= 1 (get-in ed [:message :segment]))))
 
@@ -152,7 +152,7 @@
 (let [ed (editor-with (string/repeat "word " 12) :width 12)]
   (check "a long line shows only the segment with the cursor" (= "⠘⠺⠀⠘⠺⠀⠘⠺⠀⠘⠺⠀" (line-shown)))
   (send {:kind :key :name :thumb-next :space false :dots 0})
-  (check "panning moves to the next segment" (= 20 ((e/current) :col))))
+  (check "panning moves to the next segment" (= 20 ((buffer/current) :col))))
 
 # ------------------------------------------------------------------
 (print "-- routing into contracted braille")
@@ -160,14 +160,14 @@
 (let [ed (editor-with "the knowledge")]
   (send (route 2))
   (check "routing to the 'knowledge' wordsign parks on its first letter"
-         (= 4 ((e/current) :col)))
+         (= 4 ((buffer/current) :col)))
   (send (route 0))
-  (check "routing to the 'the' sign parks on 't'" (= 0 ((e/current) :col))))
+  (check "routing to the 'the' sign parks on 't'" (= 0 ((buffer/current) :col))))
 
 (let [ed (editor-with "the knowledge")]
-  (e/set-local (e/current) :route-style :expand)
+  (settings/set-local (buffer/current) :route-style :expand)
   (send (route 2))
-  (e/redraw)
+  (editor/redraw)
   (check "expand mode shows the word under the cursor uncontracted"
          (string/has-prefix? "⠮⠀⠅⠝⠕⠺⠇⠑⠙⠛⠑" (line-shown))))
 
@@ -184,9 +184,9 @@
 (let [ed (editor-with "")]
   (send ;(type-braille "⠓⠑⠇⠏") (typed "7"))
   (check "dot 7 deletes the last pending cell" (deep= @[(d "125") (d "15") (d "123")]
-                                                      ((e/current) :composition)))
+                                                      ((buffer/current) :composition)))
   (send (chord "123456"))
-  (check "Z chord discards pending input first" (empty? ((e/current) :composition))))
+  (check "Z chord discards pending input first" (empty? ((buffer/current) :composition))))
 
 (let [ed (editor-with "" :kind :braille :mode :braille)]
   (send (typed "1") (typed "12") (typed "7") (typed "12378"))
@@ -195,7 +195,7 @@
   (check "and spc+7 and spc+8 type dots 7 and 8" (= "⠁⣇⡀⢀" (text-of)))
   (send (typed "8"))
   (check "dot 8 alone is return" (= "⠁⣇⡀⢀\n" (text-of)))
-  (e/set-local (e/current) :require-chord-for-backspace? true)
+  (settings/set-local (buffer/current) :require-chord-for-backspace? true)
   (send (typed "7") (typed "8"))
   (check "with require-chord-for-backspace? on, dots 7 and 8 alone are typed"
          (= "⠁⣇⡀⢀\n⡀⢀" (text-of)))
@@ -203,39 +203,39 @@
   (check "and spc+7 is backspace" (= "⠁⣇⡀⢀\n⡀" (text-of))))
 
 (let [ed (editor-with "a")]
-  (buffer/goto (e/current) [0 1])
+  (buffer/goto (buffer/current) [0 1])
   (send (chord "7"))
   (check "in print, spc+7 is backspace too" (= "" (text-of))))
 
 # A buffer that takes typing only at its end (a conversation, a story).
 (let [ed (editor-with "said> ")
-      buf (e/current)]
+      buf (buffer/current)]
   (put buf :input-start [0 6])
   (buffer/goto buf [0 6])
   (send (typed "7"))
   (check "backspacing past where typing starts says start of input"
-         (and (= "start of input" (get-in ed [:message :text])) (= "said> " (text-of))))
+         (and (= "start of input" (editor/message-text)) (= "said> " (text-of))))
   (buffer/goto buf [0 3])
   (send (typed "7"))
   (check "changing what's before it says read-only text"
-         (and (= "read-only text" (get-in ed [:message :text])) (= "said> " (text-of)))))
+         (and (= "read-only text" (editor/message-text)) (= "said> " (text-of)))))
 
 (let [ed (editor-with "")]
-  (e/set-local (e/current) :require-chord-for-backspace? true)
+  (settings/set-local (buffer/current) :require-chord-for-backspace? true)
   (send (typed "7"))
   (check "a print buffer can type dot 7 too"
-         (deep= @[(d "7")] ((e/current) :composition))))
+         (deep= @[(d "7")] ((buffer/current) :composition))))
 
 (let [ed (editor-with "")]
   (send (chord "1346") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗⠁⠏") (typed "8"))
   (check "spc+x runs a command by name (toggle-wrap)"
-         (= "wrap lines" (get-in ed [:message :text])))
+         (= "wrap lines" (editor/message-text)))
   # The start of a unique name runs it, and the history has the name.
   (send (chord "1346") ;(type-braille "⠞⠕⠛⠛⠇⠑⠤⠺⠗") (typed "8"))
-  (check "the start of a name will do" (= "wrap reflow" (get-in ed [:message :text])))
+  (check "the start of a name will do" (= "wrap reflow" (editor/message-text)))
   (send (chord "1346") (chord "1") (typed "8"))
   (check "spc+1 at spc+x brings back the last command, by its full name"
-         (and (= "wrap lines" (get-in ed [:message :text]))
+         (and (= "wrap lines" (editor/message-text))
               (deep= @["toggle-wrap"] (get-in ed [:histories :command])))))
 
 # ------------------------------------------------------------------
@@ -243,27 +243,27 @@
 
 # Narrowing, and spc+i's own keys.
 (let [ed (editor-with "one two three\nfour five six\nseven")
-      buf (e/current)
+      buf (buffer/current)
       file (string (os/getenv "TMPDIR" "/tmp") "/dot-narrow.txt")]
   (send (chord "134578"))
-  (check "narrowing with no region says so" (= "no region" (get-in ed [:message :text])))
+  (check "narrowing with no region says so" (= "no region" (editor/message-text)))
   (put buf :mark [0 4])
   (buffer/goto buf [1 4])
   (send (chord "134578"))
   (check "spc+134578 narrows to the region" (= "two three\nfour" (text-of)))
   (send (chord "24") (chord "24"))
-  (check "spc+i twice says so, among the rest" (string/find "narrowed" (get-in ed [:message :text])))
+  (check "spc+i twice says so, among the rest" (string/find "narrowed" (editor/message-text)))
   (buffer/goto buf [1 2])
   (send (chord "24") (typed "1"))
-  (check "spc+i a: how far in, within the narrowing" (= "character 13 of 14" (get-in ed [:message :text])))
+  (check "spc+i a: how far in, within the narrowing" (= "character 13 of 14" (editor/message-text)))
   (send (chord "24") (typed "17"))
-  (check "spc+i 17: how far in the whole buffer" (= "character 17 of 33 in all" (get-in ed [:message :text])))
+  (check "spc+i 17: how far in the whole buffer" (= "character 17 of 33 in all" (editor/message-text)))
   (send (chord "24") (typed "123"))
-  (check "spc+i l: the line" (= "line 2 of 2" (get-in ed [:message :text])))
+  (check "spc+i l: the line" (= "line 2 of 2" (editor/message-text)))
   (send (chord "24") (typed "14"))
-  (check "spc+i c: the column" (= "column 3 of 4" (get-in ed [:message :text])))
+  (check "spc+i c: the column" (= "column 3 of 4" (editor/message-text)))
   (send (chord "24") (typed "2456"))
-  (check "spc+i w: the words" (string/has-prefix? "3 words" (get-in ed [:message :text])))
+  (check "spc+i w: the words" (string/has-prefix? "3 words" (editor/message-text)))
   (buffer/goto buf [0 0])
   (buffer/insert-string buf "big ")
   (put buf :file file)
@@ -274,23 +274,23 @@
   (send (chord "245678"))
   (check "spc+245678 widens, keeping what was done"
          (and (= "one big two three\nfour five six\nseven" (text-of))
-              (not (string/find "narrowed" (e/mode-line buf)))))
+              (not (string/find "narrowed" (modes/line buf)))))
   (send (chord "1356"))
   (check "and undo carries on across it" (= "one two three\nfour five six\nseven" (text-of)))
   (send (chord "245678"))
-  (check "widening what isn't narrowed says so" (= "not narrowed" (get-in ed [:message :text]))))
+  (check "widening what isn't narrowed says so" (= "not narrowed" (editor/message-text))))
 
 
 (let [ed (editor-with "one two three")]
   (send (route 0 true))
   (words-forward 2)
-  (check "space + routing key sets the mark" (deep= [0 0] ((e/current) :mark)))
+  (check "space + routing key sets the mark" (deep= [0 0] ((buffer/current) :mark)))
   (send (chord "2578"))
   (check "X chord cuts the region" (= "three" (text-of)))
   (send (chord "456") (chord "1234"))
   (check "P chord pastes" (= "threeone two " (text-of)))
   (send (route 0 true) (chord "123456"))
-  (check "Z chord clears the mark at top level" (nil? ((e/current) :mark))))
+  (check "Z chord clears the mark at top level" (nil? ((buffer/current) :mark))))
 
 (let [ed (editor-with "abc def")]
   (send (route 0 true) (chord "6") (chord "6") (chord "6") (chord "14"))
@@ -311,31 +311,31 @@
 
 (let [ed (editor-with "alpha\nbeta\ngamma beta")]
   (send (chord "234") ;(type-braille "⠃⠑"))
-  (check "isearch moves to the first match" (deep= [1 0] (buffer/point (e/current))))
-  (check "isearch shows a status cell" (= (d "234") (band 0x3F (in (last ((ed :display) :frames)) 0))))
+  (check "isearch moves to the first match" (deep= [1 0] (buffer/point (buffer/current))))
+  (check "isearch shows a status cell" (= (d "234") (band 0x3F (in (last ((editor/display) :frames)) 0))))
   (send (chord "234"))
-  (check "S chord again finds the next match" (deep= [2 6] (buffer/point (e/current))))
+  (check "S chord again finds the next match" (deep= [2 6] (buffer/point (buffer/current))))
   (send (typed "1"))
-  (check "a failing search stays on the last match" (deep= [2 6] (buffer/point (e/current))))
-  (check "and flags the failure" (= 0x3F (band 0x3F (in (last ((ed :display) :frames)) 0))))
+  (check "a failing search stays on the last match" (deep= [2 6] (buffer/point (buffer/current))))
+  (check "and flags the failure" (= 0x3F (band 0x3F (in (last ((editor/display) :frames)) 0))))
   (send (chord "123456"))
-  (check "Z chord returns to the start" (deep= [0 0] (buffer/point (e/current)))))
+  (check "Z chord returns to the start" (deep= [0 0] (buffer/point (buffer/current)))))
 
 (let [ed (editor-with "alpha\nbeta")]
   (send (chord "234") ;(type-braille "⠃⠑") (typed "8"))
   (check "return accepts and leaves the mark at the start"
-         (and (deep= [1 0] (buffer/point (e/current))) (deep= [0 0] ((e/current) :mark)))))
+         (and (deep= [1 0] (buffer/point (buffer/current))) (deep= [0 0] ((buffer/current) :mark)))))
 
 (let [ed (editor-with "alpha\nbeta")]
   (send (chord "234") ;(type-braille "⠃⠑") (chord "4"))
-  (check "another command ends the search and runs" (deep= [1 0] (buffer/point (e/current)))))
+  (check "another command ends the search and runs" (deep= [1 0] (buffer/point (buffer/current)))))
 
 # ------------------------------------------------------------------
 (print "-- Janet evaluation")
 
-(check "last form start" (= 8 (e/last-form-start "(+ 1 2) (* 3 4)")))
-(check "last form start, symbol at end" (= 8 (e/last-form-start "(foo) x yy")))
-(check "last form start, unfinished form" (nil? (e/last-form-start "(+ 1")))
+(check "last form start" (= 8 (eval/last-form-start "(+ 1 2) (* 3 4)")))
+(check "last form start, symbol at end" (= 8 (eval/last-form-start "(foo) x yy")))
+(check "last form start, unfinished form" (nil? (eval/last-form-start "(+ 1")))
 
 (let [ed (editor-with "(+ 1 2)\n(* 6 7)" :mode :janet)]
   (send (chord "456") (chord "23568"))
@@ -343,13 +343,13 @@
 
 (let [ed (editor-with "(defcommand hello \"Say hi.\" [] (message \"hi\"))" :mode :janet)]
   (send (chord "456") (chord "2356"))
-  (check "a command defined from a Janet buffer exists" (not (nil? (e/commands :hello))))
+  (check "a command defined from a Janet buffer exists" (not (nil? (command/all :hello))))
   (send (chord "1346") ;(type-braille "⠓⠑⠇⠇⠕") (typed "8"))
-  (check "and runs by name" (= "hi" (get-in ed [:message :text]))))
+  (check "and runs by name" (= "hi" (editor/message-text))))
 
 (let [ed (editor-with "(error \"boom\")" :mode :janet)]
   (send (chord "456") (chord "2356"))
-  (check "errors become messages, not crashes" (string/has-prefix? "error: boom" (get-in ed [:message :text]))))
+  (check "errors become messages, not crashes" (string/has-prefix? "error: boom" (editor/message-text))))
 
 # ------------------------------------------------------------------
 (print "-- undo and redo")
@@ -380,7 +380,7 @@
 
 # The ends of a line.
 (let [ed (editor-with "(a b)\n(longer line)\n" :mode :janet)]
-  (def buf (e/current))
+  (def buf (buffer/current))
   (buffer/goto buf [1 4])
   (send (chord "46"))
   (check "spc+46 goes to the end of a line of text" (deep= [1 13] (buffer/point buf)))
@@ -400,13 +400,13 @@
   (check "an empty line is both" (deep= [2 0] (buffer/point buf))))
 
 (let [ed (editor-with (string prose "\n\nlast") :width 20)]
-  (def buf (e/current))
+  (def buf (buffer/current))
   (def lines (render/layout-block buf (render/block-of buf 0) 20))
   (check "the text wraps" (> (length lines) 2))
   (var ok true)
   (each k (range (length lines))
     (buffer/goto buf ((in lines k) :start))
-    (e/redraw)
+    (editor/redraw)
     (def width (get-in ed [:frame :width]))
     (send (chord "46"))
     (def end (buffer/point buf))
@@ -423,34 +423,34 @@
 
 (let [ed (editor-with "" )]
   (send ;(type-braille "⠺⠕⠗⠙") (chord "13"))
-  (check "what's being typed goes in first" (and (= "word" (text-of)) (deep= [0 0] (buffer/point (e/current)))))
+  (check "what's being typed goes in first" (and (= "word" (text-of)) (deep= [0 0] (buffer/point (buffer/current)))))
   (send (chord "46"))
-  (check "and the end is after it" (deep= [0 4] (buffer/point (e/current)))))
+  (check "and the end is after it" (deep= [0 4] (buffer/point (buffer/current)))))
 
 # The editor in force
 (let [ed1 (editor-with "one")
       ed2 (editor-with "two")]
-  (check "a new editor is the one in force" (= ed2 (e/editor)))
+  (check "a new editor is the one in force" (= ed2 (editor)))
   (check "an editor is known as one, a buffer isn't"
-         (and (e/editor? ed1) (not (e/editor? (e/current))) (not (e/editor? nil))))
-  (check "functions use the one in force" (= "two" (buffer/text (e/current))))
-  (e/message "hello")
+         (and (editor? ed1) (not (editor? (buffer/current))) (not (editor? nil))))
+  (check "functions use the one in force" (= "two" (buffer/text (buffer/current))))
+  (message "hello")
   (check "with arguments too" (= "hello" ((ed2 :message) :text)))
   (check "with-editor makes another the one in force inside"
-         (e/with-editor ed1 (= "one" (buffer/text (e/current)))))
-  (check "and puts back the one before after it" (= ed2 (e/editor)))
+         (with-editor ed1 (= "one" (buffer/text (buffer/current)))))
+  (check "and puts back the one before after it" (= ed2 (editor)))
   (check "even when what's inside fails"
-         (and (not (first (protect (e/with-editor ed1 (error "no")))))
-              (= ed2 (e/editor))))
-  (e/with-editor ed1
-    (e/defcommand test/where-am-i "Say which buffer." [] (e/message (buffer/text (e/current))))
-    (e/defcommand test/add "Add to a number." [(n :number "n")] (e/message (string (+ n 1))))
-    (e/call-command :test/where-am-i)
+         (and (not (first (protect (with-editor ed1 (error "no")))))
+              (= ed2 (editor))))
+  (with-editor ed1
+    (defcommand test/where-am-i "Say which buffer." [] (message (buffer/text (buffer/current))))
+    (defcommand test/add "Add to a number." [(n :number "n")] (message (string (+ n 1))))
+    (call-command :test/where-am-i)
     (check "a command uses the editor in force" (= "one" ((ed1 :message) :text)))
-    (e/call-command :test/add 41)
+    (call-command :test/add 41)
     (check "and reads its arguments" (= "42" ((ed1 :message) :text)))))
 
 (check "with none in force, asking for it is an error"
-       (e/with-editor nil (not (first (protect (e/editor))))))
+       (with-editor nil (not (first (protect (editor))))))
 
 (finish)

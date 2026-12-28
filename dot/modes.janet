@@ -38,7 +38,7 @@
 #              :out "en-us-comp8-ext.utb" #   typing, showing and search;
 #              :isearch "en-us-comp8-ext.utb"}  # its parent's if not given
 #     :syntax {:indent (fn [buf line] ...)}    # what it knows of its
-#                                        #   text's structure (mode-syntax)
+#                                        #   text's structure (modes/syntax)
 #     :info (fn [buf] "in defn main")      # added to spc+i
 #     :open (fn [path] ...))             # such files aren't read in as
 #                                        #   text: this shows them instead
@@ -64,7 +64,7 @@
 # ------------------------------------------------------------------
 # Major modes
 
-(def modes "Major modes: name -> description table." @{})
+(def modes/all "Major modes: name -> description table." @{})
 
 # What a mode knows about its text's structure, for commands that
 # indent, match brackets and move by heading. Each entry is optional; a
@@ -80,38 +80,38 @@
 #   :move-heading (fn [dir])         go to the next (dir 1) or previous
 #                                    (-1) heading
 
-(def mode-prefix-key
+(def modes/prefix-key
   "The key kept for a mode's own commands, as Emacs keeps C-c: spc+m.
   Nothing global is bound to it. A mode puts its commands after it
   with defmode's :mode-keys, and spc+m spc+h lists them."
-  (chord "134"))
+  (key/chord "134"))
 
-(defn mode-control-key
+(defn modes/control-key
   "The one-press key for what's after spc+m: F3 held with the letter's
   dots (the eMotion's Control key is F3)."
   [dots]
   [:key :f3 dots])
 
-(def mode-syntax
+(def modes/syntax
   "Structure functions by major mode: mode -> table, from defmode's
   :syntax (see above)."
   @{})
-(def minor-modes "Minor modes: name -> description table." @{})
+(def modes/minor "Minor modes: name -> description table." @{})
 
-(defn mode-title "A major mode's name as spc+i says it." [m] (get-in modes [m :title] (string m)))
+(defn modes/title "A major mode's name as spc+i says it." [m] (get-in modes/all [m :title] (string m)))
 
 (defn- capitalise [s] (string (string/ascii-upper (string/slice s 0 1)) (string/slice s 1)))
 
-(defn run-mode-hooks
+(defn modes/run-hooks
   "Run the hooks for `buf`'s major mode and its ancestors, oldest first."
   [buf]
-  (each m (reverse (mode-chain (buf :mode)))
-    (run-hooks (keyword m "-mode") buf)))
+  (each m (reverse (settings/mode-chain (buf :mode)))
+    (hooks/run-hooks (keyword m "-mode") buf)))
 
 # ------------------------------------------------------------------
 # Loading when first used
 #
-# An app needn't be loaded until someone uses it. index-modules, below,
+# An app needn't be loaded until someone uses it. modules/index, below,
 # finds such modules and what they provide by itself; autoload is what
 # it calls, and can be called by hand for a module somewhere else:
 #
@@ -135,13 +135,13 @@
 #   (import dot/buffer)        the buffer module Dot itself uses
 #   (import intfiction)      ~/.dot.d/autoload/intfiction.janet
 
-(def auto-modes
+(def modes/auto
   "Which major mode a file opens in, by its name: glob -> mode. See
   auto-modes in buffer.janet; this is the same table."
   buffer/auto-modes)
 
-(def autoloads "Modules that load when first used: name -> true once loaded." @{})
-(def mode-autoloads "Modes whose module loads when first used: mode -> module." @{})
+(def modules/autoloads "Modules that load when first used: name -> true once loaded." @{})
+(def modes/autoloads "Modes whose module loads when first used: mode -> module." @{})
 
 # Where Dot's own modules are, as this one was asked for, so that a
 # module loaded later is the same module to everything that imports it.
@@ -177,15 +177,15 @@
      (fn [path args]
        (put module/loading path true)
        (defer (put module/loading path nil)
-         (dofile path :env (make-env (or (wiring :app-env) (curenv)))))))
+         (dofile path :env (make-env (or (hooks/wiring :app-env) (curenv)))))))
 
 (unless (find |(= (first $) find-own) module/paths)
   (array/insert module/paths 0 [find-own :source] [find-app :dot-app]))
 
-(defn load-module
+(defn modules/load
   "Load an autoloaded module now, if it hasn't been."
   [name]
-  (unless (autoloads name)
+  (unless (modules/autoloads name)
     (try
       (cond
         (and (not (string/find "/" name)) (os/stat (own-file name)))
@@ -194,41 +194,38 @@
         (require name)
         (let [file (module-file name)]
           (unless (os/stat file) (error (string "no file " file)))
-          ((or (wiring :load-file) dofile) file)))
+          ((or (hooks/wiring :load-file) dofile) file)))
       ([err] (error (string "couldn't load " name ": " err))))
-    (put autoloads name true)
-    (when-let [f (wiring :module-loaded)] (f name)))
+    (put modules/autoloads name true)
+    (when-let [f (hooks/wiring :module-loaded)] (f name)))
   name)
 
-(put wiring :load-module load-module)
+(put hooks/wiring :load-module modules/load)
 
-(defn load-all-modules
+(defn modules/load-all
   "Load every module that would load when first used. Returns problems."
   []
   (def problems @[])
-  (each name (sort (keys autoloads))
-    (try (load-module name) ([err] (array/push problems (string err)))))
+  (each name (sort (keys modules/autoloads))
+    (try (modules/load name) ([err] (array/push problems (string err)))))
   problems)
 
-(def- all-commands commands)
-(def- all-modes modes)
-
-(defn autoload
+(defn modules/autoload
   "Have module `name` load when first used: when one of `commands`
   (name -> description) is run, or a file opens in one of `modes` (mode
   -> file name patterns, as defmode's :files). `applications` (menu name
   -> command) go in the application menu."
   [name &named commands modes applications]
-  (unless (autoloads name) (put autoloads name false))
+  (unless (modules/autoloads name) (put modules/autoloads name false))
   (eachp [c docstring] (or commands {})
-    (unless (and (get all-commands c) (not (get-in all-commands [c :autoload])))
-      (define-command c @{:doc docstring :repeat false :args [] :arg-names [] :autoload name})))
+    (unless (and (get command/all c) (not (get-in command/all [c :autoload])))
+      (command/define c @{:doc docstring :repeat false :args [] :arg-names [] :autoload name})))
   (eachp [m globs] (or modes {})
-    (unless (all-modes m)
-      (put mode-autoloads m name)
+    (unless (modes/all m)
+      (put modes/autoloads m name)
       (each g globs (put buffer/auto-modes g m))))
   (eachp [title c] (or applications {})
-    (when-let [f (wiring :add-application)] (f title c)))
+    (when-let [f (hooks/wiring :add-application)] (f title c)))
   name)
 
 # ------------------------------------------------------------------
@@ -258,7 +255,7 @@
   (def tail (string "dot/" name ".janet"))
   (truthy? (some |(and (string? $) (string/has-suffix? tail $)) (keys module/cache))))
 
-(defn lazy-modules
+(defn modules/lazy
   "The modules that load when first used: [{:name :file}], Dot's own
   first, then yours in ~/.dot.d/autoload."
   []
@@ -313,14 +310,14 @@
             (put found (m :name) (merge entry {:stamp (stamp (m :file))})))))))
   found)
 
-(defn index-modules
+(defn modules/index
   "Find the lazy modules and make what they provide known: commands to
   complete, describe and bind; file names for their modes; menu
   entries. Reads a module only if its file has changed since last time.
   Returns problems, each a line of text."
   []
   (def problems @[])
-  (def mods (lazy-modules))
+  (def mods (modules/lazy))
   (def cache (read-cache))
   (def stale (filter |(not (deep= (stamp ($ :file)) (get-in cache [($ :name) :stamp]))) mods))
   (unless (empty? stale)
@@ -333,77 +330,77 @@
     (if (entry :error)
       (do (array/push problems (string (m :name) " couldn't be read: " (entry :error)))
           # Its commands can still be run by their full names.
-          (autoload (m :name)))
-      (autoload (m :name) :commands (entry :commands) :modes (entry :modes)
+          (modules/autoload (m :name)))
+      (modules/autoload (m :name) :commands (entry :commands) :modes (entry :modes)
                 :applications (entry :applications))))
   problems)
 
 # A command nobody has heard of, named module/something, may be in a
 # lazy module that couldn't be read: say which module to try.
-(put wiring :module-for
+(put hooks/wiring :module-for
      (fn [name]
        (when-let [i (string/find "/" name)]
          (def module (string/slice name 0 i))
-         (when (false? (autoloads module)) module))))
+         (when (false? (modules/autoloads module)) module))))
 
-(defn ensure-mode
+(defn modes/ensure
   "Load the module that defines major mode `name`, if it isn't loaded."
   [name]
-  (when-let [module (and (nil? (modes name)) (mode-autoloads name))]
-    (load-module module)
-    (unless (modes name) (error (string module " didn't define the mode " name))))
+  (when-let [module (and (nil? (modes/all name)) (modes/autoloads name))]
+    (modules/load module)
+    (unless (modes/all name) (error (string module " didn't define the mode " name))))
   name)
 
 # A file about to open as text in a mode: load the mode. A mode that
 # opens files its own way isn't one for a buffer of text.
-(put wiring :mode-wanted
+(put hooks/wiring :mode-wanted
      (fn [mode]
-       (def mode (try (ensure-mode mode) ([err] (eprint err) :text)))
-       (if (and (modes mode) (not (get-in modes [mode :open]))) mode :text)))
+       (def mode (try (modes/ensure mode) ([err] (eprint err) :text)))
+       (if (and (modes/all mode) (not (get-in modes/all [mode :open]))) mode :text)))
 
-(defn set-major-mode
+(defn modes/set-major
   "Put `buf` in major mode `name`: clear its own settings (all but
   permanent ones) and minor modes, then run the mode hooks."
   [buf name]
-  (ensure-mode name)
-  (unless (modes name) (error (string "no major mode " name)))
-  (kill-all-locals buf)
+  (modes/ensure name)
+  (unless (modes/all name) (error (string "no major mode " name)))
+  (settings/kill-all-locals buf)
   (array/clear (buf :minor-modes))
   (put buf :mode name)
-  (run-mode-hooks buf)
-  (run-hooks :after-major-mode buf)
+  (modes/run-hooks buf)
+  (hooks/run-hooks :after-major-mode buf)
   buf)
 
-(defn define-mode
+(defn modes/define
   "Define a major mode; see the top of modes.janet."
   [name docstring &named parent files interpreters content title bindings settings info open tables syntax mode-keys]
-  (put modes name @{:doc docstring :parent parent :files (or files [])
+  (put modes/all name @{:doc docstring :parent parent :files (or files [])
                     :title (or title (capitalise (string name))) :info info :open open
                     :file (dyn :current-file)})
-  (put mode-parents name parent)
+  (put settings/mode-parents name parent)
   # Keys: the mode's own table, inheriting its parent's (or the global
   # keymap).
-  (def km (or (mode-keymaps name) @{}))
-  (table/setproto km (or (and parent (mode-keymaps parent)) global-keymap))
-  (put mode-keymaps name km)
+  (def km (or (keymap/modes name) @{}))
+  (table/setproto km (or (and parent (keymap/modes parent)) keymap/global))
+  (put keymap/modes name km)
   (eachp [k v] (or bindings {}) (put km k v))
   # Its own commands after spc+m; a mode's parent's are there too.
   (when mode-keys
     (def own @{:name (string/ascii-lower (or title (string name)))})
-    (def inherited (and parent (get (mode-keymaps parent) mode-prefix-key)))
+    (def inherited (and parent (get (keymap/modes parent) modes/prefix-key)))
     (when (table? inherited) (table/setproto own inherited))
     (eachp [k v] mode-keys
-      (def key (if (string? k) (letter k) k))
+      (def key (if (string? k) (key/letter k) k))
       (put own key v)
       # The same with F3 held, in one press: bindings of their own, to be
       # changed or taken away one by one. The mode's :bindings come first.
       (when (= :dots (first key))
-        (def held (mode-control-key (last key)))
+        (def held (modes/control-key (last key)))
         (unless (get bindings held) (put km held v))))
-    (put km mode-prefix-key own))
-  (eachp [k v] (or settings {}) (set-for-mode name k v))
+    (put km modes/prefix-key own))
+  (eachp [k v] (or settings {}) (settings/set-for-mode name k v))
   (when tables (put tables/base-tables name (merge-into @{} tables)))
-  (when syntax (put mode-syntax name syntax))
+  (when syntax (put modes/syntax name syntax))
   # Files that open in it: by name, by #! line, by content.
   (defn register [all-settings entries]
     (each e (or entries [])
@@ -412,71 +409,71 @@
   (each g (or files []) (put buffer/auto-modes g name))
   (register buffer/interpreter-modes interpreters)
   (register buffer/content-modes content)
-  (define-command (keyword name "-mode")
-    @{:doc (string "Switch this buffer to " (mode-title name) " mode: " docstring)
+  (command/define (keyword name "-mode")
+    @{:doc (string "Switch this buffer to " (modes/title name) " mode: " docstring)
       :repeat false :args [] :arg-names []
-      :fn (fn [] (set-major-mode (current) name))})
+      :fn (fn [] (modes/set-major (buffer/current) name))})
   name)
 
 (defmacro defmode
   "(defmode name \"doc\" :parent :text :files [...] :title \"..\" :bindings {...} :settings {...} :info f)"
   [name docstring & opts]
-  ~(,define-mode ,(keyword name) ,docstring ,;opts))
+  ~(,modes/define ,(keyword name) ,docstring ,;opts))
 
 # ------------------------------------------------------------------
 # Minor modes
 
-(defn minor-mode-on? "Whether minor mode `name` is on in `buf`." [buf name] (truthy? (index-of name (buf :minor-modes))))
+(defn modes/minor-on? "Whether minor mode `name` is on in `buf`." [buf name] (truthy? (index-of name (buf :minor-modes))))
 
-(defn set-minor-mode
+(defn modes/set-minor
   "Switch minor mode `name` on or off in `buf`, running its hook."
   [buf name on]
-  (unless (minor-modes name) (error (string "no minor mode " name)))
+  (unless (modes/minor name) (error (string "no minor mode " name)))
   (def ms (buf :minor-modes))
   (if on
     (unless (index-of name ms) (array/insert ms 0 name))
     (when-let [i (index-of name ms)] (array/remove ms i)))
-  (run-hooks (keyword name "-mode") buf on)
+  (hooks/run-hooks (keyword name "-mode") buf on)
   on)
 
-(defn define-minor-mode
+(defn modes/define-minor
   "Define a minor mode; see the top of modes.janet."
   [name docstring &named title bindings settings info]
-  (put minor-modes name @{:doc docstring :title (or title (string name)) :info info})
-  (def km (or (minor-mode-keymaps name) @{}))
+  (put modes/minor name @{:doc docstring :title (or title (string name)) :info info})
+  (def km (or (keymap/minor-modes name) @{}))
   (eachp [k v] (or bindings {}) (put km k v))
-  (put minor-mode-keymaps name km)
-  (def st (or (minor-mode-settings name) @{}))
-  (eachp [k v] (or settings {}) (put st k (check-value k v)))
-  (put minor-mode-settings name st)
-  (define-command (keyword name "-mode")
+  (put keymap/minor-modes name km)
+  (def st (or (settings/minor-mode-settings name) @{}))
+  (eachp [k v] (or settings {}) (put st k (settings/check-value k v)))
+  (put settings/minor-mode-settings name st)
+  (command/define (keyword name "-mode")
     @{:doc (string "Switch " (or title (string name)) " on or off in this buffer: " docstring)
       :repeat false :args [] :arg-names []
       :fn (fn []
-            (def buf (current))
-            (def on (set-minor-mode buf name (not (minor-mode-on? buf name))))
+            (def buf (buffer/current))
+            (def on (modes/set-minor buf name (not (modes/minor-on? buf name))))
             (message (string (or title (string name)) (if on " on" " off"))))})
   name)
 
 (defmacro defminor
   "(defminor name \"doc\" :title \"..\" :bindings {...} :settings {...} :info f)"
   [name docstring & opts]
-  ~(,define-minor-mode ,(keyword name) ,docstring ,;opts))
+  ~(,modes/define-minor ,(keyword name) ,docstring ,;opts))
 
 # ------------------------------------------------------------------
 # What spc+i says
 
-(defn mode-info
+(defn modes/info
   "What the buffer's modes say about where you are: the major mode's
   :info (or its nearest ancestor's), then each minor mode's."
   [buf]
-  (def major (some |(get-in modes [$ :info]) (mode-chain (buf :mode))))
+  (def major (some |(get-in modes/all [$ :info]) (settings/mode-chain (buf :mode))))
   (filter |(and $ (not (empty? $)))
           (array/concat
             @[(when major (major buf))]
-            (map |(when-let [f (get-in minor-modes [$ :info])] (f buf)) (buf :minor-modes)))))
+            (map |(when-let [f (get-in modes/minor [$ :info])] (f buf)) (buf :minor-modes)))))
 
-(defn mode-line
+(defn modes/line
   "A line about the buffer, like Emacs's mode line: name, position,
   state, modes, and what the modes add."
   [buf]
@@ -490,10 +487,10 @@
              (when (buf :read-only) "read-only")
              (when (buf :narrowed) "narrowed")
              (when (buf :mark) "mark set")
-             (string/join (array/concat @[(mode-title (buf :mode))]
-                                        (map |(get-in minor-modes [$ :title] (string $)) (buf :minor-modes)))
+             (string/join (array/concat @[(modes/title (buf :mode))]
+                                        (map |(get-in modes/minor [$ :title] (string $)) (buf :minor-modes)))
                           " ")
              (when (not= (formats/view-name buf) ((formats/format-of buf) :default-view))
                (string (formats/view-name buf) " view"))
-             ;(mode-info buf)])
+             ;(modes/info buf)])
     ", "))

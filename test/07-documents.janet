@@ -20,7 +20,7 @@
 (import ../dot/display)
 (import ../dot/buffer)
 (import ../dot/render)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/tables)
 (import ../dot/formats)
 (import ../dot/customise)
@@ -46,14 +46,14 @@
 # document/code-table: a table of its own for code, blocks and inline.
 # Contracted UEB shows it plainly: glutinous has IN and OU.
 (let [ed (editor-with "")]
-  (e/set-global :document/code-table "en-ueb-g2.ctb")
+  (settings/set-global :document/code-table "en-ueb-g2.ctb")
   (document/view sample)
   (def ls (doc-lines))
   (check "with document/code-table set, code within a line uses it"
          (string/find "⠛⠇⠥⠞⠔⠳⠎" (in ls 2)))
   (check "and so do code blocks"
          (= (get (native/louis-translate "en-ueb-g2.ctb" "(def salad :crisp)") :braille) (in ls 20)))
-  (put e/global :document/code-table nil))
+  (put settings/global :document/code-table nil))
 
 (let [ed (editor-with "")]
   (def buf (document/view sample))
@@ -90,16 +90,16 @@
   (send (chord "35") (chord "35"))
   (check "run-in headings count" (= 14 (buf :line)))
   (check "spc+i says where you are"
-         (string/find "under Storage, heading 4 of 7, level 4" (e/mode-line buf)))
+         (string/find "under Storage, heading 4 of 7, level 4" (modes/line buf)))
   (send (chord "26"))
   (check "spc+26 goes back" (= 4 (buf :line)))
   (send (typed "135"))
   (check "o lists the headings in the document's braille, indented by level"
-         (and (= "outline" ((e/current) :name))
+         (and (= "outline" ((buffer/current) :name))
               (string/has-prefix? "⠠⠎⠁⠇⠁⠙⠀⠠⠐⠙⠎\n⠠⠇⠂⠧⠑⠎\n⠀⠀⠠⠅⠔⠙⠎\n⠀⠀⠀⠀⠀⠀⠠⠌⠕⠗⠁⠛⠑\n" (text-of))))
-  (check "starting on the heading you were under" (= 2 ((e/current) :line)))
+  (check "starting on the heading you were under" (= 2 ((buffer/current) :line)))
   (send (chord "456") (typed "8"))
-  (check "return goes to one" (and (= buf (e/current)) (= "⠠⠝⠕⠞⠑⠎" (in ls (buf :line)))))
+  (check "return goes to one" (and (= buf (buffer/current)) (= "⠠⠝⠕⠞⠑⠎" (in ls (buf :line)))))
   (send (typed "123"))
   (check "l lists the links"
          (= "dressing: #dressing\nthe board: https://example.org/salad" (text-of)))
@@ -107,27 +107,27 @@
   (check "return goes to the link" (deep= [2 61] (buffer/point buf)))
   (route-at [2 73])
   (check "a routing key on a link says where it goes"
-         (= "https://example.org/salad" (get-in ed [:message :text])))
+         (= "https://example.org/salad" (editor/message-text)))
   (route-at [2 62])
   (check "or goes there, inside the document" (= "⠠⠙⠗⠑⠎⠎⠬" (in ls (buf :line))))
   (route-at [14 23])
   (check "a routing key on a note's number reads the note"
-         (= "note 1: Four degrees is about right." (get-in ed [:message :text])))
+         (= "note 1: Four degrees is about right." (editor/message-text)))
   (send ;(type-braille "⠁"))
   (check "a document can't be typed into" (= (text-of) (string/join ls "\n")))
   # Saving makes it a braille file to edit.
   (def out (string (os/getenv "TMPDIR" "/tmp") "/dot-doc-saved.txt"))
   (buffer/save-file buf out)
-  (e/run-hooks :after-save buf)
+  (hooks/run-hooks :after-save buf)
   (check "saving writes Unicode braille" (string/has-prefix? "⠠⠎⠁⠇⠁⠙⠀⠠⠐⠙⠎\n⠠⠇⠂⠧⠑⠎\n" (string (slurp out))))
   (check "and makes the buffer an editable braille file"
          (and (not (buf :read-only)) (= :text (buf :mode)) (= :braille (buffer/source-format buf))))
   (os/rm out))
 
 (let [ed (editor-with "")]
-  (e/visit (string (os/cwd) "/test/documents/sample.docx"))
+  (buffer/visit (string (os/cwd) "/test/documents/sample.docx"))
   (check "Word files open as documents"
-         (and (= :document ((e/current) :mode)) (string/find "⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (text-of)))))
+         (and (= :document ((buffer/current) :mode)) (string/find "⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (text-of)))))
 
 (let [tree (document/text-tree "One line\nand the next, hyphen-\nated. Well-\nKnown.\n\nSecond.\fThird page.\n")]
   (check "plain text becomes paragraphs: lines joined, hyphenated words mended"
@@ -181,8 +181,8 @@ Table (block):
 (if (not (and (os/stat "/usr/bin/pdftotext") (os/stat "/usr/bin/pdfinfo")))
   (print "skipped: no pdfinfo")
   (let [ed (editor-with "")]
-    (e/visit (string (os/cwd) "/test/documents/tagged.pdf"))
-    (def buf (e/current))
+    (buffer/visit (string (os/cwd) "/test/documents/tagged.pdf"))
+    (def buf (buffer/current))
     (def ls (doc-lines))
     (check "a tagged PDF opens with its structure"
            (and (find |(= "⠠⠇⠂⠧⠑⠎" $) ls) (find |(= "⠸⠲⠀⠠⠉⠕⠎" $) ls) (find |(= "⠼⠁⠲⠀⠠⠺⠁⠩" $) ls)
@@ -190,15 +190,15 @@ Table (block):
     (send (chord "35") (chord "35"))
     (check "so headings can be moved between"
            (and (= "⠠⠅⠔⠙⠎" (in ls (buf :line)))
-                (string/find "under Kinds, heading 2 of 5, level 2" (e/mode-line buf))))))
+                (string/find "under Kinds, heading 2 of 5, level 2" (modes/line buf))))))
 
 (if (not (os/stat "/usr/bin/pdftotext"))
   (print "skipped: no pdftotext")
   (let [ed (editor-with "")]
-    (e/visit (string (os/cwd) "/test/documents/sample.pdf"))
+    (buffer/visit (string (os/cwd) "/test/documents/sample.pdf"))
     (def ls (doc-lines))
     (check "a PDF opens as plain paragraphs"
-           (and (= :document ((e/current) :mode))
+           (and (= :document ((buffer/current) :mode))
                 (string/has-prefix? "⠠⠎⠁⠇⠁⠙⠀⠠⠐⠙⠎⠀⠠⠇⠑⠞⠞⠥⠉⠑⠀⠊⠎" (in ls 0))
                 (= "" (in ls 1))
                 (= "⠠⠁⠀⠝⠑⠺⠀⠏⠁⠛⠑⠲" (in ls 2))))))
@@ -209,27 +209,27 @@ Table (block):
   (check "a document is in your usual braille" (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines)))
   (buffer/goto shown [14 0])
   (send (typed "2345"))
-  (check "t asks for a table" (and (ed :waiting) (string/has-prefix? (label-braille "document table:") (prompt-text))))
+  (check "t asks for a table" (and (editor/waiting) (string/has-prefix? (label-braille "document table:") (prompt-text))))
   (send ;(comp "en-ueb-g1.ctb") (typed "8"))
-  (def again (e/current))
+  (def again (buffer/current))
   (check "and shows the document again with it"
-         (and (not= again shown) (not (index-of shown (ed :buffers)))
+         (and (not= again shown) (not (index-of shown (editor/buffers)))
               (find |(= "⠠⠅⠊⠝⠙⠎" $) (doc-lines))
-              (= "shown with en-ueb-g1.ctb" (get-in ed [:message :text]))))
+              (= "shown with en-ueb-g1.ctb" (editor/message-text))))
   (check "where you were" (= 14 (again :line)))
   (send (typed "1245"))
-  (check "g shows it again, table kept" (and (not= again (e/current)) (find |(= "⠠⠅⠊⠝⠙⠎" $) (doc-lines))))
+  (check "g shows it again, table kept" (and (not= again (buffer/current)) (find |(= "⠠⠅⠊⠝⠙⠎" $) (doc-lines))))
   (send (chord "12") (typed "2345") (typed "135"))
   (check "spc+b t o in a document is its table too"
-         (and (ed :waiting) (string/has-prefix? (label-braille "document table:") (prompt-text))))
+         (and (editor/waiting) (string/has-prefix? (label-braille "document table:") (prompt-text))))
   (send (typed "8"))
   (check "an empty answer goes back to the usual table" (find |(= "⠠⠅⠔⠙⠎" $) (doc-lines)))
-  (e/remove-buffer (e/current))
+  (buffer/remove (buffer/current))
   (settings/set-global :output-table "en-ueb-g1.ctb")
   (document/view sample)
   (check "your output table, if you've set one, is the usual table" (find |(= "⠠⠅⠊⠝⠙⠎" $) (doc-lines)))
   (settings/set-global :output-table nil)
-  (e/remove-buffer (e/current))
+  (buffer/remove (buffer/current))
   (when native/engine
     (def g3 (document/view sample "g3m.janet"))
     (check "a janet-braille table can show a document"
@@ -259,11 +259,11 @@ Table (block):
   # The bullet is print, so each table writes its own.
   (def [ok g3m] (protect (native/louis-translate "en-g3m.ctb" "•")))
   (when ok
-    (e/set-global :document/table "en-g3m.ctb")
+    (settings/set-global :document/table "en-g3m.ctb")
     (def g (document/view sample))
     (check "a bullet is written as the document's table writes one"
            (some |(string/has-prefix? (string (g3m :braille) "⠀") (native/utf8-encode $)) (g :lines)))
-    (e/set-global :document/table nil))
+    (settings/set-global :document/table nil))
   (document/define-style :bullet-item {:prefix "⠤⠀"})
   (document/define-renderer "HorizontalRule" (fn [ctx c] (document/emit ctx (document/braille ctx "* * *") {:kind :rule})))
   (document/view sample)
@@ -272,18 +272,18 @@ Table (block):
   (check "define-renderer replaces how an element is shown" (find |(= "⠐⠔⠀⠐⠔⠀⠐⠔" $) ls2))
   (document/define-style :bullet-item {:prefix "⠸⠲⠀"})
   (document/define-renderer "HorizontalRule" old-rule)
-  (e/expose-modules)
+  (eval/expose-modules)
   (check "init.janet can reach every module's names by its name"
-         (and (= document/define-style (eval-string "document/define-style" e/eval-env))
-              (= buffer/goto (eval-string "buffer/goto" e/eval-env))
-              (= files/open-folder (eval-string "files/open-folder" e/eval-env))
-              (= mail/account (eval-string "mail/account" e/eval-env))
-              (= native/utf8-encode (eval-string "native/utf8-encode" e/eval-env))))
-  (e/use-module "places")
+         (and (= document/define-style (eval-string "document/define-style" eval/env))
+              (= buffer/goto (eval-string "buffer/goto" eval/env))
+              (= files/open-folder (eval-string "files/open-folder" eval/env))
+              (= mail/account (eval-string "mail/account" eval/env))
+              (= native/utf8-encode (eval-string "native/utf8-encode" eval/env))))
+  (eval/use-module "places")
   (check "use-module brings a module's names in bare"
-         (= places/key-for (eval-string "key-for" e/eval-env)))
-  (e/use-module "buffer" "bf/")
-  (check "or under a prefix of your own" (= buffer/goto (eval-string "bf/goto" e/eval-env))))
+         (= places/key-for (eval-string "key-for" eval/env)))
+  (eval/use-module "buffer" "bf/")
+  (check "or under a prefix of your own" (= buffer/goto (eval-string "bf/goto" eval/env))))
 
 
 (print "-- places and bookmarks")
@@ -294,28 +294,28 @@ Table (block):
   (os/mkdir dir)
   (spit file "one\ntwo\nthree\nfour\nfive")
   (def ed (editor-with ""))
-  (def buf (e/visit file))
+  (def buf (buffer/visit file))
   (buffer/goto buf [3 2])
-  (e/remove-buffer buf)
+  (buffer/remove buf)
   (check "leaving a file remembers the place"
          (= 3 (get-in (places/known) [(os/realpath file) :line])))
-  (def again (e/visit file))
+  (def again (buffer/visit file))
   (check "opening it again goes back there" (deep= [3 2] (buffer/point again)))
   (settings/set-global :places/remember? false)
-  (check "unless you'd rather it didn't" (deep= [0 0] (buffer/point (e/visit file))))
+  (check "unless you'd rather it didn't" (deep= [0 0] (buffer/point (buffer/visit file))))
   (settings/set-global :places/remember? true)
-  (e/remove-buffer (e/current))
+  (buffer/remove (buffer/current))
   # Bookmarks.
   (put ed :buffer again)
   (buffer/goto again [1 0])
   (send (chord "245") (typed "1"))
   (buffer/goto again [4 1])
   (send (chord "245") (typed "1"))
-  (check "spc+j a adds bookmarks" (= "bookmark 2 added" (get-in ed [:message :text])))
+  (check "spc+j a adds bookmarks" (= "bookmark 2 added" (editor/message-text)))
   (send (chord "245") (typed "12"))
   (check "spc+j b lists them" (= "line 2: two\nline 5: five" (text-of)))
   (send (chord "4") (typed "8"))
-  (check "return goes to one" (and (= again (e/current)) (deep= [4 1] (buffer/point again))))
+  (check "return goes to one" (and (= again (buffer/current)) (deep= [4 1] (buffer/point again))))
   (send (chord "245") (typed "12") (typed "145"))
   (check "d removes one" (= "line 5: five" (text-of)))
   (check "and they're kept in places.jdn, as data"
@@ -325,45 +325,45 @@ Table (block):
   # A document.
   (def d (document/view sample))
   (buffer/goto d [14 5])
-  (e/remove-buffer d)
+  (buffer/remove d)
   (def d2 (document/view sample))
   (check "a document opens where you left it" (deep= [14 5] (buffer/point d2)))
   (send (chord "245") (typed "1") (chord "245") (typed "12"))
   (check "a document's bookmarks are in its braille"
          (string/has-prefix? "⠠⠌⠕⠗⠁⠛⠑⠀⠀⠠⠅⠑⠑⠏" (text-of)))
   (send (typed "12345"))
-  (e/remove-buffer d2)
+  (buffer/remove d2)
   (settings/set-global :document/tables :cells)
   (def d3 (document/view sample))
   (check "shown differently, it's as far through"
          (and (not= (buffer/line-count d3) 39) (= (d3 :line) (math/floor (* (buffer/line-count d3) (/ 14 39))))))
   (settings/set-global :document/tables :rows)
-  (e/remove-buffer d3)
+  (buffer/remove d3)
   (send (chord "124") (typed "1235"))
   (check "spc+f r lists recent files, newest first, with how far through"
          (and (string/has-prefix? "notes.txt, 100 percent, today" (text-of))
               (string/find "\nsample.md, " (text-of))))
   (send (chord "4") (typed "8"))
   (check "return opens one where you left it"
-         (and (= sample (get-in (e/current) [:document :source])) (<= 13 ((e/current) :line) 15)))
+         (and (= sample (get-in (buffer/current) [:document :source])) (<= 13 ((buffer/current) :line) 15)))
   (sh/rm dir))
 
 (print "-- writing tools")
 
 (let [ed (editor-with "one two  three\nfour")]
   (send (chord "124") (typed "2456"))
-  (check "spc+f w counts the buffer" (= "4 words, 18 characters, 2 lines" (get-in ed [:message :text])))
+  (check "spc+f w counts the buffer" (= "4 words, 18 characters, 2 lines" (editor/message-text)))
   (send (chord "36"))
   (words-forward 2)
   (send (chord "124") (typed "2456"))
-  (check "or the region" (= "2 words, 9 characters, 1 line in the region" (get-in ed [:message :text]))))
+  (check "or the region" (= "2 words, 9 characters, 1 line in the region" (editor/message-text))))
 
 (if (not (os/stat "/usr/local/bin/hunspell"))
   (print "skipped: no hunspell to test spelling with")
   (let [ed (editor-with "teh quick\nthsi fox")]
     (settings/set-global :writing/spell-program "hunspell")
     (settings/set-global :writing/spell-language "en_US")
-    (def sp (writing/start-speller (e/current)))
+    (def sp (writing/start-speller (buffer/current)))
     (check "the checker names the words it doesn't know, with suggestions"
            (let [ms (writing/misspellings sp "A colour wors than thsi, naive")]
              (and (deep= @["colour" "wors" "thsi"] (map |($ :word) ms))
@@ -393,16 +393,16 @@ Table (block):
            (= "no spelling mistakes found" (get-in ed3 [:message :text])))
     (send (chord "16"))
     (check "spc+ch stops at the first unknown word and shows it where it stands"
-           (and (ed :waiting) (string/has-prefix? "⠞⠑⠓⠂⠀⠊⠝⠒⠀⠞⠑⠓⠀⠟⠅" (prompt-text))))
+           (and (editor/waiting) (string/has-prefix? "⠞⠑⠓⠂⠀⠊⠝⠒⠀⠞⠑⠓⠀⠟⠅" (prompt-text))))
     (send (chord "4"))
     (check "the suggestions are on the lines after" (= "⠮" (prompt-text)))
     (send (typed "8"))
     (check "choosing one replaces the word, and it moves on"
-           (and (= "the quick\nthsi fox" (text-of)) (ed :waiting)
-                (deep= [1 0] (buffer/point (e/current)))))
+           (and (= "the quick\nthsi fox" (text-of)) (editor/waiting)
+                (deep= [1 0] (buffer/point (buffer/current)))))
     (send (typed "234"))
-    (check "s skips the word" (and (nil? (ed :waiting)) (= "the quick\nthsi fox" (text-of))
-                                   (string/find "spelling checked" (get-in ed [:message :text]))))
+    (check "s skips the word" (and (nil? (editor/waiting)) (= "the quick\nthsi fox" (text-of))
+                                   (string/find "spelling checked" (editor/message-text))))
     (def ed4 (editor-with "thsi and thsi and teh"))
     (send (chord "16") (typed "123456"))
     (check "the full cell skips it everywhere: the next stop is another word"
@@ -416,7 +416,7 @@ Table (block):
     (send (chord "123456"))
     (send (chord "16"))
     (send (chord "123456"))
-    (check "spc+123456 stops" (and (nil? (ed :waiting)) (= "the quick\nthsi fox" (text-of))))
+    (check "spc+123456 stops" (and (nil? (editor/waiting)) (= "the quick\nthsi fox" (text-of))))
     (settings/set-global :writing/spell-program "aspell")
     (settings/set-global :writing/spell-language "en_AU")))
 
@@ -431,13 +431,13 @@ Table (block):
          (deep= @[["a.txt" 0] ["a.txt" 2] ["sub/b.md" 1]]
                 (map |[(string/slice ($ :path) (inc (length dir))) ($ :line)] (writing/search-folder dir "salad"))))
   (def ed (editor-with ""))
-  (put (e/current) :directory dir)
+  (put (buffer/current) :directory dir)
   (send (chord "124") (typed "1245") ;(type-braille "⠎⠁⠇⠁⠙") (typed "8"))
   (check "spc+f g lists them"
          (= "a.txt, line 1: salad days\na.txt, line 3: more Salad\nsub/b.md, line 2: A SALAD" (text-of)))
   (send (chord "4") (typed "8"))
   (check "return opens the file at the line"
-         (and (string/has-suffix? "/a.txt" ((e/current) :file)) (= 2 ((e/current) :line))))
+         (and (string/has-suffix? "/a.txt" ((buffer/current) :file)) (= 2 ((buffer/current) :line))))
   # Exporting.
   (def plain (buffer/make :text "Para one\nline two\n\n*Starred* two" :file (string dir "/p.txt")))
   (def out (string dir "/p.docx"))
@@ -451,13 +451,13 @@ Table (block):
   (check "Markdown exports as what it means"
          (and (= "Header" (get-in back2 [:blocks 0 :t]))
               (find |(= "Emph" ($ :t)) (get-in back2 [:blocks 1 :c]))))
-  (e/add-buffer md)
-  (e/redraw)
+  (buffer/add md)
+  (editor/redraw)
   (send (chord "124") (typed "15"))
   (check "spc+f e offers the file's name as a Word file"
          (string/has-suffix? "⠍⠨⠙⠕⠉⠭⣀" (prompt-text)))
   (send (typed "8"))
-  (check "and asks before replacing one" (ed :waiting))
+  (check "and asks before replacing one" (editor/waiting))
   (send (typed "1345"))
   (sh/rm dir))
 
@@ -472,8 +472,8 @@ Table (block):
     (def l (or l (line-with cells)))
     (def c (string/find cells (native/utf8-encode (buffer/line-at buf l))))
     (buffer/goto buf [l (length (native/utf8-decode (string/slice (native/utf8-encode (buffer/line-at buf l)) 0 c)))])
-    (e/call-command :describe-char)
-    (get-in ed [:message :text]))
+    (call-command :describe-char)
+    (editor/message-text))
   (def arrow (get (native/louis-translate (document/table-for buf) "→") :braille))
   (check "spc+h 16 on a symbol's cells in a document says the print character"
          (string/has-prefix? "rightwards arrow, U+2192" (said nil arrow)))
@@ -481,11 +481,11 @@ Table (block):
   (check "in a link" (string/has-prefix? "latin small letter e with acute"
                                          (said (line-with arrow) (get (native/louis-translate (document/table-for buf) "é") :braille))))
   (buffer/goto buf [(dec (buffer/line-count buf)) 2])
-  (e/call-command :describe-char)
-  (check "in code" (string/has-prefix? "rightwards arrow" (get-in ed [:message :text])))
+  (call-command :describe-char)
+  (check "in code" (string/has-prefix? "rightwards arrow" (editor/message-text)))
   (buffer/goto buf [(inc (line-with arrow)) 0])
-  (e/call-command :describe-char)
-  (check "a blank line is still the end of the line" (= "end of line" (get-in ed [:message :text])))
+  (call-command :describe-char)
+  (check "a blank line is still the end of the line" (= "end of line" (editor/message-text)))
   (sh/rm dir))
 
 (finish)

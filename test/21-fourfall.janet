@@ -12,7 +12,7 @@
 # details.
 
 (use ./helpers)
-(import ../dot/commands :as e)
+(import ../dot/commands :prefix "")
 (import ../dot/settings)
 
 (import-lazy "fourfall" "ff")
@@ -73,9 +73,9 @@
             (= 0.1 (ff/interval 1.5 100))))
 
 (let [ed (editor-with "notes")]
-  (e/call-command :fourfall/play)
-  (e/redraw)
-  (def g ((ed :modal) :game))
+  (call-command :fourfall/play)
+  (editor/redraw)
+  (def g ((editor/modal) :game))
   (check "fourfall/play takes over the line: the well, the next piece, the rows cleared"
          (and g (= 40 (length (frame-dots)))
               (deep= @[0 0] (array/slice (frame-dots) 0 2))
@@ -96,14 +96,14 @@
   (check "space drops the piece and brings the next" (and (not (g :paused)) (= 19 ((g :piece) :y))))
   (send (chord "123456"))
   (check "spc+123456 stops the game and gives the score"
-         (and (nil? (ed :modal))
-              (string/has-prefix? "fourfall stopped:" (get-in ed [:message :text]))))
+         (and (nil? (editor/modal))
+              (string/has-prefix? "fourfall stopped:" (editor/message-text))))
   (check "and the buffer is untouched" (= "notes" (text-of))))
 
 (let [ed (editor-with "notes")]
   (settings/set-global :fourfall/timed? false)
-  (e/call-command :fourfall/play)
-  (def g ((ed :modal) :game))
+  (call-command :fourfall/play)
+  (def g ((editor/modal) :game))
   (send (typed "3") (typed "3") (typed "3"))
   (repeat 25 (send (typed "4")))
   (check "untimed, dot 4 lands a piece that can go no further"

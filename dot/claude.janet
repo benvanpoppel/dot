@@ -132,7 +132,7 @@
 # :time}. <id>.md holds what was said, each part after a line saying
 # whose it is.
 
-(defn- store-dir [] (string (dot-home) "/claude"))
+(defn- store-dir [] (string (paths/dot-home) "/claude"))
 (defn- index-file [] (string (store-dir) "/conversations.jdn"))
 (defn- transcript-file [id] (string (store-dir) "/" id ".md"))
 
@@ -227,7 +227,7 @@
 (defn- state [buf] (buf :claude))
 
 (defn- chat-buffer []
-  (def buf (current))
+  (def buf (buffer/current))
   (unless (state buf) (error "this isn't a conversation with Claude"))
   buf)
 
@@ -253,7 +253,7 @@
   [buf text]
   (def text (string/trim text))
   (defn there [t]
-    (def p (cond (or (= t "~") (string/has-prefix? "~/" t)) (expand-home t)
+    (def p (cond (or (= t "~") (string/has-prefix? "~/" t)) (paths/expand-home t)
                  (string/has-prefix? "/" t) t
                  (string (get-in buf [:claude :folder] (os/cwd)) "/" t)))
     (def mode (os/stat p :mode))
@@ -358,7 +358,7 @@
     {:lines (map |(cells-of buf $) (string/split "\n" text)) :files []}))
 
 (defn- prefixed [buf prefix-setting lines]
-  (def prefix (native/utf8-decode (setting buf prefix-setting)))
+  (def prefix (native/utf8-decode (settings/setting buf prefix-setting)))
   (if (empty? lines)
     @[(array ;prefix)]
     (array/concat @[(array/concat (array ;prefix) (first lines))] (array/slice lines 1))))
@@ -367,7 +367,7 @@
   "What an entry of the conversation shows as: {:lines :files}."
   [buf entry]
   (defn with-prefix [setting-name {:lines lines :files files :sources sources}]
-    (def by (length (native/utf8-decode (setting buf setting-name))))
+    (def by (length (native/utf8-decode (settings/setting buf setting-name))))
     (defn shift [xs] (map |(if (= 0 ($ :row)) (merge $ {:from (+ by ($ :from)) :to (+ by ($ :to))}) $) (or xs [])))
     {:lines (prefixed buf setting-name lines)
      :files (shift files)
@@ -508,20 +508,19 @@
               (put job :percent (math/floor (* 100 (/ (length ready) (length (st :entries))))))
               # Keys come first.
               (ev/sleep 0.005))))
-        (post (fn []
+        (editor/post (fn []
                    (if ok
                      (finish ready)
                      (do (when (= job (st :redrawing)) (put st :redrawing nil))
                          (error-message (string "couldn't show the conversation again: " err))))))))))
 
 (defn- new-buffer [folder &opt id incognito]
-  (def ed (editor))
-  (when-let [old (find |($ :claude) (ed :buffers))] (remove-buffer old))
+  (when-let [old (find |($ :claude) (editor/buffers))] (buffer/remove old))
   # No other conversation is open now, so any incognito one left is done
   # with, save one still stopping, which erases its own when it has.
   (each left (pending) (erase-record left))
   (def buf (buffer/make :name (if incognito "claude incognito" "claude") :format :braille :mode :claude))
-  (set-major-mode buf :claude)
+  (modes/set-major buf :claude)
   (put buf :lines @[@[]])
   (put buf :input-start [0 0])
   (put buf :directory folder)
@@ -532,10 +531,10 @@
                        (put buf :closed true)
                        (def st (buf :claude))
                        (if-let [p (st :busy)]
-                         (stop-program p)
+                         (program/stop p)
                          # One still answering is erased when it has stopped.
                          (when (and (st :incognito) (st :id)) (erase-record (st :id))))))
-  (add-buffer buf)
+  (buffer/add buf)
   buf)
 
 # ------------------------------------------------------------------
@@ -588,16 +587,16 @@
       (unless allow (array/push (st :refused) (brief (a :tool) (a :input))))
       (show-entry buf {:who :note :text (string (if allow "allowed: " "refused: ") (brief (a :tool) (a :input)))})))
   (when (= asking a) (set asking nil))
-  (post (fn [] (ask-next))))
+  (editor/post (fn [] (ask-next))))
 
 (set ask-next
   # Ask the next question waiting, if nothing else is being asked.
   (fn []
     (def ed (editor))
     (when (and (nil? asking) (not (empty? asks)))
-      (if (ed :waiting)
+      (if (editor/waiting)
         # Another prompt is open: ask once it's done.
-        (ev/spawn (ev/sleep 0.5) (post (fn [] (ask-next))))
+        (ev/spawn (ev/sleep 0.5) (editor/post (fn [] (ask-next))))
         (let [a (first asks)]
           (array/remove asks 0)
           (if (a :done)
@@ -606,11 +605,11 @@
               (set asking a)
               # A message would hide the question.
               (put ed :message nil)
-              (start-command
+              (command/start
                 (fn []
                   (put a :fiber (fiber/current))
                   # spc+123456 cancels the question: that's a no too.
-                  (def allow (try (y-or-n? (string "claude: allow " (about (a :tool) (a :input)) "?"))
+                  (def allow (try (prompts/y-or-n? (string "claude: allow " (about (a :tool) (a :input)) "?"))
                                ([_] false)))
                   (answered a allow))))))))))
 
@@ -641,14 +640,14 @@
     (if turn
       (let [ed (turn :ed)
             a @{:turn (req :turn) :tool (get req :tool_name "tool") :input (get req :input {}) :reply reply}
-            mins (setting (turn :buf) :claude/permission-timeout)]
+            mins (settings/setting (turn :buf) :claude/permission-timeout)]
         (array/push asks a)
-        (post (fn [] (ask-next)))
+        (editor/post (fn [] (ask-next)))
         # Cancelled once it's answered.
         (put a :timer
              (ev/spawn
                (try (do (ev/sleep (* 60 mins))
-                        (post (fn [] (give-up a "no answer in time; refused"))))
+                        (editor/post (fn [] (give-up a "no answer in time; refused"))))
                     ([_] nil)))))
       (ev/give reply {:allow false :message "Dot couldn't tell what the question was for."}))
     (def answer (ev/take reply))
@@ -685,7 +684,7 @@
   (put (state buf) :refused @[])
   (def config {:mcpServers {:dot {:type "stdio"
                                   :command (or (dyn :executable) "janet")
-                                  :args [(string dot-root "/dot/claude-permit.janet")]
+                                  :args [(string paths/dot-root "/dot/claude-permit.janet")]
                                   :env {:DOT_PERMIT_SOCKET (permit-socket)
                                         :DOT_PERMIT_TURN token}}}})
   ["--mcp-config" (json/encode config) "--permission-prompt-tool" "mcp__dot__permit"])
@@ -779,23 +778,23 @@
   [buf name]
   (def from (string (outbox) "/" name))
   (unless (= :file (os/lstat from :mode)) (error (string (printable name) " isn't there any more")))
-  (def start (short-home (free-path (string (os/getenv "HOME") "/" name))))
-  (def typed (path-typed (read-field "save as:" :tables (ed-setting :code-table) :initial start
-                                     :completer file-completer :history :file)))
-  (def to (absolute (if (or (empty? typed) (string/has-suffix? "/" typed) (= :directory (os/stat typed :mode)))
+  (def start (paths/short-home (free-path (string (os/getenv "HOME") "/" name))))
+  (def typed (paths/typed (prompts/read-field "save as:" :tables (settings/current :code-table) :initial start
+                                     :completer paths/completer :history :file)))
+  (def to (paths/absolute (if (or (empty? typed) (string/has-suffix? "/" typed) (= :directory (os/stat typed :mode)))
                       (string (if (empty? typed) (os/getenv "HOME") (string/trimr typed "/")) "/" name)
                       typed)))
-  (when (= :directory (os/stat to :mode)) (error (string (short-home to) " is a folder")))
+  (when (= :directory (os/stat to :mode)) (error (string (paths/short-home to) " is a folder")))
   (unless (= :directory (os/stat (path/dirname to) :mode))
-    (error (string "no folder " (short-home (path/dirname to)))))
-  (when (and (os/lstat to) (not (y-or-n? (string (short-home to) " is there; replace it?")))) (cancelled))
+    (error (string "no folder " (paths/short-home (path/dirname to)))))
+  (when (and (os/lstat to) (not (prompts/y-or-n? (string (paths/short-home to) " is there; replace it?")))) (command/abandon))
   # Not a plain rename: it may be going to another disk.
-  (def r (program-result ["mv" "-f" "--" from to]))
+  (def r (program/result ["mv" "-f" "--" from to]))
   (unless (= 0 (r :status)) (error (string "couldn't save it: " (string/trim (r :err)))))
   (unless (buf :closed)
-    (show-entry buf {:who :note :text (string "saved: " (short-home to))})
+    (show-entry buf {:who :note :text (string "saved: " (paths/short-home to))})
     (save-transcript (state buf)))
-  (message (string "saved " (short-home to))))
+  (message (string "saved " (paths/short-home to))))
 
 (var- offer-files nil)
 (set offer-files
@@ -805,16 +804,16 @@
     (def ed (editor))
     (cond
       (or (buf :closed) (empty? names)) nil
-      (ed :waiting) (ev/spawn (ev/sleep 0.5) (post (fn [] (offer-files buf names))))
-      (or (not (empty? ((current) :composition))) (ed :prefix) (and (= buf (current)) (typing? buf)))
+      (editor/waiting) (ev/spawn (ev/sleep 0.5) (editor/post (fn [] (offer-files buf names))))
+      (or (not (empty? ((buffer/current) :composition))) (ed :prefix) (and (= buf (buffer/current)) (typing? buf)))
       (message "claude has a file for you; return on its line saves it")
       (do
         (put ed :message nil)
-        (start-command
+        (command/start
           (fn []
             (each name names
               (def [ok err]
-                (protect (when (y-or-n? (string "save " (printable name) "?")) (save-given buf name))))
+                (protect (when (prompts/y-or-n? (string "save " (printable name) "?")) (save-given buf name))))
               (unless (or ok (= err :cancelled)) (error-message (string err))))))))))
 
 (defn- files-given
@@ -826,7 +825,7 @@
   (def names (sort (filter |(not (deep= (now $) (before $))) (keys now))))
   (put st :outbox now)
   (each name names
-    (show-entry buf {:who :note :text (string "for you: " (short-home (string (outbox) "/" name)))}))
+    (show-entry buf {:who :note :text (string "for you: " (paths/short-home (string (outbox) "/" name)))}))
   names)
 
 (defn- finish
@@ -845,7 +844,7 @@
                                    (if (= status 127) "; is Claude Code installed? See Claude in the manual" ""))}))
   (def given (files-given buf))
   (unless (st :incognito) (save-transcript st))
-  (if (= buf (current))
+  (if (= buf (buffer/current))
     (message (if (st :stopped) "stopped" "claude has answered"))
     (message "claude has answered; it's in the claude buffer"))
   (offer-files buf given))
@@ -854,24 +853,24 @@
   "Send `text` to Claude and follow what it does."
   [buf text]
   (def st (state buf))
-  (def prog (or (find-program (setting buf :claude/program))
-                (error (string "can't find " (setting buf :claude/program)
+  (def prog (or (program/find (settings/setting buf :claude/program))
+                (error (string "can't find " (settings/setting buf :claude/program)
                                "; Claude Code needs installing (see Claude in the manual)"))))
-  (def allowed (string/trim (setting buf :claude/allowed-tools)))
+  (def allowed (string/trim (settings/setting buf :claude/allowed-tools)))
   (def args @[prog "-p" "--output-format" "stream-json" "--verbose"
-              "--permission-mode" (setting buf :claude/permission-mode)])
+              "--permission-mode" (settings/setting buf :claude/permission-mode)])
   (when (st :id) (array/concat args ["--resume" (st :id)]))
   (unless (empty? allowed) (array/concat args ["--allowedTools" allowed]))
-  (when-let [m (setting buf :claude/model)] (array/concat args ["--model" m]))
+  (when-let [m (settings/setting buf :claude/model)] (array/concat args ["--model" m]))
   (sh/create-dirs (outbox))
   (put st :outbox (outbox-files))
   (array/concat args ["--add-dir" (outbox) "--append-system-prompt"
                       (if (st :incognito) (string (told) "\n\n" told-incognito) (told))])
   (when (st :incognito)
     (array/concat args ["--settings" (json/encode {:autoMemoryEnabled false})]))
-  (when (setting buf :claude/ask-permission?)
+  (when (settings/setting buf :claude/ask-permission?)
     (array/concat args (permit-args buf)))
-  (def proc (spawn-program args :in :pipe :dir (st :folder)))
+  (def proc (program/spawn args :in :pipe :dir (st :folder)))
   (put st :busy proc)
   (put st :answered false)
   (put st :stopped false)
@@ -899,7 +898,7 @@
         (buffer/push pending rest)
         (def [ok ev] (protect (json/decode line)))
         (when (and ok (dictionary? ev))
-          (post (fn [] (unless (buf :closed) (handle buf ev)))))))
+          (editor/post (fn [] (unless (buf :closed) (handle buf ev)))))))
     (while true
       (def chunk (ev/read (proc :out) 65536))
       (unless chunk (break))
@@ -909,7 +908,7 @@
     (take-lines)
     (def status (os/proc-wait proc))
     (put st :ended proc)
-    (post (fn []
+    (editor/post (fn []
                (if (buf :closed)
                  (when (and (st :incognito) (st :id)) (erase-record (st :id)))
                  (finish buf status (string err)))))))
@@ -943,13 +942,13 @@
   # Print pasted in (shell output, say) goes as it is.
   (def typed (array/slice (buf :lines) (first start)))
   (def text (string/trim
-              (string/join (map |(native/utf8-encode (read-braille buf $)) typed) "\n")))
+              (string/join (map |(native/utf8-encode (editing/read-braille buf $)) typed) "\n")))
   (def attached (get st :attachments @[]))
   (when (and (empty? text) (empty? attached)) (error "type something to send first"))
   (buffer/delete-range buf start end)
   # The conversation shows what you typed, and a note for each file.
   (show-entry buf {:who :you :text (if (empty? text) "(files attached)" text)})
-  (each a attached (show-entry buf {:who :note :text (string "attached: " (short-home (a :path)))}))
+  (each a attached (show-entry buf {:who :note :text (string "attached: " (paths/short-home (a :path)))}))
   (buffer/goto buf (buf :input-start))
   (start-turn buf (with-attachments text attached))
   # Kept if Claude couldn't be started, to go with the next try.
@@ -957,16 +956,16 @@
 
 (defn- open-named [buf file]
   (def p (file :path))
-  (unless (os/stat p) (error (string (short-home p) " isn't there any more")))
+  (unless (os/stat p) (error (string (paths/short-home p) " isn't there any more")))
   (def given (and (= (path/dirname p) (path/dirname (string (outbox) "/x")))
                   (= :file (os/lstat p :mode))))
   # One of those Claude has given you is still to be saved.
-  (def what (if given (choose (printable (path/basename p)) [:save :open]) :open))
+  (def what (if given (prompts/choose (printable (path/basename p)) [:save :open]) :open))
   (if (= what :save)
     (save-given buf (path/basename p))
-    (do (visit p)
+    (do (buffer/visit p)
         (when-let [l (file :goto)]
-          (buffer/goto (current) [(max 0 (min (dec l) (dec (buffer/line-count (current))))) 0])))))
+          (buffer/goto (buffer/current) [(max 0 (min (dec l) (dec (buffer/line-count (buffer/current))))) 0])))))
 
 (defcommand claude/return
   "On a line of the conversation that names a file or folder, open it (or
@@ -984,7 +983,7 @@
     (and here (> col 0)) (open-named buf here)
     (= 1 (length paths)) (open-named buf (first files))
     (open-named buf
-                (let [p (choose "open" (map |{:text (short-home $) :value $} paths))]
+                (let [p (prompts/choose "open" (map |{:text (paths/short-home $) :value $} paths))]
                   (find |(= p ($ :path)) files)))))
 
 (defcommand claude/attach
@@ -993,18 +992,18 @@
   [(file :file "attach")]
   (def buf (chat-buffer))
   (def st (state buf))
-  (def path (absolute file))
-  (unless (= :file (os/stat path :mode)) (error (string "no file " (short-home path))))
+  (def path (paths/absolute file))
+  (unless (= :file (os/stat path :mode)) (error (string "no file " (paths/short-home path))))
   (def size (os/stat path :size))
-  (def limit (setting buf :claude/attach-limit))
+  (def limit (settings/setting buf :claude/attach-limit))
   (when (> size limit)
-    (error (string (short-home path) " is " size " bytes; claude/attach-limit is " limit)))
+    (error (string (paths/short-home path) " is " size " bytes; claude/attach-limit is " limit)))
   (def text (string (slurp path)))
-  (when (string/find "\0" text) (error (string (short-home path) " isn't text")))
+  (when (string/find "\0" text) (error (string (paths/short-home path) " isn't text")))
   (def attached (filter |(not= ($ :path) path) (get st :attachments @[])))
   (array/push attached {:path path :text text})
   (put st :attachments attached)
-  (message (string "attached " (short-home path) "; "
+  (message (string "attached " (paths/short-home path) "; "
                    (length attached) (if (= 1 (length attached)) " file goes" " files go")
                    " with what you send next")))
 
@@ -1013,7 +1012,7 @@
   (def st (state buf))
   (unless (st :busy) (error "claude isn't answering"))
   (put st :stopped true)
-  (stop-program (st :busy)))
+  (program/stop (st :busy)))
 
 (defcommand claude/set-table
   "Show this conversation with another translation table (spc+u first:
@@ -1022,8 +1021,8 @@
   [(table-name :table "document table")]
   (def ed (editor))
   (def buf (chat-buffer))
-  (when (ed :arg) (set-global :document/table table-name))
-  (set-local buf :document/table table-name)
+  (when (editor/argument) (settings/set-global :document/table table-name))
+  (settings/set-local buf :document/table table-name)
   (def later (and (ed :channel) (> (length (get-in buf [:claude :entries])) at-once)))
   (when later
     (message "this will take a while; carry on, and it will change when it's ready"))
@@ -1031,15 +1030,15 @@
     (fn []
       (def said (string "shown with " (document/table-for buf)))
       # You may be somewhere else by now, or in the middle of typing.
-      (when (or (not later) (and (= buf (current)) (empty? (buf :composition)) (not (ed :waiting))))
+      (when (or (not later) (and (= buf (buffer/current)) (empty? (buf :composition)) (not (editor/waiting))))
         (message said)))))
 
 # ------------------------------------------------------------------
 # Conversations
 
 (defn- start-folder []
-  (def given (setting (current) :claude/folder))
-  (absolute (if (and given (not (empty? given))) given (buffer-folder (current)))))
+  (def given (settings/setting (buffer/current) :claude/folder))
+  (paths/absolute (if (and given (not (empty? given))) given (buffer/folder (buffer/current)))))
 
 (defn- open-conversation
   "Show conversation `id` again, with what was said before."
@@ -1063,28 +1062,27 @@
 (defcommand claude/new
   "Start a new conversation with Claude, working in this buffer's folder
   (or the claude/folder setting's)." []
-  (commit-composition)
+  (editor/commit-composition)
   (def folder (start-folder))
   (new-buffer folder)
-  (message (string "a new conversation, working in " (short-home folder))))
+  (message (string "a new conversation, working in " (paths/short-home folder))))
 
 (defcommand claude/incognito
   "Start an incognito conversation with Claude, working where claude/new
   would: Dot keeps no copy of it, and Claude Code's own record of it is
   erased when you close it, start another, or quit. Claude is told not
   to remember anything from it." []
-  (commit-composition)
+  (editor/commit-composition)
   (def folder (start-folder))
   (new-buffer folder nil true)
-  (message (string "incognito, working in " (short-home folder))))
+  (message (string "incognito, working in " (paths/short-home folder))))
 
 (defcommand claude/open
   "Talk with Claude: the conversation that is open, else the last one
   you had, else a new one." []
-  (def ed (editor))
-  (commit-composition)
-  (if-let [buf (find |($ :claude) (ed :buffers))]
-    (show-buffer buf)
+  (editor/commit-composition)
+  (if-let [buf (find |($ :claude) (editor/buffers))]
+    (buffer/show buf)
     (let [index (conversations)
           latest (first (sort-by |(- (get-in index [$ :time] 0)) (keys index)))]
       (if latest
@@ -1099,11 +1097,10 @@
                  (string/join (filter |(not (empty? $)) (string/split "\n" (get c :title ""))) " ")))
   (string (if (get-in list-buf [:doomed id]) "- " "")
           (if (> (length title) 60) (string (string/slice title 0 60) "...") title)
-          ", " (time-text (get c :time 0)) ", in " (short-home (get c :folder ""))))
+          ", " (editor/time-text (get c :time 0)) ", in " (paths/short-home (get c :folder ""))))
 
 (defn- open-conversation? [id]
-  (def ed (editor))
-  (find |(= id (get-in $ [:claude :id])) (ed :buffers)))
+  (find |(= id (get-in $ [:claude :id])) (editor/buffers)))
 
 (defn- doom-conversation
   "Mark the conversation at `i` for deletion and move on to the next, or
@@ -1137,18 +1134,17 @@
   # The cursor stays on its conversation, or goes to the next one kept.
   (def here (buf :line))
   (def before (count |(index-of $ ids) (array/slice (buf :items) 0 here)))
-  (each id ids (remove-list-item buf (index-of id (buf :items))))
+  (each id ids (list/remove-item buf (index-of id (buf :items))))
   (if (empty? (buf :items))
-    (do (remove-buffer buf) (message "no conversations left"))
+    (do (buffer/remove buf) (message "no conversations left"))
     (buffer/goto buf [(min (- here before) (dec (length (buf :items)))) 0])))
 
 (defcommand claude/rename-conversation
   "Name a conversation, for the list of them: this one, or in that list
   the one under the cursor. An empty name goes back to what you first
   said." [(name :string "name")]
-  (def ed (editor))
   (def name (let [n (string/trim name)] (if (empty? n) nil n)))
-  (def buf (current))
+  (def buf (buffer/current))
   (def [id st] (cond
                  (state buf) [((state buf) :id) (state buf)]
                  (= "conversations" (buf :name)) [(get-in buf [:items (buf :line)]) nil]
@@ -1160,7 +1156,7 @@
     (when (index id)
       (put index id (put (merge (index id)) :name name))
       (save-index index)))
-  (when-let [list (find |(= "conversations" ($ :name)) (ed :buffers))
+  (when-let [list (find |(= "conversations" ($ :name)) (editor/buffers))
              i (and id (index-of id (list :items)))]
     (put-in list [:lines i] (native/utf8-decode (conversation-line list id (get (conversations) id {})))))
   (message (if name (string "named " name) "named by what you first said")))
@@ -1169,16 +1165,16 @@
   "List your conversations with Claude, newest first; return opens one,
   r names one, d marks one for deletion (a - at the start of its line
   shows it), x deletes those marked." []
-  (commit-composition)
+  (editor/commit-composition)
   (def index (conversations))
   (def ids (sort-by |(- (get-in index [$ :time] 0)) (keys index)))
   (when (empty? ids) (error "no conversations yet"))
-  (list-buffer "conversations" ids
+  (list/open "conversations" ids
             (fn [id] (conversation-line nil id (index id)))
             (fn [id] (open-conversation id (get-in index [id :folder] (start-folder))))
-            :keys {(letter "1235") (fn [id i] (call-command :claude/rename-conversation))  # r
-                   (letter "145") (fn [id i] (doom-conversation (current) id i))      # d
-                   (letter "1346") (fn [id i] (expunge-conversations (current)))}))   # x
+            :keys {(key/letter "1235") (fn [id i] (call-command :claude/rename-conversation))  # r
+                   (key/letter "145") (fn [id i] (doom-conversation (buffer/current) id i))      # d
+                   (key/letter "1346") (fn [id i] (expunge-conversations (buffer/current)))}))   # x
 
 (defcommand claude/resume
   "Carry on a Claude Code conversation by its id: one begun outside Dot,
@@ -1208,7 +1204,7 @@
 
 (defn- where [buf]
   (when-let [st (state buf)]
-    (string (if (st :incognito) "incognito, " "") "working in " (short-home (st :folder)) ", "
+    (string (if (st :incognito) "incognito, " "") "working in " (paths/short-home (st :folder)) ", "
             (if (st :busy) "answering" "waiting for you") ", "
             (if-let [pc (get-in st [:redrawing :percent])] (string "showing it all, " pc " percent, ") "")
             (length (st :replies)) (if (= 1 (length (st :replies))) " answer" " answers")
@@ -1220,9 +1216,9 @@
   :info where
   :settings {:wrap :lines}
   :bindings {[:dots (cells/dots "8")] :claude/return
-             (chord "8") :claude/return
-             (chord "26") :claude/previous-reply
-             (chord "35") :claude/next-reply}
+             (key/chord "8") :claude/return
+             (key/chord "26") :claude/previous-reply
+             (key/chord "35") :claude/next-reply}
   :mode-keys {"1" :claude/attach                 # a
               "234" :claude/stop                 # s
               "1345" :claude/new                 # n
@@ -1233,14 +1229,13 @@
 # Quitting closes no buffers, so an incognito conversation is erased
 # here: stopped if it's answering, and erased once it has stopped (or
 # after a few seconds; then the next conversation started erases it).
-(add-hook :quit
+(hooks/add-hook :quit
   (fn []
-    (def ed (editor))
-    (each buf (filter |(get-in $ [:claude :incognito]) (ed :buffers))
+    (each buf (filter |(get-in $ [:claude :incognito]) (editor/buffers))
       (def st (state buf))
       (put buf :closed true)
       (when-let [p (st :busy)]
-        (stop-program p)
+        (program/stop p)
         (var waited 0)
         (while (and (not= p (st :ended)) (< waited 30))
           (ev/sleep 0.1)
@@ -1249,8 +1244,8 @@
 
 # spc+b t o sets the output table elsewhere; here the answers are
 # already braille, so it shows the conversation again with the table.
-(bind-sequence (mode-keymaps :claude)
-               [(chord "12") (letter "2345") (letter "135")]
+(keymap/bind-sequence (keymap/modes :claude)
+               [(key/chord "12") (key/letter "2345") (key/letter "135")]
                :claude/set-table)
 
-(register-application "claude" :claude/open)
+(apps/register "claude" :claude/open)
