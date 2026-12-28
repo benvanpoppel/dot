@@ -24,7 +24,7 @@
 #                     in YAML the path to the key, server.ports[1]), and
 #                     how far the line is indented
 #   return            a new line, indented as the language has it
-#   spc+m r           run the file (language-run-command)
+#   spc+m r           run the file (language/run-command)
 #
 # It goes by patterns and indentation, not a full parser, so it's right
 # for ordinary code and can be fooled by odd code. A language is a table
@@ -38,7 +38,7 @@
 
 (defgroup programs "Programming languages." :parent :dot)
 
-(defsetting language-run-command nil
+(defsetting run-command nil
   "The shell command spc+m r runs for this buffer's file, in its folder:
   %f is the file, %n its name without the extension. None uses the
   language's own (python3 %f, sh %f, cargo run, or cc and the program
@@ -377,7 +377,7 @@
 
 (defcommand run
   "Run this buffer's file, in its folder, its output in *Async Shell
-  Output*: by language-run-command, else the language's own way." []
+  Output*: by language/run-command, else the language's own way." []
   (editor/commit-composition)
   (def buf (buffer/current))
   (def lang (lang-of buf))
@@ -385,8 +385,8 @@
   (when (buf :modified)
     (unless (prompts/y-or-n? (string "save " (buf :name) " first?")) (command/abandon))
     (call-command :buffer/save))
-  (def way (or (settings/setting buf :language-run-command) (get lang :run)
-               (error (string "nothing to run a " (lang :name) " file with: set language-run-command"))))
+  (def way (or (settings/setting buf :language/run-command) (get lang :run)
+               (error (string "nothing to run a " (lang :name) " file with: set language/run-command"))))
   (def base (let [f (last (string/split "/" file))] (first (string/split "." f))))
   (def command (if (function? way)
                  (way (shell-quote file) (shell-quote base))

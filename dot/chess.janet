@@ -46,26 +46,26 @@
 
 (defgroup chess "Chess against an engine." :parent :dot)
 
-(defsetting chess/engine "stockfish"
+(defsetting engine "stockfish"
   "The chess engine to play, a program that speaks UCI: its name on the
   PATH, or its whole path, and anything it needs after it (gnuchess
   --uci)."
   :type :string :group :chess :safe true)
 
-(defsetting chess/skill 3
+(defsetting skill 3
   "How well the engine plays, from 0 (weakest) to 20 (as well as it
   can). Engines without a Skill Level option ignore it."
   :type :number :group :chess :safe true :check |(and (int? $) (<= 0 $ 20)))
 
-(defsetting chess/think-time 1
+(defsetting think-time 1
   "Seconds the engine thinks over each move."
   :type :number :group :chess :safe true :check |(<= 0.1 $ 60))
 
-(defsetting chess/colour :white
+(defsetting colour :white
   "Which side you play: white, black, or random each game."
   :type :choice :choices [:white :black :random] :group :chess :safe true)
 
-(defsetting chess/dark-squares? false
+(defsetting dark-squares? false
   "Whether an empty dark square shows dot 3, to help you count across a
   rank. Off, every empty square is blank."
   :type :boolean :group :chess :safe true)

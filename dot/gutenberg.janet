@@ -31,21 +31,21 @@
 
 (defgroup gutenberg "Project Gutenberg's books." :parent :dot)
 
-(defsetting gutenberg/mirror "https://gutenberg.pglaf.org"
+(defsetting mirror "https://gutenberg.pglaf.org"
   "Where the catalogue and the books come from: a mirror of Project
   Gutenberg that has its cache folder."
   :type :string :group :gutenberg)
 
-(defsetting gutenberg/languages "en"
+(defsetting languages "en"
   "The languages of the books listed, by their codes, separated by
   spaces: \"en fr\". Empty for every language."
   :type :string :group :gutenberg)
 
-(defsetting gutenberg/folder "~"
+(defsetting folder "~"
   "The folder a book is saved in unless you say otherwise."
   :type :string :group :gutenberg)
 
-(defsetting gutenberg/days 30
+(defsetting days 30
   "How many days old the catalogue may be before it's fetched again."
   :type :number :group :gutenberg)
 

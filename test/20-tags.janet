@@ -75,7 +75,7 @@ JANET_FN(cfun_thing,
 (def ctags? (let [[ok code] (protect (os/execute [ctags "--version"] :p {:out (sh/devnull)}))]
               (and ok (= code 0))))
 (unless ctags? (print "   (no ctags: building tags tables not tested)"))
-(settings/set-global :ctags-program ctags)
+(settings/set-global :tags/ctags-program ctags)
 
 (defn entry [line]
   (let [[name file] (string/split "\t" line)] [name file]))
@@ -94,7 +94,7 @@ JANET_FN(cfun_thing,
        (let [names (map |(first (entry $)) ((tf 'ctags-lines) ctags root ["sub/three.c"] false))]
          (all |(index-of $ names) ["LIMIT" "Pair" "cmp_fn" "compare"])))
 
-(settings/set-global :tags-table nil)
+(settings/set-global :tags/table nil)
 (def ed (editor-with "notes"))
 (def tags (string root "/tags"))
 
@@ -107,7 +107,7 @@ JANET_FN(cfun_thing,
        (not (or (names "hidden") (names "built") (names "not-source"))))
 (check "it says how much it found, and the table becomes the global one"
        (and (peg/match ~(* (some (range "09")) " definitions from 3 files in ") (editor/message-text))
-            (= tags (settings/setting nil :tags-table))))
+            (= tags (settings/setting nil :tags/table))))
 (check "the file is sorted, in ctags' format, paths from its folder"
        (let [lines (filter |(not (string/has-prefix? "!_" $)) (string/split "\n" (string/trim (slurp tags))))]
          (and (deep= lines (sorted lines))
@@ -190,11 +190,11 @@ JANET_FN(cfun_thing,
 (run-in-command |(call-command :tags/build-file other))
 (send (typed "1345"))
 (check "with a global table already, a new one doesn't replace it"
-       (= tags (settings/setting nil :tags-table)))
+       (= tags (settings/setting nil :tags/table)))
 (call-command :tags/set-local-table other)
 (check "tags/set-local-table takes a folder, for this buffer only"
-       (and (= (string other "/tags") (settings/setting two :tags-table))
-            (= tags (settings/setting one :tags-table))))
+       (and (= (string other "/tags") (settings/setting two :tags/table))
+            (= tags (settings/setting one :tags/table))))
 (run-in-command |(call-command :tags/goto-definition))
 (send ;(comp "elsewhere") (typed "8"))
 (check "and that buffer finds its definitions there"
@@ -205,7 +205,7 @@ JANET_FN(cfun_thing,
 (check "while the others use the global one"
        (and (= one (buffer/current)) (= "no definition of elsewhere in the tags table" (editor/message-text))))
 (call-command :tags/set-global-table (string other "/tags"))
-(check "tags/set-global-table sets it for all" (= (string other "/tags") (settings/setting one :tags-table)))
+(check "tags/set-global-table sets it for all" (= (string other "/tags") (settings/setting one :tags/table)))
 (check "a table that isn't there is refused"
        (not (first (protect (call-command :tags/set-global-table (string root "/sub"))))))
 
@@ -285,5 +285,5 @@ JANET_FN(cfun_thing,
 
 (sh/rm root)
 (sh/rm other)
-(settings/set-global :tags-table nil)
+(settings/set-global :tags/table nil)
 (finish)

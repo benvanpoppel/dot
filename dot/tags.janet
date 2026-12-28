@@ -26,7 +26,7 @@
 #
 # A tags table is a file named tags, in the format ctags writes.
 # tags/build-file has Universal Ctags make it (the setting
-# ctags-program; Debian's and Raspberry Pi OS's package universal-ctags),
+# tags/ctags-program; Debian's and Raspberry Pi OS's package universal-ctags),
 # so every language ctags knows has tags; Janet, which it doesn't, it is
 # taught here: def, defn, defmacro, var, defcommand and every other
 # def... or var... form at the start of a line. Made for a folder, the table covers the files in it, and
@@ -35,7 +35,7 @@
 # are replaced: in the table in use if the file is under its folder,
 # else in a table in the file's own folder.
 #
-# The table used is the setting tags-table: the buffer's own value,
+# The table used is the setting tags/table: the buffer's own value,
 # else the global one. A folder's .dot file can set it too.
 
 (import spork/path)
@@ -45,7 +45,7 @@
 
 (defgroup tags "Tags tables: where things are defined." :parent :dot)
 
-(defsetting tags-table nil
+(defsetting table nil
   "The tags file tags/goto-definition and tags/goto-this-definition use. A
   buffer's own value (tags/set-local-table) comes before the global one
   (tags/set-global-table)."
@@ -82,7 +82,7 @@
   (def [ok proc] (protect (os/spawn args :p {:cd base :out :pipe :err :pipe})))
   (unless ok
     (error (string "tags/build-file needs " prog ": sudo apt install universal-ctags,"
-                   " or set ctags-program")))
+                   " or set tags/ctags-program")))
   (def out (:read (proc :out) :all))
   (def err (:read (proc :err) :all))
   (def code (os/proc-wait proc))
@@ -185,7 +185,7 @@
   (if (= :directory (os/stat a :mode)) (path/join a "tags") a))
 
 (defn- current-table []
-  (or (settings/setting (buffer/current) :tags-table)
+  (or (settings/setting (buffer/current) :tags/table)
       (error "no tags table: tags/build-file makes one, tags/set-global-table chooses one")))
 
 # ------------------------------------------------------------------
@@ -327,7 +327,7 @@
   (def deep (and folder? (prompts/y-or-n? "the folders inside too?")))
   # A file goes into the table in use if it's in that table's folder
   # or one inside it, else into a table in its own folder.
-  (def in-use (settings/setting (buffer/current) :tags-table))
+  (def in-use (settings/setting (buffer/current) :tags/table))
   (def out (cond
              folder? (path/join target "tags")
              (and in-use (string/has-prefix? (string (paths/folder-of (paths/absolute in-use)) "/") target))
@@ -342,9 +342,9 @@
                              :when (and (not (string/has-prefix? "." name)) (= :file (os/stat f :mode)))]
                          f)
                [target]))
-  (def [count nfiles] (write-tags (settings/setting (buffer/current) :ctags-program) out files deep (not folder?)))
-  (def global? (nil? (settings/setting nil :tags-table)))
-  (when global? (settings/set-global :tags-table out))
+  (def [count nfiles] (write-tags (settings/setting (buffer/current) :tags/ctags-program) out files deep (not folder?)))
+  (def global? (nil? (settings/setting nil :tags/table)))
+  (when global? (settings/set-global :tags/table out))
   (message (string count " definitions from " nfiles (if (= 1 nfiles) " file" " files")
                       " in " (paths/short-home out) (if global? ", now the global tags table" ""))))
 
@@ -358,12 +358,12 @@
   "Choose the tags table this buffer uses: a tags file, or a folder
   with one. Other buffers keep the global one." [(p :file "tags table")]
   (def file (check-table p))
-  (settings/set-local (buffer/current) :tags-table file)
+  (settings/set-local (buffer/current) :tags/table file)
   (message (string "this buffer uses " (paths/short-home file))))
 
 (defcommand set-global-table
   "Choose the tags table every buffer uses unless it has its own: a tags
   file, or a folder with one." [(p :file "tags table")]
   (def file (check-table p))
-  (settings/set-global :tags-table file)
+  (settings/set-global :tags/table file)
   (message (string "tags table " (paths/short-home file))))

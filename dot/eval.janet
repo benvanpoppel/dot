@@ -42,7 +42,7 @@
 # A module of yours in ~/.dot.d/autoload is a module of its own, seeing
 # what init.janet sees; one named by its path is run as init.janet is.
 # Commands defined in init.janet or evaluated code keep the names given.
-(put env :dot/command-prefix false)
+(put env :dot/name-prefix false)
 
 (put hooks/wiring :app-env env)
 
@@ -174,7 +174,7 @@
   (var problem nil)
   (var trace nil)
   (with-dyns [:out out :err out :current-file (or file (dyn :current-file))
-              :dot/command-prefix false]
+              :dot/name-prefix false]
     (try
       (each form (read-forms src) (set value (eval form env)))
       ([err fib]

@@ -42,7 +42,7 @@
 (import ./commands :prefix "")
 (import ./files)
 
-(defsetting archives/format :zip
+(defsetting format :zip
   "What z in the file manager packs into: zip, or gz, bz2 or xz (a
   .tar of that kind for a folder or several entries)."
   :type :choice :choices [:zip :gz :bz2 :xz] :group :files :safe true)

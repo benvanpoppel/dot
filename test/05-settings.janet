@@ -36,6 +36,9 @@
 (import ../dot/settings)
 (import ../dot/config)
 (import ../dot/native)
+
+# Settings declared here keep the names given.
+(setdyn :dot/name-prefix false)
 (use ./helpers)
 
 (print "-- settings")
@@ -407,7 +410,7 @@
       ed (editor-with "")]
   (os/mkdir dir)
   (spit (string dir "/soup.janet")
-        (string "(defsetting soup/salt 1 \"Salt.\" :type :number)\n"
+        (string "(defsetting salt 1 \"Salt.\" :type :number)\n"
                 "(defcommand make \"Make soup.\" [(n :number \"bowls\")] (message (string \"soup \" n)))\n"
                 "(defcommand stir \"Stir.\" [] (message \"stirred\"))\n"
                 "(defmode soup \"Soup notes.\" :parent :text :settings {:wrap :lines} :files [\".soup\"])\n"

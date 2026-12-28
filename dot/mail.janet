@@ -74,42 +74,42 @@
 
 (defgroup mail "Mail." :parent :dot)
 
-(defsetting mail/himalaya-program "himalaya"
+(defsetting himalaya-program "himalaya"
   "The Himalaya program, which reads and changes the mail store: a name
   (looked for in Dot's build/bin, ~/.dot.d/bin, then your PATH) or a
   full path."
   :type :string :group :mail)
 
-(defsetting mail/neverest-program "neverest"
+(defsetting neverest-program "neverest"
   "The Neverest program, which syncs the mail store with your server."
   :type :string :group :mail)
 
-(defsetting mail/account nil
+(defsetting account nil
   "The account to use, as named in ~/.dot.d/mail/himalaya.toml; none
   uses the first one there."
   :type :string :nullable true :group :mail)
 
-(defsetting mail/sync-minutes 10
+(defsetting sync-minutes 10
   "How often mail syncs by itself once you've opened it, in minutes; 0
   for only when you ask."
   :type :number :group :mail :check |(<= 0 $ 1440))
 
-(defsetting mail/send-at-once? true
+(defsetting send-at-once? true
   "Whether a message you send goes straight away (a sync starts at
   once) or waits for the next sync: the timed one, or s."
   :type :boolean :group :mail)
 
-(defsetting mail/sync-timeout 300
+(defsetting sync-timeout 300
   "The longest a sync may take, in seconds, before it's stopped (to be
   picked up by the next one)."
   :type :number :group :mail :check |(<= 10 $ 86400))
 
-(defsetting mail/list-limit 50
+(defsetting list-limit 50
   "How many messages the list shows at a time; \"more\" at the end
   fetches the next lot."
   :type :number :group :mail :check |(<= 5 $ 1000))
 
-(defsetting mail/attachments-folder "~/Downloads"
+(defsetting attachments-folder "~/Downloads"
   "Where v in a message saves its attachments."
   :type :string :group :mail)
 

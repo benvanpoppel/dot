@@ -26,7 +26,7 @@
 
 (defgroup stopwatch "The stopwatch." :parent :dot)
 
-(defsetting stopwatch/refresh-interval 1
+(defsetting refresh-interval 1
   "How often the stopwatch's display changes, in seconds: 1 shows whole
   seconds, 0.1 tenths, 0.01 hundredths."
   :type :number :group :stopwatch :check |(<= 0.01 $ 60))

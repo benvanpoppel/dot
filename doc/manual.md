@@ -1815,7 +1815,7 @@ the file manager. The rest are by name, with spc+x:
 | `tags/go-back` | Go back to where you were before the last jump to a definition; again, to before the one before |
 
 `tags/build-file` has Universal Ctags make the table
-(`sudo apt install universal-ctags`; the `ctags-program` setting names
+(`sudo apt install universal-ctags`; the `tags/ctags-program` setting names
 it if it isn't `ctags` on your PATH), so every language ctags knows
 has tags: C, Python, shell, Markdown headings and well over a hundred
 more. Janet, which ctags doesn't know, Dot teaches it: a definition is
@@ -1830,7 +1830,7 @@ definitions are replaced: in the table in use if the file is in its
 folder or one inside it, otherwise in a `tags` file next to it. The
 first table you make becomes the global one.
 
-The table is the `tags-table` setting, so a folder's `.dot` file can
+The table is the `tags/table` setting, so a folder's `.dot` file can
 choose one for everything in it. A table ctags made outside Dot works
 as well.
 
@@ -1911,7 +1911,7 @@ spc+i says what holds the cursor and how far the line is indented:
 "Python, in method save, in class Store, indent 8". In YAML it gives the
 path to the key: "server.ports[1].proto, indent 6".
 
-The `language-run-command` setting (group programs) replaces the way a
+The `language/run-command` setting (group programs) replaces the way a
 file runs, for one file or a folder in its `.dot`: `%f` is the file,
 `%n` its name without the extension, for example `"make %n && ./%n"`.
 Dot offers to save the file first.

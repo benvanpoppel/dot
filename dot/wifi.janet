@@ -31,7 +31,7 @@
 
 (defgroup wifi "WiFi." :parent :dot)
 
-(defsetting wifi/program "nmcli"
+(defsetting program "nmcli"
   "NetworkManager's program, which Dot sets WiFi up through."
   :type :string :group :wifi)
 

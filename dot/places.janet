@@ -36,11 +36,11 @@
 
 (defgroup known "Remembering where you were." :parent :dot)
 
-(defsetting places/remember? true
+(defsetting remember? true
   "Whether Dot remembers where you were in each file and goes back there."
   :type :boolean :group :places)
 
-(defsetting places/limit 300
+(defsetting limit 300
   "How many files' places are kept; the oldest are forgotten first
   (never ones with bookmarks)."
   :type :number :group :places :check |(<= 10 $ 100000))

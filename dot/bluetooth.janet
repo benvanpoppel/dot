@@ -33,11 +33,11 @@
 
 (defgroup bluetooth "Bluetooth." :parent :dot)
 
-(defsetting bluetooth/program "bluetoothctl"
+(defsetting program "bluetoothctl"
   "BlueZ's program, which Dot sets Bluetooth up through."
   :type :string :group :bluetooth)
 
-(defsetting bluetooth/scan-seconds 10
+(defsetting scan-seconds 10
   "How long to look for devices, in seconds."
   :type :number :group :bluetooth :check |(<= 1 $ 120))
 

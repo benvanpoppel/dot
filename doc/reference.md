@@ -1062,7 +1062,7 @@ A number given first with spc+u repeats it.
 
 ## `language/run`
 
-Run this buffer's file, in its folder, its output in \*Async Shell Output\*: by language-run-command, else the language's own way.
+Run this buffer's file, in its folder, its output in \*Async Shell Output\*: by language/run-command, else the language's own way.
 
 Keys: f3+r, spc+m r in C mode; f3+r, spc+m r in Python mode; f3+r, spc+m r in Rust mode; f3+r, spc+m r in Shell mode.
 
@@ -2322,7 +2322,7 @@ Type: number. Default: `300`.
 
 Programming languages.
 
-#### `language-run-command`
+#### `language/run-command`
 
 The shell command spc+m r runs for this buffer's file, in its folder: %f is the file, %n its name without the extension. None uses the language's own (python3 %f, sh %f, cargo run, or cc and the program it makes).
 
@@ -2358,13 +2358,13 @@ Type: number. Default: `1`.
 
 Tags tables: where things are defined.
 
-#### `ctags-program`
+#### `tags/ctags-program`
 
 The program tags/build-file runs: Universal Ctags (sudo apt install universal-ctags), a name on your PATH or a full path.
 
 Type: string. Default: `"ctags"`.
 
-#### `tags-table`
+#### `tags/table`
 
 The tags file tags/goto-definition and tags/goto-this-definition use. A buffer's own value (tags/set-local-table) comes before the global one (tags/set-global-table).
 
@@ -3724,7 +3724,7 @@ The name command `name` goes by now: itself, unless it's an old name.
 
 Function: `(command/prefix-here)`.
 
-The prefix defcommand gives a command named here without one: the dynamic binding :dot/command-prefix if it's set (false for none), else the name of the file being loaded, the name other modules import it under. init.janet and evaluated code get none; a file in apps/ gets its name too.
+The prefix defcommand and defsetting give what is named here: the dynamic binding :dot/name-prefix if it's set (false for none), else the name of the file being loaded, the name other modules import it under. init.janet and evaluated code get none; a file in apps/ gets its name too.
 
 #### `command/read-arg`
 
@@ -5652,7 +5652,7 @@ Move to the definition before this one (in YAML, the key).
 
 Function: `(language/run)`.
 
-Run this buffer's file, in its folder, its output in \*Async Shell Output\*: by language-run-command, else the language's own way.
+Run this buffer's file, in its folder, its output in \*Async Shell Output\*: by language/run-command, else the language's own way.
 
 #### `language/up`
 
@@ -6810,7 +6810,7 @@ Declare a setting. Options: :type (see Types; :data if not given), :choices, :nu
 
 Macro: `(defsetting name dflt docstring & opts)`.
 
-(defsetting name default "doc" :type :choice :choices \[...] :group g :safe true)
+(defsetting name default "doc" :type :choice :choices \[...] :group g :safe true) In a module's own file the setting's name is the module's name, a slash and `name`, as a command's is: in mail.janet, (defsetting signature ...) declares mail/signature. Dot's own settings, declared here in settings.janet, have no prefix, nor do those declared in init.janet or evaluated code. `name` itself has no slash.
 
 #### `settings/glob-match?`
 

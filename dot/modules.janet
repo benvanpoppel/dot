@@ -84,7 +84,7 @@
        (defer (put module/loading path nil)
          # Its commands take its name as their prefix, as in Dot's own.
          (def env (make-env (or (hooks/wiring :app-env) (curenv))))
-         (put env :dot/command-prefix :file)
+         (put env :dot/name-prefix :file)
          (dofile path :env env))))
 
 (unless (find |(= (first $) find-own) module/paths)

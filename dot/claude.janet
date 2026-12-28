@@ -74,11 +74,11 @@
 
 (defgroup claude "Talking with Claude." :parent :dot)
 
-(defsetting claude/program "claude"
+(defsetting program "claude"
   "The Claude Code program: a name on your PATH, or a full path."
   :type :string :group :claude)
 
-(defsetting claude/permission-mode "acceptEdits"
+(defsetting permission-mode "acceptEdits"
   "What Claude may do without asking: acceptEdits lets it change files in
   its folder; plan lets it look and propose but change nothing; dontAsk
   refuses whatever would need asking; auto has a classifier judge each
@@ -87,41 +87,41 @@
   permission modes."
   :type :string :group :claude)
 
-(defsetting claude/ask-permission? true
+(defsetting ask-permission? true
   "Whether Dot asks you, y or n, when Claude wants to do something the
   permission mode doesn't allow. Off, it is refused at once."
   :type :boolean :group :claude)
 
-(defsetting claude/permission-timeout 10
+(defsetting permission-timeout 10
   "Minutes Claude waits for your y or n before taking it as no."
   :type :number :group :claude)
 
-(defsetting claude/allowed-tools ""
+(defsetting allowed-tools ""
   "Tools Claude may use without asking, beyond what the permission mode
   allows, in Claude Code's rule syntax, separated by commas:
   Bash(git *),Bash(make *). Empty for none."
   :type :string :group :claude)
 
-(defsetting claude/model nil
+(defsetting model nil
   "The model to ask for (sonnet, opus...); none uses Claude Code's own
   choice."
   :type :string :nullable true :group :claude)
 
-(defsetting claude/folder nil
+(defsetting folder nil
   "The folder a new conversation works in; none uses the folder of the
   buffer you start it from."
   :type :string :nullable true :group :claude)
 
-(defsetting claude/attach-limit 200000
+(defsetting attach-limit 200000
   "The largest file spc+m a attaches, in bytes: what's attached is sent
   whole, in what you say."
   :type :number :group :claude)
 
-(defsetting claude/your-prefix "⠶⠀"
+(defsetting your-prefix "⠶⠀"
   "Braille put before what you said, to tell it from what Claude said."
   :type :string :group :claude)
 
-(defsetting claude/note-prefix "⠒⠀"
+(defsetting note-prefix "⠒⠀"
   "Braille put before a note of something Claude did or couldn't do."
   :type :string :group :claude)
 

@@ -36,6 +36,7 @@
 (import ./paths)
 (import ./hooks)
 (import ./native)
+(import ./command)
 (import ./command :prefix "" :only [call-command called-as-command? defcommand])
 
 (hooks/later editor editor/argument message)
@@ -203,9 +204,19 @@
   name)
 
 (defmacro defsetting
-  "(defsetting name default \"doc\" :type :choice :choices [...] :group g :safe true)"
+  "(defsetting name default \"doc\" :type :choice :choices [...] :group g :safe true)
+
+  In a module's own file the setting's name is the module's name, a
+  slash and `name`, as a command's is: in mail.janet, (defsetting
+  account ...) declares mail/account. Dot's own settings, declared
+  here in settings.janet, have no prefix, nor do those declared in
+  init.janet or evaluated code. `name` itself has no slash."
   [name dflt docstring & opts]
-  ~(,define-setting ,(keyword name) ,dflt ,docstring ,;opts))
+  (when (string/find "/" name)
+    (error (string "defsetting " name ": a setting is named without a slash; "
+                   "its module's name is put on for it")))
+  (def prefix (let [p (command/prefix-here)] (unless (= p "settings") p)))
+  ~(,define-setting ,(keyword (if prefix (string prefix "/" name) name)) ,dflt ,docstring ,;opts))
 
 (def renamed-settings
   "Settings that had other names: old -> new. An old name is read as the
@@ -213,6 +224,10 @@
   with the new; a file's or folder's settings; init.janet). Interactive
   fiction's are now the dot-intfiction app's."
   {
+   # Named by their modules since December 2026.
+   :language-run-command :language/run-command
+   :tags-table :tags/table
+   :ctags-program :tags/ctags-program
    # On/off settings end in ? since December 2026.
    :chess/dark-squares :chess/dark-squares?
    :claude/ask-permission :claude/ask-permission?

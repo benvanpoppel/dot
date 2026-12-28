@@ -38,7 +38,7 @@
 (import ../dot/native)
 
 # Commands defined here are test/...
-(setdyn :dot/command-prefix "test")
+(setdyn :dot/name-prefix "test")
 (use ./helpers)
 
 (print "-- prompts from code, thumb keys")

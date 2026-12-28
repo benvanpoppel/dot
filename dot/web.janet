@@ -44,22 +44,22 @@
 
 (defgroup web "The web." :parent :dot)
 
-(defsetting web/program "chromium-headless-shell"
+(defsetting program "chromium-headless-shell"
   "Chromium, to read pages with: chromium-headless-shell, or chromium
   (the whole browser, which a few sites treat better)."
   :type :string :group :web)
 
-(defsetting web/search "https://marginalia-search.com/search?query="
+(defsetting search "https://marginalia-search.com/search?query="
   "Where plain words are searched for: an address the words go on the
   end of. With a key for Brave's search service (web/search-key),
   searches go there instead."
   :type :string :group :web)
 
-(defsetting web/search-country "ALL"
+(defsetting search-country "ALL"
   "The country Brave's results are for, as two letters (AU, GB), or ALL."
   :type :string :group :web)
 
-(defsetting web/timeout 30
+(defsetting timeout 30
   "Seconds to wait for a page before giving up on it."
   :type :number :group :web)
 

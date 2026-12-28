@@ -65,8 +65,11 @@ so the module's own file needn't keep saying it: in `soup.janet`,
 by that name, and the function `make`, which the module calls as
 `make` and other modules as `soup/make`. Dot's own modules are the
 same: `mail.janet` defines `expunge`, the command mail/expunge.
-`defcommand` refuses a name with a slash in it, since in Dot a slash
-always means a module. A file in `apps/` gets its file's name as a
+Settings are the same: `(defsetting account ...)` in `mail.janet`
+declares mail/account, and code reads it as `:mail/account`. Dot's
+own settings, declared in `settings.janet`, have no prefix.
+`defcommand` and `defsetting` refuse a name with a slash in it, since
+in Dot a slash always means a module. A file in `apps/` gets its file's name as a
 module does. Commands defined in `init.janet` or evaluated in a Janet
 buffer belong to no module, so they are named as written (`hello`
 below).
@@ -164,11 +167,11 @@ there and then. `help/reference` lists every name.
 
 An app is a Janet file that adds commands and settings and, if it
 likes, a place on the menu. One in `apps/`, say `salad.janet`, runs
-where `init.janet` does; its commands take the file's name, as a
-module's do:
+where `init.janet` does; its commands and settings take the file's
+name, as a module's do (the setting is salad/preference):
 
 ```janet
-(defsetting salad/preference :crisp "How you like your salad."
+(defsetting preference :crisp "How you like your salad."
   :type :choice :choices [:crisp :tired :glutinous] :safe true)
 (defcommand report "Report on the salad." []
   (message (string "salad " (settings/current :salad/preference))))

@@ -65,7 +65,7 @@
 
 # The editor's own commands are named in full here: text-mode and
 # braille-mode keep the bare names their mode hooks use.
-(setdyn :dot/command-prefix false)
+(setdyn :dot/name-prefix false)
 
 # ------------------------------------------------------------------
 # Key bindings

@@ -41,26 +41,26 @@
 
 (defgroup fourfall "Fourfall, falling blocks on one line of braille." :parent :dot)
 
-(defsetting fourfall/timed? true
+(defsetting timed? true
   "Whether pieces fall by themselves. Off, a piece moves only when you
   move it: dot 4 steps it towards the floor, and it lands when it can
   step no further."
   :type :boolean :group :fourfall :safe true)
 
-(defsetting fourfall/speed 1.5
+(defsetting speed 1.5
   "Seconds a piece takes to fall one row at the first level. Each level
   after is a tenth quicker, down to a tenth of a second."
   :type :number :group :fourfall :safe true :check |(<= 0.1 $ 10))
 
-(defsetting fourfall/depth 10
+(defsetting depth 10
   "How deep the well is, in cells: two rows a cell."
   :type :number :group :fourfall :safe true :check |(and (int? $) (<= 4 $ 30)))
 
-(defsetting fourfall/rows-a-level 10
+(defsetting rows-a-level 10
   "Rows to clear for each new level."
   :type :number :group :fourfall :safe true :check |(and (int? $) (<= 1 $ 100)))
 
-(defsetting fourfall/blink-piece? false
+(defsetting blink-piece? false
   "Whether the falling piece blinks with the cursor, to tell it from
   what has landed."
   :type :boolean :group :fourfall :safe true)

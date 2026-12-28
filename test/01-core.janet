@@ -38,7 +38,7 @@
 (import ../dot/native)
 
 # Commands defined here are test/...
-(setdyn :dot/command-prefix "test")
+(setdyn :dot/name-prefix "test")
 (use ./helpers)
 
 (print "-- cells and keys")
@@ -475,7 +475,7 @@
          (deep= @[:cursor/to-line] (command/complete "to-line")))
   (check "or by its old name" (deep= @[:buffer/save] (command/complete "save")))
   # In a module's own file, the module's name is put on for you.
-  (def soup (with-dyns [:current-file "/tmp/autoload/soup.janet" :dot/command-prefix :file]
+  (def soup (with-dyns [:current-file "/tmp/autoload/soup.janet" :dot/name-prefix :file]
               (eval '(do (defcommand make "Make soup." [] :soup) make))))
   (check "a command defined in a module takes the module's name as its prefix"
          (and (command/entry :soup/make) (nil? (command/entry :make))))
@@ -485,7 +485,14 @@
          (not (first (protect (eval '(defcommand other/stir "Stir." [] :stirred))))))
   (eval/evaluate "(defcommand typed-here \"Typed here.\" [] :typed)" "/tmp/notes.janet")
   (check "evaluated code keeps the name given, wherever its file is"
-         (= :typed (call-command :typed-here))))
+         (= :typed (call-command :typed-here)))
+  (with-dyns [:current-file "/tmp/autoload/soup.janet" :dot/name-prefix :file]
+    (eval '(defsetting salt 1 "Salt." :type :number)))
+  (check "a setting declared in a module takes the module's name as its prefix"
+         (and (settings/all-settings :soup/salt) (nil? (settings/all-settings :salt))))
+  (check "and a setting's name with a slash is refused"
+         (not (first (protect (eval '(defsetting other/pepper 1 "Pepper." :type :number))))))
+  (check "Dot's own settings have no prefix" (settings/all-settings :status-cells)))
 
 # A slash means a module: no module of Dot's defines a name with one.
 (let [here (dyn :current-file)

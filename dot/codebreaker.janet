@@ -53,24 +53,24 @@
 
 (defgroup codebreaker "Codebreaker, guessing a code of letters." :parent :dot)
 
-(defsetting codebreaker/pegs 4
+(defsetting pegs 4
   "How many letters the code has."
   :type :number :group :codebreaker :safe true :check |(and (int? $) (<= 2 $ 8)))
 
-(defsetting codebreaker/letters 6
+(defsetting letters 6
   "How many letters it's made from, from a: 6 is a to f."
   :type :number :group :codebreaker :safe true :check |(and (int? $) (<= 2 $ 8)))
 
-(defsetting codebreaker/guesses 10
+(defsetting guesses 10
   "How many guesses you have."
   :type :number :group :codebreaker :safe true :check |(and (int? $) (<= 1 $ 30)))
 
-(defsetting codebreaker/repeats? true
+(defsetting repeats? true
   "Whether a letter can be in the code more than once. Off, the code
   needs at least as many letters to choose from as it is long."
   :type :boolean :group :codebreaker :safe true)
 
-(defsetting codebreaker/clues :counts
+(defsetting clues :counts
   "How a guess is marked. counts: a cell after it, a dot on the right
   for each letter in its place, one on the left for each in the code
   elsewhere. places: dot 8 on each letter in its place, dot 7 on each in

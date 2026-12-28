@@ -120,8 +120,8 @@
   "Run a file in apps/ as init.janet is run, but with its commands taking
   its file's name as their prefix, as a module's do."
   [path]
-  (put eval/env :dot/command-prefix :file)
-  (defer (put eval/env :dot/command-prefix false)
+  (put eval/env :dot/name-prefix :file)
+  (defer (put eval/env :dot/name-prefix false)
     (run-file path)))
 
 (defn load-apps

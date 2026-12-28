@@ -86,43 +86,43 @@
 
 (defgroup documents "Viewing documents." :parent :dot)
 
-(defsetting document/paragraphs :blank-line
+(defsetting paragraphs :blank-line
   "How paragraphs are told apart: a blank line between them, two blank
   cells at the start of each, or nothing."
   :type :choice :choices [:blank-line :indent :plain] :group :documents :safe true)
 
-(defsetting document/run-in-headings 4
+(defsetting run-in-headings 4
   "Headings of this level and deeper run into their text instead of
   standing on a line of their own. 7 means none do."
   :type :number :group :documents :safe true :check |(<= 1 $ 7))
 
-(defsetting document/emphasis? true
+(defsetting emphasis? true
   "Whether italics, bold and underlining are shown with braille indicators."
   :type :boolean :group :documents :safe true)
 
-(defsetting document/tables :rows
+(defsetting tables :rows
   "How tables read: rows puts a row on a line, its cells separated;
   cells puts each cell on a line after its column's heading."
   :type :choice :choices [:rows :cells] :group :documents :safe true)
 
-(defsetting document/table nil
+(defsetting table nil
   "Table for translating documents; none uses your output table, or
   failing that text mode's (with your rules). A .janet table works, but
   without emphasis indicators for now."
   :type :table :nullable true :group :documents :safe true)
 
-(defsetting document/code-table nil
+(defsetting code-table nil
   "Table for code in documents, both code blocks and code within a line.
   None uses the code-table setting for code blocks, and the document's
   own table, uncontracted, for code within a line."
   :type :table :nullable true :group :documents :safe true)
 
-(defsetting document/styles {}
+(defsetting styles {}
   "Your changes to how elements look: {element {field value}}, e.g.
   {:heading-1 {:prefix \"⠿⠀\"} :quote {:indent 4}}. See document.janet."
   :type :data :group :documents :safe true)
 
-(defsetting document/pdftotext-program "pdftotext"
+(defsetting pdftotext-program "pdftotext"
   "The pdftotext program (part of poppler), for PDFs: a name on your
   PATH, or a full path."
   :type :string :group :documents)

@@ -40,16 +40,16 @@
 
 (defgroup files "The file manager." :parent :dot)
 
-(defsetting files/fields [:size :date]
+(defsetting fields [:size :date]
   "What each line shows after the name: size, date changed."
   :type :set :choices [:size :date] :group :files :safe true)
 
-(defsetting files/sort :name
+(defsetting sort :name
   "How the file manager sorts: by name, size (largest first) or date
   (newest first). Folders always come first."
   :type :choice :choices [:name :size :date] :group :files :safe true)
 
-(defsetting files/hidden? false
+(defsetting hidden? false
   "Whether the file manager shows hidden files (names starting with a dot)."
   :type :boolean :group :files :safe true)
 

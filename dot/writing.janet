@@ -68,12 +68,12 @@
 # The checker is aspell or hunspell, run with -a: Dot sends a line, it
 # answers with the words it doesn't know and what it would suggest.
 
-(defsetting writing/spell-program "aspell"
+(defsetting spell-program "aspell"
   "The spelling checker: aspell or hunspell, a name on your PATH or a
   full path."
   :type :string :group :writing)
 
-(defsetting writing/spell-language "en_AU"
+(defsetting spell-language "en_AU"
   "The dictionary the spelling checker uses: en_AU, en_GB, en_US..."
   :type :string :group :writing :safe true)
 
@@ -227,7 +227,7 @@
 # ------------------------------------------------------------------
 # Finding text across files
 
-(defsetting writing/search-limit 2000000
+(defsetting search-limit 2000000
   "Files bigger than this many bytes are skipped when searching a folder."
   :type :number :group :writing)
 

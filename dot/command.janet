@@ -215,13 +215,13 @@
   (truthy? (dyn :dot/as-command)))
 
 (defn prefix-here
-  "The prefix defcommand gives a command named here without one: the
-  dynamic binding :dot/command-prefix if it's set (false for none), else
+  "The prefix defcommand and defsetting give what is named here: the
+  dynamic binding :dot/name-prefix if it's set (false for none), else
   the name of the file being loaded, the name other modules import it
   under. init.janet and evaluated code get none; a file in apps/ gets
   its name too."
   []
-  (def p (dyn :dot/command-prefix :file))
+  (def p (dyn :dot/name-prefix :file))
   (if (= p :file)
     (when-let [f (dyn :current-file)]
       (def base (last (string/split "/" f)))
