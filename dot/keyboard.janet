@@ -23,6 +23,8 @@
 #                            see its keys as well
 #   (read-key stream)        the next key event: {:key :press :repeat},
 #                            :key a name like :f or :space; nil at the end
+#   (read-keys stream held)  the next key events that came together, keys
+#                            let go first
 #   (release stream)         give a grabbed device back
 #   (source ch part make-assembler)  a keyboard as a source of Dot
 #                            events, given to channel ch
@@ -122,6 +124,61 @@
       (set found {:key (key-name code) :code code :press (not= value 0) :repeat (= value 2)})))
   found)
 
+(defn- catch-up
+  "Key events that take `held` (codes down, as far as Dot knows) to
+  `now`, the codes really down."
+  [held now]
+  (def ev (fn [code press] {:key (key-name code) :code code :press press :repeat false}))
+  (array/concat @[]
+                (seq [c :in (sort (keys held)) :unless (index-of c now)] (ev c false))
+                (seq [c :in now :unless (held c)] (ev c true))))
+
+(defn read-keys
+  "The next key events from `s` that came at one moment, as an array of
+  read-key's; nil when the device has gone. A keyboard reports its keys
+  every few milliseconds (16, for some), and Linux gives what changed
+  between two reports in the order of the keys, not of the fingers: so
+  keys let go come first here, or a chord let go just as the next begins
+  would run into it.
+
+  `held` is a table, empty at first, that this keeps: the codes of the
+  keys down. When Linux says it has lost events (Dot was too long
+  reading them), the keys really down are asked for (`held-now`,
+  a function of the stream; native/evdev-held), and what changed is given
+  as events, so no key stays down for ever."
+  [s held &opt held-now]
+  (default held-now native/evdev-held)
+  (def off (- event-size 8))
+  (def ups @[])
+  (def downs @[])
+  (var lost false)
+  (var out nil)
+  (var gone false)
+  (while (not (or out gone))
+    (def b (ev/read s event-size))
+    (if (or (nil? b) (< (length b) event-size))
+      (set gone true)
+      (let [type (u16 b off) code (u16 b (+ off 2)) value (s32 b (+ off 4))]
+        (cond
+          # SYN_DROPPED: what's here, up to the next report, is no use
+          (and (= type 0) (= code 3)) (set lost true)
+          # SYN_REPORT: the end of what came together
+          (and (= type 0) (= code 0))
+          (if lost
+            (let [evs (catch-up held (held-now s))]
+              (set lost false)
+              (array/clear ups)
+              (array/clear downs)
+              (unless (empty? evs) (set out evs)))
+            (unless (and (empty? ups) (empty? downs))
+              (set out (array/concat @[] ups downs))))
+          (and (= type ev-key) (not lost))
+          (array/push (if (= value 0) ups downs)
+                      {:key (key-name code) :code code :press (not= value 0) :repeat (= value 2)})))))
+  (when out
+    (each k out (put held (k :code) (when (k :press) true))))
+  out)
+
 # ------------------------------------------------------------------
 # Consoles: the keyboard is Dot's only while Dot's console is showing
 
@@ -194,10 +251,11 @@
   (defn reader [path s]
     (ev/spawn
       (var going true)
+      (def held @{})
       (while going
-        (def [ok k] (protect (read-key s)))
-        (if (and ok k)
-          (when here (handle k))
+        (def [ok ks] (protect (read-keys s held)))
+        (if (and ok ks)
+          (when here (each k ks (handle k)))
           (set going false)))
       (protect (:close s))
       (put open-devs path nil)))

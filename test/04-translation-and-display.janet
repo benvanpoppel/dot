@@ -351,6 +351,32 @@
          (deep= @[[:f true false] [:space true false] [:f false false] [:f true true]]
                 (map |[($ :key) ($ :press) ($ :repeat)] es))))
 
+# Keys that came together, and events lost
+(let [[r w] (os/pipe)
+      size (if (index-of (os/arch) [:x64 :aarch64 :riscv64 :ppc64 :sparc]) 24 16)
+      event (fn [type code value]
+              (def b (buffer/new-filled size 0))
+              (def off (- size 8))
+              (put b off type) (put b (+ off 2) code) (put b (+ off 4) value)
+              b)
+      held @{}
+      asm (key/keyboard-assembler (fn [] :perkins))
+      dots (fn [] (def out @[])
+             (while (def ks (keyboard/read-keys r held (fn [_] [36])))
+               (each k ks (when-let [e (asm k)] (array/push out (e :dots)))))
+             out)]
+  (each e [[1 33 1] [0 0 0]                       # f
+           [1 36 1] [1 33 0] [0 0 0]              # j goes down as f comes up
+           [1 36 0] [0 0 0]
+           [1 32 1] [0 0 0]                       # d, whose letting go is lost
+           [0 3 0] [1 31 1] [0 0 0]               # and j is really down
+           [1 36 0] [0 0 0]]
+    (:write w (event ;e)))
+  (:close w)
+  (check "keyboard: a chord begun as the last is let go is its own, and a lost release is made up"
+         (deep= @[(d "1") (d "4") (d "2") (d "4")] (dots)))
+  (check "keyboard: nothing is left held" (empty? held)))
+
 # An error flashes every dot, then says what it was.
 (let [ed (editor-with "said> ")
       buf (buffer/current)

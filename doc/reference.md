@@ -5482,6 +5482,12 @@ Function: `(keyboard/read-key s)`.
 
 The next key event from `s`: {:key :press :repeat :code}; nil when the device has gone.
 
+#### `keyboard/read-keys`
+
+Function: `(keyboard/read-keys s held &opt held-now)`.
+
+The next key events from `s` that came at one moment, as an array of read-key's; nil when the device has gone. A keyboard reports its keys every few milliseconds (16, for some), and Linux gives what changed between two reports in the order of the keys, not of the fingers: so keys let go come first here, or a chord let go just as the next begins would run into it. `held` is a table, empty at first, that this keeps: the codes of the keys down. When Linux says it has lost events (Dot was too long reading them), the keys really down are asked for (`held-now`, a function of the stream; native/evdev-held), and what changed is given as events, so no key stays down for ever.
+
 #### `keyboard/release`
 
 Function: `(keyboard/release s)`.
@@ -7921,6 +7927,12 @@ Show dot patterns.
 Function: `(native/evdev-grab stream on?)`.
 
 Take an input device for this process alone, or give it back.
+
+#### `native/evdev-held`
+
+Function: `(native/evdev-held stream)`.
+
+The codes of the keys an input device has down now.
 
 #### `native/louis-version`
 

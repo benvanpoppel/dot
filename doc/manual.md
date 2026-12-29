@@ -303,6 +303,21 @@ needs, `on` makes the N key turn N-key rollover on, you press N once,
 and `restore` puts N back. With it on, the keys may come through
 another of the keyboard's devices; Dot reads all of them.
 
+On a Raspberry Pi, a keyboard with N-key rollover on may be read only
+every 16 milliseconds, as mice are there, if it sends its keys through
+the same USB interface as its mouse keys. Chords then lag, lose dots or
+split. `echo 0 | sudo tee /sys/module/usbhid/parameters/mousepoll`, then
+unplugging the keyboard and plugging it in again, has it read as often
+as it asks, until the Pi restarts; `usbhid.mousepoll=0` added to the one
+line of `/boot/firmware/cmdline.txt` makes that permanent.
+
+If chords come out wrong though all the keys arrive,
+`tools/keyboard-record.janet` writes down when each key goes down and
+up. Run it on a console other than Dot's, with part of the keyboard's
+name and a file to write: `janet tools/keyboard-record.janet keychron
+keys.txt`. Everything typed goes into the file, so type nothing private;
+Escape twice ends it.
+
 # Source formats and views
 
 Every buffer keeps one canonical text, the one you visit, edit and save,

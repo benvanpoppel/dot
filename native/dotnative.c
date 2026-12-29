@@ -751,6 +751,27 @@ static Janet cfun_evdev_grab(int32_t argc, Janet *argv) {
 #endif
 }
 
+/* (evdev-held stream): the codes of the keys an input device has down
+ * now, for when Linux has lost some of its events. */
+static Janet cfun_evdev_held(int32_t argc, Janet *argv) {
+    janet_fixarity(argc, 1);
+#ifdef __linux__
+    JanetStream *s = (JanetStream *) janet_getabstract(argv, 0, &janet_stream_type);
+    unsigned char bits[KEY_MAX / 8 + 1];
+    memset(bits, 0, sizeof bits);
+    if (ioctl((int) s->handle, EVIOCGKEY(sizeof bits), bits) < 0)
+        janet_panicf("cannot ask the keyboard what is held: %s", strerror(errno));
+    JanetArray *out = janet_array(8);
+    for (int code = 0; code <= KEY_MAX; code++)
+        if (bits[code / 8] & (1 << (code % 8)))
+            janet_array_push(out, janet_wrap_integer(code));
+    return janet_wrap_array(out);
+#else
+    (void) argv;
+    janet_panic("keyboards are read only on Linux");
+#endif
+}
+
 /* (vt-activate n): switch to text console n, as Ctrl+Alt+Fn does; a
  * program may switch from its own console (its controlling tty). */
 static Janet cfun_vt_activate(int32_t argc, Janet *argv) {
@@ -916,6 +937,8 @@ static const JanetReg cfuns[] = {
      "(vt-activate n)\n\nSwitch to text console n, from Dot's own console."},
     {"evdev-grab", cfun_evdev_grab,
      "(evdev-grab stream on?)\n\nTake an input device for this process alone, or give it back."},
+    {"evdev-held", cfun_evdev_held,
+     "(evdev-held stream)\n\nThe codes of the keys an input device has down now."},
     {NULL, NULL, NULL}
 };
 
