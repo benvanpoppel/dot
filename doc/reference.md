@@ -152,7 +152,7 @@ Keys: alt+f alt+s, alt+f s, spc+f s.
 
 ## `buffer/save-as`
 
-Save the buffer to a new file.
+Save the buffer to a new file. A buffer with no file, or still named after the file it had, takes the new file's name.
 
 Keys: alt+f a, alt+f alt+a, spc+f a.
 
@@ -3226,7 +3226,7 @@ Save the buffer to its file.
 
 Function: `(buffer/save-as path)`.
 
-Save the buffer to a new file.
+Save the buffer to a new file. A buffer with no file, or still named after the file it had, takes the new file's name.
 
 #### `buffer/save-some`
 

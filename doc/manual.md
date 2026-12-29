@@ -117,7 +117,7 @@ or without space.
 | spc+f o / i | Open a file / insert a file here |
 | spc+f ⣕ (o with 78) | Open the file named at the cursor; at file:line or file:line:column, that place |
 | spc+f c | Create a buffer |
-| spc+f s / a | Save / save as |
+| spc+f s / a | Save / save as. A buffer with no file takes the name of the file it is saved to, as does one still named after its old file; a name you gave it is kept |
 | spc+f b / k | Switch to a buffer by name / close this buffer |
 | spc+f q | Leave this buffer without closing it (in a read-only buffer, just q) |
 | spc+f r | Recent files, with how far through each you were |

@@ -371,4 +371,19 @@
   (call-command :buffer/bury)
   (check "and so does leaving one" (= first-name (editor/message-text))))
 
+# A buffer saved to a file takes the file's name, unless you named it.
+(let [ed (editor-with "notes")
+      dir (string (os/getenv "TMPDIR" "/tmp") "/dot-save-as")]
+  (sh/rm dir)
+  (os/mkdir dir)
+  (def buf (buffer/current))
+  (buffer/save-as (string dir "/list.txt"))
+  (check "a buffer with no file takes the name of the file it's saved to" (= "list.txt" (buf :name)))
+  (buffer/save-as (string dir "/other.txt"))
+  (check "and so does one still named after its old file" (= "other.txt" (buf :name)))
+  (put buf :name "my list")
+  (buffer/save-as (string dir "/third.txt"))
+  (check "a name you gave it is kept" (and (= "my list" (buf :name)) (= (string dir "/third.txt") (buf :file))))
+  (sh/rm dir))
+
 (finish)

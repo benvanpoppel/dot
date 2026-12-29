@@ -310,10 +310,16 @@
     (insert-string buf contents)
     (error "can't mix braille and print files yet; translate first")))
 
-(defcommand save-as "Save the buffer to a new file." [(path :file "save as")]
+(defcommand save-as
+  "Save the buffer to a new file. A buffer with no file, or still named
+  after the file it had, takes the new file's name."
+  [(path :file "save as")]
   (def buf (current))
   (hooks/run-hooks :before-save buf)
+  (def old (buf :file))
   (def p (save-file buf path))
+  (when (or (nil? old) (= (buf :name) (path/basename old)))
+    (put buf :name (path/basename p)))
   (message (string "saved " p))
   (hooks/run-hooks :after-save buf))
 
