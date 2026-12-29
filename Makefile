@@ -35,9 +35,52 @@ else
   RPATH ?= -Wl,-rpath,$(DEPS)/lib
 endif
 
+all: build/dotnative.so build/dot
+
 build/dotnative.so: native/dotnative.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $(JANET_CFLAGS) $(SHARED) -o $@ $< $(LIBS) $(RPATH)
+
+# The dot command: Janet (vendor/janet, a release's single-file source),
+# Dot's native module and spork's JSON and rawterm compiled into one
+# program, with the spork modules written in Janet carried as text, so
+# that Dot needs no Janet installed. Each module's entry gets a name of
+# its own. Janet libraries on the system are looked for in
+# DEPS/lib/janet, or $JANET_PATH.
+LAUNCHER_CFLAGS ?= -O2 -std=c99 -Wall -fPIC
+JANET_LIBS ?= -lm -lpthread -ldl
+VENDOR_JANET = -Ivendor/janet
+
+build/launcher/janet.o: vendor/janet/janet.c vendor/janet/janet.h vendor/janet/janetconf.h
+	mkdir -p build/launcher
+	$(CC) $(LAUNCHER_CFLAGS) $(VENDOR_JANET) -c -o $@ $<
+
+build/launcher/dotnative.o: native/dotnative.c vendor/janet/janet.h
+	mkdir -p build/launcher
+	$(CC) $(LAUNCHER_CFLAGS) $(VENDOR_JANET) -I$(DEPS)/include -DJANET_ENTRY_NAME=dotnative_entry -c -o $@ $<
+
+build/launcher/json.o: vendor/spork/json.c vendor/janet/janet.h
+	mkdir -p build/launcher
+	$(CC) $(LAUNCHER_CFLAGS) $(VENDOR_JANET) -DJANET_ENTRY_NAME=spork_json_entry -c -o $@ $<
+
+build/launcher/rawterm.o: vendor/spork/rawterm.c vendor/janet/janet.h
+	mkdir -p build/launcher
+	$(CC) $(LAUNCHER_CFLAGS) -D_DEFAULT_SOURCE $(VENDOR_JANET) -DJANET_ENTRY_NAME=spork_rawterm_entry -c -o $@ $<
+
+# The spork modules written in Janet, carried in the program as text.
+EMBEDDED = $(wildcard vendor/spork/*.janet)
+
+build/launcher/embedded.h: $(EMBEDDED) launcher/embed.awk
+	mkdir -p build/launcher
+	awk -f launcher/embed.awk $(EMBEDDED) > $@
+
+build/launcher/dot.o: launcher/dot.c build/launcher/embedded.h vendor/janet/janet.h
+	mkdir -p build/launcher
+	$(CC) $(LAUNCHER_CFLAGS) $(VENDOR_JANET) -Ibuild/launcher -DDOT_JANET_PATH='"$(DEPS)/lib/janet"' -c -o $@ $<
+
+# -rdynamic lets a native module an app loads find Janet in the program.
+build/dot: build/launcher/dot.o build/launcher/janet.o build/launcher/dotnative.o build/launcher/json.o build/launcher/rawterm.o
+	$(CC) -rdynamic -o $@ $^ $(LIBS) $(JANET_LIBS) $(RPATH)
 
 test: build/dotnative.so
 	janet test/test-native.janet
@@ -51,14 +94,14 @@ mail:
 # install); make install PREFIX=$HOME/.local installs it for you alone,
 # with no sudo:
 #
-#   PREFIX/bin/dot          the command
+#   PREFIX/bin/dot          the command, with Janet, the native module
+#                           and the spork modules Dot uses in it
 #   PREFIX/share/dot        Dot's Janet source, its own liblouis tables,
 #                           and under doc/ its documents
-#   PREFIX/lib/dot          the native shim, and under bin/ any mail
-#                           programs built here
+#   PREFIX/lib/dot          under bin/, any mail programs built here
 #
-# Dot looks for its shim and helper programs in build/ beside its
-# source, so share/dot/build is a link to lib/dot. Your own files are
+# Dot looks for its helper programs in build/ beside its source, so
+# share/dot/build is a link to lib/dot. Your own files are
 # in your Dot folder, ~/.dot.d, and installing never touches them.
 # DESTDIR, if set, is put in front of it all, for packaging.
 PREFIX ?= /usr/local
@@ -67,21 +110,26 @@ SHAREDIR = $(DESTDIR)$(PREFIX)/share/dot
 LIBDIR = $(DESTDIR)$(PREFIX)/lib/dot
 DOCS = doc/reference.md doc/janet-reference.md doc/manual.md doc/hacking.md doc/backgammon.md COPYING
 
-install: build/dotnative.so
+install: build/dot
 	mkdir -p $(BINDIR) $(SHAREDIR)/dot/tables $(SHAREDIR)/doc $(LIBDIR)
 	cp dot.janet keylog.janet $(SHAREDIR)/
 	rm -f $(SHAREDIR)/dot/*.janet $(SHAREDIR)/dot/tables/*
+	# spork used to be installed here; it's in the dot command now.
+	rm -rf $(SHAREDIR)/vendor
 	cp dot/*.janet $(SHAREDIR)/dot/
 	cp dot/tables/* $(SHAREDIR)/dot/tables/
 	cp $(DOCS) $(SHAREDIR)/doc/
-	# A Dot that's running has the old one in use: replaced, not written over.
+	cp vendor/janet/LICENSE $(SHAREDIR)/doc/janet-LICENSE
+	cp vendor/spork/LICENSE $(SHAREDIR)/doc/spork-LICENSE
+	# The native module is in the dot command now.
 	rm -f $(LIBDIR)/dotnative.so
-	cp build/dotnative.so $(LIBDIR)/
 	# Only the mail programs make mail builds: the apps install their own.
 	for p in neverest himalaya; do if [ -f build/bin/$$p ]; then mkdir -p $(LIBDIR)/bin && cp build/bin/$$p $(LIBDIR)/bin/; fi; done
 	rm -rf $(SHAREDIR)/build
 	ln -s ../../lib/dot $(SHAREDIR)/build
-	printf '#!/bin/sh\nexec janet "%s/share/dot/dot.janet" "$$@"\n' "$(PREFIX)" > $(BINDIR)/dot
+	# A Dot that's running has the old one in use: replaced, not written over.
+	rm -f $(BINDIR)/dot
+	cp build/dot $(BINDIR)/dot
 	chmod 755 $(BINDIR)/dot
 
 uninstall:
@@ -117,4 +165,4 @@ janet-reference:
 clean:
 	rm -rf build
 
-.PHONY: test clean mail install uninstall uninstall-old reference janet-reference
+.PHONY: all test clean mail install uninstall uninstall-old reference janet-reference

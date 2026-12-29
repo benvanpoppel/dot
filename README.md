@@ -47,12 +47,10 @@ You will need a Braille display (at this stage, one with an integrated Perkins k
 
 ## Building
 
-Most of Dot doesn't need to be built as such. You'll need a C compiler to build the library that interfaces Janet with liblouis, BRLAPI and PCRE2.
+Most of Dot doesn't need to be built as such. You'll need a C compiler to build the dot command, which has Janet itself compiled into it along with the code that interfaces Janet with liblouis, BRLAPI and PCRE2. Janet's source comes with Dot, in `vendor/`, so you don't need Janet installed to build or run Dot.
 
 You will also need the following installed/built on your system:
-- Janet - a lightweight, Lisp-like programming language.
-- JPM - the Janet Package Manager. This can be built from the Janet source repository or got separately.
-- Spork - Janet's other repository of goodies.
+- Janet, JPM (the Janet Package Manager) and Spork (Janet's other repository of goodies), only if you want to run Dot's tests or work on Dot from its source folder.
 - BRLTTY - contains drivers for a large number of Braille displays. In particular Dot uses the BRLAPI library to take control of the display, talk to it, and send text to it. If building from source, you'll already have it. If not, make sure you have the development headers for BRLAPI installed from whatever package on your system has them.
 - Liblouis - the increasingly ubiquitous Braille translation library.
 - PCRE2 - the regular expression library Dot searches and replaces with (`sudo apt install libpcre2-dev` for building Dot; its 32-bit library, libpcre2-32, is what Dot uses).
@@ -67,9 +65,8 @@ You will also need the following installed/built on your system:
 - Claude Code, if you wish to run Claude sessions from inside Dot. There is no make command for this as it requires some manual setup at this stage before it can be got working.
 
 ```
-jpm deps        # installs spork, Janet's library of extras (may need sudo)
-make            # builds the C-to-Janet shim for BRLAPI, liblouis and UTF-8 handling into build/dotnative.so
-make test       # runs the tests (janet test/run.janet 07 runs one file)
+make            # builds the dot command, with Janet and Dot's native module in it, and build/dotnative.so for the tests
+make test       # runs the tests (janet test/run.janet 07 runs one file); these need Janet and spork installed (jpm deps)
 sudo make install    # installs for everyone, under /usr/local
 ```
 

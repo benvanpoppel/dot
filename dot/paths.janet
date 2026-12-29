@@ -102,6 +102,13 @@
   (let [here (os/realpath (dyn :current-file))]
     (folder-of (folder-of here))))
 
+(defn janet-command
+  "The command line that runs Janet `script` with `args` as a program
+  of its own: the dot command's --janet when Dot runs as that, else
+  janet."
+  [script & args]
+  [;(or (dyn :dot/janet-command) [(or (dyn :executable) "janet")]) script ;args])
+
 (defn doc-file
   "Where Dot's document `name` is: in doc/ beside its source, in its
   repository or where make install puts it. Nil if it isn't there."

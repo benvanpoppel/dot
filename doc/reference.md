@@ -6258,6 +6258,12 @@ Function: `(paths/folder-of p)`.
 
 The folder a path is in, without a trailing slash: /a/b for /a/b/c, / for /a, . for a bare name.
 
+#### `paths/janet-command`
+
+Function: `(paths/janet-command script & args)`.
+
+The command line that runs Janet `script` with `args` as a program of its own: the dot command's --janet when Dot runs as that, else janet.
+
 #### `paths/place-named`
 
 Function: `(paths/place-named folder text)`.

@@ -687,9 +687,10 @@
   (put turns token {:ed ed :buf buf})
   (put (state buf) :turn token)
   (put (state buf) :refused @[])
+  (def [command & args] (paths/janet-command (string paths/dot-root "/dot/claude-permit.janet")))
   (def config {:mcpServers {:dot {:type "stdio"
-                                  :command (or (dyn :executable) "janet")
-                                  :args [(string paths/dot-root "/dot/claude-permit.janet")]
+                                  :command command
+                                  :args args
                                   :env {:DOT_PERMIT_SOCKET (permit-socket)
                                         :DOT_PERMIT_TURN token}}}})
   ["--mcp-config" (json/encode config) "--permission-prompt-tool" "mcp__dot__permit"])

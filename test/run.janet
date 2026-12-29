@@ -30,7 +30,7 @@
   (var checks 0)
   (each f files
     (def start (os/clock))
-    (def res (sh/exec-slurp-all (or (dyn :executable) "janet") (string "test/" f)))
+    (def res (sh/exec-slurp-all ;(or (dyn :dot/janet-command) [(or (dyn :executable) "janet")]) (string "test/" f)))
     (def lines (string/split "\n" (string (res :out) "\n" (res :err))))
     (def passed (length (filter |(string/has-prefix? "ok   " $) lines)))
     (def failed (filter |(string/find "FAIL: " $) lines))

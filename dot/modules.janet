@@ -201,9 +201,8 @@
   {:stamp :error}."
   [mods]
   (def found @{})
-  (def [ok res] (protect (sh/exec-slurp-all (or (dyn :executable) "janet")
-                                            (string own-folder "indexer.janet")
-                                            ;(map |($ :name) mods))))
+  (def [ok res] (protect (sh/exec-slurp-all ;(paths/janet-command (string own-folder "indexer.janet")
+                                                                ;(map |($ :name) mods)))))
   (each m mods
     (put found (m :name) {:stamp (stamp (m :file))
                           :error (if ok
