@@ -1,0 +1,26 @@
+Source: dot
+Section: editors
+Priority: optional
+Maintainer: Ben van Poppel <329450908+benvanpoppel@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), libbrlapi-dev, liblouis-dev, libpcre2-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/benvanpoppel/dot
+Vcs-Git: https://github.com/benvanpoppel/dot.git
+Vcs-Browser: https://github.com/benvanpoppel/dot
+
+Package: dot
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: brltty
+Suggests: chromium-headless-shell, stockfish, universal-ctags, unicode-data, pandoc
+Description: braille notetaking environment for a braille display
+ Dot is an editor and notetaker made for reading and writing on a braille
+ display, through BRLTTY. Text is shown in braille as you read it, in any
+ table liblouis has, and what you type in braille is read back as print.
+ Every command has a braille chord or a name, in the manner of Emacs, and
+ Dot can be changed while it runs from its own Janet code.
+ .
+ Besides editing files, it reads documents and web pages, handles email,
+ runs a shell and conversations with Claude Code, and plays games, all on
+ one line of braille.

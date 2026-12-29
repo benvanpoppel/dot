@@ -80,7 +80,7 @@ build/launcher/dot.o: launcher/dot.c build/launcher/embedded.h vendor/janet/jane
 
 # -rdynamic lets a native module an app loads find Janet in the program.
 build/dot: build/launcher/dot.o build/launcher/janet.o build/launcher/dotnative.o build/launcher/json.o build/launcher/rawterm.o
-	$(CC) -rdynamic -o $@ $^ $(LIBS) $(JANET_LIBS) $(RPATH)
+	$(CC) -rdynamic $(LDFLAGS) -o $@ $^ $(LIBS) $(JANET_LIBS) $(RPATH)
 
 test: build/dotnative.so
 	janet test/test-native.janet
@@ -146,6 +146,11 @@ uninstall-old:
 	cd $(OLD_HOME)/doc 2>/dev/null && rm -f $(notdir $(DOCS)) || true
 	rmdir $(OLD_HOME)/janet $(OLD_HOME)/lib $(OLD_HOME)/doc 2>/dev/null || true
 
+# The Debian package, built and tried in clean Debian systems with
+# mmdebstrap (no sudo); it's left in build/deb. See tools/build-deb.sh.
+deb:
+	tools/build-deb.sh
+
 # Dot's reference, written out from the descriptions in its source.
 reference: build/dotnative.so
 	mkdir -p doc
@@ -165,4 +170,4 @@ janet-reference:
 clean:
 	rm -rf build
 
-.PHONY: all test clean mail install uninstall uninstall-old reference janet-reference
+.PHONY: all test clean mail deb install uninstall uninstall-old reference janet-reference

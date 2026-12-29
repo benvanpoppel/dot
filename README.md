@@ -78,11 +78,15 @@ Your own files (settings, `init.janet`, tables, apps, conversations, games) are 
 
 If you installed an earlier Dot, which put itself in `~/.dot.d`, `make uninstall-old` takes that copy away, leaving your own files where they are.
 
-Dot is built against Janet, BRLTTY, liblouis and PCRE2 in `/usr/local`. If yours are elsewhere, say where with DEPS, for example `make DEPS=/usr`.
+Dot is built against BRLTTY, liblouis and PCRE2 in `/usr/local`. If yours are elsewhere, say where with DEPS, for example `make DEPS=/usr`.
 
 Ensure your user belongs to the brlapi group, to enable Dot to grab the display away from BRLTTY on whatever console you are logged in on. Alternatives are to add your username to the auth API parameter in brltty.conf or, possibly, simply to chown the brlapi.key file so it belongs to you. The first is the most seamless solution. The BRLTTY and BRLAPI documentation have more details.
 
 Entering `dot` should then start Dot (with `~/.local/bin` on your PATH, if you installed it there). You can of course include any number of filenames on the command line.
+
+### A Debian package
+
+`make deb` builds a Debian package of Dot, for Debian, Ubuntu or Raspberry Pi OS on the same kind of machine as yours. It needs no sudo: mmdebstrap makes a fresh Debian system to build it in, then another to install it in and check that Dot starts, and nothing is installed on your own machine. The package is left in `build/deb`; `sudo apt install ./build/deb/dot_0.1.0_arm64.deb` (with your version and machine) installs it, along with Debian's own BrlAPI, liblouis and PCRE2. It works with Debian's BRLTTY, or with one you built yourself. `tools/build-deb.sh` says more, including how to get mmdebstrap without sudo.
 
 ## Other Displays
 

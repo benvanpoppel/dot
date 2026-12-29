@@ -1,2 +1,9 @@
 build/
 tools/keychron-nkro-saved.json
+# What building the Debian package in place leaves behind.
+debian/dot/
+debian/dot-dbgsym/
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
