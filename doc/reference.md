@@ -6226,7 +6226,7 @@ Paths that extend `text`; folders end in /. A leading ~ is kept.
 
 Function: `(paths/doc-file name)`.
 
-Where Dot's document `name` is: beside its source (Dot run from its repository), else in ~/.dot.d/doc, where make install puts them. Nil if neither has it.
+Where Dot's document `name` is: in doc/ beside its source, in its repository or where make install puts it. Nil if it isn't there.
 
 #### `paths/dot-home`
 

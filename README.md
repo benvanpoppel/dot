@@ -70,16 +70,22 @@ You will also need the following installed/built on your system:
 jpm deps        # installs spork, Janet's library of extras (may need sudo)
 make            # builds the C-to-Janet shim for BRLAPI, liblouis and UTF-8 handling into build/dotnative.so
 make test       # runs the tests (janet test/run.janet 07 runs one file)
-make install    # installs per user into ~/.dot.d
+sudo make install    # installs for everyone, under /usr/local
 ```
 
 ## Installing
 
-`make install`, with no sudo, puts Dot in your Dot folder, `~/.dot.d`.
+`sudo make install` installs Dot for everyone on the machine: the `dot` command in `/usr/local/bin`, Dot itself in `/usr/local/share/dot` and `/usr/local/lib/dot`. To install it for yourself alone, with no sudo, use `make install PREFIX=$HOME/.local` instead, which puts the command in `~/.local/bin`. `make uninstall`, with the same PREFIX, takes it away again.
+
+Your own files (settings, `init.janet`, tables, apps, conversations, games) are kept in your Dot folder, `~/.dot.d`, and installing never touches them.
+
+If you installed an earlier Dot, which put itself in `~/.dot.d`, `make uninstall-old` takes that copy away, leaving your own files where they are.
+
+Dot is built against Janet, BRLTTY, liblouis and PCRE2 in `/usr/local`. If yours are elsewhere, say where with DEPS, for example `make DEPS=/usr`.
 
 Ensure your user belongs to the brlapi group, to enable Dot to grab the display away from BRLTTY on whatever console you are logged in on. Alternatives are to add your username to the auth API parameter in brltty.conf or, possibly, simply to chown the brlapi.key file so it belongs to you. The first is the most seamless solution. The BRLTTY and BRLAPI documentation have more details.
 
-Add `~/.dot.d/bin` to your PATH and entering `dot` should start Dot. You can of course include any number of filenames on the command line.
+Entering `dot` should then start Dot (with `~/.local/bin` on your PATH, if you installed it there). You can of course include any number of filenames on the command line.
 
 ## Other Displays
 
@@ -117,7 +123,7 @@ The following key commands should be enough to get you exploring. Many of these 
 
 ## Documentation
 
-A hacking guide, the Dot user manual and the complete reference of Dot's API, such as it is, are all under `~/.dot.d/doc`. Most of these are largely auto-generated and are in desperate need of human love. Watch this space.
+A hacking guide, the Dot user manual and the complete reference of Dot's API, such as it is, are all under `/usr/local/share/dot/doc` (or `~/.local/share/dot/doc`), and Spc+h d opens them. Most of these are largely auto-generated and are in desperate need of human love. Watch this space.
 
 ## Applications
 
