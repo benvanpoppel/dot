@@ -6130,6 +6130,12 @@ Load every module that would load when first used. Returns problems.
 
 ## `dot/native.janet`
 
+#### `native/brlapi-open`
+
+Function: `(native/brlapi-open &opt host auth)`.
+
+Connect to BRLTTY at `host` (nil for the usual one), with `auth` if given (a BrlAPI auth string, keyfile:path, say). Refused for want of the right key, and with neither `auth` nor $BRLAPI\_AUTH set, each of BRLTTY's usual key files is tried in turn.
+
 #### `native/cells->braille`
 
 Function: `(native/cells->braille cells)`.
@@ -7897,12 +7903,6 @@ Driver, model and display size.
 Function: `(native/brlapi-leave-tty h)`.
 
 Release the display.
-
-#### `native/brlapi-open`
-
-Function: `(native/brlapi-open &opt host auth)`.
-
-Connect to BRLTTY.
 
 #### `native/brlapi-read-key`
 

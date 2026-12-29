@@ -106,6 +106,32 @@
     [;(or modes []) {:unhandled (if (= v false) :omit v)}]))
 
 # ------------------------------------------------------------------
+# Connecting to BRLTTY
+
+# Where BRLTTY keeps the key a program shows to be let in: its own place
+# (a BRLTTY built from source), and Debian's. Dot may be built against
+# one BrlAPI library and find the other BRLTTY running (a packaged Dot,
+# with BRLTTY from source), and the library looks only in its own place.
+(def- key-files ["/usr/local/etc/brlapi.key" "/etc/brlapi.key"])
+
+(defn brlapi-open
+  "Connect to BRLTTY at `host` (nil for the usual one), with `auth` if
+  given (a BrlAPI auth string, keyfile:path, say). Refused for want of
+  the right key, and with neither `auth` nor $BRLAPI_AUTH set, each of
+  BRLTTY's usual key files is tried in turn."
+  [&opt host auth]
+  (def [ok res] (protect (dotnative/brlapi-open host auth)))
+  (cond
+    ok res
+    (or auth (os/getenv "BRLAPI_AUTH") (not (string/find "uthentication" (string res)))) (error res)
+    (or (some (fn [key]
+                (when (os/stat key)
+                  (def [ok2 h] (protect (dotnative/brlapi-open host (string "keyfile:" key))))
+                  (when ok2 h)))
+              key-files)
+        (error res))))
+
+# ------------------------------------------------------------------
 # Characters a liblouis table has no braille for (dot/unhandled)
 
 (defn- liblouis-translate
