@@ -27,39 +27,33 @@
 
 (defn- repl-buffer [] (find |(= ($ :mode) :janet-repl) (editor/buffers)))
 
-(defn- input-text [buf]
-  (def [l c] (buf :input-start))
-  (native/utf8-encode (buffer/slice-range buf [l c] [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])))
-
-(defn- set-input
-  "Put `text` where you type, in place of what's there."
-  [buf text]
-  (def end [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])
-  (buffer/delete-range buf (buf :input-start) end)
-  (buffer/insert-string buf text))
-
-(defn- append-lines
-  "Add lines of text after what's there, and start the input after them."
-  [buf text]
-  (each l (string/split "\n" text) (array/push (buf :lines) (array ;(native/utf8-decode l))))
-  (array/push (buf :lines) @[])
-  (put buf :input-start [(dec (buffer/line-count buf)) 0])
-  (buffer/goto buf (buf :input-start))
-  (buffer/forget-undo buf))
+(defn- show-lines [buf text]
+  (interaction/insert-output buf (map |(array ;(native/utf8-decode $)) (string/split "\n" text))))
 
 (defn- repl-evaluate
   "Evaluate `text` (from `file`, if given), and put what it printed and
-  its value, or its error, after what's in the REPL. Returns how it went."
+  its value, or its error, at the end of the REPL's output. Returns how
+  it went."
   [buf text &opt file]
   (def ed (editor))
   (def r (eval/evaluate text file))
   (def printed (string/trimr (r :out) "\n"))
-  (append-lines buf (string (if (empty? printed) "" (string printed "\n"))
+  (show-lines buf (string (if (empty? printed) "" (string printed "\n"))
                             (if (r :error)
                               (do (put ed :janet-trace (r :trace))
                                   (string "error: " (r :error)))
                               (string "=> " (string/format "%q" (r :value))))))
   r)
+
+(defn- evaluate-typed
+  "Evaluate what was typed if it's a whole form; otherwise start a new
+  line of it."
+  [buf text]
+  (if (not (eval/complete-source? text))
+    (call-command :editing/newline)
+    (do
+      (interaction/accept buf text :keep)
+      (when ((repl-evaluate buf text) :error) (message "eval/backtrace says where")))))
 
 (defn- open-repl
   "The REPL's buffer, started if need be, without showing it."
@@ -67,9 +61,7 @@
   (or (repl-buffer)
       (let [buf (buffer/make :name "janet repl")]
         (modes/set-major buf :janet-repl)
-        (put buf :lines @[@[]])
-        (put buf :input-start [0 0])
-        (put buf :history @[])
+        (interaction/setup buf :send evaluate-typed :empty "type a form first")
         (array/push (editor/buffers) buf)
         buf)))
 
@@ -81,15 +73,9 @@
   (def here (buffer/current))
   (when (= :janet-repl (here :mode)) (error "this is the REPL: type a form and press return"))
   (def repl (open-repl))
-  (def typed (input-text repl))
-  (set-input repl "")
   (def line-count (length (string/split "\n" (string/trimr text "\n"))))
-  # The empty line where you type gives way to a note of what was sent.
-  (array/pop (repl :lines))
-  (array/push (repl :lines) (array ;(native/utf8-decode (string "# " what ", " line-count
-                                                           (if (= 1 line-count) " line" " lines")))))
+  (show-lines repl (string "# " what ", " line-count (if (= 1 line-count) " line" " lines")))
   (def r (repl-evaluate repl text file))
-  (set-input repl typed)
   (eval/report r))
 
 (defcommand eval-region
@@ -109,43 +95,11 @@
   (def buf (buffer/current))
   (send-to-repl (buffer/text buf) (buf :name) (when (buf :file) (paths/absolute (buf :file)))))
 
-(defcommand enter
-  "Evaluate what you've typed if it's a whole form, showing what it
-  printed and its value; otherwise start a new line of it." []
-  (editor/commit-composition)
-  (def buf (buffer/current))
-  (def text (input-text buf))
-  (cond
-    (empty? (string/trim text)) (error "type a form first")
-    # Not finished: a new line of it, indented.
-    (not (eval/complete-source? text)) (call-command :editing/newline)
-    (do
-      (def history (buf :history))
-      (unless (= text (last history)) (array/push history text))
-      (put buf :history-at nil)
-      (def r (repl-evaluate buf text))
-      (when (r :error) (message "eval/backtrace says where")))))
-
-(defn- step-history [dir]
-  (def buf (buffer/current))
-  (def history (get buf :history @[]))
-  (when (empty? history) (error "nothing typed yet"))
-  (def at (+ (or (buf :history-at) (length history)) dir))
-  (cond
-    (< at 0) (error "nothing typed before that")
-    (>= at (length history)) (do (put buf :history-at nil) (set-input buf ""))
-    (do (put buf :history-at at) (set-input buf (in history at)))))
-
-(defcommand previous-input "Bring back what you typed before this." [] (step-history -1))
-(defcommand next-input "Bring back what you typed after this." [] (step-history 1))
-
 (defmode janet-repl "A Janet REPL: forms typed at the end are evaluated."
-  :parent :janet :title "Janet REPL"
-  :bindings {[:dots (cells/dots "8")] :repl/enter
-             (key/chord "8") :repl/enter
-             (key/chord "15") :repl/enter}
-  :mode-keys {"1234" :repl/previous-input     # p
-              "1345" :repl/next-input})       # n
+  :parent [:janet :interaction] :title "Janet REPL"
+  # Its tables are Janet's: computer braille, or what's set for Janet. One
+  # set for every interaction buffer, meant for words, doesn't reach it.
+  :bindings {(key/chord "15") :interaction/enter})
 
 (defcommand show "Show the Janet REPL, starting it if need be." []
   (editor/commit-composition)

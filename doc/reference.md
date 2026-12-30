@@ -194,7 +194,7 @@ Switch this buffer to Claude mode: A conversation with Claude: what was said, an
 
 Attach a text file to what you send next: it goes to Claude whole, after your words. Attaching the same file again replaces it.
 
-Keys: f3+a, spc+m a in Claude mode.
+Keys: alt+m a, alt+m alt+a, f3+a, spc+m a in Claude mode.
 
 Asks for: file (file).
 
@@ -202,25 +202,19 @@ Asks for: file (file).
 
 List your conversations with Claude, newest first; return opens one, r names one, d marks one for deletion (a - at the start of its line shows it), x deletes those marked.
 
-Keys: f3+c, spc+m c in Claude mode.
-
-## `claude/enter`
-
-On a line of the conversation that names a file or folder, open it (or save it, if it's one Claude has for you); anywhere else, send what you've typed.
-
-Keys: 8, spc+8 in Claude mode.
+Keys: alt+m alt+c, alt+m c, f3+c, spc+m c in Claude mode.
 
 ## `claude/incognito`
 
 Start an incognito conversation with Claude, working where claude/new would: Dot keeps no copy of it, and Claude Code's own record of it is erased when you close it, start another, or quit. Claude is told not to remember anything from it.
 
-Keys: f3+i, spc+m i in Claude mode.
+Keys: alt+m alt+i, alt+m i, f3+i, spc+m i in Claude mode.
 
 ## `claude/new`
 
 Start a new conversation with Claude, working in this buffer's folder (or the claude/folder setting's).
 
-Keys: f3+n, spc+m n in Claude mode.
+Keys: alt+m alt+n, alt+m n, f3+n, spc+m n in Claude mode.
 
 ## `claude/next-reply`
 
@@ -246,7 +240,7 @@ A number given first with spc+u repeats it.
 
 Name a conversation, for the list of them: this one, or in that list the one under the cursor. An empty name goes back to what you first said.
 
-Keys: f3+r, spc+m r in Claude mode.
+Keys: alt+m alt+r, alt+m r, f3+r, spc+m r in Claude mode.
 
 Asks for: name (string).
 
@@ -255,10 +249,6 @@ Asks for: name (string).
 Carry on a Claude Code conversation by its id: one begun outside Dot, or brought from the cloud with claude --teleport. What was said before isn't shown, but Claude has it.
 
 Asks for: id (code).
-
-## `claude/send`
-
-Send Claude what you've typed, with any files attached. While it's answering, start with /btw to say something it takes in as it works.
 
 ## `claude/set-table`
 
@@ -272,7 +262,7 @@ Asks for: table-name (table).
 
 Stop Claude answering.
 
-Keys: f3+s, spc+m s in Claude mode.
+Keys: alt+m alt+s, alt+m s, f3+s, spc+m s in Claude mode.
 
 ## `codebreaker/play`
 
@@ -472,7 +462,7 @@ Keys: 8, f, spc+8 in Document mode.
 
 List the document's links; return goes to one.
 
-Keys: l in Document mode; f3+l, spc+m l in Web mode.
+Keys: l in Document mode; alt+m alt+l, alt+m l, f3+l, spc+m l in Web mode.
 
 ## `document/outline`
 
@@ -964,6 +954,36 @@ Keys: u in Info mode.
 
 Say which manual and node this is.
 
+## `interaction-mode`
+
+Switch this buffer to Interaction mode: A buffer you talk with: what was said above, and what you're typing at the end. The parent of the modes for conversations, REPLs and stories.
+
+## `interaction/enter`
+
+Do what return does here: send what you've typed, unless this is a place with something of its own to do.
+
+Keys: 8, spc+8 in Interaction mode; 8, spc+8, spc+e in Janet REPL mode.
+
+## `interaction/next-input`
+
+Bring back what you sent after this; after the last, what you were typing.
+
+Keys: alt+m alt+n, alt+m down, alt+m n, f3+n, spc+m down, spc+m n, spc+m spc+4 in Interaction mode; alt+m alt+n, alt+m down, alt+m n, f3+n, spc+m down, spc+m n, spc+m spc+4 in Janet REPL mode.
+
+A number given first with spc+u repeats it.
+
+## `interaction/previous-input`
+
+Bring back what you sent before this, to send again or change.
+
+Keys: alt+m alt+p, alt+m p, alt+m up, f3+p, spc+m p, spc+m spc+a, spc+m up in Interaction mode; alt+m alt+p, alt+m p, alt+m up, f3+p, spc+m p, spc+m spc+a, spc+m up in Janet REPL mode.
+
+A number given first with spc+u repeats it.
+
+## `interaction/send`
+
+Send what you've typed.
+
 ## `janet-mode`
 
 Switch this buffer to Janet mode: Janet source code.
@@ -1064,7 +1084,7 @@ A number given first with spc+u repeats it.
 
 Run this buffer's file, in its folder, its output in \*Async Shell Output\*: by language/run-command, else the language's own way.
 
-Keys: f3+r, spc+m r in C mode; f3+r, spc+m r in Python mode; f3+r, spc+m r in Rust mode; f3+r, spc+m r in Shell mode.
+Keys: alt+m alt+r, alt+m r, f3+r, spc+m r in C mode; alt+m alt+r, alt+m r, f3+r, spc+m r in Python mode; alt+m alt+r, alt+m r, f3+r, spc+m r in Rust mode; alt+m alt+r, alt+m r, f3+r, spc+m r in Shell mode.
 
 ## `language/up`
 
@@ -1100,7 +1120,7 @@ Switch this buffer to Mail mode: A mailbox: one message a line, newest first.
 
 Attach a file to the message you're writing.
 
-Keys: f3+a, spc+m a in Writing mail mode.
+Keys: alt+m a, alt+m alt+a, f3+a, spc+m a in Writing mail mode.
 
 Asks for: file (file).
 
@@ -1208,7 +1228,7 @@ Keys: 34 in Mail mode.
 
 Send the message you're writing.
 
-Keys: f3+s, spc+m s in Writing mail mode.
+Keys: alt+m alt+s, alt+m s, f3+s, spc+m s in Writing mail mode.
 
 ## `mail/sync`
 
@@ -1350,12 +1370,6 @@ Show the whole buffer again, after narrow-to-region.
 
 Keys: spc+245678.
 
-## `repl/enter`
-
-Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
-
-Keys: 8, spc+8, spc+e in Janet REPL mode.
-
 ## `repl/eval-buffer`
 
 Evaluate this buffer's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
@@ -1363,18 +1377,6 @@ Evaluate this buffer's Janet in the REPL, where what it printed and its value ar
 ## `repl/eval-region`
 
 Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
-
-## `repl/next-input`
-
-Bring back what you typed after this.
-
-Keys: f3+n, spc+m n in Janet REPL mode.
-
-## `repl/previous-input`
-
-Bring back what you typed before this.
-
-Keys: f3+p, spc+m p in Janet REPL mode.
 
 ## `repl/show`
 
@@ -1666,7 +1668,7 @@ Keys: 8, spc+8 in Web mode.
 
 Say this page's address.
 
-Keys: f3+a, spc+m a in Web mode.
+Keys: alt+m a, alt+m alt+a, f3+a, spc+m a in Web mode.
 
 ## `web/back`
 
@@ -1678,7 +1680,7 @@ Keys: 7, spc+7 in Web mode.
 
 List the page's fields and buttons; return goes to one.
 
-Keys: f3+f, spc+m f in Web mode.
+Keys: alt+m alt+f, alt+m f, f3+f, spc+m f in Web mode.
 
 ## `web/download`
 
@@ -1690,7 +1692,7 @@ Keys: d in Web mode.
 
 List the downloads under way: each file, how much of it has come and of how much, and the percentage, kept up to date as you read. Return says where one is going.
 
-Keys: f3+d, spc+m d in Web mode.
+Keys: alt+m alt+d, alt+m d, f3+d, spc+m d in Web mode.
 
 ## `web/main`
 
@@ -1710,7 +1712,7 @@ A number given first with spc+u repeats it.
 
 Open a web address, or search for words.
 
-Keys: f3+o, spc+m o in Web mode.
+Keys: alt+m alt+o, alt+m o, f3+o, spc+m o in Web mode.
 
 Asks for: text (string).
 
@@ -1726,13 +1728,13 @@ A number given first with spc+u repeats it.
 
 Put this in the page's field, and go back to the page.
 
-Keys: f3+s, spc+m s in Web field mode.
+Keys: alt+m alt+s, alt+m s, f3+s, spc+m s in Web field mode.
 
 ## `web/reload`
 
 Fetch this page again.
 
-Keys: f3+g, g, spc+m g in Web mode.
+Keys: alt+m alt+g, alt+m g, f3+g, g, spc+m g in Web mode.
 
 ## `web/save-source`
 
@@ -1754,7 +1756,7 @@ Put in your key for Brave's search service, so that searches go there; with noth
 
 Press Enter in the field at the cursor, which sends most forms.
 
-Keys: f3+s, spc+m s in Web mode.
+Keys: alt+m alt+s, alt+m s, f3+s, spc+m s in Web mode.
 
 ## `wifi/networks`
 
@@ -2262,6 +2264,22 @@ Where the catalogue and the books come from: a mirror of Project Gutenberg that 
 
 Type: string. Default: `"https://gutenberg.pglaf.org"`.
 
+## Interaction
+
+Buffers with an input area: conversations, REPLs, stories.
+
+#### `interaction/history-limit`
+
+How many of the things you've sent are kept in a history.
+
+Type: number. Default: `200`.
+
+#### `interaction/save-history?`
+
+Whether what you send is saved, to be brought back after Dot closes: one history for each mode, in history/ in your Dot folder. Off, it lasts as long as the buffer. An incognito conversation's never is.
+
+Type: boolean. Default: `false`.
+
 ## Known
 
 Remembering where you were.
@@ -2459,6 +2477,8 @@ Parent: `program`. Files: `.c` `.h`.
 Keys:
 
 - 8: `language/newline`
+- alt+m alt+r: `language/run`
+- alt+m r: `language/run`
 - f3+r: `language/run`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
@@ -2470,11 +2490,22 @@ Keys:
 
 A conversation with Claude: what was said, and what you're typing at the end.
 
-Parent: `text`. Loaded when first used, from `claude`. Settings: `:wrap :lines`.
+Parent: `interaction`. Loaded when first used, from `claude`.
 
 Keys:
 
-- 8: `claude/enter`
+- alt+m a: `claude/attach`
+- alt+m alt+a: `claude/attach`
+- alt+m alt+c: `claude/conversations`
+- alt+m alt+i: `claude/incognito`
+- alt+m alt+n: `claude/new`
+- alt+m alt+r: `claude/rename-conversation`
+- alt+m alt+s: `claude/stop`
+- alt+m c: `claude/conversations`
+- alt+m i: `claude/incognito`
+- alt+m n: `claude/new`
+- alt+m r: `claude/rename-conversation`
+- alt+m s: `claude/stop`
 - f3+a: `claude/attach`
 - f3+c: `claude/conversations`
 - f3+i: `claude/incognito`
@@ -2483,7 +2514,6 @@ Keys:
 - f3+s: `claude/stop`
 - spc+26: `claude/previous-reply`
 - spc+35: `claude/next-reply`
-- spc+8: `claude/enter`
 - spc+b t o: `claude/set-table`
 - spc+m a: `claude/attach`
 - spc+m c: `claude/conversations`
@@ -2582,6 +2612,31 @@ Keys:
 - t: `info/top`
 - u: `info/up`
 
+### `interaction`
+
+A buffer you talk with: what was said above, and what you're typing at the end. The parent of the modes for conversations, REPLs and stories.
+
+Parent: `text`. Settings: `:wrap :lines`.
+
+Keys:
+
+- 8: `interaction/enter`
+- alt+m alt+n: `interaction/next-input`
+- alt+m alt+p: `interaction/previous-input`
+- alt+m down: `interaction/next-input`
+- alt+m n: `interaction/next-input`
+- alt+m p: `interaction/previous-input`
+- alt+m up: `interaction/previous-input`
+- f3+n: `interaction/next-input`
+- f3+p: `interaction/previous-input`
+- spc+8: `interaction/enter`
+- spc+m down: `interaction/next-input`
+- spc+m n: `interaction/next-input`
+- spc+m p: `interaction/previous-input`
+- spc+m spc+4: `interaction/next-input`
+- spc+m spc+a: `interaction/previous-input`
+- spc+m up: `interaction/previous-input`
+
 ### `janet`
 
 Janet source code.
@@ -2602,17 +2657,27 @@ Keys:
 
 A Janet REPL: forms typed at the end are evaluated.
 
-Parent: `janet`.
+Parents: `janet`, `interaction`.
 
 Keys:
 
-- 8: `repl/enter`
-- f3+n: `repl/next-input`
-- f3+p: `repl/previous-input`
-- spc+8: `repl/enter`
-- spc+e: `repl/enter`
-- spc+m n: `repl/next-input`
-- spc+m p: `repl/previous-input`
+- 8: `interaction/enter`
+- alt+m alt+n: `interaction/next-input`
+- alt+m alt+p: `interaction/previous-input`
+- alt+m down: `interaction/next-input`
+- alt+m n: `interaction/next-input`
+- alt+m p: `interaction/previous-input`
+- alt+m up: `interaction/previous-input`
+- f3+n: `interaction/next-input`
+- f3+p: `interaction/previous-input`
+- spc+8: `interaction/enter`
+- spc+e: `interaction/enter`
+- spc+m down: `interaction/next-input`
+- spc+m n: `interaction/next-input`
+- spc+m p: `interaction/previous-input`
+- spc+m spc+4: `interaction/next-input`
+- spc+m spc+a: `interaction/previous-input`
+- spc+m up: `interaction/previous-input`
 
 ### `list`
 
@@ -2659,6 +2724,10 @@ Parent: `text`. Files: `.draft`. Loaded when first used, from `mail`.
 
 Keys:
 
+- alt+m a: `mail/attach`
+- alt+m alt+a: `mail/attach`
+- alt+m alt+s: `mail/send`
+- alt+m s: `mail/send`
 - f3+a: `mail/attach`
 - f3+s: `mail/send`
 - spc+m a: `mail/attach`
@@ -2731,6 +2800,8 @@ Parent: `program`. Files: `.py` `.pyw`.
 Keys:
 
 - 8: `language/newline`
+- alt+m alt+r: `language/run`
+- alt+m r: `language/run`
 - f3+r: `language/run`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
@@ -2747,6 +2818,8 @@ Parent: `program`. Files: `.rs`.
 Keys:
 
 - 8: `language/newline`
+- alt+m alt+r: `language/run`
+- alt+m r: `language/run`
 - f3+r: `language/run`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
@@ -2763,6 +2836,8 @@ Parent: `program`. Files: `.bash` `.sh`.
 Keys:
 
 - 8: `language/newline`
+- alt+m alt+r: `language/run`
+- alt+m r: `language/run`
 - f3+r: `language/run`
 - spc+17: `language/previous-definition`
 - spc+236: `language/up`
@@ -2794,6 +2869,20 @@ Keys:
 
 - 7: `web/back`
 - 8: `web/activate`
+- alt+m a: `web/address`
+- alt+m alt+a: `web/address`
+- alt+m alt+d: `web/downloads`
+- alt+m alt+f: `web/controls`
+- alt+m alt+g: `web/reload`
+- alt+m alt+l: `document/links`
+- alt+m alt+o: `web/open`
+- alt+m alt+s: `web/submit`
+- alt+m d: `web/downloads`
+- alt+m f: `web/controls`
+- alt+m g: `web/reload`
+- alt+m l: `document/links`
+- alt+m o: `web/open`
+- alt+m s: `web/submit`
 - d: `web/download`
 - f3+a: `web/address`
 - f3+d: `web/downloads`
@@ -2825,6 +2914,8 @@ Parent: `text`. Loaded when first used, from `web`.
 
 Keys:
 
+- alt+m alt+s: `web/put-field`
+- alt+m s: `web/put-field`
 - f3+s: `web/put-field`
 - spc+m s: `web/put-field`
 
@@ -3482,12 +3573,6 @@ Function: `(claude/conversations)`.
 
 List your conversations with Claude, newest first; return opens one, r names one, d marks one for deletion (a - at the start of its line shows it), x deletes those marked.
 
-#### `claude/enter`
-
-Function: `(claude/enter)`.
-
-On a line of the conversation that names a file or folder, open it (or save it, if it's one Claude has for you); anywhere else, send what you've typed.
-
 #### `claude/incognito`
 
 Function: `(claude/incognito)`.
@@ -3529,12 +3614,6 @@ Name a conversation, for the list of them: this one, or in that list the one und
 Function: `(claude/resume-conversation id)`.
 
 Carry on a Claude Code conversation by its id: one begun outside Dot, or brought from the cloud with claude --teleport. What was said before isn't shown, but Claude has it.
-
-#### `claude/send`
-
-Function: `(claude/send)`.
-
-Send Claude what you've typed, with any files attached. While it's answering, start with /btw to say something it takes in as it works.
 
 #### `claude/set-table`
 
@@ -4868,7 +4947,7 @@ Source formats: name -> {:canonical :print\|:braille :views {...} :default-view 
 
 Function: `(formats/input-line? buf l)`.
 
-Whether line `l` is in the input area of a braille buffer (a conversation, a game), where print is shown contracted.
+Whether line `l` is in an input area (of a conversation, a story) that is shown its own way: in a braille buffer, or in a contracted view of print whose output table isn't its input table.
 
 #### `formats/render-input`
 
@@ -5252,6 +5331,98 @@ Function: `(info/where)`.
 
 Say which manual and node this is.
 
+## `dot/interaction.janet`
+
+#### `interaction/accept`
+
+Function: `(interaction/accept buf text &opt keep)`.
+
+What was typed has been sent: note it in the history, and clear the input area, or with `keep` leave it as the end of the output and begin a new one on the next line.
+
+#### `interaction/end-of`
+
+Function: `(interaction/end-of buf)`.
+
+The end of the buffer, and of its input area: \[line col].
+
+#### `interaction/enter`
+
+Function: `(interaction/enter)`.
+
+Do what return does here: send what you've typed, unless this is a place with something of its own to do.
+
+#### `interaction/history`
+
+Function: `(interaction/history buf)`.
+
+What was sent from `buf`, oldest first; with save-history? on, what was saved before it too.
+
+#### `interaction/in-input?`
+
+Function: `(interaction/in-input? buf)`.
+
+Whether the cursor is in the input area.
+
+#### `interaction/input`
+
+Function: `(interaction/input buf)`.
+
+What is typed in the input area, as print: braille typed there is read with the input table.
+
+#### `interaction/insert-output`
+
+Function: `(interaction/insert-output buf lines)`.
+
+Put `lines` (arrays of code points) above the line the input area begins on. What you're typing, and where you are, stay as they are. Returns the line they start at.
+
+#### `interaction/next-input`
+
+Function: `(interaction/next-input)`.
+
+Bring back what you sent after this; after the last, what you were typing.
+
+#### `interaction/previous-input`
+
+Function: `(interaction/previous-input)`.
+
+Bring back what you sent before this, to send again or change.
+
+#### `interaction/remember`
+
+Function: `(interaction/remember buf text)`.
+
+Note `text` in the history, unless it's blank or the last thing there.
+
+#### `interaction/send`
+
+Function: `(interaction/send)`.
+
+Send what you've typed.
+
+#### `interaction/set-input`
+
+Function: `(interaction/set-input buf cps)`.
+
+Put `cps` (code points, or a string) in the input area, in place of what's there.
+
+#### `interaction/setup`
+
+Function: `(interaction/setup buf &named send enter empty closed private)`.
+
+Make `buf` an interaction buffer; see the top of interaction.janet.
+
+#### `interaction/state`
+
+Function: `(interaction/state buf)`.
+
+What `buf` keeps as an interaction buffer, or nil.
+
+#### `interaction/write-output`
+
+Function: `(interaction/write-output buf f)`.
+
+Call `f` with the cursor at the end of the output and the buffer open to writing; what it writes is output, and the input area comes after it, with what you were typing.
+
 ## `dot/janet.janet`
 
 #### `janet/backward-form`
@@ -5580,6 +5751,12 @@ Function: `(keymap/keys-for command)`.
 
 Readable names of the keys that run `command` in the current buffer.
 
+#### `keymap/letter-of`
+
+Function: `(keymap/letter-of m)`.
+
+The letter typed cell m is (a capital with dots 7 and 8), or nil.
+
 #### `keymap/list-local`
 
 Function: `(keymap/list-local)`.
@@ -5627,6 +5804,12 @@ A prefix keymap called `name`. Pairs are dot strings (typed letters) and binding
 Variable.
 
 Keymaps in force only while something is going on: \[active? keymap] pairs, where (active? ed) says whether it is. They come before a buffer's own keys, so their keys are free for anything else the rest of the time.
+
+#### `keymap/typing-copy`
+
+Function: `(keymap/typing-copy v)`.
+
+A binding for typing mode: a prefix keymap copied with typed letters for its cells (and Alt with them, for a lower-case letter); anything else as it is.
 
 ## `dot/language.janet`
 
@@ -6107,6 +6290,12 @@ Structure functions by major mode: mode -> table, from defmode's :syntax (see ab
 Function: `(modes/title-of m)`.
 
 A major mode's name as spc+i says it.
+
+#### `modes/typed-prefix-key`
+
+Table or value.
+
+The same from a computer keyboard in typing mode: Alt+m.
 
 ## `dot/modules.janet`
 
@@ -6706,12 +6895,6 @@ The buffer's wrapping: :lines or :reflow.
 
 ## `dot/repl.janet`
 
-#### `repl/enter`
-
-Function: `(repl/enter)`.
-
-Evaluate what you've typed if it's a whole form, showing what it printed and its value; otherwise start a new line of it.
-
 #### `repl/eval-buffer`
 
 Function: `(repl/eval-buffer)`.
@@ -6723,18 +6906,6 @@ Evaluate this buffer's Janet in the REPL, where what it printed and its value ar
 Function: `(repl/eval-region)`.
 
 Evaluate the region's Janet in the REPL, where what it printed and its value are kept; its value is said here too.
-
-#### `repl/next-input`
-
-Function: `(repl/next-input)`.
-
-Bring back what you typed after this.
-
-#### `repl/previous-input`
-
-Function: `(repl/previous-input)`.
-
-Bring back what you typed before this.
 
 #### `repl/show`
 
@@ -6906,7 +7077,7 @@ Values by minor mode: mode -> table.
 
 Function: `(settings/mode-chain mode)`.
 
-A major mode and its ancestors, the mode itself first.
+A major mode and its ancestors, the mode itself first. A mode with several parents has them in order, and an ancestor they share comes after all of them.
 
 #### `settings/mode-parents`
 
@@ -6955,6 +7126,12 @@ Give `buf` its own value of a setting.
 Function: `(settings/setting buf name)`.
 
 The value of setting `name` for `buf` (buf may be nil for global).
+
+#### `settings/setting-mode`
+
+Function: `(settings/setting-mode buf name)`.
+
+The major mode whose value of `name` is `buf`'s: its own mode or one it inherits from; nil if the value comes from anywhere else.
 
 #### `settings/setting-name`
 
@@ -7486,7 +7663,7 @@ The buffer's source format: :text, :braille...
 
 Function: `(text/table-for buf dir)`.
 
-The table list a buffer uses for :in, :out or :isearch: its setting, else the mode's own (with user rules).
+The table list a buffer uses for :in, :out or :isearch: its setting, else the mode's own (with user rules). A setting for a mode doesn't reach the modes under it that come with tables of their own, or are under one that does: a table for text isn't one for code.
 
 #### `text/text`
 

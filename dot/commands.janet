@@ -44,6 +44,7 @@
 (import ./view :export true)
 (import ./translation :export true)
 (import ./eval :export true)
+(import ./interaction :export true)
 (import ./help :export true)
 (import ./editor :prefix "" :only [editor editor? with-editor message error-message] :export true)
 (import ./command :prefix "" :only [call-command called-as-command? defcommand] :export true)
@@ -252,46 +253,15 @@
 # space and the typed letter for the cell: spc+f s is Alt+f then s (or
 # Alt+s, Alt still held); a letter with dots 7 and 8 is its capital
 # (spc+h ⣋ is Alt+h then F). After that they're bindings of their own:
-# rebinding a chord doesn't move them, nor the other way round.
-
-(def- letter-dots
-  {"1" "a" "12" "b" "14" "c" "145" "d" "15" "e" "124" "f" "1245" "g" "125" "h"
-   "24" "i" "245" "j" "13" "k" "123" "l" "134" "m" "1345" "n" "135" "o"
-   "1234" "p" "12345" "q" "1235" "r" "234" "s" "2345" "t" "136" "u"
-   "1236" "v" "2456" "w" "1346" "x" "13456" "y" "1356" "z"})
-
-(defn- letter-of
-  "The letter typed cell m is (a capital with dots 7 and 8), or nil."
-  [m]
-  (def base (band m 0x3F))
-  (def l (letter-dots (cells/dots->string base)))
-  (cond
-    (nil? l) nil
-    (= (band m 0xC0) 0) l
-    (= (band m 0xC0) 0xC0) (string/ascii-upper l)))
-
-(defn- typing-copy
-  "A binding for typing mode: a prefix keymap copied with typed letters
-  for its cells (and Alt with them, for a lower-case letter); anything
-  else as it is."
-  [v]
-  (if (table? v)
-    (let [km @{:name (v :name)}]
-      (eachp [k b] v
-        (when (and (indexed? k) (= :dots (first k)))
-          (when-let [l (letter-of (in k 1))]
-            (def c (typing-copy b))
-            (put km [:char l] c)
-            (when (= l (string/ascii-lower l)) (put km [:alt (keyword l)] c)))))
-      km)
-    v))
+# rebinding a chord doesn't move them, nor the other way round. A mode's
+# own spc+m gets its Alt+m as the mode is defined (modes/define).
 
 (defn- install-typing-keys []
   (each [k v] (pairs keymap/global)
     (when (and (indexed? k) (= :chord (first k)))
-      (when-let [l (letter-of (in k 1))]
+      (when-let [l (keymap/letter-of (in k 1))]
         (when (= l (string/ascii-lower l))
-          (put keymap/global [:alt (keyword l)] (typing-copy v))))))
+          (put keymap/global [:alt (keyword l)] (keymap/typing-copy v))))))
   (merge-into keymap/global
     @{[:alt :x] :editing/cut
       [:alt :a] :region/whole-buffer

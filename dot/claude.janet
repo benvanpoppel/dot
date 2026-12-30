@@ -403,11 +403,7 @@
   (def at (input-line buf))
   # A blank line between entries, but not before the first.
   (def {:lines shown :files files :sources sources} (or ready (entry-shown buf entry)))
-  (def lines (array/concat (if (> at 0) @[@[]] @[]) shown))
-  (array/insert (buf :lines) at ;lines)
-  (put buf :input-start [(+ at (length lines)) 0])
-  (when (>= (buf :line) at) (put buf :line (+ (buf :line) (length lines))))
-  (buffer/forget-undo buf)
+  (interaction/insert-output buf (array/concat (if (> at 0) @[@[]] @[]) shown))
   (def start (+ at (if (> at 0) 1 0)))
   (unless (st :starts) (put st :starts @[]))
   (array/push (st :starts) start)
@@ -519,6 +515,10 @@
                      (do (when (= job (st :redrawing)) (put st :redrawing nil))
                          (error-message (string "couldn't show the conversation again: " err))))))))))
 
+# What return does, defined below: sending needs all the rest.
+(var- send-typed nil)
+(var- open-named-here nil)
+
 (defn- new-buffer [folder &opt id incognito]
   (when-let [old (find |($ :claude) (editor/buffers))] (buffer/remove old))
   # No other conversation is open now, so any incognito one left is done
@@ -527,7 +527,9 @@
   (def buf (buffer/make :name (if incognito "claude incognito" "claude") :format :braille :mode :claude))
   (modes/set-major buf :claude)
   (put buf :lines @[@[]])
-  (put buf :input-start [0 0])
+  (interaction/setup buf :send (fn [buf text] (send-typed buf text))
+                     :enter (fn [buf] (open-named-here buf))
+                     :private incognito :empty false)
   (put buf :directory folder)
   (put buf :print-at (fn [buf l c] (document/source-at (get-in buf [:claude :sources l]) c)))
   (put buf :claude @{:id id :folder folder :entries @[] :starts @[] :replies @[] :busy nil :follow true
@@ -968,30 +970,22 @@
 # a letter sign. What follows is the message.
 (def- by-the-way (peg/compile ~(* "/btw" (? "ard") (+ (set " \t\n") -1) (any (set " \t\n")) (<- (any 1)))))
 
-(defcommand send
-  "Send Claude what you've typed, with any files attached. While it's
-  answering, start with /btw to say something it takes in as it works."
-  []
-  (def buf (chat-buffer))
+(varfn send-typed
+  "Send Claude `text`, with any files attached. While it's answering,
+  /btw at the start says something it takes in as it works."
+  [buf text]
   (def st (state buf))
-  (def start (buf :input-start))
-  (def end [(dec (buffer/line-count buf)) (buffer/line-length buf (dec (buffer/line-count buf)))])
-  # What was typed is braille; Claude gets the print it stands for.
-  # Print pasted in (shell output, say) goes as it is.
-  (def typed (array/slice (buf :lines) (first start)))
-  (def text (string/trim
-              (string/join (map |(native/utf8-encode (editing/read-braille buf $)) typed) "\n")))
+  (def text (string/trim text))
   (def attached (get st :attachments @[]))
   (when (and (empty? text) (empty? attached)) (error "type something to send first"))
   (def aside (when-let [m (peg/match by-the-way text)] (first m)))
   (when (st :busy)
     (unless aside (error "claude is still answering; start with /btw to add something, or spc+m s stops it"))
     (when (and (empty? aside) (empty? attached)) (error "type something after /btw")))
-  (buffer/delete-range buf start end)
+  (interaction/accept buf text)
   # The conversation shows what you typed, and a note for each file.
   (show-entry buf {:who :you :text (if (empty? text) "(files attached)" text)})
   (each a attached (show-entry buf {:who :note :text (string "attached: " (paths/short-home (a :path)))}))
-  (buffer/goto buf (buf :input-start))
   (def message-text (with-attachments (or aside text) attached))
   (cond
     (not (st :busy)) (start-turn buf message-text)
@@ -1014,11 +1008,11 @@
         (when-let [l (file :goto)]
           (buffer/goto (buffer/current) [(max 0 (min (dec l) (dec (buffer/line-count (buffer/current))))) 0])))))
 
-(defcommand enter
+(varfn open-named-here
   "On a line of the conversation that names a file or folder, open it (or
-  save it, if it's one Claude has for you); anywhere else, send what
-  you've typed." []
-  (def buf (chat-buffer))
+  save it, if it's one Claude has for you), and say so: anywhere else,
+  return sends."
+  [buf]
   (def [l col] (buffer/point buf))
   (def files (if (< l (input-line buf))
                (filter |(= l ($ :row)) (get (state buf) :files []))
@@ -1026,12 +1020,13 @@
   (def here (find |(and (<= ($ :from) col) (< col ($ :to))) files))
   (def paths (distinct (map |($ :path) files)))
   (cond
-    (empty? files) (call-command :claude/send)
+    (empty? files) nil
     (and here (> col 0)) (open-named buf here)
     (= 1 (length paths)) (open-named buf (first files))
     (open-named buf
                 (let [p (prompts/choose "open" (map |{:text (paths/short-home $) :value $} paths))]
-                  (find |(= p ($ :path)) files)))))
+                  (find |(= p ($ :path)) files))))
+  (not (empty? files)))
 
 (defcommand attach
   "Attach a text file to what you send next: it goes to Claude whole,
@@ -1259,12 +1254,9 @@
               (case n 0 "" 1 ", 1 file attached" (string ", " n " files attached"))))))
 
 (defmode claude "A conversation with Claude: what was said, and what you're typing at the end."
-  :parent :text :title "Claude"
+  :parent :interaction :title "Claude"
   :info where
-  :settings {:wrap :lines}
-  :bindings {[:dots (cells/dots "8")] :claude/enter
-             (key/chord "8") :claude/enter
-             (key/chord "26") :claude/previous-reply
+  :bindings {(key/chord "26") :claude/previous-reply
              (key/chord "35") :claude/next-reply}
   :mode-keys {"1" :claude/attach                 # a
               "234" :claude/stop                 # s

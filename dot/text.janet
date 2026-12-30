@@ -219,10 +219,18 @@
 
 (defn table-for
   "The table list a buffer uses for :in, :out or :isearch: its setting,
-  else the mode's own (with user rules)."
+  else the mode's own (with user rules). A setting for a mode doesn't
+  reach the modes under it that come with tables of their own, or are
+  under one that does: a table for text isn't one for code."
   [buf dir]
-  (or (settings/setting buf ({:in :input-table :out :output-table :isearch :isearch-table} dir))
-      (tables/table-list (buf :mode) dir)))
+  (def name ({:in :input-table :out :output-table :isearch :isearch-table} dir))
+  (def v (settings/setting buf name))
+  (def from (when v (settings/setting-mode buf name)))
+  (if (and v (or (nil? from)
+                 (nil? (some |(get-in tables/base-tables [$ dir])
+                             (take-until |(= $ from) (settings/mode-chain (buf :mode)))))))
+    v
+    (tables/table-list (buf :mode) dir)))
 
 (defn source-format "The buffer's source format: :text, :braille..." [buf] (settings/setting buf :source-format))
 

@@ -294,6 +294,15 @@ Other conventions:
   In `init.janet`, `(keymap/bind-sequence (keymap/modes :markdown)
   [modes/prefix-key (key/letter "1235")] :document/view)` adds one to
   an existing mode.
+- A buffer that takes what you type at its end and shows output above it
+  (a conversation, a REPL, a game of words) is an interaction buffer:
+  its mode has `:parent :interaction`, and `(interaction/setup buf :send
+  (fn [buf text] ...))` gives it its input area, return, history and
+  tables. `:send` gets what was typed as print and calls
+  `(interaction/accept buf text)` once it's taken; output goes in with
+  `interaction/insert-output` or `interaction/write-output`. A mode of
+  two kinds lists both: `:parent [:janet :interaction]`. See the top of
+  `dot/interaction.janet`.
 - Minor modes are keymaps in `keymap/minor-modes`, named in a buffer's
   `:minor-modes`, searched before the major mode.
 - Messages stay up for `message-timeout` seconds (a setting), or until a

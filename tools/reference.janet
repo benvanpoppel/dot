@@ -144,7 +144,10 @@
   (line)
   (para (prose (m :doc)))
   (def facts @[])
-  (when (m :parent) (array/push facts (string "Parent: " (code (m :parent)))))
+  (when-let [p (m :parent)]
+    (array/push facts (if (indexed? p)
+                        (string "Parents: " (string/join (map code p) ", "))
+                        (string "Parent: " (code p)))))
   (def globs (sort (seq [[g mode] :pairs buffer/auto-modes :when (= mode name)] g)))
   (unless (empty? globs) (array/push facts (string "Files: " (string/join (map code globs) " "))))
   (when (m :open) (array/push facts "Shows its files its own way"))

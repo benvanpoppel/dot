@@ -536,6 +536,17 @@
   (put src :mark [2 0])
   (buffer/goto src [2 10])
   (call-command :repl/eval-region)
-  (check "repl/eval-region sends the region" (= "10" (editor/message-text))))
+  (check "repl/eval-region sends the region" (= "10" (editor/message-text)))
+  (settings/set-for-mode :interaction :input-table "en-ueb-g2.ctb")
+  (check "a table for all interaction buffers leaves the REPL in computer braille"
+         (= "en-us-comp8-ext.utb" (buffer/table-for buf :in)))
+  (settings/set-for-mode :janet :input-table "en-us-comp8.ctb")
+  (check "one for Janet code is the REPL's too" (= "en-us-comp8.ctb" (buffer/table-for buf :in)))
+  (settings/set-for-mode :janet-repl :input-table "en-us-comp6.ctb")
+  (check "unless it has its own" (= "en-us-comp6.ctb" (buffer/table-for buf :in)))
+  (settings/set-local buf :input-table "en-gb-comp8.ctb")
+  (check "or this buffer does" (= "en-gb-comp8.ctb" (buffer/table-for buf :in)))
+  (settings/kill-local buf :input-table)
+  (each m [:interaction :janet :janet-repl] (put (settings/mode-settings m) :input-table nil)))
 
 (finish)

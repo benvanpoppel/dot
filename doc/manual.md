@@ -230,7 +230,7 @@ is the letter that follows it there, so Alt+f then s saves, Alt+f then
 o opens, Alt+j then l jumps to a line, and Alt+h then w says where a
 command is. (Alt may be held through the second key or not.) A letter
 with dots 7 and 8 there is its capital here: spc+h ⣋ is Alt+h then
-Shift+f. Alt+x cuts, Alt+a marks the whole buffer, and the Windows key
+Shift+f. Alt+m is spc+m, a mode's own commands. Alt+x cuts, Alt+a marks the whole buffer, and the Windows key
 or the application key runs a command by name. Ctrl, and Alt with keys these don't use, are free to
 bind: `(keymap/bind [:ctrl :s] :buffer/save)`, `(keymap/bind [:alt :shift :x] ...)`.
 
@@ -963,7 +963,8 @@ conversation with a Claude agent. The agent is
 works in a folder of yours, where it can read and change files and run
 commands, so it can be asked to do things and not only to explain them.
 
-The buffer is like a story's. Above is the conversation so far, which
+It's an interaction buffer (see [Buffers you talk
+with](#buffers-you-talk-with)): above is the conversation so far, which
 can only be read; at the end is what you are typing.
 
 | Keys | Action |
@@ -971,6 +972,7 @@ can only be read; at the end is what you are typing.
 | return (dot 8 or spc+8) | Send what you've typed; on a line above that names a file, open it |
 | spc+e | A new line in what you're typing |
 | spc+35 / spc+26 | The next / previous answer |
+| spc+m p, or spc+m spc+1 / spc+m spc+4 | What you sent before / after |
 | spc+m a | Attach a file to what you send next |
 | spc+m s | Stop Claude answering |
 | spc+m n | A new conversation, working in the folder of the buffer you were in |
@@ -980,9 +982,9 @@ can only be read; at the end is what you are typing.
 | spc+m r | Name this conversation, for the list; an empty name goes back to what you first said |
 | spc+i spc+i | The folder it is working in, and whether it is answering |
 
-What you type is braille, read with your input table when you send it.
-Print pasted in, such as a shell command's output, shows in computer
-braille and goes to Claude exactly as it is.
+Braille you type is read with your input table when you send it. Print,
+typed on a computer keyboard or pasted in, is shown in that table and
+goes to Claude exactly as it is.
 
 To say something while Claude is still answering, start what you type
 with /btw and press return: what follows goes to it straight away, and
@@ -1867,6 +1869,50 @@ a menu of them, each its file, kind and line. In Janet,
 so `buf/goto` finds `goto`, and a keyword finds the command of that name:
 on `:open-file` it goes to `buffer/open-file`.
 
+## Buffers you talk with
+
+A conversation with Claude, the Janet REPL and a story are all
+interaction buffers. What was said is above, to be read and copied but
+not changed. What you type is at the end, and return (dot 8, spc+8, or
+Enter) sends it. These work the same in all of them:
+
+| Keys | Action |
+| --- | --- |
+| spc+m p, or spc+m spc+1 | Bring back what you sent before this |
+| spc+m n, or spc+m spc+4 | What you sent after it; past the last, what you were in the middle of typing |
+
+Claude's spc+m n starts a new conversation, and a story's sends one key,
+so there it's spc+m spc+4. On a computer keyboard they're Alt+m with p,
+n, or the up and down arrows.
+
+What you type is shown in the input table, and what's above in the
+output table (a conversation's answers in the document tables).
+
+Settings can be given for all of these at once, for one kind, or for one
+buffer; the nearest wins. In init.janet:
+
+```janet
+(settings/set-for-mode :interaction :input-table "g3m.janet")     # all of them
+(settings/set-for-mode :janet-repl :interaction/save-history? true) # one kind
+```
+
+`:claude`, `:janet-repl` and `:intfiction` are the kinds. The REPL is
+for code, so a table set for all of them leaves it alone. It uses
+Janet's tables, computer braille unless you choose another, for all
+Janet code or for the REPL only:
+
+```janet
+(settings/set-for-mode :janet :input-table "en-gb-comp8.ctb")
+(settings/set-for-mode :janet-repl :output-table "en-gb-comp8.ctb")
+```
+
+`:program` in place of `:janet` is all code, in any language. For one
+buffer, use `settings/change` there. With `interaction/save-history?`
+on, what you send is kept in `history/` in your Dot folder, to be
+brought back next time; it's off unless you say so, and an incognito
+conversation's is never saved. `interaction/history-limit` is how many
+are kept (200).
+
 ## The Janet REPL
 
 `janet repl` on the spc+13478 menu (or `repl/show`) is a buffer for
@@ -1874,7 +1920,8 @@ trying Janet a form at a time. Type a form at the end and press return:
 if it's whole, it's evaluated, and what it printed and its value
 (`=> 3`) follow it; if not, return starts a new line of it. What's above
 can be read and copied, but not changed. spc+m p and spc+m n bring back
-what you typed before. `eval/this-buffer` refuses here, as the REPL's buffer is a
+what you typed before (see [Buffers you talk
+with](#buffers-you-talk-with)). `eval/this-buffer` refuses here, as the REPL's buffer is a
 record of what was said, not a program. It runs in the same environment as init.janet,
 with every Dot module's names, so it can look at and change Dot as it
 runs. The `janet` buffer (`janet`, by name) is for writing Janet to

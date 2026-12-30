@@ -169,13 +169,14 @@
     (uncontracted-at tl text cursor)))
 
 (defn- input-render
-  "A line of a braille buffer's input area. Print typed there is kept as
-  print, and shown a run at a time through the input table, so words
-  join as they do in a print buffer; braille typed is shown as it is.
-  What comes before `from`, a prompt, isn't input. `units` (fn [cps]) ->
+  "A line of an input area. Print typed there is kept as print, and
+  shown through the input table; in a braille buffer, braille typed is
+  shown as it is, and print a run at a time, so words join as they do in
+  a print buffer. What comes before `from`, a prompt, isn't input, and
+  is shown as the rest of the buffer is. `units` (fn [cps]) ->
   [start end] pairs splits a run of print into sentences, so that a key
   typed translates only its own again."
-  [buf text cursor from units]
+  [buf text cursor from units shown mixed]
   (def cps (native/utf8-decode text))
   (def n (length cps))
   (def tl (text/table-for buf :in))
@@ -186,8 +187,8 @@
     (array/concat ip (map |(+ at $) (r :input-pos))))
   (defn piece [a z] (native/utf8-encode (array/slice cps a z)))
   (def first-in (min from n))
-  (when (> first-in 0) (add (identity-render buf (piece 0 first-in)) 0))
-  (defn braille? [i] (truthy? (cells/cp->cell (in cps i))))
+  (when (> first-in 0) (add (shown (piece 0 first-in)) 0))
+  (defn braille? [i] (and mixed (truthy? (cells/cp->cell (in cps i)))))
   (var a first-in)
   (while (< a n)
     (def b (braille? a))
@@ -274,17 +275,22 @@
     ((get (view-of buf) :render) buf text cursor)))
 
 (defn input-line?
-  "Whether line `l` is in the input area of a braille buffer (a
-  conversation, a game), where print is shown contracted."
+  "Whether line `l` is in an input area (of a conversation, a story)
+  that is shown its own way: in a braille buffer, or in a contracted
+  view of print whose output table isn't its input table."
   [buf l]
   (def s (buf :input-start))
-  (and s (>= l (first s)) (= :cells ((view-of buf) :input))))
+  (and s (>= l (first s))
+       (case ((view-of buf) :input)
+         :cells true
+         :compose (not= (text/table-for buf :in) (text/table-for buf :out)))))
 
 (defn render-input
   "As render-text, for `text` in the input area, input from index `from`
   of it; `units` splits print into sentences (render/sentence-units)."
   [buf text cursor from units]
   (with-dyns [:dot/unhandled (settings/setting buf :show-unhandled-characters)]
-    (input-render buf text cursor from units)))
+    (def v (view-of buf))
+    (input-render buf text cursor from units |((v :render) buf $ nil) (= :cells (v :input)))))
 
 (defn separator "What joins the lines of a paragraph when it is reflowed." [buf] (get (format-of buf) :separator " "))

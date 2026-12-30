@@ -50,7 +50,9 @@
   "Commands' old names: old name -> name. The old names still work
   wherever a command is named."
   {# Short names that would hide Janet's own functions in their modules.
-   :claude/return :claude/enter :claude/resume :claude/resume-conversation
+   :claude/return :interaction/enter
+   :claude/enter :interaction/enter :claude/send :interaction/send
+   :claude/resume :claude/resume-conversation
    :customise/describe :customise/describe-setting :janet/repl :repl/show
    :mail/next :mail/next-message :mail/previous :mail/previous-message
    :tags/return :tags/go-back :intfiction/return :intfiction/enter
@@ -67,8 +69,11 @@
    :language/return :language/newline
    # Moved out of Janet mode into the REPL's own module.
    :janet/repl-eval-region :repl/eval-region :janet/repl-eval-buffer :repl/eval-buffer
-   :janet-repl/return :repl/enter :janet-repl/previous :repl/previous-input
-   :janet-repl/next :repl/next-input :janet/show-repl :repl/show
+   :janet-repl/return :interaction/enter :repl/enter :interaction/enter
+   :janet-repl/previous :interaction/previous-input
+   :repl/previous-input :interaction/previous-input
+   :janet-repl/next :interaction/next-input
+   :repl/next-input :interaction/next-input :janet/show-repl :repl/show
    # Before commands had prefixes.
    :activate-item :list/activate :add-translation-rule :translation/add-rule
    :application-menu :apps/menu :apropos :help/apropos

@@ -17,7 +17,11 @@
 # off.
 #
 #   (defmode janet "Janet source code."
-#     :parent :program                      # inherits keys and settings
+#     :parent :program                      # inherits keys and settings;
+#                                        #   [:janet :interaction] from
+#                                        #   both, the first's keys as they
+#                                        #   change, the others' as they
+#                                        #   are when it's defined
 #     :files [".janet" ".jdn"]           # file names that open in it (globs:
 #                                        #   "Makefile", "README*", "*.txt")
 #     :interpreters ["janet"]            # #! lines that open in it
@@ -89,6 +93,8 @@
   with defmode's :mode-keys, and spc+m spc+h lists them."
   (key/chord "134"))
 
+(def typed-prefix-key "The same from a computer keyboard in typing mode: Alt+m." [:alt :m])
+
 (defn control-key
   "The one-press key for what's after spc+m: F3 held with the letter's
   dots (the eMotion's Control key is F3)."
@@ -156,12 +162,25 @@
   (put settings/mode-parents name parent)
   # Keys: the mode's own table, inheriting its parent's (or the global
   # keymap).
+  (def [parent & others] (if (indexed? parent) parent [parent]))
   (def km (or (keymap/modes name) @{}))
   (table/setproto km (or (and parent (keymap/modes parent)) keymap/global))
   (put keymap/modes name km)
+  # A table has one prototype, so other parents' keys are copied.
+  (def others-own @{})
+  (each o others
+    (eachp [k v] (or (keymap/modes o) {})
+      (cond
+        (= k prefix-key) (merge-into others-own v)
+        (= k typed-prefix-key) nil       # made again below
+        (put km k v))))
   (eachp [k v] (or bindings {}) (put km k v))
   # Its own commands after spc+m; a mode's parent's are there too.
+  (def mode-keys (if (empty? others-own) mode-keys
+                   (merge (tabseq [[k v] :pairs others-own :when (not= k :name)] k v)
+                          (tabseq [[k v] :pairs (or mode-keys {})] (if (string? k) (key/letter k) k) v))))
   (when mode-keys
+    (def bindings (or bindings {}))
     (def own @{:name (string/ascii-lower (or title (string name)))})
     (def inherited (and parent (get (keymap/modes parent) prefix-key)))
     (when (table? inherited) (table/setproto own inherited))
@@ -173,7 +192,12 @@
       (when (= :dots (first key))
         (def held (control-key (last key)))
         (unless (get bindings held) (put km held v))))
-    (put km prefix-key own))
+    (put km prefix-key own)
+    # Alt+m, from a computer keyboard in typing mode
+    (def typed (keymap/typing-copy own))
+    (def typed-above (and parent (get (keymap/modes parent) typed-prefix-key)))
+    (when (table? typed-above) (table/setproto typed typed-above))
+    (unless (get bindings typed-prefix-key) (put km typed-prefix-key typed)))
   (eachp [k v] (or settings {}) (settings/set-for-mode name k v))
   (when tables (put tables/base-tables name (merge-into @{} tables)))
   (when syntax (put syntaxes name syntax))

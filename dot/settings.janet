@@ -85,13 +85,19 @@
   (length (filter |(not (index-of $ [42 63])) pattern)))
 
 (defn mode-chain
-  "A major mode and its ancestors, the mode itself first."
+  "A major mode and its ancestors, the mode itself first. A mode with
+  several parents has them in order, and an ancestor they share comes
+  after all of them."
   [mode]
   (def out @[])
-  (var m mode)
-  (while (and m (not (index-of m out)))
-    (array/push out m)
-    (set m (mode-parents m)))
+  (defn add [m above]
+    (unless (index-of m above)
+      # Met again: it goes after what led here this time.
+      (when-let [i (index-of m out)] (array/remove out i))
+      (array/push out m)
+      (def ps (mode-parents m))
+      (each p (cond (nil? ps) [] (indexed? ps) ps [ps]) (add p [;above m]))))
+  (when mode (add mode []))
   out)
 
 (defn- squash [s]
@@ -330,6 +336,17 @@
   (def name (setting-name name))
   (or (some (fn [[where t]] (when (has? t name) where)) (sources buf))
       "default"))
+
+(defn setting-mode
+  "The major mode whose value of `name` is `buf`'s: its own mode or one
+  it inherits from; nil if the value comes from anywhere else."
+  [buf name]
+  (def name (setting-name name))
+  (def modes (mode-chain (get buf :mode)))
+  (def from (setting-source buf name))
+  (find |(and (= from (string $ " mode"))
+              (when-let [t (get mode-settings $)] (has? t name)))
+        modes))
 
 (defn set-local
   "Give `buf` its own value of a setting."
