@@ -4526,7 +4526,7 @@ Offer `text` as a tip, said as a message, if show-tips? is on; else say nothing.
 
 Function: `(editor/type-text text)`.
 
-Type `text` (print, from a computer keyboard in typing mode) into the current buffer. Into a braille buffer only if you say so: asked, yes puts it in text mode (an empty one becomes print; one holding braille takes what you type forward-translated, word by word); no puts the keyboard in Perkins mode, to type braille. In an input area (a conversation, a game) it's forward-translated without asking, word by word, and read back like any braille when it's sent.
+Type `text` (print, from a computer keyboard in typing mode) into the current buffer. Into a braille buffer only if you say so: asked, yes puts it in text mode (an empty one becomes print; one holding braille takes what you type forward-translated, word by word); no puts the keyboard in Perkins mode, to type braille. In an input area (a conversation, a game) it's forward-translated without asking, word by word, with the input table, which reads it back when it's sent.
 
 #### `editor/waiting`
 

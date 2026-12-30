@@ -491,8 +491,12 @@
   (call-command :braille-mode)
   (def buf (buffer/current))
   (put buf :input-start [0 0])
-  (def tl (buffer/table-for buf :out))
+  # The table that reads it back when it's sent, not the output table
+  (settings/set-local buf :input-table "en-ueb-g1.ctb")
+  (def tl (buffer/table-for buf :in))
   (send (ch "t") (ch "h") (ch "e"))
+  (check "input area: typed print is translated with the input table"
+         (not= ((native/louis-translate (buffer/table-for buf :out) "the") :braille) (text-of)))
   (check "input area: typed print is forward-translated, nothing asked"
          (and (= ((native/louis-translate tl "the") :braille) (text-of))
               (nil? (editor/waiting)) (= :braille (buf :mode))))

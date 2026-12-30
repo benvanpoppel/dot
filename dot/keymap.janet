@@ -61,6 +61,21 @@
   # Each control is its own key: after a prefix, spc+s is not s.
   (get km key))
 
+(defn- lookup-in-mode
+  "What `ev`'s key is bound to in a mode's keymap. A computer keyboard's
+  Enter is return: where a mode gives dot 8 a meaning of its own (send,
+  open, follow) and Enter none, Enter does that too."
+  [km ev]
+  (if (= [:key :enter] (key/of-event ev))
+    (do
+      (var found nil)
+      (var t km)
+      (while (and t (nil? found))
+        (set found (or (table/rawget t [:key :enter]) (table/rawget t [:dots (cells/dots "8")])))
+        (set t (table/getproto t)))
+      found)
+    (lookup km ev)))
+
 (def transient
   "Keymaps in force only while something is going on: [active? keymap]
   pairs, where (active? ed) says whether it is. They come before a
@@ -99,9 +114,9 @@
          (not (and (not (settings/setting buf :require-chord-for-backspace?))
                    (index-of (ev :dots) [(cells/dots "7") (cells/dots "8")]))))
     nil
-    (or (some |(when-let [km (get minor-modes $)] (lookup km ev))
+    (or (some |(when-let [km (get minor-modes $)] (lookup-in-mode km ev))
               (buf :minor-modes))
-        (lookup (major buf) ev))))
+        (lookup-in-mode (major buf) ev))))
 
 (def at-prompt
   "What keys do at a prompt: key -> :cancel, :delete, :accept,

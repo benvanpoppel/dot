@@ -269,7 +269,7 @@ as it is. Other keys but those below are left alone.
 | Arrows | Up and down a line, back and forward a character |
 | Home, End | The start and end of the line |
 | Page Up, Page Down | Pan back and forward |
-| Backspace, Enter | Delete back, a new line; at a prompt, delete and accept |
+| Backspace, Enter | Delete back, a new line; at a prompt, delete and accept. Where dot 8 does something else (sends in a conversation, opens in a list), so does Enter |
 | Tab | At a prompt, complete (again, the next completion) |
 | Escape | Cancel |
 | Delete | Delete the character at the cursor |
