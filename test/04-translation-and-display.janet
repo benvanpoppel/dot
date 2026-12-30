@@ -483,28 +483,39 @@
   (check "yes: text mode, and an empty braille buffer becomes print, typed into"
          (and (= :text ((buffer/current) :mode)) (= "a" (text-of)))))
 
-# An input area (a conversation, a game): typed print is forward-
-# translated as you go, without asking; braille typed stays as typed
+# An input area (a conversation, a game): typed print is kept as print,
+# without asking, and shown through the input table; braille typed there
+# stays as typed
 (let [ed (editor-with "")
-      ch (fn [t] {:kind :char :text t})]
+      type-in (fn [t] (send ;(map |{:kind :char :text (string/from-bytes $)} t)))
+      shown (fn [] (def buf (buffer/current))
+              (native/cells->braille (mapcat |($ :cells) (render/layout-block buf [(buf :line) (buf :line)] 40))))]
   (key/set-keyboard-mode :typing)
   (call-command :braille-mode)
   (def buf (buffer/current))
   (put buf :input-start [0 0])
-  # The table that reads it back when it's sent, not the output table
+  # Not the output table
   (settings/set-local buf :input-table "en-ueb-g1.ctb")
-  (def tl (buffer/table-for buf :in))
-  (send (ch "t") (ch "h") (ch "e"))
-  (check "input area: typed print is translated with the input table"
-         (not= ((native/louis-translate (buffer/table-for buf :out) "the") :braille) (text-of)))
-  (check "input area: typed print is forward-translated, nothing asked"
-         (and (= ((native/louis-translate tl "the") :braille) (text-of))
-              (nil? (editor/waiting)) (= :braille (buf :mode))))
-  (send (ch " ") (ch "c") (ch "a") (ch "t"))
-  (check "input area: the word typed is translated as a whole, word by word"
-         (= (string ((native/louis-translate tl "the") :braille) ((native/louis-translate tl " ") :braille)
-                    ((native/louis-translate tl "cat") :braille))
-            (text-of))))
+  (defn as [text] ((native/louis-translate "en-ueb-g1.ctb" text) :braille))
+  (type-in "the cat")
+  (check "input area: typed print stays print, nothing asked"
+         (and (= "the cat" (text-of)) (nil? (editor/waiting)) (= :braille (buf :mode))))
+  (check "input area: it's shown through the input table, the words together" (= (as "the cat") (shown)))
+  (type-in " ")
+  (send (typed "145") (typed "15"))
+  (check "input area: braille typed after it stays braille, shown as it is"
+         (and (= "the cat ⠙⠑" (text-of)) (= (string (as "the cat ") "⠙⠑") (shown))))
+  (check "input area: and both are read as print" (= "the cat de" (native/utf8-encode (editing/read-braille buf (first (buf :lines))))))
+  (send {:kind :key :name :backspace :space false :dots 0} {:kind :key :name :backspace :space false :dots 0}
+        {:kind :key :name :backspace :space false :dots 0} {:kind :key :name :backspace :space false :dots 0})
+  (check "input area: Backspace deletes a letter of print" (= "the ca" (text-of)))
+  # A prompt before the input, and lines above it, are not input
+  (put buf :lines @[(native/utf8-decode "⠁ the") (native/utf8-decode "⠒⠀the")])
+  (put buf :input-start [1 2])
+  (buffer/goto buf [1 5])
+  (check "input area: a prompt before it is shown as it was" (= (string "⠒⠀" (as "the")) (shown)))
+  (buffer/goto buf [0 0])
+  (check "input area: so are the lines above" (= "⠁⠀⠞⠓⠑" (shown))))
 
 (let [ed (editor-with "")]
   (key/set-keyboard-mode :typing)

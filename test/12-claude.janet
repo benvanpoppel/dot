@@ -102,11 +102,12 @@
   (settings/set-global :claude/allowed-tools "")
   # A computer keyboard's Enter sends, as dot 8 does.
   (def before-enter (length (logged)))
-  (send ;(type-braille "⠓⠑⠇⠇⠕") {:kind :key :name :enter :space false :dots 0})
+  (key/set-keyboard-mode :typing)
+  (send ;(map |{:kind :char :text (string/from-bytes $)} "Is it 9 to 5?") {:kind :key :name :enter :space false :dots 0})
   (settle)
   (until-idle buf)
   (check "Enter on a computer keyboard sends what you've typed"
-         (and (= (inc before-enter) (length (logged))) (= "hello" ((last (logged)) :said))))
+         (and (= (inc before-enter) (length (logged))) (= "Is it 9 to 5?" ((last (logged)) :said))))
   (def second-start (buf :line))
   (send (chord "26"))
   (check "spc+26 goes to the answer before" (< (buf :line) second-start))

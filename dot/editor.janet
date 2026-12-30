@@ -239,18 +239,18 @@
     (text/undo-boundary (buffer/current))))
 
 (defn- type-into-braille
-  "Type print `text` into a braille buffer, forward-translated with
-  table list `tables`: the word being typed is kept as print and translated
+  "Type print `text` into a braille buffer, forward-translated with its
+  output table: the word being typed is kept as print and translated
   again with each character, its cells replaced, so it shows as the
   table writes the whole word. A space, or typing anywhere else, ends
   the word."
-  [buf text tables]
+  [buf text]
   (def here (text/point buf))
   (def run (buf :typed-run))
   (def r (if (and run (deep= here (run :end))) run @{:start here :text ""}))
   (unless (deep= (r :start) here) (text/delete-range buf (r :start) here))
   (def t (string (r :text) text))
-  (text/insert buf (native/utf8-decode ((native/louis-translate tables t) :braille)))
+  (text/insert buf (native/utf8-decode ((native/louis-translate (text/table-for buf :out) t) :braille)))
   (put buf :typed-run
        (unless (index-of text [" " "\t" "\n"])
          @{:start (r :start) :text t :end (text/point buf)})))
@@ -261,8 +261,8 @@
   puts it in text mode (an empty one becomes print; one holding braille
   takes what you type forward-translated, word by word); no puts the
   keyboard in Perkins mode, to type braille. In an input area (a
-  conversation, a game) it's forward-translated without asking, word by
-  word, with the input table, which reads it back when it's sent."
+  conversation, a game) it goes in as print without asking, and is only
+  shown contracted (formats/render-input): it's sent just as typed."
   [text]
   (def buf (buffer/current))
   (when (buf :read-only) (error (string (buf :name) " is read-only")))
@@ -273,14 +273,12 @@
     (case ((formats/view-of buf) :input)
       :compose (do (commit-composition) (text/insert-string buf text))
       :code (text/insert-string buf text)
-      :cells (type-into-braille buf text (text/table-for buf :out))
+      :cells (type-into-braille buf text)
       (error (string "this view can't be typed into; spc+b v changes view"))))
   (cond
-    # An input area (a conversation, a game): typed print is forward-
-    # translated into braille as you go, and read back when it's sent:
-    # with the input table both ways, or it would be read as other words
+    # An input area (a conversation, a game): print stays print
     (and (buf :input-start) (= ((formats/view-of buf) :input) :cells))
-    (type-into-braille buf text (text/table-for buf :in))
+    (text/insert-string buf text)
     (and (= ((formats/view-of buf) :input) :cells) (not (buf :type-print)))
     (command/start
       (fn []

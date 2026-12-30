@@ -4526,7 +4526,7 @@ Offer `text` as a tip, said as a message, if show-tips? is on; else say nothing.
 
 Function: `(editor/type-text text)`.
 
-Type `text` (print, from a computer keyboard in typing mode) into the current buffer. Into a braille buffer only if you say so: asked, yes puts it in text mode (an empty one becomes print; one holding braille takes what you type forward-translated, word by word); no puts the keyboard in Perkins mode, to type braille. In an input area (a conversation, a game) it's forward-translated without asking, word by word, with the input table, which reads it back when it's sent.
+Type `text` (print, from a computer keyboard in typing mode) into the current buffer. Into a braille buffer only if you say so: asked, yes puts it in text mode (an empty one becomes print; one holding braille takes what you type forward-translated, word by word); no puts the keyboard in Perkins mode, to type braille. In an input area (a conversation, a game) it goes in as print without asking, and is only shown contracted (formats/render-input): it's sent just as typed.
 
 #### `editor/waiting`
 
@@ -4863,6 +4863,18 @@ The format table for a buffer.
 Table or value.
 
 Source formats: name -> {:canonical :print\|:braille :views {...} :default-view name :doc}.
+
+#### `formats/input-line?`
+
+Function: `(formats/input-line? buf l)`.
+
+Whether line `l` is in the input area of a braille buffer (a conversation, a game), where print is shown contracted.
+
+#### `formats/render-input`
+
+Function: `(formats/render-input buf text cursor from units)`.
+
+As render-text, for `text` in the input area, input from index `from` of it; `units` splits print into sentences (render/sentence-units).
 
 #### `formats/render-text`
 

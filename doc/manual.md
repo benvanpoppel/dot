@@ -245,10 +245,13 @@ one holding braille takes what you type forward-translated, word by
 word, as you go. No puts the keyboard in Perkins mode, to type braille.
 
 A buffer with an input area at the end (a conversation with Claude, a
-game) asks nothing: what you type is forward-translated into the input
-area with your output table, word by word as you go, and back-translated
-with the rest when it's sent, as braille typed there from the display or
-in Perkins mode always was. Print pasted in still goes as it is.
+game) asks nothing: what you type there is kept as print and sent just
+as you typed it. It's shown in the buffer's input table, contracted and
+with its words joined as that table joins them, and so is print pasted
+in. Braille typed there, from the display or in Perkins mode, is shown
+as you typed it and read with the same table when it's sent. The table
+can be set for one kind of buffer, in init.janet:
+`(settings/set-for-mode :claude :input-table "g3m.janet")`.
 
 ## Perkins mode
 

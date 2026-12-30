@@ -242,8 +242,9 @@
   "For `fill`, in print rendered through the buffer's view: the run of
   joined words holding cell i, its words before i and from i rendered
   again each as a line of its own. `cps` is the block's print, `ip` each
-  cell's character in it, `pos-of` a character's position."
-  [buf cs ip cps pos-of]
+  cell's character in it, `pos-of` a character's position, `render`
+  (fn [text from]) the view, for a piece of the print starting at `from`."
+  [cs ip cps pos-of render]
   (def n (length cs))
   (fn [i]
     (var a i)
@@ -258,7 +259,7 @@
         (var t to)
         (while (and (> t from) (<= (in cps (dec t)) 32)) (-- t))
         (when (> t from)
-          (def r (formats/render-text buf (native/utf8-encode (array/slice cps from t))))
+          (def r (render (native/utf8-encode (array/slice cps from t)) from))
           {:cells (r :cells) :positions (map |(pos-of (+ from $)) (r :input-pos))}))
       (def l (piece pa pb))
       (def r (piece pb pz))
@@ -296,7 +297,12 @@
     (when (< l z) (array/push charpos [l (length line)])))
   (def text (string/join parts (formats/separator buf)))
   (def cursor-index (when cursor (index-of cursor charpos (length charpos))))
-  (def r (render-units buf text cursor-index))
+  # Print typed in an input area is contracted, though the buffer is braille.
+  (def input? (formats/input-line? buf a))
+  (def input-from (let [s (buf :input-start)] (if (and input? (= a (first s))) (last s) 0)))
+  (def r (if input?
+           (formats/render-input buf text cursor-index input-from sentence-units)
+           (render-units buf text cursor-index)))
   (def block-end [z (text/line-length buf z)])
   (var positions (map |(get charpos $ block-end) (r :input-pos)))
   (var cs (r :cells))
@@ -311,7 +317,7 @@
   (if (empty? cs)
     @[{:cells @[] :positions @[] :start [a 0]}]
     (let [split-ok (settings/setting buf :split-sequences?)
-          print? (not (formats/braille-canonical? buf))
+          print? (or input? (not (formats/braille-canonical? buf)))
           marks (when split-ok
                   (cond
                     print? (word-breaks cs (r :input-pos) (native/utf8-decode text))
@@ -324,8 +330,12 @@
                       marks)))
           split (when marks
                   (if print?
-                    (print-split buf cs (r :input-pos) (native/utf8-decode text)
-                                 |(get charpos $ block-end))
+                    (print-split cs (r :input-pos) (native/utf8-decode text)
+                                 |(get charpos $ block-end)
+                                 (fn [piece from]
+                                   (if input?
+                                     (formats/render-input buf piece nil (max 0 (- input-from from)) sentence-units)
+                                     (formats/render-text buf piece))))
                     (braille-split buf a positions)))]
       (map (fn [[cells ps]] {:cells cells :positions ps :start (first ps)})
            (fill cs positions width marks split)))))

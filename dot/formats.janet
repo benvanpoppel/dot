@@ -157,6 +157,52 @@
 
 (defn define "Define a source format; see the top of the file for what `spec` holds." [name spec] (put formats name spec) name)
 
+(defn- contracted
+  "Print `text` through table list `tl`, the word at `cursor` spelled out
+  if route-style says so."
+  [buf tl text cursor]
+  (cond
+    (not (and cursor (= (settings/setting buf :route-style) :expand)))
+    (translate tl text)
+    # janet-braille expands the word uncontracted itself.
+    (native/janet-table? tl) (translate tl text cursor [:compbrl-at-cursor])
+    (uncontracted-at tl text cursor)))
+
+(defn- input-render
+  "A line of a braille buffer's input area. Print typed there is kept as
+  print, and shown a run at a time through the input table, so words
+  join as they do in a print buffer; braille typed is shown as it is.
+  What comes before `from`, a prompt, isn't input. `units` (fn [cps]) ->
+  [start end] pairs splits a run of print into sentences, so that a key
+  typed translates only its own again."
+  [buf text cursor from units]
+  (def cps (native/utf8-decode text))
+  (def n (length cps))
+  (def tl (text/table-for buf :in))
+  (def cs @[])
+  (def ip @[])
+  (defn add [r at]
+    (array/concat cs (r :cells))
+    (array/concat ip (map |(+ at $) (r :input-pos))))
+  (defn piece [a z] (native/utf8-encode (array/slice cps a z)))
+  (def first-in (min from n))
+  (when (> first-in 0) (add (identity-render buf (piece 0 first-in)) 0))
+  (defn braille? [i] (truthy? (cells/cp->cell (in cps i))))
+  (var a first-in)
+  (while (< a n)
+    (def b (braille? a))
+    (var z a)
+    (while (and (< z n) (= b (braille? z))) (++ z))
+    (if b
+      (add (identity-render buf (piece a z)) a)
+      (each [s e] (units (array/slice cps a z))
+        (def [s e] [(+ a s) (+ a e)])
+        (add (contracted buf tl (piece s e)
+                         (when (and cursor (<= s cursor) (or (< cursor e) (= e n))) (- cursor s)))
+             s)))
+    (set a z))
+  {:cells cs :input-pos ip})
+
 (define :text
   {:doc "Print text, shown through liblouis."
    :canonical :print
@@ -165,13 +211,7 @@
    :views
    @{:braille {:doc "contracted or uncontracted braille, by the output table"
                :render (fn [buf text cursor]
-                         (def tl (text/table-for buf :out))
-                         (cond
-                           (not (and cursor (= (settings/setting buf :route-style) :expand)))
-                           (translate tl text)
-                           # janet-braille expands the word uncontracted itself.
-                           (native/janet-table? tl) (translate tl text cursor [:compbrl-at-cursor])
-                           (uncontracted-at tl text cursor)))
+                         (contracted buf (text/table-for buf :out) text cursor))
                :input :compose
                :search :print}
      :print {:doc "the print text itself, in computer braille"
@@ -232,5 +272,19 @@
   [buf text &opt cursor]
   (with-dyns [:dot/unhandled (settings/setting buf :show-unhandled-characters)]
     ((get (view-of buf) :render) buf text cursor)))
+
+(defn input-line?
+  "Whether line `l` is in the input area of a braille buffer (a
+  conversation, a game), where print is shown contracted."
+  [buf l]
+  (def s (buf :input-start))
+  (and s (>= l (first s)) (= :cells ((view-of buf) :input))))
+
+(defn render-input
+  "As render-text, for `text` in the input area, input from index `from`
+  of it; `units` splits print into sentences (render/sentence-units)."
+  [buf text cursor from units]
+  (with-dyns [:dot/unhandled (settings/setting buf :show-unhandled-characters)]
+    (input-render buf text cursor from units)))
 
 (defn separator "What joins the lines of a paragraph when it is reflowed." [buf] (get (format-of buf) :separator " "))
