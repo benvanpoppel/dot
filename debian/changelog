@@ -1,3 +1,18 @@
+dot (0.1.1) unstable; urgency=medium
+
+  * Computer keyboards: chords typed quickly in Perkins mode no longer run
+    together, and lost key events no longer leave a key held down. The
+    manual says how to have a Raspberry Pi read such a keyboard faster.
+  * Enter does what dot 8 does wherever dot 8 has a job of its own, and
+    Alt+m gives a mode's own commands.
+  * Conversations with Claude, the Janet REPL and stories work alike: one
+    input area, with a history that can be kept, and print typed there
+    is sent just as typed.
+  * A table set for a mode no longer reaches the modes under it that have
+    tables of their own, so tables for words stay out of code.
+
+ -- Ben van Poppel <329450908+benvanpoppel@users.noreply.github.com>  Wed, 30 Dec 2026 12:10:00 +1100
+
 dot (0.1.0) unstable; urgency=medium
 
   * First Debian package.

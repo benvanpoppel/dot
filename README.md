@@ -86,7 +86,7 @@ Entering `dot` should then start Dot (with `~/.local/bin` on your PATH, if you i
 
 ### A Debian package
 
-`make deb` builds a Debian package of Dot, for Debian, Ubuntu or Raspberry Pi OS on the same kind of machine as yours. It needs no sudo: mmdebstrap makes a fresh Debian system to build it in, then another to install it in and check that Dot starts, and nothing is installed on your own machine. The package is left in `build/deb`; `sudo apt install ./build/deb/dot_0.1.0_arm64.deb` (with your version and machine) installs it, along with Debian's own BrlAPI, liblouis and PCRE2. It works with Debian's BRLTTY, or with one you built yourself. `tools/build-deb.sh` says more, including how to get mmdebstrap without sudo.
+`make deb` builds a Debian package of Dot, for Debian, Ubuntu or Raspberry Pi OS on the same kind of machine as yours. It needs no sudo: mmdebstrap makes a fresh Debian system to build it in, then another to install it in and check that Dot starts, and nothing is installed on your own machine. The package is left in `build/deb`; `sudo apt install ./build/deb/dot_0.1.1_arm64.deb` (with your version and machine) installs it, along with Debian's own BrlAPI, liblouis and PCRE2. It works with Debian's BRLTTY, or with one you built yourself. `tools/build-deb.sh` says more, including how to get mmdebstrap without sudo.
 
 ## Other Displays
 
